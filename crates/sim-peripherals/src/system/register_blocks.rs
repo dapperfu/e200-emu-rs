@@ -353,6 +353,14 @@ impl RegisterBlock {
             Reg::ro("SSCM_PSA", 0x28, s.start_address),
         ]
     }
+    /// Status of the lockstep comparators, P 11.3.
+    ///
+    /// Reference: Req: MCU-035, plans/20261231_155226_lockstep-and-fault-injection.md
+    pub fn rccu_mpc5744p(comparing: bool) -> Self {
+        let status = u32::from(comparing) << 31;
+        let note = "Constant: a debugger does not turn the comparison off";
+        Self::plain(vec![Reg::ro("RCCU_STAT", 0, status)], note)
+    }
     /// Self-test control unit, P chapter 70.
     pub fn stcu2_mpc5744p(r: SelfTestResult) -> Self {
         let mut regs = vec![
