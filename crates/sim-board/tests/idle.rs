@@ -44,6 +44,24 @@ fn switch(b: &mut Bench, end: SimTime) {
     }
 }
 
+/// Drives the inputs of the PWM programs as their scenario files do, with a change at 60 ms.
+fn pwm_inputs(b: &mut Bench) {
+    for (pin, before, after) in [
+        (
+            "dut.J4-11",
+            Drive::analog(1_650_000),
+            Drive::analog(2_000_000),
+        ),
+        ("dut.J6-17", Drive::strong(true), Drive::strong(false)),
+        ("dut.J6-11", Drive::strong(true), Drive::strong(false)),
+        ("dut.J6-19", Drive::strong(false), Drive::strong(true)),
+    ] {
+        b.drive("input", pin, before, None).unwrap();
+        b.drive("input", pin, after, Some(SimTime(ms(60).0 + 77)))
+            .unwrap();
+    }
+}
+
 /// Some programs have no boot header.
 fn with(config: SimConfig, image: &Image) -> Bench {
     let mut b = Bench::new(config).unwrap();
@@ -64,6 +82,9 @@ fn compare(name: &str, config: &SimConfig, image: &Image, pins: &[&str], end: Si
         let pins: Vec<String> = pins.iter().map(|p| format!("dut.{p}")).collect();
         b.capture(&pins).unwrap();
         switch(&mut b, end);
+        if name.starts_with("pwm") {
+            pwm_inputs(&mut b);
+        }
         b
     };
     let mut plain = start(false);
@@ -228,6 +249,8 @@ fn built_programs() {
         "Hello_World_FreeRTOS",
         "Hello_World_PLL_Interrupt",
         "RGB_LED_Blink",
+        "pwm-adc-loop",
+        "pwm-fault-clearing",
     ] {
         if let Some(path) = built(&format!("elf/{name}.elf")) {
             on_the_devkit(&path);
