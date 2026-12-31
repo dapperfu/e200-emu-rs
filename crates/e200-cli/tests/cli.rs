@@ -68,7 +68,7 @@ fn help_covers_every_command() {
     assert_eq!(run("--version"), (0, version.into(), String::new()));
 }
 
-/// Verifies CFG-001, ISA-019.
+/// Verifies CFG-001, CFG-002, ISA-019.
 #[test]
 fn wrong_input_gives_status_2_and_names_the_problem() {
     let native = file("native.elf", &std::fs::read(PROGRAM).unwrap()[..4096]);
@@ -114,6 +114,27 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
         (
             "run ELF --board DEVKIT-MPC5744P --jumper J1=1-2 --time 1ms",
             "a jumper of",
+        ),
+        (
+            &format!("run ELF {on_board} --crystal XOSC=41MHz"),
+            "outside the range of XOSC",
+        ),
+        (&format!("run ELF {on_board} --crystal XOSC"), "CLOCK=HZ"),
+        (
+            &format!("run ELF {on_board} --crystal XOSC=20MHz --crystal XOSC=20MHz"),
+            "each crystal once",
+        ),
+        (
+            &format!("run ELF {on_board} --environment adc_reference=6V"),
+            "outside the range of adc_reference",
+        ),
+        (
+            &format!("run ELF {on_board} --environment temperature=25V"),
+            "only adc_reference",
+        ),
+        (
+            &format!("run ELF {on_board} --environment adc_reference=5"),
+            "a voltage, such as 5V",
         ),
         (
             &format!("run /no/such.elf {on_board}"),
@@ -217,6 +238,13 @@ fn unmodified_firmware_runs_on_the_board() {
     let parts = r["capabilities"].as_array().unwrap();
     assert!(parts.iter().any(|c| c["status"] == "unsupported"));
     assert_eq!(run(&line), run(&line));
+
+    let changed = json(&format!(
+        "{line} --crystal XOSC=20MHz --environment adc_reference=5V"
+    ));
+    let device = &changed["configuration"]["devices"][0];
+    assert_eq!(device["crystals"][0]["hz"], 20_000_000);
+    assert_eq!(device["environment"][0]["microvolts"], "5000000");
 
     let (code, out, err) = run(&format!(
         "run {} --board devkit-mpc5744p --instructions 1000",

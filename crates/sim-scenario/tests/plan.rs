@@ -93,7 +93,7 @@ fn the_parser_names_the_place() {
     bad(
         "assertions:\n  - {id: a, level_at: {signal: dut.PA0, at: 1ms, equals: unknown}}\n",
         11,
-        "Other values are low, high and high-z",
+        "Other values are low, high, high-z, lit and dark",
     );
     bad(
         "assertions:\n  - {id: a, no_edge: {signal: dut.PA0, between: [1ms]}}\n",
@@ -186,6 +186,12 @@ fn references_and_ranges_are_checked() {
         "at: 1ms, can: {network: dut.CAN0, id: 1, fd: true, data: 00 01 02 03 04 05 06 07 08}",
         "a CAN FD frame cannot carry 9 bytes",
     );
+    for flag in ["brs", "esi"] {
+        stimulus(
+            &format!("at: 1ms, can: {{network: dut.CAN0, id: 1, {flag}: true}}"),
+            "brs and esi exist only in CAN FD frames",
+        );
+    }
     stimulus(
         "at: 1ms, can: {network: dut.CAN0, id: 1, remote: true, data: 00}",
         "has no data",
@@ -425,6 +431,8 @@ fn faults_and_frames() {
                     extended: false,
                     remote: false,
                     fd: false,
+                    brs: false,
+                    esi: false,
                     data: vec![0xAB, 0xCD],
                     source: "external".into(),
                 },
@@ -442,6 +450,67 @@ fn signals_of_assertions_are_captured_once() {
          - {id: b, no_edge: {signal: \"net:n\", between: [1ms, 2ms]}}\n",
     );
     assert_eq!(p.capture, ["net:n", "dut.LED_RED"]);
+}
+
+/// Verifies BOARD-005.
+#[test]
+fn lit_takes_the_polarity_of_the_board() {
+    let p = plan(
+        "assertions:\n  - {id: a, level_at: {signal: dut.LED_RED, at: 1ms, equals: lit}}\n  \
+         - {id: b, response: {after: {time: 0ms}, within: 1ms, signal: dut.LED_RED, \
+         becomes: dark}}\n",
+    );
+    let by = Some(Digital::Low);
+    let Check::LevelAt(c) = &p.assertions[0].kind else {
+        panic!("{:?}", p.assertions[0]);
+    };
+    assert_eq!(c.equals, Expect::Led { lit: true, by });
+    let Check::Response(c) = &p.assertions[1].kind else {
+        panic!("{:?}", p.assertions[1]);
+    };
+    assert_eq!(c.becomes, Some(Expect::Led { lit: false, by }));
+    refused(
+        "assertions: [{id: a, level_at: {signal: dut.PC11, at: 1ms, equals: lit}}]\n",
+        "`dut.PC11` is no LED",
+    );
+}
+
+/// Verifies CFG-002, CFG-007, CFG-008.
+#[test]
+fn crystals_and_voltages_are_checked_and_recorded() {
+    let with = |fields: &str| HEAD.replace("    firmware", &format!("    {fields}\n    firmware"));
+    let text = with("crystals: {XOSC: 20MHz}\n    environment: {adc_reference: 5V}");
+    let p = Scenario::parse(&text).unwrap().plan().unwrap();
+    let d = &p.config.devices[0];
+    assert_eq!(d.crystals, [("XOSC".to_owned(), 20_000_000)]);
+    assert_eq!(d.environment, [("adc_reference".to_owned(), 5_000_000)]);
+    let given = |path: &str| {
+        let mut all = p.settings.iter();
+        all.find(|s| s.path == path && !s.default)
+            .map(|s| s.value.as_str())
+    };
+    assert_eq!(given("devices.dut.crystals.XOSC"), Some("20 MHz"));
+    let reference = given("devices.dut.environment.adc_reference");
+    assert_eq!(reference, Some("5 V"));
+
+    for (fields, want) in [
+        ("crystals: {XOSC: 41MHz}", "outside the range of XOSC"),
+        ("crystals: {XOSC: 8000000.5Hz}", "whole Hz"),
+        ("crystals: {XOSC: 5000MHz}", "whole Hz"),
+        ("crystals: {Y1: 8MHz}", "no crystal oscillator 'Y1'"),
+        (
+            "environment: {adc_reference: 3.1V}",
+            "outside the range of adc_reference",
+        ),
+        ("environment: {temperature: 25V}", "only adc_reference"),
+    ] {
+        let e = errors(&with(fields));
+        assert!(e[0].message.contains(want), "{fields}: {}", e[0].message);
+    }
+    let text = with("environment: {adc_reference: 5V}")
+        + "stimuli: [{at: 1ms, turn: {part: dut.RV1, to: 5%}}]\n";
+    let e = errors(&text);
+    assert!(e[0].message.contains("changes the voltage of `RV1`"));
 }
 
 #[test]

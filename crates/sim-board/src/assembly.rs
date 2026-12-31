@@ -195,7 +195,7 @@ impl Unit {
             ));
         }
         let device = Arc::new(device);
-        let (env, jumpers) = surroundings(board.as_ref(), pack.as_ref(), c)?;
+        let (env, jumpers) = surroundings(&device, board.as_ref(), pack.as_ref(), c)?;
         let options = McuOptions {
             env: env.clone(),
             fidelity: sim.fidelity,
@@ -227,7 +227,12 @@ impl Unit {
             board,
         };
         let bank = unit.pads(&device, sim.fidelity != Fidelity::Functional)?;
-        unit.board_parts(&device, env.adc_reference_uv);
+        // J19 of the DEVKIT-MPC5744P feeds the potentiometer and the reference together.
+        let knob_uv = match device.name() {
+            "MPC5744P" => env.adc_reference_uv,
+            _ => 3_300_000,
+        };
+        unit.board_parts(&device, knob_uv);
         Ok((unit, bank))
     }
 
@@ -333,7 +338,7 @@ impl Unit {
     /// always stands somewhere: it starts in the middle. Both drive weakly, so that a stimulus
     /// on `SW1` or `RV1` is the pressed switch or the turned knob.
     /// Reference: Req: BOARD-003, BOARD-006, plans/20261230_215228_e200-sim-parallel-build.md
-    fn board_parts(&mut self, device: &Device, reference_uv: i64) {
+    fn board_parts(&mut self, device: &Device, knob_uv: i64) {
         let slot = |name: &str| {
             let mut all = device.silicon.peripheral.iter();
             all.position(|p| p.name == name)
@@ -353,7 +358,7 @@ impl Unit {
             }
             for p in &b.file.potentiometer {
                 let top = if p.high_mv == 3300 {
-                    reference_uv
+                    knob_uv
                 } else {
                     1000 * i64::from(p.high_mv)
                 };
@@ -456,8 +461,43 @@ pub enum Place {
     Dedicated(String),
 }
 
-/// Crystals and supplies as the board and its jumpers set them.
+/// Crystals and supplies as the board and its jumpers set them, then as the configuration does.
+///
+/// Reference: Req: CFG-002, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
 fn surroundings(
+    device: &Device,
+    board: Option<&Board>,
+    package: Option<&Package>,
+    c: &DeviceConfig,
+) -> Control<(Surroundings, BTreeSet<String>)> {
+    let (mut env, set) = delivered(board, package, c)?;
+    let mut seen = BTreeSet::new();
+    let mut once = |name: &str| match seen.insert(name.to_owned()) {
+        true => Ok(()),
+        false => invalid(format!("{}: {name} is set twice", c.name)),
+    };
+    let named = |e: String| ControlError::Invalid {
+        message: format!("{}: {e}", c.name),
+    };
+    for (clock, hz) in &c.crystals {
+        once(clock)?;
+        device.check_crystal(clock, *hz).map_err(named)?;
+        env.crystals.retain(|x| x.0 != *clock);
+        env.crystals.push((clock.clone(), *hz));
+    }
+    for (name, uv) in &c.environment {
+        once(name)?;
+        device.check_environment(name, *uv).map_err(named)?;
+        match name.as_str() {
+            "adc_reference" => env.adc_reference_uv = *uv,
+            "adc_supply" => env.adc_supply_uv = *uv,
+            _ => return invalid(format!("{}: no model uses {name}", c.name)),
+        }
+    }
+    Ok((env, set))
+}
+
+fn delivered(
     board: Option<&Board>,
     package: Option<&Package>,
     c: &DeviceConfig,

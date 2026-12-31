@@ -25,7 +25,8 @@ The files in `definitions/` describe silicon, packages and boards as TOML. The c
 | `boot` | Search order of the boot header. A header is valid when `word & mask == value`. `vector` gives the offset of each start address. |
 | `memory`, `flash_block` | Regions and erase blocks. `wait_states` names the register that sets the timing. |
 | `reset_domain` | The reset causes that clear the blocks in the domain. |
-| `clock.source`, `.pll`, `.selector`, `.divider` | Nodes of the clock tree. A selector without `control` follows the mode in MC_ME. A divider divides by its field plus one, or by `fixed`. |
+| `clock.source`, `.pll`, `.selector`, `.divider` | Nodes of the clock tree. A selector without `control` follows the mode in MC_ME. A divider divides by its field plus one, or by `fixed`. A source with `crystal_hz`, its lowest and highest frequency, takes a crystal from the board or the configuration. |
+| `environment` | A voltage around the device that a model uses and a configuration may set, with `range_uv` and its citation. A value without documented limits is left out. |
 | `peripheral` | One instance. See below. |
 | `route` | A connection inside the device, for example a PWM trigger to a CTU input or a fault to `FCCU` `NCFn`. |
 | `fault` | What each FCCU input `NCFn` stands for. An input that a `route` uses must be here. |

@@ -1,7 +1,7 @@
 //! The scenario file as types. `docs/scenarios.md` gives the meaning of each field.
 //!
 //! Purpose: Describe a test without a script.
-//! Reference: Req: SCN-001, SCN-002, SCN-003, SCN-004, SCN-005, CFG-003, CFG-004, CFG-005, plans/20261230_215228_e200-sim-parallel-build.md
+//! Reference: Req: SCN-001, SCN-002, SCN-003, SCN-004, SCN-005, CFG-002, CFG-003, CFG-004, CFG-005, plans/20261230_215228_e200-sim-parallel-build.md
 
 use crate::units::{Frequency, Percent, Time, Tolerance, Volts};
 use serde::Deserialize;
@@ -58,6 +58,12 @@ pub struct Device {
     pub jumpers: BTreeMap<String, Vec<String>>,
     /// Whether SWT_0 runs after a reset. Default true.
     pub watchdog: Option<bool>,
+    /// Crystals other than those of the board, by clock source.
+    #[serde(default)]
+    pub crystals: BTreeMap<String, Frequency>,
+    /// Voltages around the device other than those of the board, by name.
+    #[serde(default)]
+    pub environment: BTreeMap<String, Volts>,
     pub firmware: Firmware,
     pub boot: Option<Boot>,
 }
@@ -278,6 +284,11 @@ pub enum Expect {
     Digital(Digital),
     HighZ,
     Voltage(Volts),
+    /// An LED of a board is lit or dark. The planner fills in the level that lights it.
+    Led {
+        lit: bool,
+        by: Option<Digital>,
+    },
 }
 
 impl std::str::FromStr for Value {
@@ -303,10 +314,15 @@ impl std::str::FromStr for Expect {
             "low" => Expect::Digital(Digital::Low),
             "high" => Expect::Digital(Digital::High),
             "high-z" => Expect::HighZ,
-            _ => Expect::Voltage(
-                text.parse()
-                    .map_err(|e| format!("{e}. Other values are low, high and high-z"))?,
-            ),
+            "lit" | "dark" => Expect::Led {
+                lit: text == "lit",
+                by: None,
+            },
+            _ => {
+                Expect::Voltage(text.parse().map_err(|e| {
+                    format!("{e}. Other values are low, high, high-z, lit and dark")
+                })?)
+            }
         })
     }
 }
@@ -428,6 +444,9 @@ pub struct CanStimulus {
     pub id: u32,
     pub extended: Option<bool>,
     pub fd: Option<bool>,
+    /// Bit rate switch and error state indicator of a CAN FD frame.
+    pub brs: Option<bool>,
+    pub esi: Option<bool>,
     pub remote: Option<bool>,
     #[serde(default)]
     pub data: HexBytes,
@@ -681,6 +700,10 @@ pub struct CanFrames {
     pub network: String,
     pub id: u32,
     pub extended: Option<bool>,
+    /// Format and flags of CAN FD. Not compared unless given.
+    pub fd: Option<bool>,
+    pub brs: Option<bool>,
+    pub esi: Option<bool>,
     pub data: Option<HexBytes>,
     /// Bits of `data` that are compared. All of them without a mask.
     pub mask: Option<HexBytes>,

@@ -8,6 +8,7 @@ use serde_saphyr::Spanned;
 use sim_board::definition as boards;
 use sim_kernel::SimTime;
 use sim_mcu::control::{BootMode, CanFrame, DeviceConfig, FaultSpec, Fidelity, Limits, SimConfig};
+use sim_mcu::definition::{mpc5744p, mpc5748g};
 use sim_nets::{Drive, Level, Strength};
 use sim_trace::Setting;
 use std::collections::{BTreeMap, BTreeSet};
@@ -369,7 +370,7 @@ impl<'a> Planner<'a> {
                 self.boards.insert(name, b);
             }
         }
-        DeviceConfig {
+        let mut config = DeviceConfig {
             name: name.into(),
             device: d.device.clone(),
             revision: d.revision.clone(),
@@ -377,6 +378,41 @@ impl<'a> Planner<'a> {
             board: full,
             jumpers: d.jumpers.clone().into_iter().collect(),
             watchdog,
+            crystals: vec![],
+            environment: vec![],
+        };
+        self.surroundings(&path, d, &mut config);
+        config
+    }
+
+    /// Checks the crystals and voltages against the device definition. An unknown device is
+    /// reported when the simulation is built.
+    ///
+    /// Reference: Req: CFG-002, CFG-007, CFG-008, plans/20261230_215228_e200-sim-parallel-build.md
+    fn surroundings(&mut self, path: &str, d: &Device, config: &mut DeviceConfig) {
+        if d.crystals.is_empty() && d.environment.is_empty() {
+            return;
+        }
+        let mut all = [mpc5744p(), mpc5748g()].into_iter().flatten();
+        let device = all.find(|x| x.name().eq_ignore_ascii_case(&d.device));
+        for (clock, frequency) in &d.crystals {
+            self.set(&format!("{path}.crystals.{clock}"), frequency);
+            let hz = u32::try_from(frequency.0 / 1000);
+            let Some(hz) = hz.ok().filter(|_| frequency.0 % 1000 == 0) else {
+                self.fail(format!("the crystal {clock} needs a frequency in whole Hz"));
+                continue;
+            };
+            if let Some(Err(e)) = device.as_ref().map(|x| x.check_crystal(clock, hz)) {
+                self.fail(e);
+            }
+            config.crystals.push((clock.clone(), hz));
+        }
+        for (name, volts) in &d.environment {
+            self.set(&format!("{path}.environment.{name}"), volts);
+            if let Some(Err(e)) = device.as_ref().map(|x| x.check_environment(name, volts.0)) {
+                self.fail(e);
+            }
+            config.environment.push((name.clone(), volts.0));
         }
     }
 
@@ -595,6 +631,12 @@ impl<'a> Planner<'a> {
                 ));
             }
         }
+        let changed = &self.scenario.devices[device];
+        if board.device == "MPC5744P" && changed.environment.contains_key("adc_reference") {
+            return Err(format!(
+                "adc_reference changes the voltage of `{part}`. Drive its pin with a voltage"
+            ));
+        }
         Ok(Part::Potentiometer {
             endpoint: name.into(),
             low: i64::from(p.low_mv) * 1000,
@@ -772,6 +814,11 @@ impl<'a> Planner<'a> {
     fn can(&mut self, at: Time, c: &CanStimulus, path: &str) {
         let extended = self.choose(&format!("{path}.extended"), c.extended, false);
         let fd = self.choose(&format!("{path}.fd"), c.fd, false);
+        // Recorded only when given, so that the report of a classic frame stays as it was.
+        let mut flag = |name: &str, value: Option<bool>| {
+            value.is_some_and(|v| self.choose(&format!("{path}.{name}"), Some(v), false))
+        };
+        let (brs, esi) = (flag("brs", c.brs), flag("esi", c.esi));
         let remote = self.choose(&format!("{path}.remote"), c.remote, false);
         self.identifier(c.id, extended);
         let n = c.data.0.len();
@@ -786,16 +833,23 @@ impl<'a> Planner<'a> {
         if remote && (fd || n > 0) {
             self.fail("a remote frame has no data and does not exist in CAN FD");
         }
+        let frame = CanFrame {
+            time: SimTime::ZERO,
+            id: c.id,
+            extended,
+            remote,
+            fd,
+            brs,
+            esi,
+            data: c.data.0.clone(),
+            source: "external".into(),
+        };
+        if let Err(e) = frame.check_flags() {
+            self.fail(e);
+        }
         for start in self.starts(at, c.repeat.as_ref().map(|r| (r.period, r.count))) {
-            let frame = CanFrame {
-                time: SimTime(start),
-                id: c.id,
-                extended,
-                remote,
-                fd,
-                data: c.data.0.clone(),
-                source: "external".into(),
-            };
+            let mut frame = frame.clone();
+            frame.time = SimTime(start);
             let network = c.network.clone();
             self.act(start, Action::Can { network, frame });
         }
@@ -887,11 +941,13 @@ impl<'a> Planner<'a> {
     fn check(&mut self, check: &mut Check, path: &str, starts: &BTreeMap<String, Time>) {
         match check {
             Check::LevelAt(c) => {
+                self.lamp(&c.signal, &mut c.equals);
                 self.observed(&mut c.signal);
                 self.inside(c.at);
                 self.voltage_tolerance(c.equals, c.tolerance.is_some());
             }
             Check::LevelThroughout(c) => {
+                self.lamp(&c.signal, &mut c.equals);
                 self.observed(&mut c.signal);
                 self.interval(&c.between);
                 self.voltage_tolerance(c.equals, c.tolerance.is_some());
@@ -983,13 +1039,39 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Finds the level that lights the LED behind `lit` and `dark`.
+    ///
+    /// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+    fn lamp(&mut self, signal: &str, expect: &mut Expect) {
+        let Expect::Led { by, .. } = expect else {
+            return;
+        };
+        let part = signal.split_once('.');
+        let led = part.and_then(|(device, part)| {
+            let mut leds = self.boards.get(device)?.file.led.iter();
+            leds.find(|l| l.name == part)
+        });
+        *by = led.map(|l| match l.active {
+            boards::Active::Low => Digital::Low,
+            boards::Active::High => Digital::High,
+        });
+        if by.is_none() {
+            self.fail(format!(
+                "`{signal}` is no LED of a board, so it is neither lit nor dark"
+            ));
+        }
+    }
+
     fn response(&mut self, c: &mut Response, starts: &BTreeMap<String, Time>) {
+        if let Some(becomes) = &mut c.becomes {
+            self.lamp(&c.signal, becomes);
+        }
         self.observed(&mut c.signal);
         if c.becomes.is_some() == c.edge.is_some() {
             self.fail("give either becomes or edge");
         }
         if matches!(c.becomes, Some(Expect::Voltage(_))) {
-            self.fail("becomes takes low, high or high-z");
+            self.fail("becomes takes low, high, high-z, lit or dark");
         }
         if c.not_before.is_some_and(|t| t > c.within) {
             self.fail("not_before is above within");
@@ -1029,6 +1111,9 @@ impl<'a> Planner<'a> {
         let extended = self.choose(&format!("{path}.extended"), c.extended, false);
         c.extended = Some(extended);
         self.identifier(c.id, extended);
+        if c.fd == Some(false) && (c.brs == Some(true) || c.esi == Some(true)) {
+            self.fail("brs and esi exist only in CAN FD frames");
+        }
         match (&c.mask, &c.data) {
             (Some(_), None) => self.fail("a mask needs data"),
             (Some(m), Some(d)) if m.0.len() != d.0.len() => {

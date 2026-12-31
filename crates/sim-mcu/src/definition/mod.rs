@@ -125,6 +125,49 @@ impl Device {
         self.silicon.dedicated.iter().find(|d| d.name == name)
     }
 
+    /// Purpose: Check the frequency of a crystal against the range in the definition.
+    /// Reference: Req: CFG-002, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn check_crystal(&self, clock: &str, hz: u32) -> Result<(), String> {
+        let known = || self.silicon.clock.source.iter();
+        let range = known().find(|s| s.name == clock).and_then(|s| s.crystal_hz);
+        let Some([low, high]) = range else {
+            let names = known().filter(|s| s.crystal_hz.is_some());
+            let names: Vec<&str> = names.map(|s| s.name.as_str()).collect();
+            return Err(format!(
+                "the {} has no crystal oscillator '{clock}', only {}",
+                self.name(),
+                names.join(", ")
+            ));
+        };
+        if (low..=high).contains(&hz) {
+            return Ok(());
+        }
+        Err(format!(
+            "{hz} Hz is outside the range of {clock}, {low} Hz to {high} Hz"
+        ))
+    }
+
+    /// Purpose: Check a value around the device against the range in the definition.
+    /// Reference: Req: CFG-002, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn check_environment(&self, name: &str, uv: i64) -> Result<(), String> {
+        let known = &self.silicon.environment;
+        let Some(e) = known.iter().find(|e| e.name == name) else {
+            let names: Vec<&str> = known.iter().map(|e| e.name.as_str()).collect();
+            return Err(format!(
+                "no model of the {} uses a configured '{name}', only {}",
+                self.name(),
+                names.join(", ")
+            ));
+        };
+        let [low, high] = e.range_uv;
+        if (low..=high).contains(&uv) {
+            return Ok(());
+        }
+        Err(format!(
+            "{uv} uV is outside the range of {name}, {low} uV to {high} uV"
+        ))
+    }
+
     /// Blocks that have no model. Input for the capability manifest.
     ///
     /// Reference: Req: MCU-032, plans/20261230_215228_e200-sim-parallel-build.md

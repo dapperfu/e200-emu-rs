@@ -94,3 +94,50 @@ fn a_restored_snapshot_continues_identically() {
     assert_eq!(want.edges.len(), 1);
     assert!(r.restore(&snap[..5]).is_err());
 }
+
+/// Verifies MODE-001, MODE-003, RES-002.
+#[test]
+fn a_used_up_time_limit_completes_the_simulation() {
+    let mut config = FakeSim::config(true);
+    config.limits.time = Some(SimTime(50));
+    let mut s = FakeSim::new(config, &[]);
+    s.load("dut", &Image::default(), BootMode::Entry).unwrap();
+    assert_eq!(s.run_until(SimTime(50)), Ok(StopReason::TimeReached));
+    assert_eq!(s.state(), SimState::Paused);
+    let limit = StopReason::limit("time", "50 ps");
+    assert_eq!(s.run_until(SimTime(51)), Ok(limit));
+    assert_eq!((s.state(), s.now()), (SimState::Completed, SimTime(50)));
+    assert!(matches!(
+        s.run_until(SimTime(52)),
+        Err(ControlError::State { .. })
+    ));
+    s.reset(None).unwrap();
+    assert_eq!((s.state(), s.stop_reason()), (SimState::Ready, None));
+}
+
+/// The truth table of an LED between a pad and a supply, for both polarities.
+/// Verifies BOARD-005.
+#[test]
+fn an_led_shines_at_its_active_level_only() {
+    use LedState::{Off, On, Unknown};
+    let of = |logic, high| LedState::of(logic, false, false, high);
+    for (logic, active_low, active_high) in [
+        (Logic::Low, On, Off),
+        (Logic::High, Off, On),
+        (Logic::HighZ, Off, Off),
+        (Logic::Unknown, Unknown, Unknown),
+    ] {
+        assert_eq!(
+            (of(logic, false), of(logic, true)),
+            (active_low, active_high)
+        );
+        for high in [false, true] {
+            assert_eq!(LedState::of(logic, true, false, high), Unknown, "analog");
+            assert_eq!(
+                LedState::of(logic, false, true, high),
+                Unknown,
+                "contention"
+            );
+        }
+    }
+}

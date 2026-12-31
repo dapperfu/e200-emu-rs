@@ -181,6 +181,17 @@ pub fn time(text: &str) -> Option<SimTime> {
         .map(|t| SimTime(t.0))
 }
 
+/// Whole Hz, as a plain number or in the syntax of scenario files.
+pub fn frequency(text: &str) -> Option<u32> {
+    if let Some(hz) = address(text) {
+        return Some(hz);
+    }
+    let milli = text.parse::<sim_scenario::Frequency>().ok()?.0;
+    u32::try_from(milli / 1000)
+        .ok()
+        .filter(|_| milli % 1000 == 0)
+}
+
 /// Two numbers joined by `separator`.
 pub fn pair(text: &str, separator: char) -> Option<(u32, u32)> {
     let (a, b) = text.split_once(separator)?;
