@@ -53,6 +53,7 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | pwm-fault (our own) | `pwm-fault-shutdown` | 5 of 5 | 1 kHz, 40 %, off within 100 us |
 | pwm-fault (our own) | `pwm-fault-during-pulse` | 3 of 3 | A pulse is cut within 1 us, and the output stays off |
 | pwm-fault-clearing (our own) | `pwm-fault-clearing` | 29 of 29 | Fault filter, automatic clearing, manual clearing in safe mode, restart at a full cycle |
+| lockstep-reaction (our own) | `lockstep-fault-reaction` | 8 of 8 | Checker core, NCF11, functional reset, safe state after it, and a second device without a fault |
 | pwm-adc-loop (our own) | `pwm-adc-trigger` | 10 of 10 | Trigger and conversion time, duty cycle for five voltages |
 | pwm-adc-loop (our own) | `pwm_adc_loop.py` | 6 of 6 | Sampling point, closed loop with a plant |
 | hello (MPC5748G) | `mpc5748g-hello` | 7 of 7 | One LED for each core, clock output, two watchdog resets |
@@ -134,6 +135,7 @@ Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with
 | XBIC_DMA_MPC5744P | dad7217b489efa45198507dadb6e02ea71ab2513fee38d56d21aa19217a602e3 |
 | pwm-fault | 89f7b5158bee0a9f44bffeb2a0a839b2ad2d981cb1ab95b91911ea60c3b02356 |
 | pwm-fault-clearing | e8a20a00d00c0c8e1c40930ab2a4d26b3fdf0e02a10bfd04ad331ff708d83993 |
+| lockstep-reaction | 87de1eb3510806619661ab0ec790bd1193f9c2e7b0bfddf85ad2f120630f388a |
 | pwm-adc-loop | ef8ed6ecf880c8570124a0afb12738547a80402bfe62cea39ed652dbf62b06b8 |
 
 The programs of the MPC5748G come from DEVKIT-MPC5748G-Examples 31437b2e775b and the same compiler. This is the SHA-256 that `build-mpc5748g.sh` prints for the joined ELF.
