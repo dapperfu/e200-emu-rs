@@ -48,6 +48,19 @@ enum Stimulus {
     Wake(BankId, PadId),
     /// A frame from outside, with its source name, for the network of a controller.
     Can(Member, can::CanFrame, String),
+    Cells(CellFault),
+}
+
+/// Purpose: Record a fault of memory cells that a test injected, so that a run says so.
+/// Reference: Req: MEM-012, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellFault {
+    pub time: SimTime,
+    pub device: String,
+    /// Any address of the doubleword.
+    pub address: u32,
+    /// Wrong bits in the doubleword: 1, which the ECC corrects, or 2, which it detects.
+    pub wrong_bits: u8,
 }
 
 /// What an endpoint name stands for.
@@ -85,6 +98,8 @@ pub(crate) struct World {
     /// SHA-256 of the program of each device.
     loaded: Vec<Option<[u8; 32]>>,
     resets: Vec<ResetCount>,
+    /// Injected faults of memory cells since the program was loaded.
+    cells: Vec<CellFault>,
     /// Whether each reset pin is low.
     held: Vec<bool>,
     /// A debugger changed the guest.
@@ -196,6 +211,7 @@ impl Bench {
                 next_trace: 0,
                 loaded: vec![],
                 resets: vec![],
+                cells: vec![],
                 held: vec![],
                 dirty: false,
                 hits: vec![],
@@ -717,6 +733,7 @@ impl Bench {
     fn change(&mut self, now: SimTime, stimulus: Stimulus) {
         let nets = self.world.fabric.nets_mut();
         let r = match stimulus {
+            Stimulus::Cells(fault) => return self.upset(fault),
             Stimulus::Drive(end, drive) => nets.set_drive(now, end, drive),
             Stimulus::Fault(name, fault) => {
                 if let Some(id) = self.world.faults.remove(&name) {
@@ -750,6 +767,56 @@ impl Bench {
             Ok(u) => self.propagate(u),
             Err(e) => self.internal(format!("{e:?}")),
         }
+    }
+
+    /// Purpose: Make memory cells of a device fail, now or at `at`, so that a test can check how
+    /// firmware answers.
+    /// Rationale: This is a physical fault like a stuck pin and not a change of guest state. It
+    /// shows only when something reads the cells, and it is allowed in a strict run.
+    /// Constraints: The fault goes with a write of the doubleword, an erase of the flash, a loss
+    /// of the SRAM contents or a new `load`.
+    /// Reference: Req: MEM-012, SAFE-001, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn fault_cells(
+        &mut self,
+        device: &str,
+        address: u32,
+        wrong_bits: u8,
+        at: Option<SimTime>,
+    ) -> Control<()> {
+        let i = self.device(device)?;
+        let system = &self.units[i].mcu.sys;
+        system.can_upset(address, wrong_bits).map_err(invalid)?;
+        let fault = CellFault {
+            time: at.unwrap_or(self.world.now),
+            device: device.into(),
+            address,
+            wrong_bits,
+        };
+        self.at(at, Stimulus::Cells(fault))
+    }
+    /// The faults of memory cells that took place since the program was loaded.
+    pub fn cell_faults(&self) -> &[CellFault] {
+        &self.world.cells
+    }
+    fn upset(&mut self, fault: CellFault) {
+        let CellFault {
+            time,
+            device,
+            address,
+            wrong_bits,
+        } = &fault;
+        let (time, source) = (*time, device.clone());
+        let done = match self.device(device) {
+            Ok(i) => self.units[i].mcu.sys.upset(*address, *wrong_bits),
+            Err(e) => Err(format!("{e:?}")),
+        };
+        if let Err(e) = done {
+            return self.internal(e);
+        }
+        let text =
+            format!("injected memory cell fault: {wrong_bits} wrong bits at 0x{address:08X}");
+        self.world.cells.push(fault);
+        self.note(time, source, text);
     }
 
     fn at(&mut self, at: Option<SimTime>, stimulus: Stimulus) -> Control<()> {
@@ -1257,6 +1324,14 @@ impl SimControl for Bench {
                 d.capabilities.push((feature, status.into(), c.note));
             }
         }
+        // The run report prints this list, so a run with such a fault declares it.
+        for f in &self.world.cells {
+            d.capabilities.push((
+                format!("{}.memory cell fault at 0x{:08X}", f.device, f.address),
+                "injected".into(),
+                format!("{} wrong bits from {} ps on", f.wrong_bits, f.time.0),
+            ));
+        }
         d
     }
 
@@ -1291,6 +1366,7 @@ impl SimControl for Bench {
         self.leave_networks(i);
         self.world.loaded[i] = Some(image.sha256);
         self.world.resets.retain(|r| r.device != device);
+        self.world.cells.retain(|c| c.device != device);
         self.started();
         self.present(i);
         Ok(())
