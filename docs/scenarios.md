@@ -63,7 +63,7 @@ A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `p
 
 `watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2).
 
-`lockstep` says what the checker core of the MPC5744P does. `off`, the default, does not simulate it. `on` runs it `lockstep_delay` core clock cycles behind core 0 (0 to 1000, default 2) and compares every output. A difference sets NCF[11] of the FCCU, or NCF[12] for the data memory at 0x50800000, and what follows is up to the firmware. `disabled` stands for a chip whose DCF record turns the checker off, which sets NCF[45]. The delay of the real chip is not in the manuals, so 2 is an assumption.
+`lockstep` says what the checker core of the MPC5744P does. `off`, the default, does not simulate it. `on` runs it `lockstep_delay` core clock cycles behind core 0 (0 to 1000, default 2) and compares every output. A difference sets NCF[11] of the FCCU, or NCF[12] for the data memory at 0x50800000, and what follows is up to the firmware. `disabled` stands for a chip whose DCF record turns the checker off, which sets NCF[45]. The manuals of the MPC5744P give no delay for the core. 2 is the value of two related chips. Both cores run the same code of the simulator, so its own mistakes are not found, and the share of detected faults says nothing about the diagnostic coverage of the chip.
 
 `crystals` and `environment` replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.
 
@@ -112,7 +112,7 @@ Each entry has `at`, optionally `id`, and one action.
 - {id: upset, at: 100us, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
 ```
 
-`core: {device, core, target, mask, mode, after_instructions}` makes the bits of `mask` wrong inside core 0 (`core: main`) or its `checker`. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `mode` is `flip` (default, once), `stuck_high` or `stuck_low`, and only the last two take `until`. `after_instructions` waits for so many more instructions of core 0. The checker needs `lockstep: on`.
+`core: {device, core, target, mask, mode, after_instructions}` makes the bits of `mask` wrong inside core 0 (`core: main`) or its `checker`. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `mode` is `flip` (default, once), `stuck_high` or `stuck_low`, and only the last two take `until`. `after_instructions` waits for so many more instructions of core 0. The checker needs `lockstep: on`.
 
 ```yaml
 - {id: upset, at: 5ms, fault: {core: {device: dut, core: main, target: write_data, mask: 1}}}
