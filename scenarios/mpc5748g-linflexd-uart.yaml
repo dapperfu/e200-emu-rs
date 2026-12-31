@@ -1,0 +1,78 @@
+# linflexd_uart: A greeting and an echo on LINFlexD_2.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - LINFlexD_2 has F80 as baud clock (RM table 9-6): 80 MHz / (16 * 86 + 12) = 57 637 baud, 0.06 % above
+#   57 600. 8 data bits, no parity.
+# - PC8 sends the greeting with its terminating NUL, a carriage return and a line feed. The question mark
+#   in the pattern is the NUL.
+# - Every byte received at PC9 is sent back. The test sends "OK" and a line feed at 57 600 baud.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_linflexd_uart
+description: A greeting and an echo on LINFlexD_2.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/linflexd_uart.elf
+
+duration: 60ms
+timing: functional
+strict: true
+
+# The pull-ups stand for the idle lines of a terminal.
+components:
+  terminal_rx: {pull: {signal: dut.PC8, to: high}}
+  terminal_tx: {pull: {signal: dut.PC9, to: high}}
+
+stimuli:
+  - at: 40ms
+    waveform:
+      signal: dut.PC9
+      points:
+        - {after: 0ns, value: low}
+        - {after: 17361ns, value: high}
+        - {after: 34722ns, value: high}
+        - {after: 52083ns, value: high}
+        - {after: 69444ns, value: high}
+        - {after: 86806ns, value: low}
+        - {after: 104167ns, value: low}
+        - {after: 121528ns, value: high}
+        - {after: 138889ns, value: low}
+        - {after: 156250ns, value: high}
+        - {after: 173611ns, value: high}
+        - {after: 190972ns, value: low}
+        - {after: 208333ns, value: high}
+        - {after: 225694ns, value: high}
+        - {after: 243056ns, value: low}
+        - {after: 260417ns, value: high}
+        - {after: 277778ns, value: low}
+        - {after: 295139ns, value: low}
+        - {after: 312500ns, value: high}
+        - {after: 329861ns, value: low}
+        - {after: 347222ns, value: high}
+        - {after: 364583ns, value: high}
+        - {after: 381944ns, value: low}
+        - {after: 399306ns, value: low}
+        - {after: 416667ns, value: high}
+        - {after: 434028ns, value: low}
+        - {after: 451389ns, value: high}
+        - {after: 468750ns, value: low}
+        - {after: 486111ns, value: low}
+        - {after: 503472ns, value: low}
+        - {after: 520833ns, value: low}
+        - {after: 538194ns, value: high}
+        - {after: 555556ns, value: high}
+
+assertions:
+  - {id: greeting-and-echo, requirements: [ACC-012], uart_text: {signal: dut.PC8, between: [0ms, 60ms], baud: 57600, lines: ["Welcome to MPC5748G! ?", "OK"]}}
+  - {id: silent-before-the-input, requirements: [ACC-012], no_edge: {signal: dut.PC8, between: [30ms, 40ms]}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
