@@ -1,4 +1,4 @@
-//! The scenario file as types. `docs/scenarios.md` gives the meaning of each field.
+//! The scenario file as types. `docs/scenarios.html` gives the meaning of each field.
 //!
 //! Purpose: Describe a test without a script.
 //! Reference: Req: SCN-001, SCN-002, SCN-003, SCN-004, SCN-005, CFG-002, CFG-003, CFG-004, CFG-005, plans/20261230_215228_e200-sim-parallel-build.md

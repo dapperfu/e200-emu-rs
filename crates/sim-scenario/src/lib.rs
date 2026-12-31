@@ -1,6 +1,6 @@
 //! Declarative SIL scenarios: the file format, the runner and the results.
 //!
-//! The format and its semantics are described in `docs/scenarios.md`. This crate reads no files
+//! The format and its semantics are described in `docs/scenarios.html`. This crate reads no files
 //! and starts no simulation by itself. The caller supplies both through [`Resolver`] and
 //! [`Factory`].
 #![forbid(unsafe_code)]

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenarios - e200-rs</title>
+<meta name="description" content="A scenario describes a software-in-the-loop test in one YAML file: the devices and their firmware, the wiring, what the test equipment does and when, and what must be observed. The crate sim-scenario reads and runs it. No script is needed.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Test firmware</p>
+<h1>Scenarios</h1>
+<p>A scenario describes a software-in-the-loop test in one YAML file: the devices and their firmware, the wiring, what the test equipment does and when, and what must be observed. The crate <code>sim-scenario</code> reads and runs it. No script is needed.</p>
+<p>Examples are in <a href="https://github.com/dapperfu/e200-emu-rs/tree/main/scenarios"><code>scenarios/</code></a>. Editors can check a file against <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/crates/sim-scenario/schema/scenario.schema.json"><code>scenario.schema.json</code></a>.</p>
+<pre><code class="language-yaml">schema: 1
+name: pwm_fault_shutdown
+devices:
+  dut:
+    device: MPC5744P
+    revision: &quot;2&quot;
+    board: DEVKIT-MPC5744P
+    firmware: {path: controller.elf}
+duration: 100ms
+timing: instruction-timed
+nets:
+  pwm: {connect: [dut.J1-1]}
+  fault: {connect: [dut.J6-17]}
+stimuli:
+  - {at: 0ms, drive: {signal: fault, value: high}}
+  - {id: trip, at: 50ms, drive: {signal: fault, value: low}}
+assertions:
+  - id: pwm-frequency
+    frequency: {signal: pwm, between: [10ms, 49ms], equals: 1kHz, tolerance: 1%}
+  - id: shutdown
+    response: {after: {stimulus: trip}, within: 100us, signal: pwm, becomes: low, stays_until: 100ms}
+</code></pre>
+<nav aria-label="Contents"><ul>
+<li><a href="#values">Values</a></li>
+<li><a href="#top-level">Top level</a></li>
+<li><a href="#stimuli">Stimuli</a></li>
+<li><a href="#time-and-intervals">Time and intervals</a></li>
+<li><a href="#assertions">Assertions</a></li>
+<li><a href="#verdicts">Verdicts</a></li>
+<li><a href="#results">Results</a></li>
+<li><a href="#using-the-crate">Using the crate</a></li>
+</ul></nav>
+<h2 id="values">Values</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Kind</th><th scope="col">Units</th><th scope="col">Resolution</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Time</th><td><code>s</code>, <code>ms</code>, <code>us</code> or <code>µs</code>, <code>ns</code>, <code>ps</code></td><td>1 ps</td></tr>
+<tr><th scope="row">Voltage</th><td><code>V</code>, <code>mV</code>, <code>uV</code> or <code>µV</code></td><td>1 µV</td></tr>
+<tr><th scope="row">Frequency</th><td><code>MHz</code>, <code>kHz</code>, <code>Hz</code>, <code>mHz</code></td><td>1 mHz</td></tr>
+<tr><th scope="row">Percentage</th><td><code>%</code></td><td>0.0001 %</td></tr>
+</tbody>
+</table></div>
+<p>A value without a unit is refused, and so is one that is finer than the resolution. Values are held as integers, so <code>50.1ms</code> is exact. Unknown fields, duplicate keys and other versions of <code>schema</code> are refused. An error gives the line and column, and the path of the entry.</p>
+<p>A signal is the name of a net in this file, or <code>&lt;device&gt;.&lt;pin&gt;</code>. A pin is a pad (<code>dut.PA4</code>), a package pin (<code>dut.MCU-73</code>), a connector pin (<code>dut.J1-5</code>) or a board part (<code>dut.LED_RED</code>). With a <code>board</code>, names are checked before the run, and a connector pin that a jumper disconnects is refused.</p>
+<h2 id="top-level">Top level</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Field</th><th scope="col">Meaning</th><th scope="col">Default</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>schema</code></th><td>Version of this format: 1</td><td>required</td></tr>
+<tr><th scope="row"><code>name</code>, <code>description</code></th><td></td><td>name required</td></tr>
+<tr><th scope="row"><code>devices</code></th><td>One entry for each device</td><td>required</td></tr>
+<tr><th scope="row"><code>duration</code></th><td>Virtual time to run</td><td>required</td></tr>
+<tr><th scope="row"><code>timing</code></th><td><code>functional</code>, <code>instruction-timed</code> or <code>cycle-accurate</code></td><td><code>functional</code></td></tr>
+<tr><th scope="row"><code>strict</code></th><td>Refuse everything that is not modeled</td><td><code>true</code></td></tr>
+<tr><th scope="row"><code>limits</code></th><td><code>instructions</code>, <code>queued_events</code>, <code>captured_edges</code>, <code>guest_memory</code> (bytes)</td><td>those of the simulator</td></tr>
+<tr><th scope="row"><code>allow_unmodeled</code></th><td>Registers that may read as zero: <code>first</code>, <code>last</code> (included), <code>reason</code>. Not in strict mode</td><td>none</td></tr>
+<tr><th scope="row"><code>nets</code></th><td><code>&lt;name&gt;: {connect: [&lt;device&gt;.&lt;pin&gt;, ...]}</code></td><td>none</td></tr>
+<tr><th scope="row"><code>components</code></th><td>Parts outside the boards</td><td>none</td></tr>
+<tr><th scope="row"><code>stimuli</code></th><td>Actions of the test equipment</td><td>none</td></tr>
+<tr><th scope="row"><code>capture</code></th><td>Signals to record besides those of the assertions</td><td>none</td></tr>
+<tr><th scope="row"><code>assertions</code></th><td>What must hold</td><td>none</td></tr>
+</tbody>
+</table></div>
+<p>A device has <code>device</code>, <code>revision</code>, <code>firmware: {path, sha256}</code>, and optionally <code>package</code>, <code>board</code>, <code>jumpers: {J19: [2-3]}</code>, <code>watchdog</code>, <code>crystals: {XOSC: 20MHz}</code>, <code>environment: {adc_reference: 5V}</code> and <code>boot</code> (<code>boot-header</code>, the default, or <code>entry</code>). A board is named <code>DEVKIT-MPC5744P</code> or, with its revision, <code>DEVKIT-MPC5748G-rev-D</code>. A name with several revisions needs the longer form. If <code>sha256</code> is given and the file differs, the run is an error.</p>
+<p><code>watchdog: false</code> stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2).</p>
+<p><code>lockstep</code> says what the checker core of the MPC5744P does. <code>off</code>, the default, does not simulate it. <code>on</code> runs it <code>lockstep_delay</code> core clock cycles behind core 0 (0 to 1000, default 2) and compares every output. A difference sets NCF[11] of the FCCU, or NCF[12] for the data memory at 0x50800000, and what follows is up to the firmware. <code>disabled</code> stands for a chip whose DCF record turns the checker off, which sets NCF[45]. The manuals of the MPC5744P give no delay for the core. 2 is the value of two related chips. Both cores run the same code of the simulator, so its own mistakes are not found, and the share of detected faults says nothing about the diagnostic coverage of the chip.</p>
+<p><code>crystals</code> and <code>environment</code> replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Device</th><th scope="col">Name</th><th scope="col">Range</th><th scope="col">Source</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">MPC5744P</th><td>crystal <code>XOSC</code></td><td>8 MHz to 40 MHz</td><td>RM Rev. 6, Table 2-1</td></tr>
+<tr><th scope="row">MPC5744P</th><td><code>adc_reference</code></td><td>3.15 V to 5.5 V</td><td>RM Rev. 6, Table 2-1</td></tr>
+<tr><th scope="row">MPC5748G</th><td>crystal <code>FXOSC</code></td><td>8 MHz to 40 MHz</td><td>RM Rev. 7.1, 9.9.2</td></tr>
+<tr><th scope="row">MPC5748G</th><td>crystal <code>SXOSC</code></td><td>32 kHz to 40 kHz</td><td>Data Sheet Rev. 6, Table 23</td></tr>
+<tr><th scope="row">MPC5748G</th><td><code>adc_reference</code>, for ADC_1</td><td>3.0 V to 5.5 V</td><td>Data Sheet Rev. 6, Table 6</td></tr>
+<tr><th scope="row">MPC5748G</th><td><code>adc_supply</code>, also the reference of ADC_0</td><td>3.25 V to 3.6 V</td><td>Data Sheet Rev. 6, Table 6</td></tr>
+</tbody>
+</table></div>
+<p>On the DEVKIT-MPC5744P the potentiometer hangs on the reference, so <code>turn</code> is refused with a changed <code>adc_reference</code>.</p>
+<h3 id="components">Components</h3>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Component</th><th scope="col">Fields</th><th scope="col">Effect</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>switch</code></th><td><code>signal</code>, <code>closes_to</code>, <code>pull</code>, <code>ohms</code></td><td>Drives <code>closes_to</code> strongly while pressed. <code>pull</code> is a resistor to that level all the time</td></tr>
+<tr><th scope="row"><code>potentiometer</code></th><td><code>signal</code>, <code>low</code>, <code>high</code></td><td>Drives a voltage between <code>low</code> and <code>high</code> after its first <code>turn</code></td></tr>
+<tr><th scope="row"><code>pull</code></th><td><code>signal</code>, <code>to</code>, <code>ohms</code></td><td>Resistor to that level from time 0</td></tr>
+<tr><th scope="row"><code>source</code></th><td><code>signal</code>, <code>voltage</code></td><td>Voltage from time 0</td></tr>
+</tbody>
+</table></div>
+<p>A pull of a scenario or of a board is a resistor outside the chip. An output wins against it, and it wins against the pull inside a pad. Two pulls outside the chip in opposite directions are contention. This is a rule, not a calculation: the MPC5748G Data Sheet Rev. 6 gives the pull of a pad as 15 to 50 uA at 3.3 V (Table 15, page 24) and 30 to 80 uA at 5 V (Table 17, page 26), and the pull-down of an input-only pad as up to 85 and 130 uA. At 10 kOhm the resistor still sets a valid level. A very large one, such as 1 MOhm, would lose on a board, and a very small one could overload an output. <code>ohms</code> is optional, for the value on the schematic. Values outside 2200 to 10000 are refused, because the rule does not hold for all of them. Without <code>ohms</code> the scenario states that the resistor is in that range. The data sheet of the MPC5744P is not in the references, so the same rule is an assumption there.</p>
+<p>Switches and potentiometers of a board need no entry: use <code>dut.SW1</code> or <code>dut.RV1</code>. A board potentiometer stands in the middle until its first <code>turn</code>. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, <code>turn</code> is refused, and a <code>drive</code> with a voltage does the job.</p>
+<h2 id="stimuli">Stimuli</h2>
+<p>Each entry has <code>at</code>, optionally <code>id</code>, and one action.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Action</th><th scope="col">Fields</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>drive</code></th><td><code>signal</code>, <code>value</code>: <code>low</code>, <code>high</code>, <code>unknown</code>, <code>release</code> or a voltage. <code>strength</code>: <code>strong</code> (default), <code>resistor</code> or <code>weak</code>, which is the strength of the pull inside a pad. <code>source</code></td></tr>
+<tr><th scope="row"><code>release</code></th><td><code>signal</code>, <code>source</code></td></tr>
+<tr><th scope="row"><code>periodic</code></th><td><code>signal</code>, <code>period</code>, <code>high</code>, <code>count</code>, <code>source</code>. Each period starts high. It stays low after the last one</td></tr>
+<tr><th scope="row"><code>waveform</code></th><td><code>signal</code>, <code>points: [{after, value}]</code>, <code>repeat: {period, count}</code>, <code>source</code></td></tr>
+<tr><th scope="row"><code>press</code>, <code>open</code></th><td><code>part</code>. <code>press</code> takes <code>for</code>, after which the switch opens</td></tr>
+<tr><th scope="row"><code>turn</code></th><td><code>part</code>, <code>to</code>: a percentage of the travel</td></tr>
+<tr><th scope="row"><code>can</code></th><td><code>network</code>, <code>id</code>, <code>extended</code>, <code>fd</code>, <code>brs</code> and <code>esi</code> (only with <code>fd</code>), <code>remote</code>, <code>data</code> (hexadecimal), <code>repeat: {period, count}</code></td></tr>
+<tr><th scope="row"><code>fault</code></th><td>One of <code>disconnect</code>, <code>stuck_high</code>, <code>stuck_low</code> (a signal) or <code>short</code> (two signals), and <code>until</code>. Or <code>memory_cell: {device, address, wrong_bits}</code>, without <code>until</code></td></tr>
+</tbody>
+</table></div>
+<p><code>memory_cell</code> makes one or two bits (<code>wrong_bits</code>) wrong in the doubleword of SRAM or flash at <code>address</code>. It is a faulty cell and not a write: only a read shows it, and a write by the firmware repairs it. The ECC corrects one wrong bit and detects two. Then the MEMU and the FCCU answer as the firmware configured them.</p>
+<pre><code class="language-yaml">- {id: upset, at: 100us, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
+</code></pre>
+<p><code>core: {device, core, target, mask, mode, after_instructions}</code> makes the bits of <code>mask</code> wrong inside core 0 (<code>core: main</code>) or its <code>checker</code>. <code>target</code> is <code>r0</code> to <code>r31</code>, <code>pc</code>, <code>lr</code>, <code>ctr</code>, <code>cr</code>, <code>xer</code>, <code>msr</code>, <code>spefscr</code> or <code>sprN</code>, or <code>address</code>, <code>write_data</code> or <code>read_data</code> of the next access that has the bits. <code>mode</code> is <code>flip</code> (default, once), <code>stuck_high</code> or <code>stuck_low</code>, and only the last two take <code>until</code>. <code>after_instructions</code> waits for so many more instructions of core 0. The checker needs <code>lockstep: on</code>.</p>
+<pre><code class="language-yaml">- {id: upset, at: 5ms, fault: {core: {device: dut, core: main, target: write_data, mask: 1}}}
+</code></pre>
+<p>A CAN network is named <code>&lt;device&gt;.&lt;controller&gt;</code>, with the controller name of the board definition, such as <code>dut.CAN0</code>.</p>
+<p>Every <code>source</code> is a separate driver, and all drivers of a net are resolved together. Actions without a <code>source</code> share the driver <code>stimulus</code>, so a later one replaces an earlier one. Without <code>count</code>, a repetition goes on to the end of the run. Actions at the same time happen in the order of the file. A stimulus after the end of the run is refused. All stimuli together may expand to at most 1 048 576 actions.</p>
+<h2 id="time-and-intervals">Time and intervals</h2>
+<ul>
+<li>A run covers 0 to <code>duration</code>, both included.</li>
+<li>The state at a time is the state after every event at that time. This matches <code>run_until</code>.</li>
+<li>An interval <code>[a, b]</code> is closed at the start and open at the end. An edge at <code>a</code> belongs to it and an edge at <code>b</code> does not. So two adjacent intervals never count an edge twice.</li>
+<li><code>{from: a, to: b, include_end: true}</code> closes the end too.</li>
+<li>Deadlines are included: a response exactly <code>within</code> the time passes.</li>
+<li>Tolerances are included: a value exactly at the limit passes.</li>
+</ul>
+<h2 id="assertions">Assertions</h2>
+<p>Each entry has <code>id</code>, optionally <code>requirements</code> (a list of identifiers), and one check.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Check</th><th scope="col">Passes when</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>level_at</code></th><td>The signal has the level or voltage <code>equals</code> at <code>at</code></td></tr>
+<tr><th scope="row"><code>level_throughout</code></th><td>It has it during all of <code>between</code>. A pulse of zero length counts too</td></tr>
+<tr><th scope="row"><code>edge_count</code></th><td>The number of <code>edge</code> edges (<code>rising</code>, <code>falling</code>, <code>any</code>) is <code>count</code>: a number, or <code>{min, max}</code></td></tr>
+<tr><th scope="row"><code>no_edge</code></th><td>There is no <code>edge</code> edge (default <code>any</code>)</td></tr>
+<tr><th scope="row"><code>edge_order</code></th><td>The edges of the listed kinds are exactly those in <code>order</code>, one after the other. Two edges at one time have no order and fail</td></tr>
+<tr><th scope="row"><code>pulse_width</code></th><td>Every whole pulse of <code>level</code> lasts <code>equals</code></td></tr>
+<tr><th scope="row"><code>period</code></th><td>Every time from one rising edge to the next is <code>equals</code></td></tr>
+<tr><th scope="row"><code>frequency</code></th><td>The mean over all whole cycles is <code>equals</code></td></tr>
+<tr><th scope="row"><code>duty</code></th><td>The high share of all whole cycles is <code>equals</code></td></tr>
+<tr><th scope="row"><code>response</code></th><td>See below</td></tr>
+<tr><th scope="row"><code>never_together</code></th><td>No two of <code>signals</code> have <code>level</code> at the same time</td></tr>
+<tr><th scope="row"><code>can_frames</code></th><td>The frames with this <code>id</code>, <code>data</code> and length, and with <code>fd</code>, <code>brs</code> and <code>esi</code> where given, match <code>count</code> (default at least 1) and <code>period</code></td></tr>
+<tr><th scope="row"><code>uart_text</code></th><td>A UART sends the <code>lines</code> on the pin. See below</td></tr>
+<tr><th scope="row"><code>resets</code></th><td><code>device</code> was reset <code>count</code> times after its start. With <code>cause</code>, only resets whose cause contains this text count</td></tr>
+<tr><th scope="row"><code>core_fault</code></th><td>The core fault with the id <code>fault</code> had this <code>outcome</code> at the end: <code>detected</code>, <code>no_effect</code> (both cores have the same state) or <code>hidden</code> (they differ, and no output has shown it). <code>within</code> limits the time from the first wrong bit to the detection. Inconclusive when the fault never began or the cores were not compared</td></tr>
+</tbody>
+</table></div>
+<p>The report lists all resets under <code>resets</code>, whether checked or not. It lists faulty memory cells under <code>memory_cell_faults</code> and faults inside cores with their outcome under <code>core_faults</code>. Both fields are absent in a run without them.</p>
+<p><code>equals</code> for a level is <code>low</code>, <code>high</code>, <code>high-z</code> or a voltage. For an LED of a board, such as <code>dut.LED_RED</code>, it can also be <code>lit</code> or <code>dark</code>, from the level and the polarity in the board definition. An LED without a driver is dark. With an unknown or analog level it is neither, and the assertion is inconclusive. <code>becomes</code> takes the same values except a voltage. Unknown cannot be expected.</p>
+<p><code>tolerance</code> is a percentage of the expected value or an absolute value with a unit. It is always required, except for a digital level. For <code>duty</code> it is in percentage points: <code>40%</code> with <code>1%</code> allows 39 % to 41 %. Tolerances belong to the test. They say nothing about the timing of the MCU.</p>
+<p>A signal that stops must not pass because of its earlier cycles:</p>
+<ul>
+<li><code>period</code> and <code>can_frames</code> with a period also fail when the start or the end of the interval has no edge or frame for longer than the longest allowed period.</li>
+<li><code>frequency</code> fails when there is no rising edge for more than two of the longest allowed periods.</li>
+<li><code>duty</code> is Inconclusive when there is no rising edge for more than about twice the longest cycle seen.</li>
+<li><code>pulse_width</code> fails when a pulse that the interval cuts off is already too long.</li>
+</ul>
+<p><code>frequency</code> and <code>duty</code> are averages. Use <code>period</code> or <code>pulse_width</code> when each cycle matters.</p>
+<h3 id="responses">Responses</h3>
+<p><code>after</code> names the start: <code>{stimulus: &lt;id&gt;}</code>, <code>{time: 50ms}</code> or <code>{edge: {signal, edge, between}}</code>. With an edge, every such edge needs a response, and at least one must occur.</p>
+<ul>
+<li><code>becomes: low</code> passes when the signal is low at some time up to <code>within</code>. A signal that is low already passes at once.</li>
+<li><code>edge: falling</code> wants an edge instead. The edge that starts the check does not count as its own response.</li>
+<li><code>not_before</code> sets the earliest allowed response.</li>
+<li><code>stays_until</code> wants the level from the deadline up to that time. Use it for a shutdown, because a PWM signal is low in every cycle anyway.</li>
+</ul>
+<h3 id="uart-text">UART text</h3>
+<p><code>uart_text</code> reads a pin as a UART receiver does. <code>baud</code> is the bit rate in bits per second. <code>format</code> is <code>8N1</code> (the default), <code>8E1</code>, <code>8O1</code>, <code>7E1</code> or <code>7O1</code>. A falling edge begins a character, and every bit is read in its middle, so a wrong bit rate or format garbles the text or gives an error.</p>
+<pre><code class="language-yaml">- {id: text, uart_text: {signal: dut.PD9, between: [0ms, 200ms], baud: 19200, lines: [&quot;pot=184[23]&quot;, &quot;sw=?&quot;]}}
+</code></pre>
+<p><code>lines</code> are patterns for whole lines. <code>?</code> is any one character, <code>[23]</code> is one of the characters in the brackets, and everything else is literal. To ask for <code>?</code> or <code>[</code> itself, write <code>[?]</code> or <code>[[]</code>.</p>
+<ul>
+<li>The lines must come in this order. Other lines may come between them.</li>
+<li>A line counts only with its line feed. A carriage return before it is not compared.</li>
+<li>A low stop bit, a wrong parity bit or a start bit shorter than half a bit is a Fail, whatever the text is.</li>
+<li>A character that the end of the interval cuts off is not read.</li>
+<li>The line must be idle at the start of the interval. Otherwise the receiver may begin in the middle of a character.</li>
+<li>Nothing is read after a level that is neither low nor high, and the check is then Inconclusive or, after an earlier error, a Fail. A transmit pin is High-Z until the firmware configures it. Add a <code>pull</code> component to keep the line idle, as a receiver with a pull-up does.</li>
+</ul>
+<h3 id="can">CAN</h3>
+<p><code>data</code> gives all bytes of the frame, so its length is compared too. <code>mask</code> has the same length, and only bits that are 1 are compared. The time of a frame is the one the simulator reports for its completion.</p>
+<h2 id="verdicts">Verdicts</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Pass</th><td>The observations show that the assertion holds</td></tr>
+<tr><th scope="row">Fail</th><td>The observations show that it does not</td></tr>
+<tr><th scope="row">Inconclusive</th><td>The observations do not decide it</td></tr>
+<tr><th scope="row">Error</th><td>The test did not work</td></tr>
+</tbody>
+</table></div>
+<p>The verdict of a scenario is the worst one in it, in the order Pass, Inconclusive, Fail, Error. Only Pass is a success.</p>
+<p>A violation that was seen is a Fail, even when another part of the interval is not known. Without a violation, these make an assertion Inconclusive:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Condition</th><th scope="col">Effect</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Level Unknown, or drivers in contention</th><td>The level is not known there. This includes an unknown level at the start</td></tr>
+<tr><th scope="row">High-Z</th><td>A definite state for <code>level_at</code>, <code>level_throughout</code> and <code>becomes</code>: it fails <code>low</code> and <code>high</code>. Every measurement of edges is Inconclusive, because a floating input may read either level</td></tr>
+<tr><th scope="row">Edges lost by the simulator</th><td>Every channel is unknown from the last edge that was read to its next edge</td></tr>
+<tr><th scope="row">The run stopped early</th><td>Nothing is known from the stop time on, that time included</td></tr>
+<tr><th scope="row">No whole pulse, period or cycle, or no starting edge</th><td>There is nothing to measure</td></tr>
+<tr><th scope="row">Digital check of a voltage, or the other way round</th><td>No level or voltage is known. The simulator does not convert one to the other</td></tr>
+</tbody>
+</table></div>
+<p>These concern the run as a whole:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Condition</th><th scope="col">Verdict of the run</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">The file is wrong, a firmware is missing or has another hash, or a name is unknown</th><td>Error</td></tr>
+<tr><th scope="row"><code>timing</code> asks for more than is available</th><td>Error, before anything runs</td></tr>
+<tr><th scope="row">Behavior that is not modeled, or a fault in the simulator</th><td>Error</td></tr>
+<tr><th scope="row">A limit, a breakpoint or a pause ended the run</th><td>Inconclusive</td></tr>
+<tr><th scope="row">A debugger changed guest state</th><td>Inconclusive</td></tr>
+<tr><th scope="row">No assertion</th><td>Inconclusive</td></tr>
+</tbody>
+</table></div>
+<h2 id="results">Results</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Output</th><th scope="col">Content</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">JSON (<code>Report::to_json</code>)</th><td>Verdicts, <code>expected</code> and <code>observed</code> as text, the edges or frames that decided, contention, and the evidence record. Times are decimal strings in picoseconds</td></tr>
+<tr><th scope="row">JUnit XML (<code>to_junit</code>)</th><td>One suite for each scenario, with a test case <code>run</code> for the run itself. Fail is a <code>failure</code>. Inconclusive and Error are an <code>error</code>, never <code>skipped</code></td></tr>
+<tr><th scope="row">VCD (<code>Report::to_vcd</code>)</th><td>All captured signals with 0, 1, x and z. <code>&lt;name&gt;_contention</code> is 1 while drivers fight. <code>&lt;name&gt;_volts</code> is a real and keeps its last value while no voltage is known</td></tr>
+<tr><th scope="row">CSV and JSON Lines (<code>sim_trace::to_csv</code>, <code>to_json_lines</code>)</th><td>Every change with its sequence number. <code>missing</code> marks a gap</td></tr>
+</tbody>
+</table></div>
+<p>An assertion keeps at most 32 items of evidence: the first and the last 16. <code>evidence_omitted</code> counts the rest.</p>
+<p>The evidence record has the firmware hashes, the devices with their revisions, the simulator version, the fidelity, the hash of the scenario file and every effective setting. A setting with <code>default: true</code> was not in the file. There is no host time in any output, so equal runs give equal files.</p>
+<h2 id="using-the-crate">Using the crate</h2>
+<p><code>run(name, text, files, factory)</code> returns a <code>Report</code> in every case. <code>files</code> is a <code>Resolver</code> that supplies the bytes of a firmware file. <code>factory</code> is a <code>Factory</code> that names the available fidelity, turns the bytes into an image and builds the simulation. The crate itself reads no files, so it also works in a browser.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

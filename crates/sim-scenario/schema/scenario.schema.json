@@ -5,7 +5,7 @@
   "$defs": {
     "Scenario": {
       "type": "object",
-      "description": "A SIL scenario of e200-sim. docs/scenarios.md gives the meaning of each field.",
+      "description": "A SIL scenario of e200-sim. docs/scenarios.html gives the meaning of each field.",
       "additionalProperties": false,
       "properties": {
         "schema": {

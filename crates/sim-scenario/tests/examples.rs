@@ -56,9 +56,18 @@ fn every_example_is_valid_and_names_the_tracked_firmware() {
 
 #[test]
 fn the_example_in_the_documentation_is_valid() {
-    let doc = std::fs::read_to_string(root().join("docs/scenarios.md")).unwrap();
-    let block = doc.split("```yaml\n").nth(1).unwrap();
-    assert_eq!(plan(block.split("```").next().unwrap()).assertions.len(), 2);
+    let doc = std::fs::read_to_string(root().join("docs/scenarios.html")).unwrap();
+    let start = "<code class=\"language-yaml\">";
+    let block = doc.split(start).nth(1).unwrap();
+    let text = block
+        .split("</code>")
+        .next()
+        .unwrap()
+        .replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&");
+    assert_eq!(plan(&text).assertions.len(), 2);
 }
 
 /// Runs an example against a script. The hash is removed, since no real firmware runs.
