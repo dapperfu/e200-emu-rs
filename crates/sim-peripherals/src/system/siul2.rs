@@ -412,6 +412,9 @@ impl Block for Siul2 {
             _ => self.val(h.slot),
         })
     }
+    fn steady(&self, _: Hit) -> bool {
+        true
+    }
     fn get(&mut self, h: Hit, _ctx: &mut Ctx) -> Result<u32, Fault> {
         Ok(self.view(h).unwrap_or(0))
     }
