@@ -50,7 +50,7 @@ HELLO comes first. The client lists the versions it speaks, and the reply holds 
 
 The protocol cannot write guest memory or registers. That is left to the debugger, which strict mode restricts.
 
-**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
+**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. An endpoint that names an LED of the board also has `led`: `on`, `off` or `unknown`. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
 
 **Unmodeled registers.** `allow_unmodeled` lists address ranges as `start` and `end`. Both addresses are part of the range.
 
@@ -80,7 +80,7 @@ The protocol cannot write guest memory or registers. That is left to the debugge
 
 A request that fails changes nothing, with two exceptions that the error reports. A run that fails after it advanced gives the `time` it reached. A `WAVE` is checked completely before its first point is scheduled. If the simulation still refuses a point, `committed` is the number of points already scheduled.
 
-A run that ends early is not an error. Check `stop.reason`: only `time_reached` for `RUN_UNTIL` and `step_done` for `STEP` mean that the request was carried out in full.
+A run that ends early is not an error. Check `stop.reason`: only `time_reached` for `RUN_UNTIL` and `step_done` for `STEP` mean that the request was carried out in full. `resource_limit` names the limit in its `message`. With the state `completed`, the time or the instructions of the configuration are used up, and no further run is possible.
 
 ## Order and long runs
 
