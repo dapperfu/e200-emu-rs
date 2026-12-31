@@ -3,13 +3,15 @@
 //!
 //! Reference: Req: NET-010, NET-011, plans/20261231_141251_host-can-and-run-modes.md
 
+#[path = "common/vcand.rs"]
+mod vcand;
+
 use sim_kernel::SimTime;
 use sim_mcu::control::CanFrame;
 use sim_native::broker::BrokerCan;
 use sim_native::can::{CanPort, HostCan};
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -159,54 +161,14 @@ fn a_lost_broker_is_an_error_and_not_silence() {
     assert!(port.send(&frame(1, &[])).is_err());
 }
 
-struct Broker(Child, SocketAddr);
-
-impl Drop for Broker {
-    /// Killed, so that it does not touch the interfaces of the kernel on its way out.
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-/// Starts an own broker with two ends of a wire in its memory. `None` without `vcand`.
-fn real_broker() -> Option<Broker> {
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = free.local_addr().unwrap();
-    drop(free);
-    let config = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("vcand.toml");
-    let end = |n: u8| {
-        format!(
-            "[[physical]]\nname = \"can{n}\"\nbackend = \"sim\"\nserial = \"wire\"\n\
-             channel = {n}\nfd = true\nautostart = true\n"
-        )
-    };
-    std::fs::write(&config, format!("virtual = []\n{}{}", end(0), end(1))).unwrap();
-    let child = Command::new("vcand")
-        .arg("--config")
-        .arg(&config)
-        .args(["--listen", &at.to_string()])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let broker = Broker(child, at);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while TcpStream::connect(at).is_err() {
-        assert!(Instant::now() < deadline, "vcand does not listen");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    Some(broker)
-}
-
 /// Verifies NET-005, NET-010.
 #[test]
 fn the_real_broker_carries_every_kind_of_frame() {
-    let Some(broker) = real_broker() else {
+    let Some(broker) = vcand::start("broker") else {
         println!("not run: vcand is not installed");
         return;
     };
-    let open = |name| BrokerCan::open(broker.1, name, HostCan::PhysicalAllowed).unwrap();
+    let open = |name| BrokerCan::open(broker.address, name, HostCan::PhysicalAllowed).unwrap();
     let (mut a, mut b) = (open("can0"), open("can1"));
     let full: Vec<u8> = (0..64).collect();
     let extended = |f| CanFrame {
