@@ -1,6 +1,19 @@
 //! Device composition of cores, memories, buses and peripherals.
 #![forbid(unsafe_code)]
 
+mod boot;
 pub mod control;
 pub mod definition;
+mod factory;
 pub mod fake;
+mod layout;
+mod mcu;
+mod system;
+mod unit;
+pub mod wiring;
+
+pub use boot::BootInfo;
+pub use factory::Surroundings;
+pub use layout::{Layout, SignalKey, constant, port_signal};
+pub use mcu::{Mcu, McuOptions, Observer, Pause, Saved, Silent};
+pub use system::{Outgoing, PadSetting, System, Touch};
