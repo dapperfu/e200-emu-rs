@@ -11,7 +11,7 @@ use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
 };
 use serde::{Deserialize, Serialize};
-use sim_kernel::{EventKey, Phase, Rate, Scheduler, SimTime, TickClock};
+use sim_kernel::{EventKey, Phase, Rate, SchedError, Scheduler, SimTime, TickClock};
 use sim_nets::{Drive, Logic};
 use sim_peripherals::system::{
     InterlockResult, SmpuAccess, SmpuAccessKind, fccu, mc_me, oscillators,
@@ -159,6 +159,8 @@ pub struct System {
     pub touched: bool,
     /// The first behavior without a model. It stops the simulation.
     pub problem: Option<String>,
+    /// An event of a device found no place in the queue. `problem` says which.
+    pub full: bool,
     pub allow: Vec<(u32, u32)>,
     pub traced: Option<Vec<Touch>>,
     traps: Vec<(Slot, u32, &'static str)>,
@@ -263,6 +265,7 @@ impl System {
             core_ops: vec![],
             touched: false,
             problem: None,
+            full: false,
             allow: vec![],
             traced: None,
             traps,
@@ -472,6 +475,7 @@ impl System {
                         self.st.keys.insert((slot, token), key);
                     }
                     Err(e) => {
+                        self.full |= matches!(e, SchedError::QueueFull { .. });
                         let name = &self.device.silicon.peripheral[slot].name;
                         self.fail(format!("event of {name} cannot be scheduled: {e}"));
                     }
