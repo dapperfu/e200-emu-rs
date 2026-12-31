@@ -303,6 +303,8 @@ dependencies = [
 name = "sim-clock"
 version = "0.1.0"
 dependencies = [
+ "postcard",
+ "proptest",
  "serde",
  "sim-kernel",
 ]
@@ -345,6 +347,8 @@ dependencies = [
 name = "sim-nets"
 version = "0.1.0"
 dependencies = [
+ "postcard",
+ "proptest",
  "serde",
  "sim-kernel",
 ]
@@ -353,6 +357,8 @@ dependencies = [
 name = "sim-pads"
 version = "0.1.0"
 dependencies = [
+ "postcard",
+ "proptest",
  "serde",
  "sim-kernel",
  "sim-nets",
