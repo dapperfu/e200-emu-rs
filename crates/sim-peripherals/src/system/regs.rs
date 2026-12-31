@@ -118,6 +118,11 @@ impl Map {
             reserved,
         }
     }
+    /// Restricts every register to 32-bit accesses.
+    pub fn word_only(mut self) -> Self {
+        self.regs.iter_mut().for_each(|r| r.widths = 4);
+        self
+    }
     pub fn reset_values(&self) -> Vec<u32> {
         let mut v = Vec::with_capacity(self.slots);
         for r in &self.regs {
@@ -184,6 +189,12 @@ pub(crate) trait Block {
     fn set(&mut self, h: Hit, data: u32, lanes: u32, _ctx: &mut Ctx) -> Result<(), Fault> {
         self.store(h, data, lanes);
         Ok(())
+    }
+
+    /// Called when an access is denied. Returning true ends the access without a bus error,
+    /// for modules that react in another way.
+    fn absorb_denied(&mut self, _ctx: &mut Ctx) -> bool {
+        false
     }
 
     fn val(&self, slot: usize) -> u32 {
@@ -275,12 +286,17 @@ pub(crate) fn read<B: Block>(
     width: Width,
     ctx: &mut Ctx,
 ) -> Result<u32, BusError> {
-    let err = |f| bus_error(off, Access::Read, width, B::NAME, f);
+    match try_read(b, off, width, ctx) {
+        Err(Fault::Denied) if b.absorb_denied(ctx) => Ok(0),
+        r => r.map_err(|f| bus_error(off, Access::Read, width, B::NAME, f)),
+    }
+}
+
+fn try_read<B: Block>(b: &mut B, off: u32, width: Width, ctx: &mut Ctx) -> Result<u32, Fault> {
     let mut out = 0;
-    for p in split(b.map(), off, width).map_err(err)? {
+    for p in split(b.map(), off, width)? {
         if let Some(h) = p.hit {
-            let v = b.get(h, ctx).map_err(err)?;
-            out |= ((v >> p.low) & ones(p.bits)) << p.shift;
+            out |= ((b.get(h, ctx)? >> p.low) & ones(p.bits)) << p.shift;
         }
     }
     Ok(out)
@@ -303,19 +319,31 @@ pub(crate) fn write<B: Block>(
     data: u32,
     ctx: &mut Ctx,
 ) -> Result<(), BusError> {
-    let err = |f| bus_error(off, Access::Write, width, B::NAME, f);
-    for p in split(b.map(), off, width).map_err(err)? {
+    match try_write(b, off, width, data, ctx) {
+        Err(Fault::Denied) if b.absorb_denied(ctx) => Ok(()),
+        r => r.map_err(|f| bus_error(off, Access::Write, width, B::NAME, f)),
+    }
+}
+
+fn try_write<B: Block>(
+    b: &mut B,
+    off: u32,
+    width: Width,
+    data: u32,
+    ctx: &mut Ctx,
+) -> Result<(), Fault> {
+    for p in split(b.map(), off, width)? {
         let Some(h) = p.hit else { continue };
         let lanes = ones(p.bits) << p.low;
         let v = ((data >> p.shift) & ones(p.bits)) << p.low;
         let trapped = v & h.reg.trap & !b.val(h.slot);
         if trapped != 0 {
-            return Err(err(Fault::Unsupported(format!(
+            return unsupported(format!(
                 "{} bits 0x{trapped:08X} select behavior that is not modeled",
                 h.reg.name
-            ))));
+            ));
         }
-        b.set(h, v, lanes, ctx).map_err(err)?;
+        b.set(h, v, lanes, ctx)?;
     }
     Ok(())
 }
