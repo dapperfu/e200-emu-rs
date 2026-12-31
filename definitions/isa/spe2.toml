@@ -1,0 +1,8 @@
+# SPE2. The manuals in e200_references (SPE2PIM Rev. 1.0-2, e200z760n3 core manual) define names
+# and operations but give no opcodes, so no SPE2 form can be listed or decoded here.
+# The entry below catches every primary opcode 4 word that no other form claims on an SPE2 core,
+# so the simulation stops instead of reporting an illegal instruction.
+
+insn = [
+  { id = "spe2.undocumented", mnemonic = "spe2", width = 32, modes = ["vle", "booke"], mask = 0xFC000000, value = 0x10000000, requires = ["spe2"], priority = -100, requirement = "ISA-026", reference = "SPE2PIM Rev. 1.0-2", constraints = "Encoding not documented" },
+]

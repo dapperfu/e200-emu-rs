@@ -1,0 +1,931 @@
+# word: assembler source. Verifies ISA-025, ISA-027, ISA-028.
+# GNU as 2.x for powerpc-eabivle, -mspe2 -me200z4 -mvle
+10853200: evaddw 4, 5, 6
+10893202: evaddiw 4, 6, 9
+10853204: evsubfw 4, 5, 6
+10893206: evsubifw 4, 9, 6
+10850208: evabs 4, 5
+10850209: evneg 4, 5
+1085020a: evextsb 4, 5
+1085020b: evextsh 4, 5
+1085020c: evrndw 4, 5
+1085020d: evcntlzw 4, 5
+1085020e: evcntlsw 4, 5
+1085320f: brinc 4, 5, 6
+10853211: evand 4, 5, 6
+10853212: evandc 4, 5, 6
+10853216: evxor 4, 5, 6
+10853217: evor 4, 5, 6
+10853218: evnor 4, 5, 6
+10853219: eveqv 4, 5, 6
+1085321b: evorc 4, 5, 6
+1085321e: evnand 4, 5, 6
+10853220: evsrwu 4, 5, 6
+10853221: evsrws 4, 5, 6
+10854a22: evsrwiu 4, 5, 9
+10854a23: evsrwis 4, 5, 9
+10853224: evslw 4, 5, 6
+10854a26: evslwi 4, 5, 9
+10853228: evrlw 4, 5, 6
+109d0229: evsplati 4, -3
+10854a2a: evrlwi 4, 5, 9
+109d022b: evsplatfi 4, -3
+1085322c: evmergehi 4, 5, 6
+1085322d: evmergelo 4, 5, 6
+1085322e: evmergehilo 4, 5, 6
+1085322f: evmergelohi 4, 5, 6
+11853230: evcmpgtu 3, 5, 6
+11853231: evcmpgts 3, 5, 6
+11853232: evcmpltu 3, 5, 6
+11853233: evcmplts 3, 5, 6
+11853234: evcmpeq 3, 5, 6
+1085327e: evsel 4, 5, 6, 6
+10853300: evlddx 4, 5, 6
+10853301: evldd 4, 48(5)
+10853302: evldwx 4, 5, 6
+10853303: evldw 4, 48(5)
+10853304: evldhx 4, 5, 6
+10853305: evldh 4, 48(5)
+10853308: evlhhesplatx 4, 5, 6
+10853309: evlhhesplat 4, 12(5)
+1085330c: evlhhousplatx 4, 5, 6
+1085330d: evlhhousplat 4, 12(5)
+1085330e: evlhhossplatx 4, 5, 6
+1085330f: evlhhossplat 4, 12(5)
+10853310: evlwhex 4, 5, 6
+10853311: evlwhe 4, 24(5)
+10853314: evlwhoux 4, 5, 6
+10853315: evlwhou 4, 24(5)
+10853316: evlwhosx 4, 5, 6
+10853317: evlwhos 4, 24(5)
+10853318: evlwwsplatx 4, 5, 6
+10853319: evlwwsplat 4, 24(5)
+1085331c: evlwhsplatx 4, 5, 6
+1085331d: evlwhsplat 4, 24(5)
+10853320: evstddx 4, 5, 6
+10853321: evstdd 4, 48(5)
+10853322: evstdwx 4, 5, 6
+10853323: evstdw 4, 48(5)
+10853324: evstdhx 4, 5, 6
+10853325: evstdh 4, 48(5)
+10853330: evstwhex 4, 5, 6
+10853331: evstwhe 4, 24(5)
+10853334: evstwhox 4, 5, 6
+10853335: evstwho 4, 24(5)
+10853338: evstwwex 4, 5, 6
+10853339: evstwwe 4, 24(5)
+1085333c: evstwwox 4, 5, 6
+1085333d: evstwwo 4, 24(5)
+10853403: evmhessf 4, 5, 6
+10853407: evmhossf 4, 5, 6
+10853408: evmheumi 4, 5, 6
+10853409: evmhesmi 4, 5, 6
+1085340b: evmhesmf 4, 5, 6
+1085340c: evmhoumi 4, 5, 6
+1085340d: evmhosmi 4, 5, 6
+1085340f: evmhosmf 4, 5, 6
+10853423: evmhessfa 4, 5, 6
+10853427: evmhossfa 4, 5, 6
+10853428: evmheumia 4, 5, 6
+10853429: evmhesmia 4, 5, 6
+1085342b: evmhesmfa 4, 5, 6
+1085342c: evmhoumia 4, 5, 6
+1085342d: evmhosmia 4, 5, 6
+1085342f: evmhosmfa 4, 5, 6
+10853447: evmwhssf 4, 5, 6
+10853448: evmwlumi 4, 5, 6
+1085344c: evmwhumi 4, 5, 6
+1085344d: evmwhsmi 4, 5, 6
+1085344f: evmwhsmf 4, 5, 6
+10853453: evmwssf 4, 5, 6
+10853458: evmwumi 4, 5, 6
+10853459: evmwsmi 4, 5, 6
+1085345b: evmwsmf 4, 5, 6
+10853467: evmwhssfa 4, 5, 6
+10853468: evmwlumia 4, 5, 6
+1085346c: evmwhumia 4, 5, 6
+1085346d: evmwhsmia 4, 5, 6
+1085346f: evmwhsmfa 4, 5, 6
+10853473: evmwssfa 4, 5, 6
+10853478: evmwumia 4, 5, 6
+10853479: evmwsmia 4, 5, 6
+1085347b: evmwsmfa 4, 5, 6
+108504c0: evaddusiaaw 4, 5
+108504c1: evaddssiaaw 4, 5
+108504c2: evsubfusiaaw 4, 5
+108504c3: evsubfssiaaw 4, 5
+108504c4: evmra 4, 5
+108534c6: evdivws 4, 5, 6
+108534c7: evdivwu 4, 5, 6
+108504c8: evaddumiaaw 4, 5
+108504c9: evaddsmiaaw 4, 5
+108504ca: evsubfumiaaw 4, 5
+108504cb: evsubfsmiaaw 4, 5
+10853500: evmheusiaaw 4, 5, 6
+10853501: evmhessiaaw 4, 5, 6
+10853503: evmhessfaaw 4, 5, 6
+10853504: evmhousiaaw 4, 5, 6
+10853505: evmhossiaaw 4, 5, 6
+10853507: evmhossfaaw 4, 5, 6
+10853508: evmheumiaaw 4, 5, 6
+10853509: evmhesmiaaw 4, 5, 6
+1085350b: evmhesmfaaw 4, 5, 6
+1085350c: evmhoumiaaw 4, 5, 6
+1085350d: evmhosmiaaw 4, 5, 6
+1085350f: evmhosmfaaw 4, 5, 6
+10853528: evmhegumiaa 4, 5, 6
+10853529: evmhegsmiaa 4, 5, 6
+1085352b: evmhegsmfaa 4, 5, 6
+1085352c: evmhogumiaa 4, 5, 6
+1085352d: evmhogsmiaa 4, 5, 6
+1085352f: evmhogsmfaa 4, 5, 6
+10853540: evmwlusiaaw 4, 5, 6
+10853541: evmwlssiaaw 4, 5, 6
+10853548: evmwlumiaaw 4, 5, 6
+10853549: evmwlsmiaaw 4, 5, 6
+10853553: evmwssfaa 4, 5, 6
+10853558: evmwumiaa 4, 5, 6
+10853559: evmwsmiaa 4, 5, 6
+1085355b: evmwsmfaa 4, 5, 6
+10853580: evmheusianw 4, 5, 6
+10853581: evmhessianw 4, 5, 6
+10853583: evmhessfanw 4, 5, 6
+10853584: evmhousianw 4, 5, 6
+10853585: evmhossianw 4, 5, 6
+10853587: evmhossfanw 4, 5, 6
+10853588: evmheumianw 4, 5, 6
+10853589: evmhesmianw 4, 5, 6
+1085358b: evmhesmfanw 4, 5, 6
+1085358c: evmhoumianw 4, 5, 6
+1085358d: evmhosmianw 4, 5, 6
+1085358f: evmhosmfanw 4, 5, 6
+108535a8: evmhegumian 4, 5, 6
+108535a9: evmhegsmian 4, 5, 6
+108535ab: evmhegsmfan 4, 5, 6
+108535ac: evmhogumian 4, 5, 6
+108535ad: evmhogsmian 4, 5, 6
+108535af: evmhogsmfan 4, 5, 6
+108535c0: evmwlusianw 4, 5, 6
+108535c1: evmwlssianw 4, 5, 6
+108535c8: evmwlumianw 4, 5, 6
+108535c9: evmwlsmianw 4, 5, 6
+108535d3: evmwssfan 4, 5, 6
+108535d8: evmwumian 4, 5, 6
+108535d9: evmwsmian 4, 5, 6
+108535db: evmwsmfan 4, 5, 6
+10853280: evfsadd 4, 5, 6
+10853281: evfssub 4, 5, 6
+10853282: evfsmadd 4, 5, 6
+10853283: evfsmsub 4, 5, 6
+10850284: evfsabs 4, 5
+10850285: evfsnabs 4, 5
+10850286: evfsneg 4, 5
+10850287: evfssqrt 4, 5
+10853288: evfsmul 4, 5, 6
+10853289: evfsdiv 4, 5, 6
+1085328a: evfsnmadd 4, 5, 6
+1085328b: evfsnmsub 4, 5, 6
+1185328c: evfscmpgt 3, 5, 6
+1185328d: evfscmplt 3, 5, 6
+1185328e: evfscmpeq 3, 5, 6
+10803290: evfscfui 4, 6
+10843291: evfscfh 4, 6
+10803291: evfscfsi 4, 6
+10803292: evfscfuf 4, 6
+10803293: evfscfsf 4, 6
+10803294: evfsctui 4, 6
+10843295: evfscth 4, 6
+10803295: evfsctsi 4, 6
+10803296: evfsctuf 4, 6
+10803297: evfsctsf 4, 6
+10803298: evfsctuiz 4, 6
+1080329a: evfsctsiz 4, 6
+1185329c: evfststgt 3, 5, 6
+1185329d: evfststlt 3, 5, 6
+1185329e: evfststeq 3, 5, 6
+108532a0: evfsmax 4, 5, 6
+108532a1: evfsmin 4, 5, 6
+108532a2: evfsaddsub 4, 5, 6
+108532a3: evfssubadd 4, 5, 6
+108532a4: evfssum 4, 5, 6
+108532a5: evfsdiff 4, 5, 6
+108532a6: evfssumdiff 4, 5, 6
+108532a7: evfsdiffsum 4, 5, 6
+108532a8: evfsaddx 4, 5, 6
+108532a9: evfssubx 4, 5, 6
+108532aa: evfsaddsubx 4, 5, 6
+108532ab: evfssubaddx 4, 5, 6
+108532ac: evfsmulx 4, 5, 6
+108532ae: evfsmule 4, 5, 6
+108532af: evfsmulo 4, 5, 6
+108532b0: efsmax 4, 5, 6
+108532b1: efsmin 4, 5, 6
+108532c0: efsadd 4, 5, 6
+108532c1: efssub 4, 5, 6
+108532c2: efsmadd 4, 5, 6
+108532c3: efsmsub 4, 5, 6
+108502c4: efsabs 4, 5
+108502c5: efsnabs 4, 5
+108502c6: efsneg 4, 5
+108502c7: efssqrt 4, 5
+108532c8: efsmul 4, 5, 6
+108532c9: efsdiv 4, 5, 6
+108532ca: efsnmadd 4, 5, 6
+108532cb: efsnmsub 4, 5, 6
+118532cc: efscmpgt 3, 5, 6
+118532cd: efscmplt 3, 5, 6
+118532ce: efscmpeq 3, 5, 6
+108032d0: efscfui 4, 6
+108432d1: efscfh 4, 6
+108032d1: efscfsi 4, 6
+108032d2: efscfuf 4, 6
+108032d3: efscfsf 4, 6
+108032d4: efsctui 4, 6
+108432d5: efscth 4, 6
+108032d5: efsctsi 4, 6
+108032d6: efsctuf 4, 6
+108032d7: efsctsf 4, 6
+108032d8: efsctuiz 4, 6
+108032da: efsctsiz 4, 6
+118532dc: efststgt 3, 5, 6
+118532dd: efststlt 3, 5, 6
+118532de: efststeq 3, 5, 6
+108032cf: efscfd 4, 6
+# llvm-mc for powerpc-eabivle, +lsp,+vle. Load and store displacements are unscaled.
+10854a00: zvaddih 4, 5, 9
+10854a01: zvsubifh 4, 5, 9
+10853204: zvaddh 4, 5, 6
+10853205: zvsubfh 4, 5, 6
+10853206: zvaddsubfh 4, 5, 6
+10853207: zvsubfaddh 4, 5, 6
+1085320c: zvaddhx 4, 5, 6
+1085320d: zvsubfhx 4, 5, 6
+1085320e: zvaddsubfhx 4, 5, 6
+1085320f: zvsubfaddhx 4, 5, 6
+10853210: zaddwus 4, 5, 6
+10853211: zsubfwus 4, 5, 6
+10853212: zaddwss 4, 5, 6
+10853213: zsubfwss 4, 5, 6
+10853214: zvaddhus 4, 5, 6
+10853215: zvsubfhus 4, 5, 6
+10853216: zvaddhss 4, 5, 6
+10853217: zvsubfhss 4, 5, 6
+1085321a: zvaddsubfhss 4, 5, 6
+1085321b: zvsubfaddhss 4, 5, 6
+1085321c: zvaddhxss 4, 5, 6
+1085321d: zvsubfhxss 4, 5, 6
+1085321e: zvaddsubfhxss 4, 5, 6
+1085321f: zvsubfaddhxss 4, 5, 6
+10853220: zaddheuw 4, 5, 6
+10853221: zsubfheuw 4, 5, 6
+10853222: zaddhesw 4, 5, 6
+10853223: zsubfhesw 4, 5, 6
+10853224: zaddhouw 4, 5, 6
+10853225: zsubfhouw 4, 5, 6
+10853226: zaddhosw 4, 5, 6
+10853227: zsubfhosw 4, 5, 6
+1085322c: zvmergehih 4, 5, 6
+1085322d: zvmergeloh 4, 5, 6
+1085322e: zvmergehiloh 4, 5, 6
+1085322f: zvmergelohih 4, 5, 6
+11853230: zvcmpgthu 3, 5, 6
+11a53230: zvcmpgths 3, 5, 6
+11853231: zvcmplthu 3, 5, 6
+11a53231: zvcmplths 3, 5, 6
+11853232: zvcmpeqh 3, 5, 6
+10853238: zpkswgshfrs 4, 5, 6
+10853239: zpkswgswfrs 4, 5, 6
+1085323a: zvpkshgwshfrs 4, 5, 6
+1085323b: zvpkswshfrs 4, 5, 6
+1085323c: zvpkswuhs 4, 5, 6
+1085323d: zvpkswshs 4, 5, 6
+1085323e: zvpkuwuhs 4, 5, 6
+109d023f: zvsplatih 4, -3
+109d0a3f: zvsplatfih 4, -3
+10852a3f: zcntlsw 4, 5
+1085323f: zvcntlzh 4, 5
+10853a3f: zvcntlsh 4, 5
+10854a3f: znegws 4, 5
+1085523f: zvnegh 4, 5
+10855a3f: zvneghs 4, 5
+1085623f: zvnegho 4, 5
+10856a3f: zvneghos 4, 5
+1085823f: zrndwh 4, 5
+10858a3f: zrndwhss 4, 5
+1085a23f: zvabsh 4, 5
+1085aa3f: zvabshs 4, 5
+1085b23f: zabsw 4, 5
+1085ba3f: zabsws 4, 5
+1085c23f: zsatswuw 4, 5
+1085ca3f: zsatuwsw 4, 5
+1085d23f: zsatswuh 4, 5
+1085da3f: zsatswsh 4, 5
+1085e23f: zvsatshuh 4, 5
+1085ea3f: zvsatuhsh 4, 5
+1085f23f: zsatuwuh 4, 5
+1085fa3f: zsatuwsh 4, 5
+10853260: zsatsduw 4, 5, 6
+10853261: zsatsdsw 4, 5, 6
+10853262: zsatuduw 4, 5, 6
+10853264: zvselh 4, 5, 6
+10853268: zbrminc 4, 5, 6
+10853269: zcircinc 4, 5, 6
+1085326b: zdivwsf 4, 5, 6
+10853270: zvsrhu 4, 5, 6
+10853271: zvsrhs 4, 5, 6
+10854a72: zvsrhiu 4, 5, 9
+10854a73: zvsrhis 4, 5, 9
+10853274: zvslh 4, 5, 6
+10853275: zvrlh 4, 5, 6
+10854a76: zvslhi 4, 5, 9
+10854a77: zvrlhi 4, 5, 9
+10853278: zvslhus 4, 5, 6
+10853279: zvslhss 4, 5, 6
+10854a7a: zvslhius 4, 5, 9
+10854a7b: zvslhiss 4, 5, 9
+1085327c: zslwus 4, 5, 6
+1085327d: zslwss 4, 5, 6
+10854a7e: zslwius 4, 5, 9
+10854a7f: zslwiss 4, 5, 9
+10853460: zaddwgui 4, 5, 6
+10853461: zsubfwgui 4, 5, 6
+10853462: zaddd 4, 5, 6
+10853463: zsubfd 4, 5, 6
+10853464: zvaddsubfw 4, 5, 6
+10853465: zvsubfaddw 4, 5, 6
+10853466: zvaddw 4, 5, 6
+10853467: zvsubfw 4, 5, 6
+10853468: zaddwgsi 4, 5, 6
+10853469: zsubfwgsi 4, 5, 6
+1085346a: zadddss 4, 5, 6
+1085346b: zsubfdss 4, 5, 6
+1085346c: zvaddsubfwss 4, 5, 6
+1085346d: zvsubfaddwss 4, 5, 6
+1085346e: zvaddwss 4, 5, 6
+1085346f: zvsubfwss 4, 5, 6
+10853470: zaddwgsf 4, 5, 6
+10853471: zsubfwgsf 4, 5, 6
+10853472: zadddus 4, 5, 6
+10853473: zsubfdus 4, 5, 6
+10853476: zvaddwus 4, 5, 6
+10853477: zvsubfwus 4, 5, 6
+10850478: zvunpkhgwsf 4, 5
+10850c78: zvunpkhsf 4, 5
+10851478: zvunpkhui 4, 5
+10851c78: zvunpkhsi 4, 5
+10852478: zunpkwgsf 4, 5
+10853488: zvdotphgwasmf 4, 5, 6
+10853489: zvdotphgwasmfr 4, 5, 6
+1085348a: zvdotphgwasmfaa 4, 5, 6
+1085348b: zvdotphgwasmfraa 4, 5, 6
+1085348c: zvdotphgwasmfan 4, 5, 6
+1085348d: zvdotphgwasmfran 4, 5, 6
+10853490: zvmhulgwsmf 4, 5, 6
+10853491: zvmhulgwsmfr 4, 5, 6
+10853492: zvmhulgwsmfaa 4, 5, 6
+10853493: zvmhulgwsmfraa 4, 5, 6
+10853494: zvmhulgwsmfan 4, 5, 6
+10853495: zvmhulgwsmfran 4, 5, 6
+10853496: zvmhulgwsmfanp 4, 5, 6
+10853497: zvmhulgwsmfranp 4, 5, 6
+10853498: zmhegwsmf 4, 5, 6
+10853499: zmhegwsmfr 4, 5, 6
+1085349a: zmhegwsmfaa 4, 5, 6
+1085349b: zmhegwsmfraa 4, 5, 6
+1085349c: zmhegwsmfan 4, 5, 6
+1085349d: zmhegwsmfran 4, 5, 6
+108534a8: zvdotphxgwasmf 4, 5, 6
+108534a9: zvdotphxgwasmfr 4, 5, 6
+108534aa: zvdotphxgwasmfaa 4, 5, 6
+108534ab: zvdotphxgwasmfraa 4, 5, 6
+108534ac: zvdotphxgwasmfan 4, 5, 6
+108534ad: zvdotphxgwasmfran 4, 5, 6
+108534b0: zvmhllgwsmf 4, 5, 6
+108534b1: zvmhllgwsmfr 4, 5, 6
+108534b2: zvmhllgwsmfaa 4, 5, 6
+108534b3: zvmhllgwsmfraa 4, 5, 6
+108534b4: zvmhllgwsmfan 4, 5, 6
+108534b5: zvmhllgwsmfran 4, 5, 6
+108534b6: zvmhllgwsmfanp 4, 5, 6
+108534b7: zvmhllgwsmfranp 4, 5, 6
+108534b8: zmheogwsmf 4, 5, 6
+108534b9: zmheogwsmfr 4, 5, 6
+108534ba: zmheogwsmfaa 4, 5, 6
+108534bb: zmheogwsmfraa 4, 5, 6
+108534bc: zmheogwsmfan 4, 5, 6
+108534bd: zmheogwsmfran 4, 5, 6
+108534c8: zvdotphgwssmf 4, 5, 6
+108534c9: zvdotphgwssmfr 4, 5, 6
+108534ca: zvdotphgwssmfaa 4, 5, 6
+108534cb: zvdotphgwssmfraa 4, 5, 6
+108534cc: zvdotphgwssmfan 4, 5, 6
+108534cd: zvdotphgwssmfran 4, 5, 6
+108534d0: zvmhuugwsmf 4, 5, 6
+108534d1: zvmhuugwsmfr 4, 5, 6
+108534d2: zvmhuugwsmfaa 4, 5, 6
+108534d3: zvmhuugwsmfraa 4, 5, 6
+108534d4: zvmhuugwsmfan 4, 5, 6
+108534d5: zvmhuugwsmfran 4, 5, 6
+108534d6: zvmhuugwsmfanp 4, 5, 6
+108534d7: zvmhuugwsmfranp 4, 5, 6
+108534d8: zmhogwsmf 4, 5, 6
+108534d9: zmhogwsmfr 4, 5, 6
+108534da: zmhogwsmfaa 4, 5, 6
+108534db: zmhogwsmfraa 4, 5, 6
+108534dc: zmhogwsmfan 4, 5, 6
+108534dd: zmhogwsmfran 4, 5, 6
+108534f0: zvmhxlgwsmf 4, 5, 6
+108534f1: zvmhxlgwsmfr 4, 5, 6
+108534f2: zvmhxlgwsmfaa 4, 5, 6
+108534f3: zvmhxlgwsmfraa 4, 5, 6
+108534f4: zvmhxlgwsmfan 4, 5, 6
+108534f5: zvmhxlgwsmfran 4, 5, 6
+108534f6: zvmhxlgwsmfanp 4, 5, 6
+108534f7: zvmhxlgwsmfranp 4, 5, 6
+10853500: zmhegui 4, 5, 6
+10853501: zvdotphgaui 4, 5, 6
+10853502: zmheguiaa 4, 5, 6
+10853503: zvdotphgauiaa 4, 5, 6
+10853504: zmheguian 4, 5, 6
+10853505: zvdotphgauian 4, 5, 6
+10853508: zmhegsi 4, 5, 6
+10853509: zvdotphgasi 4, 5, 6
+1085350a: zmhegsiaa 4, 5, 6
+1085350b: zvdotphgasiaa 4, 5, 6
+1085350c: zmhegsian 4, 5, 6
+1085350d: zvdotphgasian 4, 5, 6
+10853510: zmhegsui 4, 5, 6
+10853511: zvdotphgasui 4, 5, 6
+10853512: zmhegsuiaa 4, 5, 6
+10853513: zvdotphgasuiaa 4, 5, 6
+10853514: zmhegsuian 4, 5, 6
+10853515: zvdotphgasuian 4, 5, 6
+10853518: zmhegsmf 4, 5, 6
+10853519: zvdotphgasmf 4, 5, 6
+1085351a: zmhegsmfaa 4, 5, 6
+1085351b: zvdotphgasmfaa 4, 5, 6
+1085351c: zmhegsmfan 4, 5, 6
+1085351d: zvdotphgasmfan 4, 5, 6
+10853520: zmheogui 4, 5, 6
+10853521: zvdotphxgaui 4, 5, 6
+10853522: zmheoguiaa 4, 5, 6
+10853523: zvdotphxgauiaa 4, 5, 6
+10853524: zmheoguian 4, 5, 6
+10853525: zvdotphxgauian 4, 5, 6
+10853528: zmheogsi 4, 5, 6
+10853529: zvdotphxgasi 4, 5, 6
+1085352a: zmheogsiaa 4, 5, 6
+1085352b: zvdotphxgasiaa 4, 5, 6
+1085352c: zmheogsian 4, 5, 6
+1085352d: zvdotphxgasian 4, 5, 6
+10853530: zmheogsui 4, 5, 6
+10853531: zvdotphxgasui 4, 5, 6
+10853532: zmheogsuiaa 4, 5, 6
+10853533: zvdotphxgasuiaa 4, 5, 6
+10853534: zmheogsuian 4, 5, 6
+10853535: zvdotphxgasuian 4, 5, 6
+10853538: zmheogsmf 4, 5, 6
+10853539: zvdotphxgasmf 4, 5, 6
+1085353a: zmheogsmfaa 4, 5, 6
+1085353b: zvdotphxgasmfaa 4, 5, 6
+1085353c: zmheogsmfan 4, 5, 6
+1085353d: zvdotphxgasmfan 4, 5, 6
+10853540: zmhogui 4, 5, 6
+10853541: zvdotphgsui 4, 5, 6
+10853542: zmhoguiaa 4, 5, 6
+10853543: zvdotphgsuiaa 4, 5, 6
+10853544: zmhoguian 4, 5, 6
+10853545: zvdotphgsuian 4, 5, 6
+10853548: zmhogsi 4, 5, 6
+10853549: zvdotphgssi 4, 5, 6
+1085354a: zmhogsiaa 4, 5, 6
+1085354b: zvdotphgssiaa 4, 5, 6
+1085354c: zmhogsian 4, 5, 6
+1085354d: zvdotphgssian 4, 5, 6
+10853550: zmhogsui 4, 5, 6
+10853551: zvdotphgssui 4, 5, 6
+10853552: zmhogsuiaa 4, 5, 6
+10853553: zvdotphgssuiaa 4, 5, 6
+10853554: zmhogsuian 4, 5, 6
+10853555: zvdotphgssuian 4, 5, 6
+10853558: zmhogsmf 4, 5, 6
+10853559: zvdotphgssmf 4, 5, 6
+1085355a: zmhogsmfaa 4, 5, 6
+1085355b: zvdotphgssmfaa 4, 5, 6
+1085355c: zmhogsmfan 4, 5, 6
+1085355d: zvdotphgssmfan 4, 5, 6
+10853560: zmwgui 4, 5, 6
+10853562: zmwguiaa 4, 5, 6
+10853563: zmwguiaas 4, 5, 6
+10853564: zmwguian 4, 5, 6
+10853565: zmwguians 4, 5, 6
+10853568: zmwgsi 4, 5, 6
+1085356a: zmwgsiaa 4, 5, 6
+1085356b: zmwgsiaas 4, 5, 6
+1085356c: zmwgsian 4, 5, 6
+1085356d: zmwgsians 4, 5, 6
+10853570: zmwgsui 4, 5, 6
+10853572: zmwgsuiaa 4, 5, 6
+10853573: zmwgsuiaas 4, 5, 6
+10853574: zmwgsuian 4, 5, 6
+10853575: zmwgsuians 4, 5, 6
+10853578: zmwgsmf 4, 5, 6
+10853579: zmwgsmfr 4, 5, 6
+1085357a: zmwgsmfaa 4, 5, 6
+1085357b: zmwgsmfraa 4, 5, 6
+1085357c: zmwgsmfan 4, 5, 6
+1085357d: zmwgsmfran 4, 5, 6
+10853580: zvmhului 4, 5, 6
+10853582: zvmhuluiaa 4, 5, 6
+10853583: zvmhuluiaas 4, 5, 6
+10853584: zvmhuluian 4, 5, 6
+10853585: zvmhuluians 4, 5, 6
+10853586: zvmhuluianp 4, 5, 6
+10853587: zvmhuluianps 4, 5, 6
+10853588: zvmhulsi 4, 5, 6
+1085358a: zvmhulsiaa 4, 5, 6
+1085358b: zvmhulsiaas 4, 5, 6
+1085358c: zvmhulsian 4, 5, 6
+1085358d: zvmhulsians 4, 5, 6
+1085358e: zvmhulsianp 4, 5, 6
+1085358f: zvmhulsianps 4, 5, 6
+10853590: zvmhulsui 4, 5, 6
+10853592: zvmhulsuiaa 4, 5, 6
+10853593: zvmhulsuiaas 4, 5, 6
+10853594: zvmhulsuian 4, 5, 6
+10853595: zvmhulsuians 4, 5, 6
+10853596: zvmhulsuianp 4, 5, 6
+10853597: zvmhulsuianps 4, 5, 6
+10853598: zvmhulsf 4, 5, 6
+10853599: zvmhulsfr 4, 5, 6
+1085359a: zvmhulsfaas 4, 5, 6
+1085359b: zvmhulsfraas 4, 5, 6
+1085359c: zvmhulsfans 4, 5, 6
+1085359d: zvmhulsfrans 4, 5, 6
+1085359e: zvmhulsfanps 4, 5, 6
+1085359f: zvmhulsfranps 4, 5, 6
+108535a0: zvmhllui 4, 5, 6
+108535a2: zvmhlluiaa 4, 5, 6
+108535a3: zvmhlluiaas 4, 5, 6
+108535a4: zvmhlluian 4, 5, 6
+108535a5: zvmhlluians 4, 5, 6
+108535a6: zvmhlluianp 4, 5, 6
+108535a7: zvmhlluianps 4, 5, 6
+108535a8: zvmhllsi 4, 5, 6
+108535aa: zvmhllsiaa 4, 5, 6
+108535ab: zvmhllsiaas 4, 5, 6
+108535ac: zvmhllsian 4, 5, 6
+108535ad: zvmhllsians 4, 5, 6
+108535ae: zvmhllsianp 4, 5, 6
+108535af: zvmhllsianps 4, 5, 6
+108535b0: zvmhllsui 4, 5, 6
+108535b2: zvmhllsuiaa 4, 5, 6
+108535b3: zvmhllsuiaas 4, 5, 6
+108535b4: zvmhllsuian 4, 5, 6
+108535b5: zvmhllsuians 4, 5, 6
+108535b6: zvmhllsuianp 4, 5, 6
+108535b7: zvmhllsuianps 4, 5, 6
+108535b8: zvmhllsf 4, 5, 6
+108535b9: zvmhllsfr 4, 5, 6
+108535ba: zvmhllsfaas 4, 5, 6
+108535bb: zvmhllsfraas 4, 5, 6
+108535bc: zvmhllsfans 4, 5, 6
+108535bd: zvmhllsfrans 4, 5, 6
+108535be: zvmhllsfanps 4, 5, 6
+108535bf: zvmhllsfranps 4, 5, 6
+108535c0: zvmhuuui 4, 5, 6
+108535c2: zvmhuuuiaa 4, 5, 6
+108535c3: zvmhuuuiaas 4, 5, 6
+108535c4: zvmhuuuian 4, 5, 6
+108535c5: zvmhuuuians 4, 5, 6
+108535c6: zvmhuuuianp 4, 5, 6
+108535c7: zvmhuuuianps 4, 5, 6
+108535c8: zvmhuusi 4, 5, 6
+108535ca: zvmhuusiaa 4, 5, 6
+108535cb: zvmhuusiaas 4, 5, 6
+108535cc: zvmhuusian 4, 5, 6
+108535cd: zvmhuusians 4, 5, 6
+108535ce: zvmhuusianp 4, 5, 6
+108535cf: zvmhuusianps 4, 5, 6
+108535d0: zvmhuusui 4, 5, 6
+108535d2: zvmhuusuiaa 4, 5, 6
+108535d3: zvmhuusuiaas 4, 5, 6
+108535d4: zvmhuusuian 4, 5, 6
+108535d5: zvmhuusuians 4, 5, 6
+108535d6: zvmhuusuianp 4, 5, 6
+108535d7: zvmhuusuianps 4, 5, 6
+108535d8: zvmhuusf 4, 5, 6
+108535d9: zvmhuusfr 4, 5, 6
+108535da: zvmhuusfaas 4, 5, 6
+108535db: zvmhuusfraas 4, 5, 6
+108535dc: zvmhuusfans 4, 5, 6
+108535dd: zvmhuusfrans 4, 5, 6
+108535de: zvmhuusfanps 4, 5, 6
+108535df: zvmhuusfranps 4, 5, 6
+108535e0: zvmhxlui 4, 5, 6
+108535e2: zvmhxluiaa 4, 5, 6
+108535e3: zvmhxluiaas 4, 5, 6
+108535e4: zvmhxluian 4, 5, 6
+108535e5: zvmhxluians 4, 5, 6
+108535e6: zvmhxluianp 4, 5, 6
+108535e7: zvmhxluianps 4, 5, 6
+108535e8: zvmhxlsi 4, 5, 6
+108535ea: zvmhxlsiaa 4, 5, 6
+108535eb: zvmhxlsiaas 4, 5, 6
+108535ec: zvmhxlsian 4, 5, 6
+108535ed: zvmhxlsians 4, 5, 6
+108535ee: zvmhxlsianp 4, 5, 6
+108535ef: zvmhxlsianps 4, 5, 6
+108535f0: zvmhxlsui 4, 5, 6
+108535f2: zvmhxlsuiaa 4, 5, 6
+108535f3: zvmhxlsuiaas 4, 5, 6
+108535f4: zvmhxlsuian 4, 5, 6
+108535f5: zvmhxlsuians 4, 5, 6
+108535f6: zvmhxlsuianp 4, 5, 6
+108535f7: zvmhxlsuianps 4, 5, 6
+108535f8: zvmhxlsf 4, 5, 6
+108535f9: zvmhxlsfr 4, 5, 6
+108535fa: zvmhxlsfaas 4, 5, 6
+108535fb: zvmhxlsfraas 4, 5, 6
+108535fc: zvmhxlsfans 4, 5, 6
+108535fd: zvmhxlsfrans 4, 5, 6
+108535fe: zvmhxlsfanps 4, 5, 6
+108535ff: zvmhxlsfranps 4, 5, 6
+10853600: zmheui 4, 5, 6
+10853602: zmheuiaa 4, 5, 6
+10853603: zmheuiaas 4, 5, 6
+10853604: zmheuian 4, 5, 6
+10853605: zmheuians 4, 5, 6
+10853608: zmhesi 4, 5, 6
+1085360a: zmhesiaa 4, 5, 6
+1085360b: zmhesiaas 4, 5, 6
+1085360c: zmhesian 4, 5, 6
+1085360d: zmhesians 4, 5, 6
+10853610: zmhesui 4, 5, 6
+10853612: zmhesuiaa 4, 5, 6
+10853613: zmhesuiaas 4, 5, 6
+10853614: zmhesuian 4, 5, 6
+10853615: zmhesuians 4, 5, 6
+10853618: zmhesf 4, 5, 6
+10853619: zmhesfr 4, 5, 6
+1085361a: zmhesfaas 4, 5, 6
+1085361b: zmhesfraas 4, 5, 6
+1085361c: zmhesfans 4, 5, 6
+1085361d: zmhesfrans 4, 5, 6
+10853620: zmheoui 4, 5, 6
+10853622: zmheouiaa 4, 5, 6
+10853623: zmheouiaas 4, 5, 6
+10853624: zmheouian 4, 5, 6
+10853625: zmheouians 4, 5, 6
+10853628: zmheosi 4, 5, 6
+1085362a: zmheosiaa 4, 5, 6
+1085362b: zmheosiaas 4, 5, 6
+1085362c: zmheosian 4, 5, 6
+1085362d: zmheosians 4, 5, 6
+10853630: zmheosui 4, 5, 6
+10853632: zmheosuiaa 4, 5, 6
+10853633: zmheosuiaas 4, 5, 6
+10853634: zmheosuian 4, 5, 6
+10853635: zmheosuians 4, 5, 6
+10853638: zmheosf 4, 5, 6
+10853639: zmheosfr 4, 5, 6
+1085363a: zmheosfaas 4, 5, 6
+1085363b: zmheosfraas 4, 5, 6
+1085363c: zmheosfans 4, 5, 6
+1085363d: zmheosfrans 4, 5, 6
+10853640: zmhoui 4, 5, 6
+10853642: zmhouiaa 4, 5, 6
+10853643: zmhouiaas 4, 5, 6
+10853644: zmhouian 4, 5, 6
+10853645: zmhouians 4, 5, 6
+10853648: zmhosi 4, 5, 6
+1085364a: zmhosiaa 4, 5, 6
+1085364b: zmhosiaas 4, 5, 6
+1085364c: zmhosian 4, 5, 6
+1085364d: zmhosians 4, 5, 6
+10853650: zmhosui 4, 5, 6
+10853652: zmhosuiaa 4, 5, 6
+10853653: zmhosuiaas 4, 5, 6
+10853654: zmhosuian 4, 5, 6
+10853655: zmhosuians 4, 5, 6
+10853658: zmhosf 4, 5, 6
+10853659: zmhosfr 4, 5, 6
+1085365a: zmhosfaas 4, 5, 6
+1085365b: zmhosfraas 4, 5, 6
+1085365c: zmhosfans 4, 5, 6
+1085365d: zmhosfrans 4, 5, 6
+10853660: zvmhuih 4, 5, 6
+10853661: zvmhuihs 4, 5, 6
+10853662: zvmhuiaah 4, 5, 6
+10853663: zvmhuiaahs 4, 5, 6
+10853664: zvmhuianh 4, 5, 6
+10853665: zvmhuianhs 4, 5, 6
+10853669: zvmhsihs 4, 5, 6
+1085366b: zvmhsiaahs 4, 5, 6
+1085366d: zvmhsianhs 4, 5, 6
+10853671: zvmhsuihs 4, 5, 6
+10853673: zvmhsuiaahs 4, 5, 6
+10853675: zvmhsuianhs 4, 5, 6
+10853678: zvmhsfh 4, 5, 6
+10853679: zvmhsfrh 4, 5, 6
+1085367a: zvmhsfaahs 4, 5, 6
+1085367b: zvmhsfraahs 4, 5, 6
+1085367c: zvmhsfanhs 4, 5, 6
+1085367d: zvmhsfranhs 4, 5, 6
+10853680: zvdotphaui 4, 5, 6
+10853681: zvdotphauis 4, 5, 6
+10853682: zvdotphauiaa 4, 5, 6
+10853683: zvdotphauiaas 4, 5, 6
+10853684: zvdotphauian 4, 5, 6
+10853685: zvdotphauians 4, 5, 6
+10853688: zvdotphasi 4, 5, 6
+10853689: zvdotphasis 4, 5, 6
+1085368a: zvdotphasiaa 4, 5, 6
+1085368b: zvdotphasiaas 4, 5, 6
+1085368c: zvdotphasian 4, 5, 6
+1085368d: zvdotphasians 4, 5, 6
+10853690: zvdotphasui 4, 5, 6
+10853691: zvdotphasuis 4, 5, 6
+10853692: zvdotphasuiaa 4, 5, 6
+10853693: zvdotphasuiaas 4, 5, 6
+10853694: zvdotphasuian 4, 5, 6
+10853695: zvdotphasuians 4, 5, 6
+10853698: zvdotphasfs 4, 5, 6
+10853699: zvdotphasfrs 4, 5, 6
+1085369a: zvdotphasfaas 4, 5, 6
+1085369b: zvdotphasfraas 4, 5, 6
+1085369c: zvdotphasfans 4, 5, 6
+1085369d: zvdotphasfrans 4, 5, 6
+108536a0: zvdotphxaui 4, 5, 6
+108536a1: zvdotphxauis 4, 5, 6
+108536a2: zvdotphxauiaa 4, 5, 6
+108536a3: zvdotphxauiaas 4, 5, 6
+108536a4: zvdotphxauian 4, 5, 6
+108536a5: zvdotphxauians 4, 5, 6
+108536a8: zvdotphxasi 4, 5, 6
+108536a9: zvdotphxasis 4, 5, 6
+108536aa: zvdotphxasiaa 4, 5, 6
+108536ab: zvdotphxasiaas 4, 5, 6
+108536ac: zvdotphxasian 4, 5, 6
+108536ad: zvdotphxasians 4, 5, 6
+108536b0: zvdotphxasui 4, 5, 6
+108536b1: zvdotphxasuis 4, 5, 6
+108536b2: zvdotphxasuiaa 4, 5, 6
+108536b3: zvdotphxasuiaas 4, 5, 6
+108536b4: zvdotphxasuian 4, 5, 6
+108536b5: zvdotphxasuians 4, 5, 6
+108536b8: zvdotphxasfs 4, 5, 6
+108536b9: zvdotphxasfrs 4, 5, 6
+108536ba: zvdotphxasfaas 4, 5, 6
+108536bb: zvdotphxasfraas 4, 5, 6
+108536bc: zvdotphxasfans 4, 5, 6
+108536bd: zvdotphxasfrans 4, 5, 6
+108536c0: zvdotphsui 4, 5, 6
+108536c1: zvdotphsuis 4, 5, 6
+108536c2: zvdotphsuiaa 4, 5, 6
+108536c3: zvdotphsuiaas 4, 5, 6
+108536c4: zvdotphsuian 4, 5, 6
+108536c5: zvdotphsuians 4, 5, 6
+108536c8: zvdotphssi 4, 5, 6
+108536c9: zvdotphssis 4, 5, 6
+108536ca: zvdotphssiaa 4, 5, 6
+108536cb: zvdotphssiaas 4, 5, 6
+108536cc: zvdotphssian 4, 5, 6
+108536cd: zvdotphssians 4, 5, 6
+108536d0: zvdotphssui 4, 5, 6
+108536d1: zvdotphssuis 4, 5, 6
+108536d2: zvdotphssuiaa 4, 5, 6
+108536d3: zvdotphssuiaas 4, 5, 6
+108536d4: zvdotphssuian 4, 5, 6
+108536d5: zvdotphssuians 4, 5, 6
+108536d8: zvdotphssfs 4, 5, 6
+108536d9: zvdotphssfrs 4, 5, 6
+108536da: zvdotphssfaas 4, 5, 6
+108536db: zvdotphssfraas 4, 5, 6
+108536dc: zvdotphssfans 4, 5, 6
+108536dd: zvdotphssfrans 4, 5, 6
+108536e1: zmwluis 4, 5, 6
+108536e2: zmwluiaa 4, 5, 6
+108536e3: zmwluiaas 4, 5, 6
+108536e4: zmwluian 4, 5, 6
+108536e5: zmwluians 4, 5, 6
+108536e9: zmwlsis 4, 5, 6
+108536eb: zmwlsiaas 4, 5, 6
+108536ed: zmwlsians 4, 5, 6
+108536f1: zmwlsuis 4, 5, 6
+108536f3: zmwlsuiaas 4, 5, 6
+108536f5: zmwlsuians 4, 5, 6
+108536f8: zmwsf 4, 5, 6
+108536f9: zmwsfr 4, 5, 6
+108536fa: zmwsfaas 4, 5, 6
+108536fb: zmwsfraas 4, 5, 6
+108536fc: zmwsfans 4, 5, 6
+108536fd: zmwsfrans 4, 5, 6
+10853300: zlddx 4, 5, 6
+10853301: zldd 4, 5, 6
+10853302: zldwx 4, 5, 6
+10853303: zldw 4, 5, 6
+10853304: zldhx 4, 5, 6
+10853305: zldh 4, 5, 6
+10853308: zlwgsfdx 4, 5, 6
+10853309: zlwgsfd 4, 5, 6
+1085330a: zlwwosdx 4, 5, 6
+1085330b: zlwwosd 4, 5, 6
+1085330c: zlwhsplatwdx 4, 5, 6
+1085330d: zlwhsplatwd 4, 5, 6
+1085330e: zlwhsplatdx 4, 5, 6
+1085330f: zlwhsplatd 4, 5, 6
+10853310: zlwhgwsfdx 4, 5, 6
+10853311: zlwhgwsfd 4, 5, 6
+10853312: zlwhedx 4, 5, 6
+10853313: zlwhed 4, 5, 6
+10853314: zlwhosdx 4, 5, 6
+10853315: zlwhosd 4, 5, 6
+10853316: zlwhoudx 4, 5, 6
+10853317: zlwhoud 4, 5, 6
+10853318: zlwhx 4, 5, 6
+10853319: zlwh 4, 5, 6
+1085331a: zlwwx 4, 5, 6
+1085331b: zlww 4, 5, 6
+1085331c: zlhgwsfx 4, 5, 6
+1085331d: zlhgwsf 4, 5, 6
+1085331e: zlhhsplatx 4, 5, 6
+1085331f: zlhhsplat 4, 5, 6
+10853320: zstddx 4, 5, 6
+10853321: zstdd 4, 5, 6
+10853322: zstdwx 4, 5, 6
+10853323: zstdw 4, 5, 6
+10853324: zstdhx 4, 5, 6
+10853325: zstdh 4, 5, 6
+10853328: zstwhedx 4, 5, 6
+10853329: zstwhed 4, 5, 6
+1085332a: zstwhodx 4, 5, 6
+1085332b: zstwhod 4, 5, 6
+10853330: zlhhex 4, 5, 6
+10853331: zlhhe 4, 5, 6
+10853332: zlhhosx 4, 5, 6
+10853333: zlhhos 4, 5, 6
+10853334: zlhhoux 4, 5, 6
+10853335: zlhhou 4, 5, 6
+10853338: zsthex 4, 5, 6
+10853339: zsthe 4, 5, 6
+1085333a: zsthox 4, 5, 6
+1085333b: zstho 4, 5, 6
+1085333c: zstwhx 4, 5, 6
+1085333d: zstwh 4, 5, 6
+1085333e: zstwwx 4, 5, 6
+1085333f: zstww 4, 5, 6
+10853340: zlddmx 4, 5, 6
+10853341: zlddu 4, 5, 6
+10853342: zldwmx 4, 5, 6
+10853343: zldwu 4, 5, 6
+10853344: zldhmx 4, 5, 6
+10853345: zldhu 4, 5, 6
+10853348: zlwgsfdmx 4, 5, 6
+10853349: zlwgsfdu 4, 5, 6
+1085334a: zlwwosdmx 4, 5, 6
+1085334b: zlwwosdu 4, 5, 6
+1085334c: zlwhsplatwdmx 4, 5, 6
+1085334d: zlwhsplatwdu 4, 5, 6
+1085334e: zlwhsplatdmx 4, 5, 6
+1085334f: zlwhsplatdu 4, 5, 6
+10853350: zlwhgwsfdmx 4, 5, 6
+10853351: zlwhgwsfdu 4, 5, 6
+10853352: zlwhedmx 4, 5, 6
+10853353: zlwhedu 4, 5, 6
+10853354: zlwhosdmx 4, 5, 6
+10853355: zlwhosdu 4, 5, 6
+10853356: zlwhoudmx 4, 5, 6
+10853357: zlwhoudu 4, 5, 6
+10853358: zlwhmx 4, 5, 6
+10853359: zlwhu 4, 5, 6
+1085335a: zlwwmx 4, 5, 6
+1085335b: zlwwu 4, 5, 6
+1085335c: zlhgwsfmx 4, 5, 6
+1085335d: zlhgwsfu 4, 5, 6
+1085335e: zlhhsplatmx 4, 5, 6
+1085335f: zlhhsplatu 4, 5, 6
+10853360: zstddmx 4, 5, 6
+10853361: zstddu 4, 5, 6
+10853362: zstdwmx 4, 5, 6
+10853363: zstdwu 4, 5, 6
+10853364: zstdhmx 4, 5, 6
+10853365: zstdhu 4, 5, 6
+10853368: zstwhedmx 4, 5, 6
+10853369: zstwhedu 4, 5, 6
+1085336a: zstwhodmx 4, 5, 6
+1085336b: zstwhodu 4, 5, 6
+10853370: zlhhemx 4, 5, 6
+10853371: zlhheu 4, 5, 6
+10853372: zlhhosmx 4, 5, 6
+10853373: zlhhosu 4, 5, 6
+10853374: zlhhoumx 4, 5, 6
+10853375: zlhhouu 4, 5, 6
+10853378: zsthemx 4, 5, 6
+10853379: zstheu 4, 5, 6
+1085337a: zsthomx 4, 5, 6
+1085337b: zsthou 4, 5, 6
+1085337c: zstwhmx 4, 5, 6
+1085337d: zstwhu 4, 5, 6
+1085337e: zstwwmx 4, 5, 6
+1085337f: zstwwu 4, 5, 6
