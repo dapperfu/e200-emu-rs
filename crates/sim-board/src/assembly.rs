@@ -47,20 +47,30 @@ fn definition(errors: Vec<DefinitionError>) -> ControlError {
     }
 }
 
-/// Purpose: Find a board by the name `<name>-rev-<revision>`, such as `DEVKIT-MPC5744P-rev-E1`.
-/// Constraints: Case does not count. The bare name is enough only when the board has one
-/// revision: no revision is ever chosen silently.
-/// Reference: Req: BOARD-003, BOARD-004, plans/20261230_215228_e200-sim-parallel-build.md
-pub fn board(name: &str) -> Control<Board> {
+fn boards() -> Control<Vec<Board>> {
     let all = [
         defs::devkit_mpc5744p,
         defs::devkit_mpc5748g_rev_b,
         defs::devkit_mpc5748g_rev_d,
     ];
-    let boards = all.iter().map(|load| load().map_err(definition));
-    let mut boards: Vec<Board> = boards.collect::<Control<_>>()?;
-    let full = |b: &Board| format!("{}-rev-{}", b.file.name, b.file.revision);
-    let names: Vec<String> = boards.iter().map(full).collect();
+    all.iter().map(|load| load().map_err(definition)).collect()
+}
+fn full_name(b: &Board) -> String {
+    format!("{}-rev-{}", b.file.name, b.file.revision)
+}
+
+/// Every name that [`board`] accepts, with its revision.
+pub fn board_names() -> Control<Vec<String>> {
+    Ok(boards()?.iter().map(full_name).collect())
+}
+
+/// Purpose: Find a board by the name `<name>-rev-<revision>`, such as `DEVKIT-MPC5744P-rev-E1`.
+/// Constraints: Case does not count. The bare name is enough only when the board has one
+/// revision: no revision is ever chosen silently.
+/// Reference: Req: BOARD-003, BOARD-004, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn board(name: &str) -> Control<Board> {
+    let mut boards = boards()?;
+    let names: Vec<String> = boards.iter().map(full_name).collect();
     if let Some(i) = names.iter().position(|n| n.eq_ignore_ascii_case(name)) {
         return Ok(boards.swap_remove(i));
     }
