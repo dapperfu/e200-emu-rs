@@ -2,103 +2,134 @@
 use crate::flash_port::Buffers;
 use e200_core::Core;
 
-/// The first look at the core comes after this many steps of a run.
-const FIRST: u64 = 64;
+/// The first look at the core comes after this many steps without a change outside it.
+const FIRST: u64 = 16;
 /// A longer round is not worth its memory.
 const LONGEST: usize = 1 << 16;
 
-/// What one round of a loop costs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What one round of a loop does and costs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Round {
     /// Address of each instruction that ran.
     pub path: Vec<u32>,
     pub ticks: u64,
+    /// Slot and offset of each register that was read.
+    pub polls: Vec<(usize, u32)>,
 }
 
 struct Anchor {
     core: Core,
-    changes: u64,
     buffers: Buffers,
     tick: u64,
+}
+
+#[derive(Default)]
+enum Phase {
+    #[default]
+    Watch,
+    /// The core may come back to this state.
+    Anchored(Box<Anchor>),
+    /// It did, and does the next round.
+    Record(Box<Anchor>, Vec<u32>),
+    /// It did again. From now on it stays in this loop.
+    Known(Round),
 }
 
 /// Purpose: Find out that a core does the same thing over and over, so that the rounds up to the
 /// next event need no execution.
 /// Rationale: Most programs spend most of their time in an idle loop. When all state that a core
-/// can see is as it was before, the next round must be equal to the last.
+/// can see is as it was before, the next round must be equal to the last. A loop stays known over
+/// events that do not reach it, because some programs have an event every few hundred instructions.
 /// Assumptions: Every source of change outside the core adds to `changes`.
 /// Constraints: The result is the same as without this search, including counts and time. Looks at
-/// steps 64, 128, 256 and so on keep the cost of copies small (algorithm of Brent).
-/// Reference: Req: TIME-004, plans/20261230_215228_e200-sim-parallel-build.md
+/// steps 16, 32, 64 and so on keep the cost of copies small (algorithm of Brent).
+/// Reference: Req: TIME-004, plans/20261231_111250_simulation-speed.md
 #[derive(Default)]
 pub struct Search {
     steps: u64,
-    anchor: Option<Anchor>,
-    /// Set in the second round, which is recorded.
-    path: Option<Vec<u32>>,
+    changes: u64,
+    phase: Phase,
 }
 
 /// State outside the core that decides what an instruction does and how long it takes.
-#[derive(Clone, Copy)]
 pub struct Outside<'a> {
     pub changes: u64,
     pub buffers: &'a Buffers,
     pub tick: u64,
+    /// The steady register reads of the core since they were last taken.
+    pub polls: &'a mut Vec<(usize, u32)>,
 }
 
 impl Search {
-    /// Call before each instruction. The answer is a round that the core is about to repeat.
-    #[inline]
-    pub fn step(&mut self, core: &Core, now: Outside<'_>) -> Option<Round> {
-        self.steps += 1;
-        let steps = self.steps;
-        if let Some(a) = &self.anchor
-            && a.core.cpu.pc == core.cpu.pc
-            && let Some(round) = self.compare(core, now)
-        {
-            return Some(round);
+    /// The loop that the core is in, unless something changed.
+    pub fn round(&self, changes: u64) -> Option<&Round> {
+        match &self.phase {
+            Phase::Known(round) if self.changes == changes => Some(round),
+            _ => None,
         }
-        if let Some(path) = &mut self.path {
+    }
+
+    /// Call before each instruction of core number `n`. True when a loop was found just now.
+    #[inline]
+    pub fn step(&mut self, n: usize, core: &Core, now: Outside<'_>) -> bool {
+        if self.changes != now.changes {
+            self.changes = now.changes;
+            self.steps = 0;
+            self.phase = Phase::Watch;
+            now.polls.clear();
+        }
+        self.steps += 1;
+        match &mut self.phase {
+            Phase::Known(_) => {
+                now.polls.clear();
+                return false;
+            }
+            Phase::Anchored(a) | Phase::Record(a, _) if a.core.cpu.pc == core.cpu.pc => {
+                if a.buffers.same_for(now.buffers, n) && a.core.same_state(core) {
+                    return self.returned(core, now);
+                }
+            }
+            _ => {}
+        }
+        if let Phase::Record(_, path) = &mut self.phase {
             path.push(core.cpu.pc);
             if path.len() > LONGEST {
-                (self.path, self.anchor) = (None, None);
+                self.phase = Phase::Watch;
             }
-        } else if steps >= FIRST && steps.is_power_of_two() {
+        } else if self.steps >= FIRST && self.steps.is_power_of_two() {
             self.look(core, now);
         }
-        None
+        false
     }
 
     #[cold]
     fn look(&mut self, core: &Core, now: Outside<'_>) {
-        self.anchor = core.repeatable().then(|| Anchor {
-            core: core.copy(),
-            changes: now.changes,
-            buffers: now.buffers.clone(),
-            tick: now.tick,
-        });
+        now.polls.clear();
+        self.phase = Phase::Watch;
+        if core.repeatable() {
+            self.phase = Phase::Anchored(Box::new(Anchor {
+                core: core.copy(),
+                buffers: now.buffers.clone(),
+                tick: now.tick,
+            }));
+        }
     }
 
-    fn compare(&mut self, core: &Core, now: Outside<'_>) -> Option<Round> {
-        let a = self.anchor.as_mut()?;
-        if a.changes != now.changes {
-            (self.anchor, self.path) = (None, None);
-            return None;
-        }
-        if a.buffers != *now.buffers || !a.core.same_state(core) {
-            return None;
-        }
-        let ticks = now.tick - a.tick;
-        match self.path.take() {
-            Some(path) => {
-                self.anchor = None;
-                Some(Round { path, ticks })
-            }
-            None => {
+    #[cold]
+    fn returned(&mut self, core: &Core, now: Outside<'_>) -> bool {
+        let polls = std::mem::take(now.polls);
+        self.phase = match std::mem::take(&mut self.phase) {
+            Phase::Anchored(mut a) => {
                 a.tick = now.tick;
-                self.path = Some(Vec::new());
-                None
+                Phase::Record(a, vec![core.cpu.pc])
             }
-        }
+            Phase::Record(a, path) => Phase::Known(Round {
+                path,
+                ticks: now.tick - a.tick,
+                polls,
+            }),
+            other => other,
+        };
+        matches!(self.phase, Phase::Known(_))
     }
 }

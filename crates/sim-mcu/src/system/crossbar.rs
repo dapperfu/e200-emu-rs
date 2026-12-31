@@ -208,9 +208,9 @@ mod tests {
     fn loops_with_errors_are_not_idle() {
         let mut s = system();
         let round = |s: &mut System| {
-            let before = s.outside(0).changes;
+            let before = s.changes();
             read(s, 0x4000_0000, CORE);
-            s.outside(0).changes != before
+            s.changes() != before
         };
         assert!(!round(&mut s));
         write(&mut s, XBIC_0 + 4, 0x8000_200F);

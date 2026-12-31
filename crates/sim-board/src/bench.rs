@@ -932,6 +932,10 @@ impl Bench {
         self.watch_clocks();
         self.show_clocks(self.world.now);
         self.drain(self.world.now);
+        // Between runs anyone may have changed anything, or set a breakpoint.
+        for u in &mut self.units {
+            u.mcu.sys.interfere();
+        }
         loop {
             if let Some(reason) = self.broken.clone() {
                 return reason;

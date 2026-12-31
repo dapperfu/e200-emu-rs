@@ -228,6 +228,7 @@ impl System {
             return false;
         }
         self.st.checks[core] = level;
+        self.changes += 1;
         self.interfere();
         if let Some(to) = self.layout.checks.get(&(core as u8)) {
             self.deliver(*to, level);
@@ -387,7 +388,7 @@ mod tests {
         let second = [0x2C, 0x34].map(|o| word(&s, "MEMU", o));
         assert_eq!(second, [u64::from(a) + 8, u64::from(a) + 16]);
         // Each access that meets a fault counts, so that no loop over it looks idle.
-        let changes = |s: &System| s.outside(0).changes;
+        let changes = |s: &System| s.changes();
         for addr in [a + 8, a + 9] {
             let before = changes(&s);
             s.read(addr, Width::Byte, Access::Read, cpu).unwrap();

@@ -53,6 +53,35 @@ impl Lane {
     fn end(&self) -> Option<SimTime> {
         self.clock?.edge(self.tick).ok()
     }
+
+    /// Purpose: Skip the whole rounds of a known loop that start and end up to edge `last`, and
+    /// give the number of instructions in them.
+    /// Rationale: A core in a loop is in the same state after each round, wherever the round starts.
+    /// Constraints: At least one instruction is left, so that the run ends as usual.
+    /// Reference: Req: TIME-004, plans/20261231_111250_simulation-speed.md
+    fn leap(
+        &mut self,
+        n: usize,
+        search: &Search,
+        last: u64,
+        instructions: u64,
+        sys: &mut System,
+        observer: &mut dyn Observer,
+    ) -> u64 {
+        let Some(round) = search.round(sys.changes()) else {
+            return 0;
+        };
+        let length = round.path.len() as u64;
+        let times = last.saturating_sub(self.tick) / round.ticks;
+        let times = times.min(instructions.saturating_sub(1) / length);
+        if times > 0 {
+            self.core.repeated(times * length, times * round.ticks);
+            sys.repeat_polls(&round.polls, times);
+            observer.repeat(n as u8, &round.path, times);
+            self.tick += times * round.ticks;
+        }
+        times * length
+    }
 }
 
 /// Why [`Mcu::run_core`] returned.
@@ -89,6 +118,8 @@ impl Observer for Silent {}
 pub struct Mcu {
     pub sys: System,
     lanes: Vec<Lane>,
+    /// The loop of each core. Not part of the state, because it changes no result.
+    searches: Vec<Search>,
     options: McuOptions,
     mode: BootMode,
     entry: u32,
@@ -182,6 +213,7 @@ impl Mcu {
         sys.timed = timing != TimingMode::Functional;
         Ok(Mcu {
             sys,
+            searches: lanes.iter().map(|_| Search::default()).collect(),
             lanes,
             options,
             mode: BootMode::BootHeader,
@@ -345,6 +377,7 @@ impl Mcu {
         }
         let crystals = self.options.env.crystals.clone();
         self.sys.reset(now, kind, start, &crystals);
+        self.sys.interfere();
         for lane in &mut self.lanes {
             lane.core.set_reset_vector(start);
             lane.core.reset(match kind {
@@ -362,6 +395,7 @@ impl Mcu {
 
     fn core_ops(&mut self) {
         for op in std::mem::take(&mut self.sys.core_ops) {
+            self.sys.interfere();
             match op {
                 CoreOp::Nmi(c) => self.lanes[usize::from(c)].core.nmi(),
                 CoreOp::MachineCheck(c) => {
@@ -500,19 +534,14 @@ impl Mcu {
         let last = clock.ticks_at(SimTime(limit.0 - 1));
         let mut retired = 0;
         let mut pause = Pause::Continue;
-        let mut search = Search::default();
+        let search = &mut self.searches[n];
+        if self.skip_idle && !lane.core.interrupt_pending() {
+            retired += lane.leap(n, search, last, instructions, &mut self.sys, observer);
+        }
         while lane.tick <= last && retired < instructions {
-            if self.skip_idle
-                && let Some(round) = search.step(&lane.core, self.sys.outside(lane.tick))
-            {
-                // At least one instruction is left, so that the run ends as usual.
-                let length = round.path.len() as u64;
-                let times = (last - lane.tick) / round.ticks;
-                let times = times.min((instructions - retired - 1) / length);
-                lane.core.repeated(times * length, times * round.ticks);
-                observer.repeat(n as u8, &round.path, times);
-                lane.tick += times * round.ticks;
-                retired += times * length;
+            if self.skip_idle && search.step(n, &lane.core, self.sys.outside(n, lane.tick)) {
+                let left = instructions - retired;
+                retired += lane.leap(n, search, last, left, &mut self.sys, observer);
             }
             self.sys.set_tick(clock, lane.tick);
             let r: StepResult = if lane.core.interrupt_pending() {

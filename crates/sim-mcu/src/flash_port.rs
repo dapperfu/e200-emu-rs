@@ -55,6 +55,11 @@ impl Buffers {
         !there
     }
 
+    /// Whether the next reads of a core take the same time with both.
+    pub fn same_for(&self, other: &Self, core: usize) -> bool {
+        self.ports == other.ports && self.fetched.get(core) == other.fetched.get(core)
+    }
+
     /// An interlock write clears the buffers of the port that it comes through.
     pub fn clear(&mut self, port: usize) {
         if let Some(p) = self.ports.get_mut(port) {
@@ -117,6 +122,12 @@ impl Settings {
             waits: control[0] >> 8 & 0x1F,
             ports,
         }
+    }
+
+    /// Whether a read through any port can change its buffers.
+    #[inline]
+    pub fn fills(&self) -> bool {
+        self.ports.iter().any(|p| p.fill)
     }
 
     /// A port whose BFEN is 0 loses its lines.

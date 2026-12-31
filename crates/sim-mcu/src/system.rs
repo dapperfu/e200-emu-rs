@@ -25,6 +25,8 @@ use sim_peripherals::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+/// A run that polls more often without a pause is searched from the start again.
+const MOST_POLLS: usize = 1 << 16;
 /// Effects at one instant before the system assumes an endless loop.
 const LOOP_LIMIT: u32 = 1_000_000;
 
@@ -165,9 +167,17 @@ pub struct System {
     pub touched: bool,
     /// The machine check syndrome of a core may have changed.
     pub suspicious: bool,
-    /// Counts everything that a core did or saw outside its own registers, except reads of memory
-    /// and writes that left it as it was.
+    /// Counts everything that a core did or saw outside its own registers, except reads of memory,
+    /// writes that left it as it was, and steady reads of registers.
     changes: u64,
+    /// The steady reads of registers by each core, by slot and offset.
+    polls: Vec<Vec<(Slot, u32)>>,
+    /// Slots that a core may be polling.
+    watched: Vec<bool>,
+    /// Master and mode of the last access to each slot.
+    accessor: Vec<(u8, bool)>,
+    /// The master that read flash last, while a read can change the buffers.
+    reader: u8,
     /// The first behavior without a model. It stops the simulation.
     pub problem: Option<String>,
     /// An event of a device found no place in the queue. `problem` says which.
@@ -299,6 +309,10 @@ impl System {
             touched: false,
             suspicious: false,
             changes: 0,
+            polls: vec![vec![]; cores],
+            watched: vec![false; p.len()],
+            accessor: vec![(0, true); p.len()],
+            reader: 0,
             problem: None,
             full: false,
             allow: vec![],
@@ -418,6 +432,20 @@ impl System {
         slot: Slot,
         f: impl FnOnce(&mut dyn Peripheral, &mut Ctx) -> R,
     ) -> Option<R> {
+        // An event can change what a core polls, and end an operation of the flash.
+        if self.watched[slot] || slot == self.flash {
+            self.watched[slot] = false;
+            self.changes += 1;
+        }
+        self.enter(slot, f)
+    }
+
+    /// As [`Self::call`], for a register access, which [`Self::poll`] judges afterwards.
+    fn enter<R>(
+        &mut self,
+        slot: Slot,
+        f: impl FnOnce(&mut dyn Peripheral, &mut Ctx) -> R,
+    ) -> Option<R> {
         let mut ctx = Ctx::new(self.now());
         let r = f(self.units[slot].model_mut()?, &mut ctx);
         let effects = ctx.into_effects();
@@ -491,7 +519,10 @@ impl System {
         let mut any = false;
         for (c, line) in self.st.external.iter_mut().enumerate() {
             let level = i.irq(c);
-            self.touched |= level != *line;
+            if level != *line {
+                self.touched = true;
+                self.changes += 1;
+            }
             *line = level;
             any |= level;
         }
@@ -684,6 +715,7 @@ impl System {
                 self.call(slot, |m, c| m.trigger(sink, level, c));
             }
             Dest::CoreClock(c) => {
+                self.changes += 1;
                 self.st.core_on[usize::from(c)] = level;
                 self.touched = true;
             }
@@ -691,6 +723,7 @@ impl System {
             Dest::Nmi(c) if level => self.core_ops.push(CoreOp::Nmi(c)),
             Dest::MachineCheck(c) if level => self.core_ops.push(CoreOp::MachineCheck(c)),
             Dest::Critical(c) => {
+                self.changes += 1;
                 self.st.critical[usize::from(c)] = level;
                 self.touched = true;
             }
@@ -743,6 +776,7 @@ impl System {
             return;
         }
         self.st.gated[slot] = off;
+        self.changes += 1;
         let layout = self.layout.clone();
         for (node, users) in &layout.clock_in {
             for (_, input) in users.iter().filter(|u| u.0 == slot) {
@@ -1031,7 +1065,6 @@ impl System {
                 .map_err(error)
                 .map(|data| BusResponse { data, wait_states });
         }
-        self.changes += 1;
         if let Some(target) = self.flash_address(addr) {
             return self
                 .flash_access(addr, target, width, access, data, attrs.master)
@@ -1047,6 +1080,7 @@ impl System {
                 })
             }
             None => {
+                self.changes += 1;
                 let rom = self.device.memory_at(addr);
                 if let Some(m) = rom {
                     let what = format!("the contents of {} are not in the manual", m.name);
@@ -1132,6 +1166,7 @@ impl System {
             return Err(BusErrorKind::Unmapped);
         };
         if access == Access::Write {
+            self.changes += 1;
             return match f.interlock_write(addr, width, data) {
                 InterlockResult::Accepted => {
                     self.st.buffers.clear(self.flash_port(access, master));
@@ -1142,9 +1177,11 @@ impl System {
             };
         }
         if !f.read_allowed(addr) {
+            self.changes += 1;
             return Err(BusErrorKind::Denied);
         }
         let data = if f.array().is_upset(addr, width) {
+            self.changes += 1;
             self.flash_errors(bus_addr, addr, width, access, master)?
         } else {
             f.array().read(addr, width)?
@@ -1171,6 +1208,11 @@ impl System {
         let fetch = access == Access::Fetch;
         if !self.timed || fetch && !self.st.buffers.needs_bus(master.0, addr) {
             return 0;
+        }
+        // Two masters that share buffers do not have loops of their own.
+        if self.reader != master.0 && self.flash_timing.fills() {
+            self.reader = master.0;
+            self.changes += 1;
         }
         let read = flash_port::Read {
             port: self.flash_port(access, master),
@@ -1224,16 +1266,17 @@ impl System {
                 hit.map(|t| t.2.to_owned())
             }
         };
+        let before = self.sample(slot, offset, write);
         let result = match missing {
             Some(what) => Err(BusErrorKind::Unsupported { what }),
             None => {
                 self.units[slot].set_access(attrs.master.0, attrs.supervisor);
                 let r = if write {
-                    self.call(slot, |m, c| {
+                    self.enter(slot, |m, c| {
                         m.write(offset, width, data as u32, c).map(|()| 0)
                     })
                 } else {
-                    self.call(slot, |m, c| m.read(offset, width, c))
+                    self.enter(slot, |m, c| m.read(offset, width, c))
                 };
                 if write
                     && (Some(slot) == self.pflash || self.ram_controllers.contains(&Some(slot)))
@@ -1252,6 +1295,12 @@ impl System {
         } else {
             count.0 += 1;
         }
+        let steady = self.poll(slot, offset, width, !write && result.is_ok(), attrs);
+        debug_assert!(
+            !steady || before.is_none_or(|b| b == self.saved(slot)),
+            "a steady read of {}+0x{offset:X} changed the model",
+            p.name
+        );
         let result = match result {
             Err(BusErrorKind::Unsupported { .. }) if self.allowed(addr) => {
                 self.st.guessed = true;
@@ -1374,16 +1423,56 @@ impl System {
     }
 
     /// Notes that a core does something that is not repeatable.
+    /// Notes a register access. One that is not a steady read counts as a change.
+    ///
+    /// Constraints: The recorded touches of an active register trace must not be left out, so
+    /// nothing is steady then.
+    /// Reference: Req: TIME-004, plans/20261231_111250_simulation-speed.md
+    fn poll(&mut self, slot: Slot, offset: u32, width: Width, read: bool, by: Attrs) -> bool {
+        let by = (by.master.0, by.supervisor);
+        let same = std::mem::replace(&mut self.accessor[slot], by) == by;
+        let steady = read
+            && same
+            && self.traced.is_none()
+            && (self.units[slot].model()).is_some_and(|m| m.steady(offset, width));
+        let list = self.polls.get_mut(usize::from(by.0));
+        if let Some(polls) = list.filter(|p| steady && p.len() < MOST_POLLS) {
+            polls.push((slot, offset));
+            self.watched[slot] = true;
+        } else {
+            self.changes += 1;
+        }
+        steady
+    }
+    /// Counts the register reads of one round `times` more times.
+    pub fn repeat_polls(&mut self, polls: &[(Slot, u32)], times: u64) {
+        for at in polls {
+            self.st.coverage.entry(*at).or_default().0 += times;
+        }
+    }
+    pub fn changes(&self) -> u64 {
+        self.changes
+    }
+    fn saved(&self, slot: Slot) -> Option<Vec<u8>> {
+        self.units[slot].model().map(|m| m.save())
+    }
+    /// The state of a model before some of the reads, for a check in debug builds.
+    fn sample(&self, slot: Slot, offset: u32, write: bool) -> Option<Option<Vec<u8>>> {
+        let count = self.st.coverage.get(&(slot, offset)).map_or(0, |c| c.0);
+        let check = cfg!(debug_assertions) && !write && (count + 1).is_power_of_two();
+        check.then(|| self.saved(slot))
+    }
     pub fn interfere(&mut self) {
         self.changes += 1;
     }
 
     /// What a core can see around it, for the search for idle loops.
-    pub fn outside(&self, tick: u64) -> Outside<'_> {
+    pub fn outside(&mut self, core: usize, tick: u64) -> Outside<'_> {
         Outside {
             changes: self.changes,
             buffers: &self.st.buffers,
             tick,
+            polls: &mut self.polls[core],
         }
     }
 
