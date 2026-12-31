@@ -527,7 +527,10 @@ impl Adapter for Paced {
         let lost = self.clock.lost();
         if lost > self.next {
             self.next = lost.saturating_mul(2);
-            say!("pace: too slow for real time, {} ms lost so far", lost.as_millis());
+            say!(
+                "pace: too slow for real time, {} ms lost so far",
+                lost.as_millis()
+            );
         }
     }
 }
