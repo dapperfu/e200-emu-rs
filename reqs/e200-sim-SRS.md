@@ -391,6 +391,8 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **WEB-013** : The CSCI shall provide memory inspection and scenario editing with validation.
 - **WEB-014** : The CSCI shall allow export of traces, scenario outcomes and supported snapshots.
 - **WEB-015** : The CSCI shall execute the simulation in a Web Worker or equivalent isolated worker so the browser UI remains responsive.
+- **WEB-016** : The CSCI shall let the user select a build folder and shall take the source text for source-level debugging from it.
+- **WEB-017** : The CSCI shall let the user select a firmware ELF together with additional files, including A2L and DBC files, in one selection.
 
 ### 3.3 CSCI external interface requirements
 
@@ -793,17 +795,17 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | Architectural parent | Stakeholder objective | Derived requirement groups |
 |---|---|---|
 | ARCH-001 | P1 | ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, INT-001 to INT-010, DATA-001 to DATA-010, SEC-001 to SEC-009, SW-001 to SW-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, PREC-001 to PREC-005 |
-| ARCH-002 | P2 | WEB-001 to WEB-015, IFID-001 to IFID-003, API-001 to API-006, CLI-001 to CLI-010, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, SEC-001 to SEC-009, ENV-001 to ENV-006, HW-001 to HW-003, RES-001 to RES-006, SW-001 to SW-006, COMM-001 to COMM-005, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, PKG-001 to PKG-008 |
+| ARCH-002 | P2 | WEB-001 to WEB-017, IFID-001 to IFID-003, API-001 to API-006, CLI-001 to CLI-010, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, SEC-001 to SEC-009, ENV-001 to ENV-006, HW-001 to HW-003, RES-001 to RES-006, SW-001 to SW-006, COMM-001 to COMM-005, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, PKG-001 to PKG-008 |
 | ARCH-003 | P3 | MODE-001 to MODE-013, TIME-001 to TIME-024, SIL-001 to SIL-029 |
 | ARCH-004 | P3 | TIME-001 to TIME-024, SCN-001 to SCN-023, SNAP-001 to SNAP-011, SIL-001 to SIL-029, API-001 to API-006, NET-001 to NET-012, DATA-001 to DATA-010, COMM-001 to COMM-005, QUAL-001 to QUAL-019, VFY-001 to VFY-009, PREC-001 to PREC-005 |
-| ARCH-005 | P4 | PAD-001 to PAD-032, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-015, IFID-001 to IFID-003, SIL-001 to SIL-029, API-001 to API-006, DATA-001 to DATA-010, CFG-001 to CFG-009, USER-001 to USER-004, TRAIN-001 to TRAIN-005 |
-| ARCH-006 | P4 | PAD-001 to PAD-032, MCU-001 to MCU-035, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-015, SIL-001 to SIL-029, INT-001 to INT-010, SAFE-001 to SAFE-012, IMPL-001 to IMPL-018, ACC-001 to ACC-012 |
+| ARCH-005 | P4 | PAD-001 to PAD-032, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-017, IFID-001 to IFID-003, SIL-001 to SIL-029, API-001 to API-006, DATA-001 to DATA-010, CFG-001 to CFG-009, USER-001 to USER-004, TRAIN-001 to TRAIN-005 |
+| ARCH-006 | P4 | PAD-001 to PAD-032, MCU-001 to MCU-035, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-017, SIL-001 to SIL-029, INT-001 to INT-010, SAFE-001 to SAFE-012, IMPL-001 to IMPL-018, ACC-001 to ACC-012 |
 | ARCH-007 | P4 | PAD-001 to PAD-032, FW-001 to FW-015, SCN-001 to SCN-023, IFID-001 to IFID-003, SIL-001 to SIL-029, API-001 to API-006, DBG-001 to DBG-006, SAFE-001 to SAFE-012, ACC-001 to ACC-012, PREC-001 to PREC-005 |
 | ARCH-008 | P5 | ISA-001 to ISA-029, CPU-001 to CPU-030, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, VFY-001 to VFY-009, PKG-001 to PKG-008, PREC-001 to PREC-005 |
 | ARCH-009 | P5 | MODE-001 to MODE-013, ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, PAD-001 to PAD-032, MCU-001 to MCU-035, FW-001 to FW-015, CLI-001 to CLI-010, CFG-001 to CFG-009, SAFE-001 to SAFE-012, SEC-001 to SEC-009, RES-001 to RES-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, USER-001 to USER-004, VFY-001 to VFY-009, PREC-001 to PREC-005 |
 | ARCH-010 | P3 | TIME-001 to TIME-024, SCN-001 to SCN-023, SNAP-001 to SNAP-011, SIL-001 to SIL-029, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, LOG-001 to LOG-006 |
 | ARCH-011 | P6 | TIME-001 to TIME-024, BOARD-001 to BOARD-015, SNAP-001 to SNAP-011, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, COMM-001 to COMM-005 |
-| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-035, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-015, IFID-001 to IFID-003, CLI-001 to CLI-010, DBG-001 to DBG-006, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
+| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-035, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-017, IFID-001 to IFID-003, CLI-001 to CLI-010, DBG-001 to DBG-006, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
 
 ### 5.2 Reverse stakeholder traceability
 
@@ -833,7 +835,7 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | FW-001 to FW-015 | T | All |
 | SCN-001 to SCN-023 | T | All |
 | SNAP-001 to SNAP-011 | T | All |
-| WEB-001 to WEB-015 | D,T | All |
+| WEB-001 to WEB-017 | D,T | All |
 | IFID-001 to IFID-003 | I | All |
 | SIL-001 to SIL-029 | T,I | All |
 | API-001 to API-006 | T,I | All |

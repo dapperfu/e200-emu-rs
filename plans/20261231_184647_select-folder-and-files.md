@@ -16,7 +16,7 @@ The GUI is the page in `web/`. **Load ELF** takes one file. The source view asks
 ## TODO
 
 - [x] Save this plan
-- [ ] Add the requirements WEB-016 and WEB-017
+- [x] Add the requirements WEB-016 and WEB-017
 - [ ] Add the file store with the source search and its tests
 - [ ] Put both buttons on the page and use the store in the source view
 - [ ] Describe the buttons
