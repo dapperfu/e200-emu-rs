@@ -1,0 +1,6027 @@
+# MPC5748G pads and input multiplexers. Format: docs/definitions.md.
+schema = 1
+device = "MPC5748G"
+
+missing = [
+  "Reset SSS of PA4: the table prints a letter.",
+  "The signal sheet gives IMCR 90 for the input E2UC_19_Y of PJ0; the input sheet gives IMCR 91, which is used here.",
+]
+
+[source]
+pad = "MPC5748G RM Rev. 7.1, attached workbook IO_Signal_Description_and_Input_Multiplexing_Tables, Rev. 6, sheet IO Signal Table; ADC channels from Table 32-4"
+input = "Same workbook, sheet Input Muxing"
+reset = "Same workbook, sheet IO Signal Table, MSCR columns"
+
+[[pad]]
+name = "PA0"
+mscr = 0
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_0_X" },
+  { sss = 2, module = "MC_CGM", signal = "CLKOUT0" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_13_H" },
+]
+direct = [{ module = "WKPU", signal = "WKPU19" }]
+
+[[pad]]
+name = "PA1"
+mscr = 1
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_0", signal = "E0UC_1_G" }]
+direct = [
+  { module = "WKPU", signal = "WKPU2" },
+  { module = "WKPU", signal = "NMI0" },
+]
+
+[[pad]]
+name = "PA2"
+mscr = 2
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_2_G" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_0_X" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA2" },
+]
+direct = [{ module = "WKPU", signal = "WKPU3" }]
+
+[[pad]]
+name = "PA3"
+mscr = 3
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_3_G" },
+  { sss = 2, module = "LINFLEXD_5", signal = "LIN5TX" },
+  { sss = 3, module = "DSPI_1", signal = "dCS4_1" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S0", channel = 33 }]
+
+[[pad]]
+name = "PA4"
+mscr = 4
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_4_G" },
+  { sss = 2, module = "DSPI_1", signal = "dCS0_1" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_24_X" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_13" }]
+direct = [{ module = "WKPU", signal = "WKPU9" }]
+note = "The table prints the letter c as the reset SSS. It is taken as 0, the value of every other pad that resets to GPIO."
+
+[[pad]]
+name = "PA5"
+mscr = 5
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_5_G" },
+  { sss = 2, module = "LINFLEXD_4", signal = "LIN4TX" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_STP" },
+]
+
+[[pad]]
+name = "PA6"
+mscr = 6
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_6_G" },
+  { sss = 2, module = "DSPI_1", signal = "dCS1_1" },
+]
+
+[[pad]]
+name = "PA7"
+mscr = 7
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_7_G" },
+  { sss = 2, module = "LINFLEXD_3", signal = "LIN3TX" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S8", channel = 42 }]
+
+[[pad]]
+name = "PA8"
+mscr = 8
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_8_X" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_14_H" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S9", channel = 43 }]
+
+[[pad]]
+name = "PA9"
+mscr = 9
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_9_H" },
+  { sss = 2, module = "DSPI_1", signal = "dCS2_1" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S10", channel = 44 }]
+
+[[pad]]
+name = "PA10"
+mscr = 10
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_10_H" },
+  { sss = 2, module = "I2C_0", signal = "SDA0" },
+  { sss = 3, module = "LINFLEXD_2", signal = "LIN2TX" },
+  { sss = 4, module = "ENET_1", signal = "MII_1_TXD1" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S11", channel = 45 }]
+
+[[pad]]
+name = "PA11"
+mscr = 11
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_11_H" },
+  { sss = 2, module = "I2C_0", signal = "SCL0" },
+  { sss = 3, module = "ENET_1", signal = "MII_1_TXD0" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S12", channel = 46 }]
+
+[[pad]]
+name = "PA12"
+mscr = 12
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_28_Y" },
+  { sss = 2, module = "DSPI_1", signal = "dCS3_1" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_26_Y" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_15" }]
+
+[[pad]]
+name = "PA13"
+mscr = 13
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dSOUT_0" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_29_Y" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_25_Y" },
+  { sss = 4, module = "CAN_0", signal = "CAN0TX" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_14" }]
+
+[[pad]]
+name = "PA14"
+mscr = 14
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dSCLK_0" },
+  { sss = 2, module = "DSPI_0", signal = "dCS0_0" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_0_X" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_23_X" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_12" }]
+
+[[pad]]
+name = "PA15"
+mscr = 15
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS0_0" },
+  { sss = 2, module = "DSPI_0", signal = "dSCLK_0" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_1_G" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_21_Y" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_10" }]
+direct = [{ module = "WKPU", signal = "WKPU10" }]
+
+[[pad]]
+name = "PB0"
+mscr = 16
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_0", signal = "CAN0TX" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_30_Y" },
+  { sss = 3, module = "LINFLEXD_0", signal = "LIN0TX" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_4_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_2" }]
+
+[[pad]]
+name = "PB1"
+mscr = 17
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_31_Y" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_5_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_3" }]
+direct = [{ module = "WKPU", signal = "WKPU4" }]
+
+[[pad]]
+name = "PB2"
+mscr = 18
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_0", signal = "LIN0TX" },
+  { sss = 2, module = "I2C_0", signal = "SDA0" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_30_Y" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT7" },
+]
+
+[[pad]]
+name = "PB3"
+mscr = 19
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_31_Y" },
+  { sss = 2, module = "I2C_0", signal = "SCL0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_8_X" },
+]
+direct = [{ module = "WKPU", signal = "WKPU11" }]
+
+[[pad]]
+name = "PB4"
+mscr = 20
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P0", channel = 9 }]
+
+[[pad]]
+name = "PB5"
+mscr = 21
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P1", channel = 10 }]
+
+[[pad]]
+name = "PB6"
+mscr = 22
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P2", channel = 11 }]
+
+[[pad]]
+name = "PB7"
+mscr = 23
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P3", channel = 12 }]
+
+[[pad]]
+name = "PB8"
+mscr = 24
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [
+  { module = "ADC_0", signal = "ADC0_S0", channel = 4 },
+  { module = "SXOSC", signal = "OSC32K_XTAL" },
+]
+direct = [{ module = "WKPU", signal = "WKPU25" }]
+
+[[pad]]
+name = "PB9"
+mscr = 25
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [
+  { module = "ADC_0", signal = "ADC0_S1", channel = 3 },
+  { module = "SXOSC", signal = "OSC32K_EXTAL" },
+]
+direct = [{ module = "WKPU", signal = "WKPU26" }]
+
+[[pad]]
+name = "PB10"
+mscr = 26
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dSOUT_1" },
+  { sss = 2, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 3, module = "CMP_2", signal = "CMP2_O" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_SYNC" },
+  { sss = 5, module = "EMIOS_2", signal = "E2UC_29_Y" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S2", channel = 7 }]
+direct = [{ module = "WKPU", signal = "WKPU8" }]
+
+[[pad]]
+name = "PB11"
+mscr = 27
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_3_G" },
+  { sss = 2, module = "DSPI_0", signal = "dCS0_0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S3", channel = 51 }]
+
+[[pad]]
+name = "PB12"
+mscr = 28
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_4_G" },
+  { sss = 2, module = "DSPI_0", signal = "dCS1_0" },
+  { sss = 3, module = "HSM", signal = "DO1" },
+  { sss = 4, module = "ENET_1", signal = "ENET1_TMR0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_X0", channel = 64, last_channel = 71 }]
+
+[[pad]]
+name = "PB13"
+mscr = 29
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_5_G" },
+  { sss = 2, module = "DSPI_0", signal = "dCS2_0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_X1", channel = 72, last_channel = 79 }]
+
+[[pad]]
+name = "PB14"
+mscr = 30
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_6_G" },
+  { sss = 2, module = "DSPI_0", signal = "dCS3_0" },
+  { sss = 3, module = "FLEXRAY_0", signal = "FR_DBG1" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_X2", channel = 80, last_channel = 87 }]
+
+[[pad]]
+name = "PB15"
+mscr = 31
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_7_G" },
+  { sss = 2, module = "DSPI_0", signal = "dCS4_0" },
+  { sss = 3, module = "MLB", signal = "MLBSIG" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_X3", channel = 88, last_channel = 95 }]
+
+[[pad]]
+name = "PC0"
+mscr = 32
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+reset = { ibe = true, pull = "up", sss = 1 }
+out = [{ sss = 1, module = "JTAGC", signal = "TDI", input = true }]
+
+[[pad]]
+name = "PC1"
+mscr = 33
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+reset = { slew = 3, obe = true, sss = 1 }
+out = [{ sss = 1, module = "JTAGC", signal = "TDO" }]
+
+[[pad]]
+name = "PC2"
+mscr = 34
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dSCLK_1" },
+  { sss = 2, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_22_X" },
+  { sss = 4, module = "SSCM", signal = "SSCM_DBG0" },
+]
+
+[[pad]]
+name = "PC3"
+mscr = 35
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dCS0_1" },
+  { sss = 2, module = "ADC_0", signal = "ADC0_MA0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_23_X" },
+  { sss = 4, module = "SSCM", signal = "SSCM_DBG1" },
+]
+
+[[pad]]
+name = "PC4"
+mscr = 36
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_31_Y" },
+  { sss = 2, module = "FLEXRAY_0", signal = "FR_B_TX_EN" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT0" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D1" },
+  { sss = 5, module = "SSCM", signal = "SSCM_DBG2" },
+]
+
+[[pad]]
+name = "PC5"
+mscr = 37
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dSOUT_1" },
+  { sss = 2, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_24_X" },
+  { sss = 4, module = "FLEXRAY_0", signal = "FR_A_TX" },
+  { sss = 5, module = "USDHC", signal = "SD_CLK" },
+  { sss = 6, module = "USB_0", signal = "ULPI0_D0" },
+  { sss = 7, module = "SSCM", signal = "SSCM_DBG3" },
+]
+
+[[pad]]
+name = "PC6"
+mscr = 38
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_1", signal = "LIN1TX" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_28_Y" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_17_Y" },
+  { sss = 4, module = "SSCM", signal = "SSCM_DBG4" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_7" }]
+
+[[pad]]
+name = "PC7"
+mscr = 39
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_29_Y" },
+  { sss = 2, module = "CMP_1", signal = "CMP1_O" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_18_Y" },
+  { sss = 4, module = "SSCM", signal = "SSCM_DBG5" },
+]
+direct = [{ module = "WKPU", signal = "WKPU12" }]
+
+[[pad]]
+name = "PC8"
+mscr = 40
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_2", signal = "LIN2TX" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_3_G" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT6" },
+  { sss = 4, module = "SSCM", signal = "SSCM_DBG6" },
+]
+
+[[pad]]
+name = "PC9"
+mscr = 41
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_7_G" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_7_Y" },
+  { sss = 3, module = "SSCM", signal = "SSCM_DBG7" },
+]
+direct = [{ module = "WKPU", signal = "WKPU13" }]
+
+[[pad]]
+name = "PC10"
+mscr = 42
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_1", signal = "CAN1TX" },
+  { sss = 2, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA1" },
+  { sss = 4, module = "CMP_0", signal = "CMP0_O" },
+  { sss = 6, module = "LINFLEXD_6", signal = "LIN6TX" },
+]
+
+[[pad]]
+name = "PC11"
+mscr = 43
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "ADC_0", signal = "ADC0_MA2" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_1_Y" },
+]
+direct = [{ module = "WKPU", signal = "WKPU5" }]
+
+[[pad]]
+name = "PC12"
+mscr = 44
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_12_H" },
+  { sss = 2, module = "FLEXRAY_0", signal = "FR_DBG0" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT4" },
+]
+
+[[pad]]
+name = "PC13"
+mscr = 45
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_13_H" },
+  { sss = 2, module = "DSPI_2", signal = "dSOUT_2" },
+  { sss = 3, module = "FLEXRAY_0", signal = "FR_DBG1" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT5" },
+]
+
+[[pad]]
+name = "PC14"
+mscr = 46
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_14_H" },
+  { sss = 2, module = "DSPI_2", signal = "dSCLK_2" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_6_Y" },
+  { sss = 4, module = "FLEXRAY_0", signal = "FR_DBG2" },
+  { sss = 5, module = "CAN_4", signal = "CAN4TX" },
+]
+
+[[pad]]
+name = "PC15"
+mscr = 47
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_15_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS0_2" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_5_Y" },
+  { sss = 4, module = "FLEXRAY_0", signal = "FR_DBG3" },
+]
+
+[[pad]]
+name = "PD0"
+mscr = 48
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P4", channel = 0 }]
+direct = [{ module = "WKPU", signal = "WKPU27" }]
+
+[[pad]]
+name = "PD1"
+mscr = 49
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P5", channel = 1 }]
+direct = [{ module = "WKPU", signal = "WKPU28" }]
+
+[[pad]]
+name = "PD2"
+mscr = 50
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P6", channel = 2 }]
+
+[[pad]]
+name = "PD3"
+mscr = 51
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P7", channel = 3 }]
+
+[[pad]]
+name = "PD4"
+mscr = 52
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P8", channel = 4 }]
+
+[[pad]]
+name = "PD5"
+mscr = 53
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P9", channel = 5 }]
+
+[[pad]]
+name = "PD6"
+mscr = 54
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P10", channel = 6 }]
+
+[[pad]]
+name = "PD7"
+mscr = 55
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P11", channel = 7 }]
+
+[[pad]]
+name = "PD8"
+mscr = 56
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P12", channel = 8 }]
+
+[[pad]]
+name = "PD9"
+mscr = 57
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P13", channel = 13 }]
+
+[[pad]]
+name = "PD10"
+mscr = 58
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P14", channel = 14 }]
+
+[[pad]]
+name = "PD11"
+mscr = 59
+kind = "input"
+cell = "PAD_I_HV"
+domain = "VDD_HV_A"
+analog = [{ module = "ADC_1", signal = "ADC1_P15", channel = 15 }]
+
+[[pad]]
+name = "PD12"
+mscr = 60
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS5_0" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_24_X" },
+  { sss = 3, module = "HSM", signal = "DO0" },
+  { sss = 4, module = "ENET_1", signal = "ENET1_TMR1" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S4", channel = 52 }]
+
+[[pad]]
+name = "PD13"
+mscr = 61
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dCS0_1" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_25_Y" },
+  { sss = 3, module = "ENET_0", signal = "ENET0_TMR0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S5", channel = 53 }]
+
+[[pad]]
+name = "PD14"
+mscr = 62
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dCS1_1" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_26_Y" },
+  { sss = 3, module = "FLEXRAY_0", signal = "FR_DBG0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S6", channel = 54 }]
+
+[[pad]]
+name = "PD15"
+mscr = 63
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [
+  { sss = 1, module = "DSPI_1", signal = "dCS2_1" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_27_Y" },
+  { sss = 3, module = "FLEXRAY_0", signal = "FR_DBG1" },
+  { sss = 4, module = "MLB", signal = "MLBDAT" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S7", channel = 55 }]
+
+[[pad]]
+name = "PE0"
+mscr = 64
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_16_X" },
+  { sss = 2, module = "I2C_1", signal = "SCL1" },
+]
+direct = [{ module = "WKPU", signal = "WKPU6" }]
+
+[[pad]]
+name = "PE1"
+mscr = 65
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_17_Y" },
+  { sss = 2, module = "CAN_5", signal = "CAN5TX" },
+  { sss = 3, module = "I2C_1", signal = "SDA1" },
+]
+
+[[pad]]
+name = "PE2"
+mscr = 66
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_18_Y" },
+  { sss = 2, module = "FLEXRAY_0", signal = "FR_A_TX_EN" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT3" },
+]
+
+[[pad]]
+name = "PE3"
+mscr = 67
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_19_Y" },
+  { sss = 2, module = "DSPI_1", signal = "dSOUT_1" },
+  { sss = 3, module = "USDHC", signal = "SD_CMD" },
+]
+direct = [{ module = "WKPU", signal = "WKPU29" }]
+
+[[pad]]
+name = "PE4"
+mscr = 68
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_20_Y" },
+  { sss = 2, module = "DSPI_1", signal = "dSCLK_1" },
+  { sss = 3, module = "FLEXRAY_0", signal = "FR_B_TX" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT1" },
+  { sss = 5, module = "USB_0", signal = "ULPI0_D2" },
+]
+
+[[pad]]
+name = "PE5"
+mscr = 69
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_21_Y" },
+  { sss = 2, module = "DSPI_1", signal = "dCS0_1" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA2" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT2" },
+  { sss = 5, module = "USB_0", signal = "ULPI0_D3" },
+]
+direct = [{ module = "WKPU", signal = "WKPU30" }]
+
+[[pad]]
+name = "PE6"
+mscr = 70
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_22_X" },
+  { sss = 2, module = "DSPI_0", signal = "dCS3_0" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA1" },
+  { sss = 4, module = "ADC_1", signal = "ADC1_MA1" },
+  { sss = 5, module = "USDHC", signal = "SD_CMD" },
+]
+
+[[pad]]
+name = "PE7"
+mscr = 71
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_23_X" },
+  { sss = 2, module = "DSPI_0", signal = "dCS2_0" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA0" },
+  { sss = 4, module = "ADC_1", signal = "ADC1_MA0" },
+  { sss = 5, module = "USDHC", signal = "SD_CLK" },
+]
+
+[[pad]]
+name = "PE8"
+mscr = 72
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_2", signal = "CAN2TX" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_22_X" },
+  { sss = 3, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 4, module = "I2C_2", signal = "SDA2" },
+  { sss = 5, module = "LINFLEXD_6", signal = "LIN6TX" },
+]
+
+[[pad]]
+name = "PE9"
+mscr = 73
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_23_X" },
+  { sss = 2, module = "I2C_2", signal = "SCL2" },
+]
+direct = [{ module = "WKPU", signal = "WKPU7" }]
+
+[[pad]]
+name = "PE10"
+mscr = 74
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_3", signal = "LIN3TX" },
+  { sss = 2, module = "DSPI_1", signal = "dCS3_1" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_30_Y" },
+  { sss = 4, module = "I2C_3", signal = "SDA3" },
+]
+
+[[pad]]
+name = "PE11"
+mscr = 75
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_24_X" },
+  { sss = 2, module = "DSPI_1", signal = "dCS4_1" },
+  { sss = 3, module = "MC_CGM", signal = "CLKOUT1" },
+  { sss = 4, module = "I2C_3", signal = "SCL3" },
+]
+direct = [{ module = "WKPU", signal = "WKPU14" }]
+
+[[pad]]
+name = "PE12"
+mscr = 76
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_19_Y" }]
+analog = [{ module = "ADC_1", signal = "ADC1_S13", channel = 47 }]
+
+[[pad]]
+name = "PE13"
+mscr = 77
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "DSPI_2", signal = "dSOUT_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_20_Y" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_X3", channel = 88, last_channel = 95 }]
+
+[[pad]]
+name = "PE14"
+mscr = 78
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_2", signal = "dSCLK_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_21_Y" },
+  { sss = 3, module = "USB_1", signal = "ULPI1_D2" },
+]
+
+[[pad]]
+name = "PE15"
+mscr = 79
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_2", signal = "dCS0_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_22_X" },
+  { sss = 3, module = "SPI_2", signal = "SCLK_2" },
+  { sss = 4, module = "USB_1", signal = "ULPI1_D3" },
+]
+
+[[pad]]
+name = "PF0"
+mscr = 80
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_10_H" },
+  { sss = 2, module = "DSPI_1", signal = "dCS3_1" },
+  { sss = 3, module = "SPI_4", signal = "SOUT_4" },
+  { sss = 4, module = "CAN_6", signal = "CAN6TX" },
+  { sss = 7, module = "SAI_0", signal = "SAI0_MCLK" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S8", channel = 8 },
+  { module = "CMP_2", signal = "CMP2_16" },
+]
+
+[[pad]]
+name = "PF1"
+mscr = 81
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_11_H" },
+  { sss = 2, module = "DSPI_1", signal = "dCS4_1" },
+  { sss = 3, module = "SPI_0", signal = "CS3_0" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_BCLK" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S9", channel = 11 },
+  { module = "CMP_2", signal = "CMP2_17" },
+]
+
+[[pad]]
+name = "PF2"
+mscr = 82
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_12_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS0_2" },
+  { sss = 3, module = "SPI_4", signal = "SCLK_4" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_D3" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S10", channel = 12 },
+  { module = "CMP_2", signal = "CMP2_18" },
+]
+
+[[pad]]
+name = "PF3"
+mscr = 83
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_13_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS1_2" },
+  { sss = 3, module = "SPI_4", signal = "CS0_4" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_D2" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S11", channel = 32 },
+  { module = "CMP_2", signal = "CMP2_19" },
+]
+
+[[pad]]
+name = "PF4"
+mscr = 84
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_14_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS2_2" },
+  { sss = 3, module = "SPI_5", signal = "SOUT_5" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_D1" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S12", channel = 33 },
+  { module = "CMP_2", signal = "CMP2_20" },
+]
+
+[[pad]]
+name = "PF5"
+mscr = 85
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_22_X" },
+  { sss = 2, module = "DSPI_2", signal = "dCS3_2" },
+  { sss = 3, module = "SPI_0", signal = "CS2_0" },
+  { sss = 4, module = "SAI_0", signal = "SAI0_D0" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S13", channel = 34 },
+  { module = "CMP_2", signal = "CMP2_21" },
+]
+
+[[pad]]
+name = "PF6"
+mscr = 86
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_23_X" },
+  { sss = 2, module = "DSPI_1", signal = "dCS1_1" },
+  { sss = 3, module = "SPI_5", signal = "SCLK_5" },
+  { sss = 4, module = "SAI_1", signal = "SAI1_SYNC" },
+  { sss = 5, module = "EMIOS_2", signal = "E2UC_30_Y" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S14", channel = 35 },
+  { module = "CMP_2", signal = "CMP2_22" },
+]
+
+[[pad]]
+name = "PF7"
+mscr = 87
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SCLK_0" },
+  { sss = 2, module = "DSPI_1", signal = "dCS2_1" },
+  { sss = 3, module = "SPI_5", signal = "CS0_5" },
+  { sss = 6, module = "SAI_1", signal = "SAI1_MCLK" },
+]
+analog = [
+  { module = "ADC_0", signal = "ADC0_S15", channel = 38 },
+  { module = "CMP_2", signal = "CMP2_23" },
+]
+
+[[pad]]
+name = "PF8"
+mscr = 88
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 2, module = "DSPI_0", signal = "dCS4_0" },
+  { sss = 3, module = "CAN_2", signal = "CAN2TX" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_15_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_5" }]
+
+[[pad]]
+name = "PF9"
+mscr = 89
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_1_H" },
+  { sss = 2, module = "DSPI_0", signal = "dCS5_0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_14_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_4" }]
+direct = [{ module = "WKPU", signal = "WKPU22" }]
+
+[[pad]]
+name = "PF10"
+mscr = 90
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS1_0" },
+  { sss = 2, module = "LINFLEXD_4", signal = "LIN4TX" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_2_H" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_19_Y" },
+  { sss = 5, module = "FCCU", signal = "EOUT0" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_8" }]
+
+[[pad]]
+name = "PF11"
+mscr = 91
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS2_0" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_3_H" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_20_Y" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_9" }]
+direct = [{ module = "WKPU", signal = "WKPU15" }]
+
+[[pad]]
+name = "PF12"
+mscr = 92
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_25_Y" },
+  { sss = 2, module = "LINFLEXD_5", signal = "LIN5TX" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_16_X" },
+  { sss = 4, module = "FCCU", signal = "EOUT1" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_6" }]
+
+[[pad]]
+name = "PF13"
+mscr = 93
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_26_Y" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_22_X" },
+]
+analog = [{ module = "CMP_1", signal = "CMP1_11" }]
+direct = [{ module = "WKPU", signal = "WKPU16" }]
+
+[[pad]]
+name = "PF14"
+mscr = 94
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_27_Y" },
+  { sss = 3, module = "CAN_1", signal = "CAN1TX" },
+  { sss = 4, module = "ENET_0", signal = "MII_RMII_0_MDIO" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_X2", channel = 80, last_channel = 87 }]
+
+[[pad]]
+name = "PF15"
+mscr = 95
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_4_H" }]
+analog = [{ module = "ADC_1", signal = "ADC1_X1", channel = 72, last_channel = 79 }]
+
+[[pad]]
+name = "PG0"
+mscr = 96
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "CAN_5", signal = "CAN5TX" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_23_X" },
+  { sss = 3, module = "ENET_0", signal = "MII_RMII_0_MDC" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_X0", channel = 64, last_channel = 71 }]
+
+[[pad]]
+name = "PG1"
+mscr = 97
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_24_X" },
+  { sss = 2, module = "ENET_0", signal = "MII_RMII_0_TX_CLK" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S7", channel = 41 }]
+
+[[pad]]
+name = "PG2"
+mscr = 98
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_11_H" },
+  { sss = 2, module = "DSPI_3", signal = "dSOUT_3" },
+  { sss = 3, module = "CAN_7", signal = "CAN7TX" },
+  { sss = 4, module = "LINFLEXD_11", signal = "LIN11TX" },
+]
+
+[[pad]]
+name = "PG3"
+mscr = 99
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_12_H" },
+  { sss = 2, module = "DSPI_3", signal = "dCS0_3" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_1_Y" },
+]
+direct = [{ module = "WKPU", signal = "WKPU17" }]
+
+[[pad]]
+name = "PG4"
+mscr = 100
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_13_H" },
+  { sss = 2, module = "DSPI_3", signal = "dSCLK_3" },
+  { sss = 3, module = "LINFLEXD_10", signal = "LIN10TX" },
+]
+
+[[pad]]
+name = "PG5"
+mscr = 101
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_14_H" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_2_Y" },
+]
+direct = [{ module = "WKPU", signal = "WKPU18" }]
+
+[[pad]]
+name = "PG6"
+mscr = 102
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_15_H" },
+  { sss = 2, module = "LINFLEXD_6", signal = "LIN6TX" },
+  { sss = 3, module = "MC_CGM", signal = "CLKOUT1" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_3_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_1" }]
+direct = [{ module = "PMCDIG", signal = "EXTREGC" }]
+
+[[pad]]
+name = "PG7"
+mscr = 103
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_16_X" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_30_Y" },
+  { sss = 3, module = "MC_CGM", signal = "CLKOUT0" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_2_Y" },
+]
+analog = [{ module = "CMP_0", signal = "CMP0_0" }]
+direct = [{ module = "WKPU", signal = "WKPU20" }]
+
+[[pad]]
+name = "PG8"
+mscr = 104
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_17_Y" },
+  { sss = 2, module = "LINFLEXD_7", signal = "LIN7TX" },
+  { sss = 3, module = "DSPI_2", signal = "dCS0_2" },
+  { sss = 4, module = "CAN_7", signal = "CAN7TX" },
+]
+
+[[pad]]
+name = "PG9"
+mscr = 105
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_18_Y" },
+  { sss = 2, module = "DSPI_2", signal = "dSCLK_2" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_0_X" },
+]
+direct = [{ module = "WKPU", signal = "WKPU21" }]
+
+[[pad]]
+name = "PG10"
+mscr = 106
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_24_X" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_31_Y" },
+  { sss = 3, module = "USB_1", signal = "ULPI1_D4" },
+]
+
+[[pad]]
+name = "PG11"
+mscr = 107
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_25_Y" },
+  { sss = 2, module = "SPI_0", signal = "CS0_0" },
+  { sss = 3, module = "SPI_2", signal = "CS0_2" },
+  { sss = 4, module = "USB_1", signal = "ULPI1_D5" },
+]
+
+[[pad]]
+name = "PG12"
+mscr = 108
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_26_Y" },
+  { sss = 2, module = "SPI_0", signal = "SOUT_0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_12_Y" },
+  { sss = 4, module = "ENET_0", signal = "MII_0_TXD2" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S2", channel = 36 }]
+
+[[pad]]
+name = "PG13"
+mscr = 109
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_27_Y" },
+  { sss = 2, module = "SPI_0", signal = "SCLK_0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_13_Y" },
+  { sss = 4, module = "ENET_0", signal = "MII_0_TXD3" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S1", channel = 35 }]
+
+[[pad]]
+name = "PG14"
+mscr = 110
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_0_X" },
+  { sss = 2, module = "LINFLEXD_8", signal = "LIN8TX" },
+  { sss = 3, module = "USB_1", signal = "ULPI1_D0" },
+]
+
+[[pad]]
+name = "PG15"
+mscr = 111
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_1_H" },
+  { sss = 2, module = "SPI_2", signal = "SOUT_2" },
+  { sss = 3, module = "USB_1", signal = "ULPI1_D1" },
+]
+
+[[pad]]
+name = "PH0"
+mscr = 112
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_2_H" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_11_Y" },
+  { sss = 3, module = "ENET_0", signal = "MII_RMII_0_TXD1" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S3", channel = 37 }]
+
+[[pad]]
+name = "PH1"
+mscr = 113
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_3_H" },
+  { sss = 2, module = "DSPI_1", signal = "dSOUT_1" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_10_Y" },
+  { sss = 4, module = "ENET_0", signal = "MII_RMII_0_TXD0" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S4", channel = 38 }]
+
+[[pad]]
+name = "PH2"
+mscr = 114
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_4_H" },
+  { sss = 2, module = "DSPI_1", signal = "dSCLK_1" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_9_Y" },
+  { sss = 4, module = "ENET_0", signal = "MII_RMII_0_TX_EN" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S5", channel = 39 }]
+
+[[pad]]
+name = "PH3"
+mscr = 115
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_5_H" },
+  { sss = 2, module = "DSPI_1", signal = "dCS0_1" },
+  { sss = 3, module = "ENET_0", signal = "MII_0_TX_ER" },
+  { sss = 4, module = "ENET_1", signal = "MII_1_TXD2" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S6", channel = 40 }]
+
+[[pad]]
+name = "PH4"
+mscr = 116
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_6_H" },
+  { sss = 2, module = "SPI_3", signal = "SOUT_3" },
+  { sss = 3, module = "I2C_3", signal = "SCL3" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D4" },
+]
+
+[[pad]]
+name = "PH5"
+mscr = 117
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_7_H" },
+  { sss = 2, module = "I2C_3", signal = "SDA3" },
+  { sss = 3, module = "USB_0", signal = "ULPI0_D5" },
+]
+
+[[pad]]
+name = "PH6"
+mscr = 118
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_8_X" },
+  { sss = 2, module = "SPI_3", signal = "SCLK_3" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA2" },
+  { sss = 4, module = "ADC_1", signal = "ADC1_MA2" },
+  { sss = 5, module = "USB_0", signal = "ULPI0_D6" },
+]
+
+[[pad]]
+name = "PH7"
+mscr = 119
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_9_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS3_2" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA1" },
+  { sss = 4, module = "SPI_3", signal = "CS0_3" },
+  { sss = 5, module = "ADC_1", signal = "ADC1_MA1" },
+  { sss = 6, module = "USB_0", signal = "ULPI0_D7" },
+]
+
+[[pad]]
+name = "PH8"
+mscr = 120
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_10_H" },
+  { sss = 2, module = "DSPI_2", signal = "dCS2_2" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA0" },
+  { sss = 4, module = "ADC_1", signal = "ADC1_MA0" },
+  { sss = 5, module = "USDHC", signal = "SD_RST" },
+]
+
+[[pad]]
+name = "PH9"
+mscr = 121
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+reset = { ibe = true, pull = "up", sss = 1 }
+out = [{ sss = 1, module = "JTAGC", signal = "TCK", input = true }]
+
+[[pad]]
+name = "PH10"
+mscr = 122
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+reset = { ibe = true, pull = "up", sss = 1 }
+out = [{ sss = 1, module = "JTAGC", signal = "TMS" }]
+
+[[pad]]
+name = "PH11"
+mscr = 123
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_3", signal = "dSOUT_3" },
+  { sss = 2, module = "SPI_0", signal = "CS0_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_5_H" },
+  { sss = 4, module = "USB_1", signal = "ULPI1_D6" },
+]
+
+[[pad]]
+name = "PH12"
+mscr = 124
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_3", signal = "dSCLK_3" },
+  { sss = 2, module = "SPI_0", signal = "CS1_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_25_Y" },
+  { sss = 4, module = "USB_1", signal = "ULPI1_D7" },
+]
+
+[[pad]]
+name = "PH13"
+mscr = 125
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SOUT_0" },
+  { sss = 2, module = "DSPI_3", signal = "dCS0_3" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_26_Y" },
+  { sss = 4, module = "FCCU", signal = "EOUT1" },
+]
+
+[[pad]]
+name = "PH14"
+mscr = 126
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SCLK_0" },
+  { sss = 2, module = "DSPI_3", signal = "dCS1_3" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_27_Y" },
+]
+
+[[pad]]
+name = "PH15"
+mscr = 127
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "SOUT_1" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_3_Y" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_17_Y" },
+  { sss = 4, module = "FCCU", signal = "EOUT0" },
+]
+
+[[pad]]
+name = "PI0"
+mscr = 128
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_28_Y" },
+  { sss = 2, module = "LINFLEXD_8", signal = "LIN8TX" },
+  { sss = 3, module = "I2C_1", signal = "SDA1" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT3" },
+]
+
+[[pad]]
+name = "PI1"
+mscr = 129
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_29_Y" },
+  { sss = 2, module = "I2C_1", signal = "SCL1" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT2" },
+]
+direct = [{ module = "WKPU", signal = "WKPU24" }]
+
+[[pad]]
+name = "PI2"
+mscr = 130
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_30_Y" },
+  { sss = 2, module = "LINFLEXD_9", signal = "LIN9TX" },
+  { sss = 3, module = "I2C_2", signal = "SDA2" },
+  { sss = 4, module = "USDHC", signal = "SD_DAT1" },
+]
+
+[[pad]]
+name = "PI3"
+mscr = 131
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_0", signal = "E0UC_31_Y" },
+  { sss = 2, module = "I2C_2", signal = "SCL2" },
+  { sss = 3, module = "USDHC", signal = "SD_DAT0" },
+]
+direct = [{ module = "WKPU", signal = "WKPU23" }]
+
+[[pad]]
+name = "PI4"
+mscr = 132
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_28_Y" },
+  { sss = 2, module = "SPI_0", signal = "SOUT_0" },
+  { sss = 3, module = "USB_1", signal = "ULPI1_STP" },
+]
+
+[[pad]]
+name = "PI5"
+mscr = 133
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_29_Y" },
+  { sss = 2, module = "SPI_0", signal = "SCLK_0" },
+  { sss = 3, module = "SPI_1", signal = "CS2_1" },
+  { sss = 4, module = "SPI_2", signal = "CS2_2" },
+]
+
+[[pad]]
+name = "PI6"
+mscr = 134
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_30_Y" },
+  { sss = 2, module = "SPI_0", signal = "CS0_0" },
+  { sss = 3, module = "SPI_1", signal = "CS0_1" },
+  { sss = 4, module = "SPI_2", signal = "CS0_2" },
+  { sss = 5, module = "HSM", signal = "DO0" },
+]
+
+[[pad]]
+name = "PI7"
+mscr = 135
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_31_Y" },
+  { sss = 2, module = "SPI_0", signal = "CS1_0" },
+  { sss = 3, module = "SPI_1", signal = "CS1_1" },
+  { sss = 4, module = "SPI_2", signal = "CS1_2" },
+  { sss = 5, module = "HSM", signal = "DO1" },
+]
+
+[[pad]]
+name = "PI8"
+mscr = 136
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_C"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_15_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S16", channel = 56 }]
+
+[[pad]]
+name = "PI9"
+mscr = 137
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_20_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S17", channel = 41 }]
+
+[[pad]]
+name = "PI10"
+mscr = 138
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_21_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S18", channel = 40 }]
+
+[[pad]]
+name = "PI11"
+mscr = 139
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_14_Y" },
+  { sss = 2, module = "ENET_0", signal = "ENET0_TMR1" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S19", channel = 57 }]
+
+[[pad]]
+name = "PI12"
+mscr = 140
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "DSPI_3", signal = "dCS0_3" },
+  { sss = 2, module = "DSPI_2", signal = "dCS0_2" },
+  { sss = 3, module = "ENET_1", signal = "MII_1_TX_EN" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S20", channel = 58 }]
+
+[[pad]]
+name = "PI13"
+mscr = 141
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "DSPI_3", signal = "dCS1_3" },
+  { sss = 2, module = "DSPI_2", signal = "dCS1_2" },
+  { sss = 3, module = "ENET_1", signal = "MII_1_TXD3" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S21", channel = 59 }]
+
+[[pad]]
+name = "PI14"
+mscr = 142
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "SAI_2", signal = "SAI2_D0" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S22", channel = 50 }]
+
+[[pad]]
+name = "PI15"
+mscr = 143
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "CS0_0" },
+  { sss = 2, module = "DSPI_2", signal = "dCS2_2" },
+  { sss = 3, module = "SAI_2", signal = "SAI2_MCLK" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S23", channel = 47 }]
+
+[[pad]]
+name = "PJ0"
+mscr = 144
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "CS1_0" },
+  { sss = 2, module = "DSPI_2", signal = "dCS3_2" },
+  { sss = 3, module = "SAI_2", signal = "SAI2_SYNC" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_19_Y" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S24", channel = 46 }]
+
+[[pad]]
+name = "PJ1"
+mscr = 145
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SOUT_0" },
+  { sss = 2, module = "SAI_2", signal = "SAI2_BCLK" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S25", channel = 43 }]
+
+[[pad]]
+name = "PJ2"
+mscr = 146
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "CS0_1" },
+  { sss = 2, module = "SPI_2", signal = "CS0_2" },
+  { sss = 3, module = "SPI_3", signal = "CS0_3" },
+  { sss = 4, module = "SAI_1", signal = "SAI1_D0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S26", channel = 42 }]
+
+[[pad]]
+name = "PJ3"
+mscr = 147
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "CS1_1" },
+  { sss = 2, module = "SPI_2", signal = "CS1_2" },
+  { sss = 3, module = "SPI_3", signal = "CS1_3" },
+  { sss = 4, module = "SAI_1", signal = "SAI1_BCLK" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S27", channel = 39 }]
+
+[[pad]]
+name = "PJ4"
+mscr = 148
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "SCLK_1" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_18_Y" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_4_Y" },
+]
+
+[[pad]]
+name = "PJ5"
+mscr = 149
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_16_X" },
+  { sss = 2, module = "SAI_2", signal = "SAI2_D0" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S28", channel = 49 }]
+
+[[pad]]
+name = "PJ6"
+mscr = 150
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_17_Y" },
+  { sss = 2, module = "SAI_2", signal = "SAI2_BCLK" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S29", channel = 48 }]
+
+[[pad]]
+name = "PJ7"
+mscr = 151
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_18_Y" },
+  { sss = 3, module = "SAI_2", signal = "SAI2_MCLK" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S30", channel = 45 }]
+
+[[pad]]
+name = "PJ8"
+mscr = 152
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_19_Y" },
+  { sss = 2, module = "SAI_2", signal = "SAI2_SYNC" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S31", channel = 44 }]
+
+[[pad]]
+name = "PJ9"
+mscr = 153
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 2, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_17_Y" },
+]
+
+[[pad]]
+name = "PJ10"
+mscr = 154
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 2, module = "EMIOS_1", signal = "E1UC_16_X" }]
+
+[[pad]]
+name = "PJ11"
+mscr = 155
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_2", signal = "CAN2TX" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_11_H" },
+]
+
+[[pad]]
+name = "PJ12"
+mscr = 156
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_10_H" }]
+
+[[pad]]
+name = "PJ13"
+mscr = 157
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_3", signal = "CS1_3" },
+  { sss = 2, module = "SPI_5", signal = "CS0_5" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_15_H" },
+]
+direct = [{ module = "WKPU", signal = "WKPU31" }]
+
+[[pad]]
+name = "PJ14"
+mscr = 158
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_1", signal = "CAN1TX" },
+  { sss = 2, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 3, module = "SPI_3", signal = "CS2_3" },
+  { sss = 4, module = "CAN_6", signal = "CAN6TX" },
+  { sss = 5, module = "SPI_5", signal = "SCLK_5" },
+  { sss = 6, module = "EMIOS_1", signal = "E1UC_14_H" },
+]
+
+[[pad]]
+name = "PJ15"
+mscr = 159
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS1_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_13_H" },
+  { sss = 3, module = "SPI_5", signal = "SOUT_5" },
+]
+
+[[pad]]
+name = "PK0"
+mscr = 160
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_1", signal = "CAN1TX" },
+  { sss = 2, module = "SPI_2", signal = "CS2_2" },
+  { sss = 3, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 4, module = "EMIOS_1", signal = "E1UC_12_H" },
+]
+
+[[pad]]
+name = "PK1"
+mscr = 161
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS3_2" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_6_Y" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_1_H" },
+]
+
+[[pad]]
+name = "PK2"
+mscr = 162
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_4", signal = "CAN4TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_7_Y" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_2_H" },
+]
+
+[[pad]]
+name = "PK3"
+mscr = 163
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_0_X" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_8_X" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_3_H" },
+]
+
+[[pad]]
+name = "PK4"
+mscr = 164
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_5", signal = "CAN5TX" },
+  { sss = 2, module = "LINFLEXD_8", signal = "LIN8TX" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_1_H" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_9_Y" },
+]
+
+[[pad]]
+name = "PK5"
+mscr = 165
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_10_Y" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_4_H" },
+]
+
+[[pad]]
+name = "PK6"
+mscr = 166
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_2", signal = "CAN2TX" },
+  { sss = 2, module = "LINFLEXD_2", signal = "LIN2TX" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_11_Y" },
+  { sss = 4, module = "EMIOS_1", signal = "E1UC_5_H" },
+]
+
+[[pad]]
+name = "PK7"
+mscr = 167
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_12_Y" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_6_H" },
+]
+
+[[pad]]
+name = "PK8"
+mscr = 168
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 2, module = "LINFLEXD_3", signal = "LIN3TX" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_13_Y" },
+  { sss = 4, module = "EMIOS_1", signal = "E1UC_7_H" },
+]
+
+[[pad]]
+name = "PK9"
+mscr = 169
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_29_Y" }]
+
+[[pad]]
+name = "PK10"
+mscr = 170
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SOUT_0" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_30_Y" },
+  { sss = 3, module = "LINFLEXD_15", signal = "LIN15TX" },
+]
+
+[[pad]]
+name = "PK11"
+mscr = 171
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "SCLK_0" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_31_Y" },
+  { sss = 3, module = "LINFLEXD_14", signal = "LIN14TX" },
+]
+
+[[pad]]
+name = "PK12"
+mscr = 172
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "CS0_0" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_0_X" },
+]
+
+[[pad]]
+name = "PK13"
+mscr = 173
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS3_2" },
+  { sss = 2, module = "SPI_3", signal = "CS2_3" },
+  { sss = 3, module = "SPI_1", signal = "SCLK_1" },
+  { sss = 4, module = "EMIOS_0", signal = "E0UC_1_G" },
+]
+
+[[pad]]
+name = "PK14"
+mscr = 174
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_3", signal = "CAN3TX" },
+  { sss = 2, module = "SPI_3", signal = "CS3_3" },
+  { sss = 3, module = "SPI_1", signal = "CS0_1" },
+  { sss = 4, module = "EMIOS_0", signal = "E0UC_2_G" },
+]
+
+[[pad]]
+name = "PK15"
+mscr = 175
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_0", signal = "CS2_0" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_3_G" },
+  { sss = 3, module = "LINFLEXD_13", signal = "LIN13TX" },
+]
+
+[[pad]]
+name = "PL0"
+mscr = 176
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "SOUT_1" },
+  { sss = 2, module = "SPI_3", signal = "SOUT_3" },
+  { sss = 3, module = "SPI_0", signal = "CS3_0" },
+  { sss = 4, module = "EMIOS_0", signal = "E0UC_4_G" },
+]
+
+[[pad]]
+name = "PL1"
+mscr = 177
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [{ sss = 1, module = "SAI_0", signal = "SAI0_D0" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S47", channel = 63 }]
+
+[[pad]]
+name = "PL2"
+mscr = 178
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO0" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D6" },
+  { sss = 3, module = "DSPI_1", signal = "dCS1_1" },
+]
+
+[[pad]]
+name = "PL3"
+mscr = 179
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO1" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D5" },
+  { sss = 3, module = "DSPI_1", signal = "dCS2_1" },
+]
+
+[[pad]]
+name = "PL4"
+mscr = 180
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO2" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D4" },
+  { sss = 3, module = "DSPI_1", signal = "dCS3_1" },
+]
+
+[[pad]]
+name = "PL5"
+mscr = 181
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO3" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D3" },
+  { sss = 3, module = "DSPI_1", signal = "dCS4_1" },
+]
+
+[[pad]]
+name = "PL6"
+mscr = 182
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO4" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D2" },
+]
+
+[[pad]]
+name = "PL7"
+mscr = 183
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO5" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D1" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_23_X" },
+]
+
+[[pad]]
+name = "PL8"
+mscr = 184
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+reset = { ibe = true, pull = "up", sss = 1 }
+out = [{ sss = 1, module = "JTAGC", signal = "EVTI", input = true }]
+
+[[pad]]
+name = "PL9"
+mscr = 185
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MSEO0" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_STP" },
+  { sss = 3, module = "DSPI_1", signal = "dSOUT_1" },
+]
+
+[[pad]]
+name = "PL10"
+mscr = 186
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MCKO" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D7" },
+  { sss = 3, module = "DSPI_1", signal = "dCS0_1" },
+]
+
+[[pad]]
+name = "PL11"
+mscr = 187
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [{ sss = 1, module = "JTAGC", signal = "MSEO1" }]
+
+[[pad]]
+name = "PL12"
+mscr = 188
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "EVTO" },
+  { sss = 2, module = "DSPI_1", signal = "dSCLK_1" },
+]
+
+[[pad]]
+name = "PL13"
+mscr = 189
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO6" },
+  { sss = 2, module = "USB_1", signal = "ULPI1_D0" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_22_X" },
+]
+
+[[pad]]
+name = "PL14"
+mscr = 190
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO7" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_D0" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_13_H" },
+]
+
+[[pad]]
+name = "PL15"
+mscr = 191
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO8" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_D1" },
+  { sss = 3, module = "EMIOS_0", signal = "E0UC_0_X" },
+]
+
+[[pad]]
+name = "PM0"
+mscr = 192
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO9" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_D2" },
+]
+
+[[pad]]
+name = "PM1"
+mscr = 193
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO10" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_D3" },
+]
+
+[[pad]]
+name = "PM2"
+mscr = 194
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO11" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_BCLK" },
+]
+
+[[pad]]
+name = "PM3"
+mscr = 195
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_D1" },
+  { sss = 2, module = "ENET_0", signal = "ENET0_TMR2" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S46", channel = 62 }]
+
+[[pad]]
+name = "PM4"
+mscr = 196
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_D2" },
+  { sss = 2, module = "ENET_1", signal = "ENET1_TMR2" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S45", channel = 61 }]
+
+[[pad]]
+name = "PM5"
+mscr = 197
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_D3" },
+  { sss = 2, module = "JTAGC", signal = "TCK_ALT", input = true },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S44", channel = 60 }]
+
+[[pad]]
+name = "PM6"
+mscr = 198
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_BCLK" },
+  { sss = 2, module = "JTAGC", signal = "TDI_ALT", input = true },
+]
+
+[[pad]]
+name = "PM7"
+mscr = 199
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO12" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_SYNC" },
+]
+
+[[pad]]
+name = "PM8"
+mscr = 200
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO13" },
+  { sss = 2, module = "SAI_0", signal = "SAI0_MCLK" },
+  { sss = 3, module = "ADC_0", signal = "ADC0_MA2" },
+]
+
+[[pad]]
+name = "PM9"
+mscr = 201
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO14" },
+  { sss = 2, module = "ADC_0", signal = "ADC0_MA1" },
+]
+
+[[pad]]
+name = "PM10"
+mscr = 202
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+out = [
+  { sss = 1, module = "JTAGC", signal = "MDO15" },
+  { sss = 2, module = "ADC_0", signal = "ADC0_MA0" },
+]
+
+[[pad]]
+name = "PM11"
+mscr = 203
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+
+[[pad]]
+name = "PM12"
+mscr = 204
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_12", signal = "LIN12TX" },
+  { sss = 2, module = "CAN_6", signal = "CAN6TX" },
+]
+
+[[pad]]
+name = "PM13"
+mscr = 205
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+reset = { sss = 2 }
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_SYNC" },
+  { sss = 2, module = "JTAGC", signal = "TDO_ALT" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S14", channel = 34 }]
+
+[[pad]]
+name = "PM14"
+mscr = 206
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_B"
+reset = { sss = 2 }
+out = [
+  { sss = 1, module = "SAI_0", signal = "SAI0_MCLK" },
+  { sss = 2, module = "JTAGC", signal = "TMS_ALT" },
+]
+analog = [{ module = "ADC_1", signal = "ADC1_S15", channel = 32 }]
+
+[[pad]]
+name = "PM15"
+mscr = 207
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_22_X" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S32", channel = 37 }]
+
+[[pad]]
+name = "PN0"
+mscr = 208
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_23_X" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S33", channel = 36 }]
+
+[[pad]]
+name = "PN1"
+mscr = 209
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_24_X" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S34", channel = 15 }]
+
+[[pad]]
+name = "PN2"
+mscr = 210
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_25_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S35", channel = 14 }]
+
+[[pad]]
+name = "PN3"
+mscr = 211
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_26_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S36", channel = 13 }]
+
+[[pad]]
+name = "PN4"
+mscr = 212
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_27_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S37", channel = 10 }]
+
+[[pad]]
+name = "PN5"
+mscr = 213
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_28_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S38", channel = 9 }]
+
+[[pad]]
+name = "PN6"
+mscr = 214
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_29_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S39", channel = 6 }]
+
+[[pad]]
+name = "PN7"
+mscr = 215
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_30_Y" }]
+analog = [{ module = "ADC_0", signal = "ADC0_S40", channel = 5 }]
+
+[[pad]]
+name = "PN8"
+mscr = 216
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_31_Y" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_20_Y" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_29_Y" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S41", channel = 2 }]
+
+[[pad]]
+name = "PN9"
+mscr = 217
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_19_Y" },
+  { sss = 3, module = "CAN_5", signal = "CAN5TX" },
+  { sss = 4, module = "EMIOS_2", signal = "E2UC_28_Y" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S42", channel = 1 }]
+
+[[pad]]
+name = "PN10"
+mscr = 218
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_18_Y" },
+  { sss = 3, module = "EMIOS_2", signal = "E2UC_27_Y" },
+]
+analog = [{ module = "ADC_0", signal = "ADC0_S43", channel = 0 }]
+
+[[pad]]
+name = "PN11"
+mscr = 219
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_1", signal = "CAN1TX" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_9_H" },
+]
+
+[[pad]]
+name = "PN12"
+mscr = 220
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_8_X" }]
+
+[[pad]]
+name = "PN13"
+mscr = 221
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_0", signal = "CAN0TX" },
+  { sss = 2, module = "EMIOS_0", signal = "E0UC_30_Y" },
+]
+
+[[pad]]
+name = "PN14"
+mscr = 222
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_0", signal = "E0UC_31_Y" }]
+
+[[pad]]
+name = "PN15"
+mscr = 223
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_21_Y" }]
+
+[[pad]]
+name = "PO0"
+mscr = 224
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_20_Y" },
+  { sss = 2, module = "I2C_0", signal = "SDA0" },
+  { sss = 3, module = "LINFLEXD_12", signal = "LIN12TX" },
+]
+
+[[pad]]
+name = "PO1"
+mscr = 225
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_2", signal = "E2UC_19_Y" },
+  { sss = 2, module = "I2C_0", signal = "SCL0" },
+]
+
+[[pad]]
+name = "PO2"
+mscr = 226
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_13", signal = "LIN13TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_18_Y" },
+]
+
+[[pad]]
+name = "PO3"
+mscr = 227
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_17_Y" }]
+
+[[pad]]
+name = "PO4"
+mscr = 228
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_1", signal = "E1UC_0_X" }]
+
+[[pad]]
+name = "PO5"
+mscr = 229
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_14", signal = "LIN14TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_16_X" },
+]
+
+[[pad]]
+name = "PO6"
+mscr = 230
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_15_Y" }]
+
+[[pad]]
+name = "PO7"
+mscr = 231
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_15", signal = "LIN15TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_14_Y" },
+]
+
+[[pad]]
+name = "PO8"
+mscr = 232
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_13_Y" }]
+
+[[pad]]
+name = "PO9"
+mscr = 233
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_16", signal = "LIN16TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_12_Y" },
+]
+
+[[pad]]
+name = "PO10"
+mscr = 234
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_11_Y" }]
+
+[[pad]]
+name = "PO11"
+mscr = 235
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_17", signal = "LIN17TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_10_Y" },
+]
+
+[[pad]]
+name = "PO12"
+mscr = 236
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_9_Y" }]
+
+[[pad]]
+name = "PO13"
+mscr = 237
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_6", signal = "CAN6TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_8_X" },
+]
+
+[[pad]]
+name = "PO14"
+mscr = 238
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_7_Y" }]
+
+[[pad]]
+name = "PO15"
+mscr = 239
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "CAN_7", signal = "CAN7TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_6_Y" },
+]
+
+[[pad]]
+name = "PP0"
+mscr = 240
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_5_Y" }]
+
+[[pad]]
+name = "PP1"
+mscr = 241
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_4_Y" }]
+
+[[pad]]
+name = "PP2"
+mscr = 242
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_5", signal = "CS0_5" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_3_Y" },
+]
+
+[[pad]]
+name = "PP3"
+mscr = 243
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_5", signal = "SCLK_5" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_2_Y" },
+]
+
+[[pad]]
+name = "PP4"
+mscr = 244
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_5", signal = "SOUT_5" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_1_Y" },
+]
+
+[[pad]]
+name = "PP5"
+mscr = 245
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "LINFLEXD_0", signal = "LIN0TX" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_0_X" },
+]
+
+[[pad]]
+name = "PP6"
+mscr = 246
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_1", signal = "SOUT_1" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_31_Y" },
+]
+
+[[pad]]
+name = "PP7"
+mscr = 247
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_30_Y" }]
+
+[[pad]]
+name = "PP8"
+mscr = 248
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_4", signal = "SOUT_4" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_29_Y" },
+]
+
+[[pad]]
+name = "PP9"
+mscr = 249
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_4", signal = "SCLK_4" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_28_Y" },
+]
+
+[[pad]]
+name = "PP10"
+mscr = 250
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_27_Y" }]
+
+[[pad]]
+name = "PP11"
+mscr = 251
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_4", signal = "CS0_4" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_26_Y" },
+]
+
+[[pad]]
+name = "PP12"
+mscr = 252
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS0_2" },
+  { sss = 2, module = "DSPI_0", signal = "dCS4_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_24_X" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D3" },
+  { sss = 5, module = "LINFLEXD_16", signal = "LIN16TX" },
+]
+
+[[pad]]
+name = "PP13"
+mscr = 253
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "SOUT_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_23_X" },
+  { sss = 3, module = "USB_0", signal = "ULPI0_D2" },
+]
+
+[[pad]]
+name = "PP14"
+mscr = 254
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "SCLK_2" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_22_X" },
+  { sss = 3, module = "USB_0", signal = "ULPI0_D1" },
+  { sss = 4, module = "LINFLEXD_17", signal = "LIN17TX" },
+]
+
+[[pad]]
+name = "PP15"
+mscr = 255
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "EMIOS_1", signal = "E1UC_21_Y" },
+  { sss = 2, module = "USB_0", signal = "ULPI0_D0" },
+]
+
+[[pad]]
+name = "PQ0"
+mscr = 256
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS1_0" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_25_Y" },
+  { sss = 3, module = "USB_0", signal = "ULPI0_STP" },
+]
+
+[[pad]]
+name = "PQ1"
+mscr = 257
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dCS0_0" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_24_X" },
+]
+
+[[pad]]
+name = "PQ2"
+mscr = 258
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dSCLK_0" },
+  { sss = 2, module = "EMIOS_2", signal = "E2UC_23_X" },
+]
+
+[[pad]]
+name = "PQ3"
+mscr = 259
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [{ sss = 1, module = "EMIOS_2", signal = "E2UC_22_X" }]
+
+[[pad]]
+name = "PQ4"
+mscr = 260
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "DSPI_0", signal = "dSOUT_0" },
+  { sss = 2, module = "EMIOS_1", signal = "E1UC_28_Y" },
+  { sss = 3, module = "USB_0", signal = "ULPI0_D7" },
+]
+
+[[pad]]
+name = "PQ5"
+mscr = 261
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS3_2" },
+  { sss = 2, module = "DSPI_0", signal = "dCS3_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_27_Y" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D6" },
+]
+
+[[pad]]
+name = "PQ6"
+mscr = 262
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS2_2" },
+  { sss = 2, module = "DSPI_0", signal = "dCS2_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_26_Y" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D5" },
+]
+
+[[pad]]
+name = "PQ7"
+mscr = 263
+kind = "io"
+cell = "pad_sr_hv"
+domain = "VDD_HV_A"
+out = [
+  { sss = 1, module = "SPI_2", signal = "CS1_2" },
+  { sss = 2, module = "DSPI_0", signal = "dCS5_0" },
+  { sss = 3, module = "EMIOS_1", signal = "E1UC_25_Y" },
+  { sss = 4, module = "USB_0", signal = "ULPI0_D4" },
+]
+
+[[input]]
+imcr = 0
+module = "EMIOS_0"
+signal = "E0UC_0_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA0" },
+  { sss = 3, pad = "PA14" },
+  { sss = 4, pad = "PK12" },
+  { sss = 5, pad = "PL15" },
+]
+
+[[input]]
+imcr = 1
+module = "EMIOS_0"
+signal = "E0UC_1_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA1" },
+  { sss = 3, pad = "PA15" },
+  { sss = 4, pad = "PK13" },
+]
+
+[[input]]
+imcr = 2
+module = "EMIOS_0"
+signal = "E0UC_2_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA2" },
+  { sss = 3, pad = "PK14" },
+]
+
+[[input]]
+imcr = 3
+module = "EMIOS_0"
+signal = "E0UC_3_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA3" },
+  { sss = 3, pad = "PB11" },
+  { sss = 4, pad = "PC8" },
+  { sss = 5, pad = "PK15" },
+]
+
+[[input]]
+imcr = 4
+module = "EMIOS_0"
+signal = "E0UC_4_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA4" },
+  { sss = 3, pad = "PB12" },
+  { sss = 4, pad = "PL0" },
+]
+
+[[input]]
+imcr = 5
+module = "EMIOS_0"
+signal = "E0UC_5_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA5" },
+  { sss = 3, pad = "PB13" },
+]
+
+[[input]]
+imcr = 6
+module = "EMIOS_0"
+signal = "E0UC_6_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA6" },
+  { sss = 3, pad = "PB14" },
+]
+
+[[input]]
+imcr = 7
+module = "EMIOS_0"
+signal = "E0UC_7_G"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA7" },
+  { sss = 3, pad = "PB15" },
+  { sss = 4, pad = "PC9" },
+]
+
+[[input]]
+imcr = 8
+module = "EMIOS_0"
+signal = "E0UC_8_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA8" },
+]
+
+[[input]]
+imcr = 9
+module = "EMIOS_0"
+signal = "E0UC_9_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA9" },
+]
+
+[[input]]
+imcr = 10
+module = "EMIOS_0"
+signal = "E0UC_10_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA10" },
+  { sss = 3, pad = "PF0" },
+]
+
+[[input]]
+imcr = 11
+module = "EMIOS_0"
+signal = "E0UC_11_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA11" },
+  { sss = 3, pad = "PF1" },
+]
+
+[[input]]
+imcr = 12
+module = "EMIOS_0"
+signal = "E0UC_12_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC12" },
+  { sss = 3, pad = "PF2" },
+]
+
+[[input]]
+imcr = 13
+module = "EMIOS_0"
+signal = "E0UC_13_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA0" },
+  { sss = 3, pad = "PC13" },
+  { sss = 4, pad = "PF3" },
+  { sss = 5, pad = "PL14" },
+]
+
+[[input]]
+imcr = 14
+module = "EMIOS_0"
+signal = "E0UC_14_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA8" },
+  { sss = 3, pad = "PC14" },
+  { sss = 4, pad = "PF4" },
+]
+
+[[input]]
+imcr = 15
+module = "EMIOS_0"
+signal = "E0UC_15_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC15" },
+]
+
+[[input]]
+imcr = 16
+module = "EMIOS_0"
+signal = "E0UC_16_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE0" },
+]
+
+[[input]]
+imcr = 17
+module = "EMIOS_0"
+signal = "E0UC_17_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE1" },
+]
+
+[[input]]
+imcr = 18
+module = "EMIOS_0"
+signal = "E0UC_18_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE2" },
+]
+
+[[input]]
+imcr = 19
+module = "EMIOS_0"
+signal = "E0UC_19_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE3" },
+]
+
+[[input]]
+imcr = 20
+module = "EMIOS_0"
+signal = "E0UC_20_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE4" },
+]
+
+[[input]]
+imcr = 21
+module = "EMIOS_0"
+signal = "E0UC_21_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE5" },
+]
+
+[[input]]
+imcr = 22
+module = "EMIOS_0"
+signal = "E0UC_22_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE6" },
+  { sss = 3, pad = "PE8" },
+  { sss = 4, pad = "PF5" },
+]
+
+[[input]]
+imcr = 23
+module = "EMIOS_0"
+signal = "E0UC_23_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE7" },
+  { sss = 3, pad = "PE9" },
+  { sss = 4, pad = "PF6" },
+]
+
+[[input]]
+imcr = 24
+module = "EMIOS_0"
+signal = "E0UC_24_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PD12" },
+  { sss = 3, pad = "PE11" },
+  { sss = 4, pad = "PG10" },
+]
+
+[[input]]
+imcr = 25
+module = "EMIOS_0"
+signal = "E0UC_25_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PD13" },
+  { sss = 3, pad = "PG11" },
+]
+
+[[input]]
+imcr = 26
+module = "EMIOS_0"
+signal = "E0UC_26_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PD14" },
+  { sss = 3, pad = "PG12" },
+]
+
+[[input]]
+imcr = 27
+module = "EMIOS_0"
+signal = "E0UC_27_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PD15" },
+  { sss = 3, pad = "PG13" },
+]
+
+[[input]]
+imcr = 28
+module = "EMIOS_0"
+signal = "E0UC_28_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA12" },
+  { sss = 3, pad = "PI0" },
+]
+
+[[input]]
+imcr = 29
+module = "EMIOS_0"
+signal = "E0UC_29_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA13" },
+  { sss = 3, pad = "PI1" },
+]
+
+[[input]]
+imcr = 30
+module = "EMIOS_0"
+signal = "E0UC_30_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PB0" },
+  { sss = 3, pad = "PB2" },
+  { sss = 4, pad = "PI2" },
+  { sss = 5, pad = "PN13" },
+]
+
+[[input]]
+imcr = 31
+module = "EMIOS_0"
+signal = "E0UC_31_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PB1" },
+  { sss = 3, pad = "PB3" },
+  { sss = 4, pad = "PI3" },
+  { sss = 5, pad = "PN14" },
+]
+
+[[input]]
+imcr = 36
+module = "EMIOS_1"
+signal = "E1UC_0_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG14" },
+  { sss = 3, pad = "PK3" },
+  { sss = 4, pad = "PO4" },
+]
+
+[[input]]
+imcr = 37
+module = "EMIOS_1"
+signal = "E1UC_1_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF9" },
+  { sss = 3, pad = "PG15" },
+  { sss = 4, pad = "PK1" },
+  { sss = 5, pad = "PK4" },
+]
+
+[[input]]
+imcr = 38
+module = "EMIOS_1"
+signal = "E1UC_2_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF10" },
+  { sss = 3, pad = "PH0" },
+  { sss = 4, pad = "PK2" },
+]
+
+[[input]]
+imcr = 39
+module = "EMIOS_1"
+signal = "E1UC_3_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF11" },
+  { sss = 3, pad = "PH1" },
+  { sss = 4, pad = "PK3" },
+]
+
+[[input]]
+imcr = 40
+module = "EMIOS_1"
+signal = "E1UC_4_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF15" },
+  { sss = 3, pad = "PH2" },
+  { sss = 4, pad = "PK5" },
+]
+
+[[input]]
+imcr = 41
+module = "EMIOS_1"
+signal = "E1UC_5_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH3" },
+  { sss = 3, pad = "PH11" },
+  { sss = 4, pad = "PK6" },
+]
+
+[[input]]
+imcr = 42
+module = "EMIOS_1"
+signal = "E1UC_6_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH4" },
+  { sss = 3, pad = "PK7" },
+]
+
+[[input]]
+imcr = 43
+module = "EMIOS_1"
+signal = "E1UC_7_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH5" },
+  { sss = 3, pad = "PK8" },
+]
+
+[[input]]
+imcr = 44
+module = "EMIOS_1"
+signal = "E1UC_8_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH6" },
+  { sss = 3, pad = "PN12" },
+]
+
+[[input]]
+imcr = 45
+module = "EMIOS_1"
+signal = "E1UC_9_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH7" },
+  { sss = 3, pad = "PN11" },
+]
+
+[[input]]
+imcr = 46
+module = "EMIOS_1"
+signal = "E1UC_10_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH8" },
+  { sss = 3, pad = "PJ12" },
+]
+
+[[input]]
+imcr = 47
+module = "EMIOS_1"
+signal = "E1UC_11_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG2" },
+  { sss = 3, pad = "PJ11" },
+]
+
+[[input]]
+imcr = 48
+module = "EMIOS_1"
+signal = "E1UC_12_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG3" },
+  { sss = 3, pad = "PK0" },
+]
+
+[[input]]
+imcr = 49
+module = "EMIOS_1"
+signal = "E1UC_13_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG4" },
+  { sss = 3, pad = "PJ15" },
+]
+
+[[input]]
+imcr = 50
+module = "EMIOS_1"
+signal = "E1UC_14_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG5" },
+  { sss = 3, pad = "PJ14" },
+]
+
+[[input]]
+imcr = 51
+module = "EMIOS_1"
+signal = "E1UC_15_H"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG6" },
+  { sss = 3, pad = "PJ13" },
+]
+
+[[input]]
+imcr = 52
+module = "EMIOS_1"
+signal = "E1UC_16_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG7" },
+  { sss = 3, pad = "PJ10" },
+]
+
+[[input]]
+imcr = 53
+module = "EMIOS_1"
+signal = "E1UC_17_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG8" },
+  { sss = 3, pad = "PH15" },
+  { sss = 4, pad = "PJ9" },
+]
+
+[[input]]
+imcr = 54
+module = "EMIOS_1"
+signal = "E1UC_18_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG9" },
+  { sss = 3, pad = "PJ4" },
+  { sss = 4, pad = "PN10" },
+]
+
+[[input]]
+imcr = 55
+module = "EMIOS_1"
+signal = "E1UC_19_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE12" },
+  { sss = 3, pad = "PN9" },
+]
+
+[[input]]
+imcr = 56
+module = "EMIOS_1"
+signal = "E1UC_20_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE13" },
+  { sss = 3, pad = "PN8" },
+]
+
+[[input]]
+imcr = 57
+module = "EMIOS_1"
+signal = "E1UC_21_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE14" },
+  { sss = 3, pad = "PP15" },
+]
+
+[[input]]
+imcr = 58
+module = "EMIOS_1"
+signal = "E1UC_22_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE15" },
+  { sss = 3, pad = "PP14" },
+]
+
+[[input]]
+imcr = 59
+module = "EMIOS_1"
+signal = "E1UC_23_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG0" },
+  { sss = 3, pad = "PP13" },
+]
+
+[[input]]
+imcr = 60
+module = "EMIOS_1"
+signal = "E1UC_24_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG1" },
+  { sss = 3, pad = "PP12" },
+]
+
+[[input]]
+imcr = 61
+module = "EMIOS_1"
+signal = "E1UC_25_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF12" },
+  { sss = 3, pad = "PH12" },
+  { sss = 4, pad = "PQ7" },
+]
+
+[[input]]
+imcr = 62
+module = "EMIOS_1"
+signal = "E1UC_26_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF13" },
+  { sss = 3, pad = "PH13" },
+  { sss = 4, pad = "PQ6" },
+]
+
+[[input]]
+imcr = 63
+module = "EMIOS_1"
+signal = "E1UC_27_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF14" },
+  { sss = 3, pad = "PH14" },
+  { sss = 4, pad = "PQ5" },
+]
+
+[[input]]
+imcr = 64
+module = "EMIOS_1"
+signal = "E1UC_28_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC6" },
+  { sss = 3, pad = "PI4" },
+  { sss = 4, pad = "PQ4" },
+]
+
+[[input]]
+imcr = 65
+module = "EMIOS_1"
+signal = "E1UC_29_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC7" },
+  { sss = 3, pad = "PI5" },
+  { sss = 4, pad = "PK9" },
+]
+
+[[input]]
+imcr = 66
+module = "EMIOS_1"
+signal = "E1UC_30_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PE10" },
+  { sss = 3, pad = "PG7" },
+  { sss = 4, pad = "PI6" },
+  { sss = 5, pad = "PK10" },
+]
+
+[[input]]
+imcr = 67
+module = "EMIOS_1"
+signal = "E1UC_31_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC4" },
+  { sss = 3, pad = "PG10" },
+  { sss = 4, pad = "PI7" },
+  { sss = 5, pad = "PK11" },
+]
+
+[[input]]
+imcr = 72
+module = "EMIOS_2"
+signal = "E2UC_0_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA2" },
+  { sss = 3, pad = "PG9" },
+  { sss = 4, pad = "PP5" },
+]
+
+[[input]]
+imcr = 73
+module = "EMIOS_2"
+signal = "E2UC_1_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC11" },
+  { sss = 3, pad = "PG3" },
+  { sss = 4, pad = "PP4" },
+]
+
+[[input]]
+imcr = 74
+module = "EMIOS_2"
+signal = "E2UC_2_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG5" },
+  { sss = 3, pad = "PG7" },
+  { sss = 4, pad = "PP3" },
+]
+
+[[input]]
+imcr = 75
+module = "EMIOS_2"
+signal = "E2UC_3_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG6" },
+  { sss = 3, pad = "PH15" },
+  { sss = 4, pad = "PP2" },
+]
+
+[[input]]
+imcr = 76
+module = "EMIOS_2"
+signal = "E2UC_4_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PB0" },
+  { sss = 3, pad = "PJ4" },
+  { sss = 4, pad = "PP1" },
+]
+
+[[input]]
+imcr = 77
+module = "EMIOS_2"
+signal = "E2UC_5_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PB1" },
+  { sss = 3, pad = "PC15" },
+  { sss = 4, pad = "PP0" },
+]
+
+[[input]]
+imcr = 78
+module = "EMIOS_2"
+signal = "E2UC_6_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC14" },
+  { sss = 3, pad = "PK1" },
+  { sss = 4, pad = "PO15" },
+]
+
+[[input]]
+imcr = 79
+module = "EMIOS_2"
+signal = "E2UC_7_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC9" },
+  { sss = 3, pad = "PK2" },
+  { sss = 4, pad = "PO14" },
+]
+
+[[input]]
+imcr = 80
+module = "EMIOS_2"
+signal = "E2UC_8_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PB3" },
+  { sss = 3, pad = "PK3" },
+  { sss = 4, pad = "PO13" },
+]
+
+[[input]]
+imcr = 81
+module = "EMIOS_2"
+signal = "E2UC_9_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH2" },
+  { sss = 3, pad = "PK4" },
+  { sss = 4, pad = "PO12" },
+]
+
+[[input]]
+imcr = 82
+module = "EMIOS_2"
+signal = "E2UC_10_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH1" },
+  { sss = 3, pad = "PK5" },
+  { sss = 4, pad = "PO11" },
+]
+
+[[input]]
+imcr = 83
+module = "EMIOS_2"
+signal = "E2UC_11_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PH0" },
+  { sss = 3, pad = "PK6" },
+  { sss = 4, pad = "PO10" },
+]
+
+[[input]]
+imcr = 84
+module = "EMIOS_2"
+signal = "E2UC_12_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG12" },
+  { sss = 3, pad = "PK7" },
+  { sss = 4, pad = "PO9" },
+]
+
+[[input]]
+imcr = 85
+module = "EMIOS_2"
+signal = "E2UC_13_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PG13" },
+  { sss = 3, pad = "PK8" },
+  { sss = 4, pad = "PO8" },
+]
+
+[[input]]
+imcr = 86
+module = "EMIOS_2"
+signal = "E2UC_14_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF9" },
+  { sss = 3, pad = "PI11" },
+  { sss = 4, pad = "PO7" },
+]
+
+[[input]]
+imcr = 87
+module = "EMIOS_2"
+signal = "E2UC_15_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF8" },
+  { sss = 3, pad = "PI8" },
+  { sss = 4, pad = "PO6" },
+]
+
+[[input]]
+imcr = 88
+module = "EMIOS_2"
+signal = "E2UC_16_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF12" },
+  { sss = 3, pad = "PJ5" },
+  { sss = 4, pad = "PO5" },
+]
+
+[[input]]
+imcr = 89
+module = "EMIOS_2"
+signal = "E2UC_17_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC6" },
+  { sss = 3, pad = "PJ6" },
+  { sss = 4, pad = "PO3" },
+]
+
+[[input]]
+imcr = 90
+module = "EMIOS_2"
+signal = "E2UC_18_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC7" },
+  { sss = 3, pad = "PJ7" },
+  { sss = 4, pad = "PO2" },
+]
+
+[[input]]
+imcr = 91
+module = "EMIOS_2"
+signal = "E2UC_19_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF10" },
+  { sss = 3, pad = "PJ8" },
+  { sss = 4, pad = "PO1" },
+  { sss = 5, pad = "PJ0" },
+]
+
+[[input]]
+imcr = 92
+module = "EMIOS_2"
+signal = "E2UC_20_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PF11" },
+  { sss = 3, pad = "PI9" },
+  { sss = 4, pad = "PO0" },
+]
+
+[[input]]
+imcr = 93
+module = "EMIOS_2"
+signal = "E2UC_21_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA15" },
+  { sss = 3, pad = "PI10" },
+  { sss = 4, pad = "PN15" },
+]
+
+[[input]]
+imcr = 94
+module = "EMIOS_2"
+signal = "E2UC_22_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PC2" },
+  { sss = 3, pad = "PF13" },
+  { sss = 4, pad = "PL13" },
+  { sss = 5, pad = "PM15" },
+  { sss = 6, pad = "PQ3" },
+]
+
+[[input]]
+imcr = 95
+module = "EMIOS_2"
+signal = "E2UC_23_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA14" },
+  { sss = 3, pad = "PC3" },
+  { sss = 4, pad = "PL7" },
+  { sss = 5, pad = "PN0" },
+  { sss = 6, pad = "PQ2" },
+]
+
+[[input]]
+imcr = 96
+module = "EMIOS_2"
+signal = "E2UC_24_X"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA4" },
+  { sss = 3, pad = "PC5" },
+  { sss = 4, pad = "PN1" },
+  { sss = 5, pad = "PQ1" },
+]
+
+[[input]]
+imcr = 97
+module = "EMIOS_2"
+signal = "E2UC_25_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA13" },
+  { sss = 3, pad = "PN2" },
+  { sss = 4, pad = "PQ0" },
+]
+
+[[input]]
+imcr = 98
+module = "EMIOS_2"
+signal = "E2UC_26_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PA12" },
+  { sss = 3, pad = "PN3" },
+  { sss = 4, pad = "PP11" },
+]
+
+[[input]]
+imcr = 99
+module = "EMIOS_2"
+signal = "E2UC_27_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PN4" },
+  { sss = 3, pad = "PN10" },
+  { sss = 4, pad = "PP10" },
+]
+
+[[input]]
+imcr = 100
+module = "EMIOS_2"
+signal = "E2UC_28_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PN5" },
+  { sss = 3, pad = "PN9" },
+  { sss = 4, pad = "PP9" },
+]
+
+[[input]]
+imcr = 101
+module = "EMIOS_2"
+signal = "E2UC_29_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PN6" },
+  { sss = 3, pad = "PN8" },
+  { sss = 4, pad = "PP8" },
+  { sss = 5, pad = "PB10" },
+]
+
+[[input]]
+imcr = 102
+module = "EMIOS_2"
+signal = "E2UC_30_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PN7" },
+  { sss = 3, pad = "PP7" },
+  { sss = 4, pad = "PF6" },
+]
+
+[[input]]
+imcr = 103
+module = "EMIOS_2"
+signal = "E2UC_31_Y"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, level = "high" },
+  { sss = 2, pad = "PN8" },
+  { sss = 3, pad = "PP6" },
+]
+
+[[input]]
+imcr = 144
+module = "SIUL2"
+signal = "EIRQ0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA3" },
+]
+
+[[input]]
+imcr = 145
+module = "SIUL2"
+signal = "EIRQ1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA6" },
+]
+
+[[input]]
+imcr = 146
+module = "SIUL2"
+signal = "EIRQ2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA7" },
+]
+
+[[input]]
+imcr = 147
+module = "SIUL2"
+signal = "EIRQ3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA8" },
+]
+
+[[input]]
+imcr = 148
+module = "SIUL2"
+signal = "EIRQ4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA14" },
+]
+
+[[input]]
+imcr = 149
+module = "SIUL2"
+signal = "EIRQ5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC2" },
+]
+
+[[input]]
+imcr = 150
+module = "SIUL2"
+signal = "EIRQ6"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC3" },
+]
+
+[[input]]
+imcr = 151
+module = "SIUL2"
+signal = "EIRQ7"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC5" },
+]
+
+[[input]]
+imcr = 152
+module = "SIUL2"
+signal = "EIRQ8"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC14" },
+]
+
+[[input]]
+imcr = 153
+module = "SIUL2"
+signal = "EIRQ9"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE4" },
+]
+
+[[input]]
+imcr = 154
+module = "SIUL2"
+signal = "EIRQ10"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE10" },
+]
+
+[[input]]
+imcr = 155
+module = "SIUL2"
+signal = "EIRQ11"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE12" },
+]
+
+[[input]]
+imcr = 156
+module = "SIUL2"
+signal = "EIRQ12"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE14" },
+]
+
+[[input]]
+imcr = 157
+module = "SIUL2"
+signal = "EIRQ13"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF15" },
+]
+
+[[input]]
+imcr = 158
+module = "SIUL2"
+signal = "EIRQ14"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG1" },
+]
+
+[[input]]
+imcr = 159
+module = "SIUL2"
+signal = "EIRQ15"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG8" },
+]
+
+[[input]]
+imcr = 160
+module = "SIUL2"
+signal = "EIRQ16"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA11" },
+]
+
+[[input]]
+imcr = 161
+module = "SIUL2"
+signal = "EIRQ17"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA12" },
+]
+
+[[input]]
+imcr = 162
+module = "SIUL2"
+signal = "EIRQ18"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC4" },
+]
+
+[[input]]
+imcr = 163
+module = "SIUL2"
+signal = "EIRQ19"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC12" },
+]
+
+[[input]]
+imcr = 164
+module = "SIUL2"
+signal = "EIRQ20"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC15" },
+]
+
+[[input]]
+imcr = 165
+module = "SIUL2"
+signal = "EIRQ21"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE2" },
+]
+
+[[input]]
+imcr = 166
+module = "SIUL2"
+signal = "EIRQ22"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE6" },
+]
+
+[[input]]
+imcr = 167
+module = "SIUL2"
+signal = "EIRQ23"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE7" },
+]
+
+[[input]]
+imcr = 168
+module = "SIUL2"
+signal = "EIRQ24"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PM11" },
+]
+
+[[input]]
+imcr = 169
+module = "SIUL2"
+signal = "EIRQ25"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO14" },
+]
+
+[[input]]
+imcr = 170
+module = "SIUL2"
+signal = "EIRQ26"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO12" },
+]
+
+[[input]]
+imcr = 171
+module = "SIUL2"
+signal = "EIRQ27"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO10" },
+]
+
+[[input]]
+imcr = 172
+module = "SIUL2"
+signal = "EIRQ28"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO8" },
+]
+
+[[input]]
+imcr = 173
+module = "SIUL2"
+signal = "EIRQ29"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO6" },
+]
+
+[[input]]
+imcr = 174
+module = "SIUL2"
+signal = "EIRQ30"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO3" },
+]
+
+[[input]]
+imcr = 175
+module = "SIUL2"
+signal = "EIRQ31"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PK3" },
+]
+
+[[input]]
+imcr = 188
+module = "CAN_0"
+signal = "CAN0RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA15" },
+  { sss = 2, pad = "PB1" },
+  { sss = 3, pad = "PN14" },
+]
+
+[[input]]
+imcr = 189
+module = "CAN_1"
+signal = "CAN1RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA0" },
+  { sss = 2, pad = "PC3" },
+  { sss = 3, pad = "PC11" },
+  { sss = 4, pad = "PF15" },
+  { sss = 5, pad = "PJ13" },
+  { sss = 6, pad = "PJ15" },
+  { sss = 7, pad = "PN12" },
+]
+
+[[input]]
+imcr = 190
+module = "CAN_2"
+signal = "CAN2RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE9" },
+  { sss = 2, pad = "PF9" },
+  { sss = 3, pad = "PJ12" },
+  { sss = 4, pad = "PK5" },
+]
+
+[[input]]
+imcr = 191
+module = "CAN_3"
+signal = "CAN3RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA1" },
+  { sss = 2, pad = "PC4" },
+  { sss = 3, pad = "PE9" },
+  { sss = 4, pad = "PF9" },
+  { sss = 5, pad = "PJ15" },
+  { sss = 6, pad = "PK7" },
+  { sss = 7, pad = "PK13" },
+]
+
+[[input]]
+imcr = 192
+module = "CAN_4"
+signal = "CAN4RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC3" },
+  { sss = 2, pad = "PC11" },
+  { sss = 3, pad = "PF15" },
+  { sss = 4, pad = "PJ10" },
+  { sss = 5, pad = "PJ13" },
+  { sss = 6, pad = "PK1" },
+  { sss = 7, pad = "PC15" },
+]
+
+[[input]]
+imcr = 193
+module = "CAN_5"
+signal = "CAN5RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE0" },
+  { sss = 2, pad = "PG1" },
+  { sss = 3, pad = "PK3" },
+  { sss = 4, pad = "PN8" },
+]
+
+[[input]]
+imcr = 194
+module = "CAN_6"
+signal = "CAN6RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB10" },
+  { sss = 2, pad = "PJ13" },
+  { sss = 3, pad = "PM11" },
+  { sss = 4, pad = "PO14" },
+]
+
+[[input]]
+imcr = 195
+module = "CAN_7"
+signal = "CAN7RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG3" },
+  { sss = 2, pad = "PG9" },
+  { sss = 3, pad = "PP0" },
+]
+
+[[input]]
+imcr = 200
+module = "LINFLEXD_0"
+signal = "LIN0RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB1" },
+  { sss = 2, pad = "PB3" },
+]
+
+[[input]]
+imcr = 201
+module = "LINFLEXD_1"
+signal = "LIN1RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC7" },
+]
+
+[[input]]
+imcr = 202
+module = "LINFLEXD_2"
+signal = "LIN2RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA11" },
+  { sss = 2, pad = "PC9" },
+  { sss = 3, pad = "PK5" },
+]
+
+[[input]]
+imcr = 203
+module = "LINFLEXD_3"
+signal = "LIN3RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA8" },
+  { sss = 2, pad = "PE11" },
+  { sss = 3, pad = "PK7" },
+]
+
+[[input]]
+imcr = 204
+module = "LINFLEXD_4"
+signal = "LIN4RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA6" },
+  { sss = 2, pad = "PF11" },
+]
+
+[[input]]
+imcr = 205
+module = "LINFLEXD_5"
+signal = "LIN5RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA4" },
+  { sss = 2, pad = "PF13" },
+]
+
+[[input]]
+imcr = 206
+module = "LINFLEXD_6"
+signal = "LIN6RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG7" },
+]
+
+[[input]]
+imcr = 207
+module = "LINFLEXD_7"
+signal = "LIN7RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG9" },
+]
+
+[[input]]
+imcr = 208
+module = "LINFLEXD_8"
+signal = "LIN8RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG15" },
+  { sss = 2, pad = "PI1" },
+  { sss = 3, pad = "PK3" },
+]
+
+[[input]]
+imcr = 209
+module = "LINFLEXD_9"
+signal = "LIN9RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI3" },
+]
+
+[[input]]
+imcr = 210
+module = "LINFLEXD_10"
+signal = "LIN10RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG5" },
+]
+
+[[input]]
+imcr = 211
+module = "LINFLEXD_11"
+signal = "LIN11RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE0" },
+]
+
+[[input]]
+imcr = 212
+module = "LINFLEXD_12"
+signal = "LIN12RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PM11" },
+  { sss = 2, pad = "PO1" },
+]
+
+[[input]]
+imcr = 213
+module = "LINFLEXD_13"
+signal = "LIN13RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO3" },
+  { sss = 2, pad = "PL0" },
+]
+
+[[input]]
+imcr = 214
+module = "LINFLEXD_14"
+signal = "LIN14RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO6" },
+  { sss = 2, pad = "PK12" },
+]
+
+[[input]]
+imcr = 215
+module = "LINFLEXD_15"
+signal = "LIN15RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO8" },
+  { sss = 2, pad = "PK9" },
+]
+
+[[input]]
+imcr = 216
+module = "LINFLEXD_16"
+signal = "LIN16RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO10" },
+  { sss = 2, pad = "PQ7" },
+]
+
+[[input]]
+imcr = 217
+module = "LINFLEXD_17"
+signal = "LIN17RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PO12" },
+  { sss = 2, pad = "PP13" },
+]
+
+[[input]]
+imcr = 224
+module = "FLEXRAY_0"
+signal = "FR_A_RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE3" },
+]
+
+[[input]]
+imcr = 225
+module = "FLEXRAY_0"
+signal = "FR_B_RX"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE5" },
+]
+
+[[input]]
+imcr = 232
+module = "USB_0"
+signal = "ULPI0_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE2" },
+  { sss = 2, pad = "PQ1" },
+]
+
+[[input]]
+imcr = 233
+module = "USB_0"
+signal = "ULPI0_DIR"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA6" },
+  { sss = 2, pad = "PQ2" },
+]
+
+[[input]]
+imcr = 234
+module = "USB_0"
+signal = "ULPI0_NXT"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE3" },
+  { sss = 2, pad = "PQ3" },
+]
+
+[[input]]
+imcr = 235
+module = "USB_0"
+signal = "ULPI0_D0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC5" },
+  { sss = 2, pad = "PP15" },
+]
+
+[[input]]
+imcr = 236
+module = "USB_0"
+signal = "ULPI0_D1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC4" },
+  { sss = 2, pad = "PP14" },
+]
+
+[[input]]
+imcr = 237
+module = "USB_0"
+signal = "ULPI0_D2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE4" },
+  { sss = 2, pad = "PP13" },
+]
+
+[[input]]
+imcr = 238
+module = "USB_0"
+signal = "ULPI0_D3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE5" },
+  { sss = 2, pad = "PP12" },
+]
+
+[[input]]
+imcr = 239
+module = "USB_0"
+signal = "ULPI0_D4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH4" },
+  { sss = 2, pad = "PQ7" },
+]
+
+[[input]]
+imcr = 240
+module = "USB_0"
+signal = "ULPI0_D5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH5" },
+  { sss = 2, pad = "PQ6" },
+]
+
+[[input]]
+imcr = 241
+module = "USB_0"
+signal = "ULPI0_D6"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH6" },
+  { sss = 2, pad = "PQ5" },
+]
+
+[[input]]
+imcr = 242
+module = "USB_0"
+signal = "ULPI0_D7"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH7" },
+  { sss = 2, pad = "PQ4" },
+]
+
+[[input]]
+imcr = 243
+module = "USB_1"
+signal = "ULPI1_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC2" },
+  { sss = 2, pad = "PL8" },
+]
+
+[[input]]
+imcr = 244
+module = "USB_1"
+signal = "ULPI1_DIR"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC3" },
+  { sss = 2, pad = "PL12" },
+]
+
+[[input]]
+imcr = 245
+module = "USB_1"
+signal = "ULPI1_NXT"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI5" },
+  { sss = 2, pad = "PL11" },
+]
+
+[[input]]
+imcr = 246
+module = "USB_1"
+signal = "ULPI1_D0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG14" },
+  { sss = 2, pad = "PL13" },
+]
+
+[[input]]
+imcr = 247
+module = "USB_1"
+signal = "ULPI1_D1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG15" },
+  { sss = 2, pad = "PL7" },
+]
+
+[[input]]
+imcr = 248
+module = "USB_1"
+signal = "ULPI1_D2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE14" },
+  { sss = 2, pad = "PL6" },
+]
+
+[[input]]
+imcr = 249
+module = "USB_1"
+signal = "ULPI1_D3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE15" },
+  { sss = 2, pad = "PL5" },
+]
+
+[[input]]
+imcr = 250
+module = "USB_1"
+signal = "ULPI1_D4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG10" },
+  { sss = 2, pad = "PL4" },
+]
+
+[[input]]
+imcr = 251
+module = "USB_1"
+signal = "ULPI1_D5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG11" },
+  { sss = 2, pad = "PL3" },
+]
+
+[[input]]
+imcr = 252
+module = "USB_1"
+signal = "ULPI1_D6"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH11" },
+  { sss = 2, pad = "PL2" },
+]
+
+[[input]]
+imcr = 253
+module = "USB_1"
+signal = "ULPI1_D7"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH12" },
+  { sss = 2, pad = "PL10" },
+]
+
+[[input]]
+imcr = 254
+module = "USB_0"
+signal = "ULPI0_FAULT"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA11" },
+  { sss = 2, pad = "PB3" },
+]
+
+[[input]]
+imcr = 255
+module = "USB_1"
+signal = "ULPI1_FAULT"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE12" },
+  { sss = 2, pad = "PC9" },
+]
+
+[[input]]
+imcr = 265
+module = "I2C_0"
+signal = "SCL0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA11" },
+  { sss = 2, pad = "PB3" },
+  { sss = 3, pad = "PO1" },
+]
+
+[[input]]
+imcr = 266
+module = "I2C_0"
+signal = "SDA0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA10" },
+  { sss = 2, pad = "PB2" },
+  { sss = 3, pad = "PO0" },
+]
+
+[[input]]
+imcr = 267
+module = "I2C_1"
+signal = "SCL1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE0" },
+  { sss = 2, pad = "PI1" },
+]
+
+[[input]]
+imcr = 268
+module = "I2C_1"
+signal = "SDA1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE1" },
+  { sss = 2, pad = "PI0" },
+]
+
+[[input]]
+imcr = 269
+module = "I2C_2"
+signal = "SCL2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE9" },
+  { sss = 2, pad = "PI3" },
+]
+
+[[input]]
+imcr = 270
+module = "I2C_2"
+signal = "SDA2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE8" },
+  { sss = 2, pad = "PI2" },
+]
+
+[[input]]
+imcr = 271
+module = "I2C_3"
+signal = "SCL3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE11" },
+  { sss = 2, pad = "PH4" },
+]
+
+[[input]]
+imcr = 272
+module = "I2C_3"
+signal = "SDA3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE10" },
+  { sss = 2, pad = "PH5" },
+]
+
+[[input]]
+imcr = 288
+module = "DSPI_0"
+signal = "dSIN_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA12" },
+  { sss = 2, pad = "PQ3" },
+]
+
+[[input]]
+imcr = 289
+module = "DSPI_0"
+signal = "dSCLK_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA14" },
+  { sss = 2, pad = "PA15" },
+  { sss = 3, pad = "PQ2" },
+]
+
+[[input]]
+imcr = 290
+module = "DSPI_0"
+signal = "dSS_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA14" },
+  { sss = 2, pad = "PA15" },
+  { sss = 3, pad = "PB11" },
+  { sss = 4, pad = "PQ1" },
+]
+
+[[input]]
+imcr = 291
+module = "DSPI_1"
+signal = "dSIN_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA10" },
+  { sss = 2, pad = "PC4" },
+  { sss = 3, pad = "PE2" },
+  { sss = 4, pad = "PH0" },
+  { sss = 5, pad = "PL11" },
+]
+
+[[input]]
+imcr = 292
+module = "DSPI_1"
+signal = "dSCLK_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC2" },
+  { sss = 2, pad = "PE4" },
+  { sss = 3, pad = "PH2" },
+  { sss = 4, pad = "PL12" },
+]
+
+[[input]]
+imcr = 293
+module = "DSPI_1"
+signal = "dSS_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA4" },
+  { sss = 2, pad = "PC3" },
+  { sss = 3, pad = "PD13" },
+  { sss = 4, pad = "PE5" },
+  { sss = 5, pad = "PH3" },
+  { sss = 6, pad = "PL10" },
+]
+
+[[input]]
+imcr = 294
+module = "DSPI_2"
+signal = "dSIN_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC12" },
+  { sss = 2, pad = "PE12" },
+]
+
+[[input]]
+imcr = 295
+module = "DSPI_2"
+signal = "dSCLK_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC14" },
+  { sss = 2, pad = "PE14" },
+  { sss = 3, pad = "PG9" },
+]
+
+[[input]]
+imcr = 296
+module = "DSPI_2"
+signal = "dSS_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC15" },
+  { sss = 2, pad = "PE15" },
+  { sss = 3, pad = "PF2" },
+  { sss = 4, pad = "PG8" },
+  { sss = 5, pad = "PI12" },
+]
+
+[[input]]
+imcr = 297
+module = "DSPI_3"
+signal = "dSIN_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG5" },
+  { sss = 2, pad = "PI11" },
+]
+
+[[input]]
+imcr = 298
+module = "DSPI_3"
+signal = "dSCLK_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG4" },
+  { sss = 2, pad = "PH12" },
+]
+
+[[input]]
+imcr = 299
+module = "DSPI_3"
+signal = "dSS_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG3" },
+  { sss = 2, pad = "PH13" },
+  { sss = 3, pad = "PI12" },
+]
+
+[[input]]
+imcr = 300
+module = "SPI_0"
+signal = "SIN_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG10" },
+  { sss = 2, pad = "PI14" },
+  { sss = 3, pad = "PK9" },
+]
+
+[[input]]
+imcr = 301
+module = "SPI_0"
+signal = "SCLK_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF7" },
+  { sss = 2, pad = "PG13" },
+  { sss = 3, pad = "PH14" },
+  { sss = 4, pad = "PI5" },
+  { sss = 5, pad = "PK11" },
+]
+
+[[input]]
+imcr = 302
+module = "SPI_0"
+signal = "SS_0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG11" },
+  { sss = 2, pad = "PH11" },
+  { sss = 3, pad = "PI6" },
+  { sss = 4, pad = "PI15" },
+  { sss = 5, pad = "PK12" },
+]
+
+[[input]]
+imcr = 303
+module = "SPI_1"
+signal = "SIN_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ1" },
+  { sss = 2, pad = "PK15" },
+  { sss = 3, pad = "PP7" },
+]
+
+[[input]]
+imcr = 304
+module = "SPI_1"
+signal = "SCLK_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ4" },
+  { sss = 2, pad = "PK13" },
+]
+
+[[input]]
+imcr = 305
+module = "SPI_1"
+signal = "SS_1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI6" },
+  { sss = 2, pad = "PJ2" },
+  { sss = 3, pad = "PK14" },
+]
+
+[[input]]
+imcr = 306
+module = "SPI_2"
+signal = "SIN_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG14" },
+  { sss = 2, pad = "PP15" },
+]
+
+[[input]]
+imcr = 307
+module = "SPI_2"
+signal = "SCLK_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE15" },
+  { sss = 2, pad = "PP14" },
+]
+
+[[input]]
+imcr = 308
+module = "SPI_2"
+signal = "SS_2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG11" },
+  { sss = 2, pad = "PI6" },
+  { sss = 3, pad = "PJ2" },
+  { sss = 4, pad = "PP12" },
+]
+
+[[input]]
+imcr = 309
+module = "SPI_3"
+signal = "SIN_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH5" },
+  { sss = 2, pad = "PK15" },
+]
+
+[[input]]
+imcr = 310
+module = "SPI_3"
+signal = "SCLK_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH6" },
+]
+
+[[input]]
+imcr = 311
+module = "SPI_3"
+signal = "SS_3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH7" },
+  { sss = 2, pad = "PJ2" },
+]
+
+[[input]]
+imcr = 312
+module = "SPI_4"
+signal = "SIN_4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF1" },
+  { sss = 2, pad = "PP10" },
+]
+
+[[input]]
+imcr = 313
+module = "SPI_4"
+signal = "SCLK_4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF2" },
+  { sss = 2, pad = "PP9" },
+]
+
+[[input]]
+imcr = 314
+module = "SPI_4"
+signal = "SS_4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF3" },
+  { sss = 2, pad = "PP11" },
+]
+
+[[input]]
+imcr = 315
+module = "SPI_5"
+signal = "SIN_5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF5" },
+  { sss = 2, pad = "PK0" },
+  { sss = 3, pad = "PP1" },
+]
+
+[[input]]
+imcr = 316
+module = "SPI_5"
+signal = "SCLK_5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF6" },
+  { sss = 2, pad = "PJ14" },
+  { sss = 3, pad = "PP3" },
+]
+
+[[input]]
+imcr = 317
+module = "SPI_5"
+signal = "SS_5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF7" },
+  { sss = 2, pad = "PJ13" },
+  { sss = 3, pad = "PP2" },
+]
+
+[[input]]
+imcr = 329
+module = "ENET_0"
+signal = "ENET0_TMR0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PD13" },
+]
+
+[[input]]
+imcr = 330
+module = "ENET_0"
+signal = "ENET0_TMR1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI11" },
+]
+
+[[input]]
+imcr = 331
+module = "ENET_0"
+signal = "ENET0_TMR2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PM3" },
+]
+
+[[input]]
+imcr = 333
+module = "ENET_1"
+signal = "ENET1_TMR0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB12" },
+]
+
+[[input]]
+imcr = 334
+module = "ENET_1"
+signal = "ENET1_TMR1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PD12" },
+]
+
+[[input]]
+imcr = 335
+module = "ENET_1"
+signal = "ENET1_TMR2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PM4" },
+]
+
+[[input]]
+imcr = 448
+module = "ENET_0"
+signal = "MII_0_RX_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA3" },
+]
+
+[[input]]
+imcr = 449
+module = "ENET_0"
+signal = "MII_RMII_0_TX_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PG1" },
+]
+
+[[input]]
+imcr = 450
+module = "ENET_0"
+signal = "MII_RMII_0_MDIO"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF14" },
+]
+
+[[input]]
+imcr = 451
+module = "ENET_0"
+signal = "MII_RMII_0_RXD0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA9" },
+]
+
+[[input]]
+imcr = 452
+module = "ENET_0"
+signal = "MII_RMII_0_RXD1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA8" },
+]
+
+[[input]]
+imcr = 453
+module = "ENET_0"
+signal = "MII_0_RXD2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA7" },
+]
+
+[[input]]
+imcr = 454
+module = "ENET_0"
+signal = "MII_0_RXD3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE13" },
+]
+
+[[input]]
+imcr = 455
+module = "ENET_0"
+signal = "MII_RMII_0_RX_ER"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA11" },
+]
+
+[[input]]
+imcr = 456
+module = "ENET_0"
+signal = "MII_0_COL"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PA10" },
+]
+
+[[input]]
+imcr = 457
+module = "ENET_0"
+signal = "MII_RMII_0_RX_DV"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF15" },
+]
+
+[[input]]
+imcr = 458
+module = "ENET_0"
+signal = "MII_0_CRS"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE12" },
+]
+
+[[input]]
+imcr = 459
+module = "ENET_1"
+signal = "MII_1_RX_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI8" },
+  { sss = 2, pad = "PB11" },
+]
+
+[[input]]
+imcr = 460
+module = "ENET_1"
+signal = "MII_1_TX_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE12" },
+]
+
+[[input]]
+imcr = 461
+module = "ENET_1"
+signal = "MII_1_RXD0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB15" },
+  { sss = 2, pad = "PD10" },
+]
+
+[[input]]
+imcr = 462
+module = "ENET_1"
+signal = "MII_1_RXD1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PD15" },
+  { sss = 2, pad = "PD9" },
+]
+
+[[input]]
+imcr = 463
+module = "ENET_1"
+signal = "MII_1_RXD2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB14" },
+  { sss = 2, pad = "PB7" },
+]
+
+[[input]]
+imcr = 464
+module = "ENET_1"
+signal = "MII_1_RXD3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PD14" },
+  { sss = 2, pad = "PB6" },
+]
+
+[[input]]
+imcr = 465
+module = "ENET_1"
+signal = "MII_1_RX_DV"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB13" },
+  { sss = 2, pad = "PB5" },
+]
+
+[[input]]
+imcr = 468
+module = "USDHC"
+signal = "SD_CMD"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE3" },
+  { sss = 2, pad = "PE6" },
+]
+
+[[input]]
+imcr = 469
+module = "USDHC"
+signal = "SD_WP"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH8" },
+]
+
+[[input]]
+imcr = 470
+module = "USDHC"
+signal = "SD_DAT0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC4" },
+  { sss = 2, pad = "PI3" },
+]
+
+[[input]]
+imcr = 471
+module = "USDHC"
+signal = "SD_DAT1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE4" },
+  { sss = 2, pad = "PI2" },
+]
+
+[[input]]
+imcr = 472
+module = "USDHC"
+signal = "SD_DAT2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE5" },
+  { sss = 2, pad = "PI1" },
+]
+
+[[input]]
+imcr = 473
+module = "USDHC"
+signal = "SD_DAT3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE2" },
+  { sss = 2, pad = "PI0" },
+]
+
+[[input]]
+imcr = 474
+module = "USDHC"
+signal = "SD_DAT4"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC12" },
+]
+
+[[input]]
+imcr = 475
+module = "USDHC"
+signal = "SD_DAT5"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC13" },
+]
+
+[[input]]
+imcr = 476
+module = "USDHC"
+signal = "SD_DAT6"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PC8" },
+]
+
+[[input]]
+imcr = 477
+module = "USDHC"
+signal = "SD_DAT7"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB2" },
+]
+
+[[input]]
+imcr = 478
+module = "USDHC"
+signal = "SD_CLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PE7" },
+  { sss = 2, pad = "PC5" },
+]
+
+[[input]]
+imcr = 488
+module = "SAI_0"
+signal = "SAI0_BCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF1" },
+  { sss = 2, pad = "PM2" },
+  { sss = 3, pad = "PM6" },
+]
+
+[[input]]
+imcr = 489
+module = "SAI_0"
+signal = "SAI0_MCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF0" },
+  { sss = 2, pad = "PM8" },
+  { sss = 3, pad = "PM14" },
+]
+
+[[input]]
+imcr = 490
+module = "SAI_0"
+signal = "SAI0_SYNC"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB10" },
+  { sss = 2, pad = "PM7" },
+  { sss = 3, pad = "PM13" },
+]
+
+[[input]]
+imcr = 491
+module = "SAI_0"
+signal = "SAI0_D0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF5" },
+  { sss = 2, pad = "PL1" },
+  { sss = 3, pad = "PL14" },
+]
+
+[[input]]
+imcr = 492
+module = "SAI_0"
+signal = "SAI0_D1"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF4" },
+  { sss = 2, pad = "PL15" },
+  { sss = 3, pad = "PM3" },
+]
+
+[[input]]
+imcr = 493
+module = "SAI_0"
+signal = "SAI0_D2"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF3" },
+  { sss = 2, pad = "PM0" },
+  { sss = 3, pad = "PM4" },
+]
+
+[[input]]
+imcr = 494
+module = "SAI_0"
+signal = "SAI0_D3"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF2" },
+  { sss = 2, pad = "PM1" },
+  { sss = 3, pad = "PM5" },
+]
+
+[[input]]
+imcr = 495
+module = "SAI_1"
+signal = "SAI1_BCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ3" },
+]
+
+[[input]]
+imcr = 496
+module = "SAI_1"
+signal = "SAI1_MCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF7" },
+]
+
+[[input]]
+imcr = 497
+module = "SAI_1"
+signal = "SAI1_SYNC"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PF6" },
+]
+
+[[input]]
+imcr = 498
+module = "SAI_1"
+signal = "SAI1_D0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ2" },
+]
+
+[[input]]
+imcr = 501
+module = "FCCU"
+signal = "EIN_ERR"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PH14" },
+  { sss = 2, pad = "PJ4" },
+]
+
+[[input]]
+imcr = 502
+module = "SAI_2"
+signal = "SAI2_BCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ1" },
+  { sss = 2, pad = "PJ6" },
+]
+
+[[input]]
+imcr = 503
+module = "SAI_2"
+signal = "SAI2_MCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ7" },
+  { sss = 2, pad = "PI15" },
+]
+
+[[input]]
+imcr = 504
+module = "SAI_2"
+signal = "SAI2_SYNC"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ8" },
+  { sss = 2, pad = "PJ0" },
+]
+
+[[input]]
+imcr = 505
+module = "SAI_2"
+signal = "SAI2_D0"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PJ5" },
+  { sss = 2, pad = "PI14" },
+]
+
+[[input]]
+imcr = 506
+module = "MLB"
+signal = "MLBCLK"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PI8" },
+]
+
+[[input]]
+imcr = 507
+module = "MLB"
+signal = "MLBSIG"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PB15" },
+]
+
+[[input]]
+imcr = 508
+module = "MLB"
+signal = "MLBDAT"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, pad = "PD15" },
+]
+
+[[input]]
+imcr = 510
+module = "FLEXRAY_0"
+signal = "OS_tick"
+select = [
+  { sss = 0, level = "low" },
+  { sss = 1, from = { module = "PIT_0", signal = "pit_trigger13" } },
+  { sss = 2, from = { module = "STM_0", signal = "ipi_int0" } },
+  { sss = 3, from = { module = "STM_1", signal = "ipi_int0" } },
+  { sss = 4, from = { module = "STM_2", signal = "ipi_int0" } },
+]

@@ -1,0 +1,1805 @@
+# MPC5744P silicon. Format: docs/definitions.md.
+schema = 1
+name = "MPC5744P"
+revision = "2"
+missing = [
+  "Data sheet: the references do not hold it. No electrical limits, pull currents or flash timing are given.",
+  "FCCU faults 10 to 13, 40 to 45, 59 to 69 come from cores, caches, test logic and debug logic, which have no peripheral entry. They have no route.",
+  "External pin routes to the CTU, FlexPWM, eTimer and SGEN are input multiplexers in the pad file.",
+  "The clocks of the PCM, XBIC and EIM blocks are not stated.",
+]
+
+[source]
+core = "MPC5744P RM Addendum Rev. 2, Table 2-1; RM Rev. 6, sections 7.3 and 56.4"
+boot = "MPC5744P RM Rev. 6, section 56.4 and Figure 56-4, header format in section 56.4.5.2"
+memory = "MPC5744P RM Addendum Rev. 2, Tables 2-6, 2-9 and 2-10; wait states from RM Rev. 6, Table 7-21"
+reset_domain = "MPC5744P RM Addendum Rev. 2, Table 2-23"
+clock = "MPC5744P RM Rev. 6, Table 13-1, Figure 13-1 and section 27.3; Addendum Rev. 2, Tables 2-41 to 2-43"
+peripheral = "MPC5744P RM Addendum Rev. 2, Table 2-6; register protection from Table 2-77"
+interrupt = "MPC5744P RM Rev. 6, Table 7-16"
+dma = "MPC5744P RM Rev. 6, Tables 7-17 to 7-19"
+route = "MPC5744P RM Rev. 6, Tables 7-25, 7-26 and 35-1 and Figure 7-6; FCCU inputs from Addendum Rev. 2, Table 2-22"
+
+[[core]]
+id = 0
+name = "CORE_0"
+profile = "e200z4251n3"
+programmable = true
+boot = true
+clock = "SYS_CLK"
+reset = "boot-code"
+
+[[core]]
+id = 1
+name = "CHECKER_0"
+profile = "e200z424"
+programmable = false
+lockstep_of = 0
+clock = "SYS_CLK"
+reset = "lockstep"
+
+[boot]
+entry = 0xFFFFC000
+locations = [
+  0x00F98000, 0x00F9C000, 0x00FA0000, 0x00FB0000,
+  0x01000000, 0x01040000, 0x01080000, 0x010C0000,
+]
+mask = 0x00FF0000
+value = 0x005A0000
+vle_mask = 0x01000000
+vector = [{ core = 0, offset = 4 }]
+
+[[memory]]
+name = "UTEST"
+base = 0x00400000
+size = 0x4000
+kind = "utest"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+
+[[memory]]
+name = "DATA_FLASH"
+base = 0x00800000
+size = 0x00018000
+kind = "data-flash"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+
+[[memory]]
+name = "SMALL_FLASH"
+base = 0x00F98000
+size = 0x00068000
+kind = "flash"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+
+[[memory]]
+name = "LARGE_FLASH"
+base = 0x01000000
+size = 0x00200000
+kind = "flash"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+
+[[memory]]
+name = "SMALL_FLASH_MIRROR"
+base = 0x08F98000
+size = 0x00068000
+kind = "flash"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+mirror_of = "SMALL_FLASH"
+
+[[memory]]
+name = "LARGE_FLASH_MIRROR"
+base = 0x09000000
+size = 0x00200000
+kind = "flash"
+wait_states = { module = "PFLASH", register = "PFCR1" }
+retention = "non-volatile"
+mirror_of = "LARGE_FLASH"
+
+[[memory]]
+name = "SRAM"
+base = 0x40000000
+size = 0x00060000
+kind = "sram"
+wait_states = { module = "PRAM", register = "PRCR1" }
+
+[[memory]]
+name = "DMEM_0"
+base = 0x50800000
+size = 0x00010000
+kind = "local-data"
+core = 0
+
+[[memory]]
+name = "BAM"
+base = 0xFFFFC000
+size = 0x4000
+kind = "boot-code"
+retention = "non-volatile"
+
+[[flash_block]]
+memory = "DATA_FLASH"
+base = 0x00800000
+size = 0x4000
+partition = 0
+
+[[flash_block]]
+memory = "DATA_FLASH"
+base = 0x00804000
+size = 0x4000
+partition = 0
+
+[[flash_block]]
+memory = "DATA_FLASH"
+base = 0x00808000
+size = 0x8000
+partition = 2
+
+[[flash_block]]
+memory = "DATA_FLASH"
+base = 0x00810000
+size = 0x8000
+partition = 3
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00F98000
+size = 0x4000
+partition = 1
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00F9C000
+size = 0x4000
+partition = 1
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FA0000
+size = 0x00010000
+partition = 4
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FB0000
+size = 0x00010000
+partition = 4
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FC0000
+size = 0x00010000
+partition = 4
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FD0000
+size = 0x00010000
+partition = 5
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FE0000
+size = 0x00010000
+partition = 5
+
+[[flash_block]]
+memory = "SMALL_FLASH"
+base = 0x00FF0000
+size = 0x00010000
+partition = 5
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01000000
+size = 0x00040000
+partition = 6
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01040000
+size = 0x00040000
+partition = 6
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01080000
+size = 0x00040000
+partition = 6
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x010C0000
+size = 0x00040000
+partition = 6
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01100000
+size = 0x00040000
+partition = 7
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01140000
+size = 0x00040000
+partition = 7
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x01180000
+size = 0x00040000
+partition = 7
+
+[[flash_block]]
+memory = "LARGE_FLASH"
+base = 0x011C0000
+size = 0x00040000
+partition = 7
+
+[[reset_domain]]
+name = "module"
+cleared_by = ["power-on", "destructive", "functional-long", "functional-short", "external-long", "external-short"]
+
+[[reset_domain]]
+name = "survives-functional"
+cleared_by = ["power-on", "destructive"]
+
+[[reset_domain]]
+name = "power-up"
+cleared_by = ["power-on"]
+
+[[reset_domain]]
+name = "oscillators"
+cleared_by = ["power-on", "destructive", "functional-long"]
+
+[[clock.source]]
+name = "IRCOSC"
+hz = 16000000
+module = "IRCOSC"
+
+[[clock.source]]
+name = "XOSC"
+module = "XOSC"
+
+[[clock.source]]
+name = "RMII_CLK"
+
+[[clock.source]]
+name = "LFAST_REF_CLK"
+
+[[clock.pll]]
+name = "PLL0_PHI"
+input = "PLL0_REF"
+module = "PLLDIG"
+
+[[clock.pll]]
+name = "PLL0_PHI1"
+input = "PLL0_REF"
+module = "PLLDIG"
+
+[[clock.pll]]
+name = "PLL1_PHI"
+input = "PLL1_REF"
+module = "PLLDIG"
+
+[[clock.selector]]
+name = "SYS_CLK"
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 4, clock = "PLL1_PHI" },
+]
+note = "MC_ME selects by mode. MC_CGM_SC_SS shows the result."
+
+[[clock.selector]]
+name = "AC0_CLK"
+control = { module = "MC_CGM", offset = 0x800, first_bit = 5, last_bit = 7 }
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 4, clock = "PLL1_PHI" },
+]
+
+[[clock.selector]]
+name = "PLL0_REF"
+control = { module = "MC_CGM", offset = 0x860, first_bit = 7, last_bit = 7 }
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+]
+
+[[clock.selector]]
+name = "PLL1_REF"
+control = { module = "MC_CGM", offset = 0x880, first_bit = 6, last_bit = 7 }
+input = [
+  { value = 1, clock = "XOSC" },
+  { value = 3, clock = "PLL0_PHI1" },
+]
+
+[[clock.selector]]
+name = "AC5_CLK"
+control = { module = "MC_CGM", offset = 0x8A0, first_bit = 5, last_bit = 7 }
+input = [
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 5, clock = "LFAST_REF_CLK" },
+]
+
+[[clock.selector]]
+name = "AC6_CLK"
+control = { module = "MC_CGM", offset = 0x8C0, first_bit = 5, last_bit = 7 }
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 4, clock = "PLL1_PHI" },
+]
+
+[[clock.selector]]
+name = "AC10_CLK"
+control = { module = "MC_CGM", offset = 0x940, first_bit = 5, last_bit = 7 }
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 3, clock = "PLL0_PHI1" },
+  { value = 4, clock = "PLL1_PHI" },
+  { value = 5, clock = "RMII_CLK" },
+]
+
+[[clock.selector]]
+name = "AC11_CLK"
+control = { module = "MC_CGM", offset = 0x960, first_bit = 5, last_bit = 7 }
+input = [
+  { value = 0, clock = "IRCOSC" },
+  { value = 1, clock = "XOSC" },
+  { value = 2, clock = "PLL0_PHI" },
+  { value = 3, clock = "PLL0_PHI1" },
+  { value = 4, clock = "PLL1_PHI" },
+  { value = 5, clock = "RMII_CLK" },
+]
+
+[[clock.divider]]
+name = "PBRIDGE_CLK"
+input = "SYS_CLK"
+control = { module = "MC_CGM", offset = 0x7E8, first_bit = 10, last_bit = 15 }
+
+[[clock.divider]]
+name = "HALFSYS_CLK"
+input = "SYS_CLK"
+fixed = 2
+
+[[clock.divider]]
+name = "MOTC_CLK"
+input = "AC0_CLK"
+control = { module = "MC_CGM", offset = 0x808, first_bit = 12, last_bit = 15 }
+
+[[clock.divider]]
+name = "SGEN_CLK"
+input = "AC0_CLK"
+control = { module = "MC_CGM", offset = 0x80C, first_bit = 11, last_bit = 15 }
+
+[[clock.divider]]
+name = "ADC_CLK"
+input = "AC0_CLK"
+control = { module = "MC_CGM", offset = 0x810, first_bit = 11, last_bit = 15 }
+
+[[clock.divider]]
+name = "FRAY_PLL_CLK"
+input = "PLL0_PHI"
+control = { module = "MC_CGM", offset = 0x828, first_bit = 11, last_bit = 15 }
+
+[[clock.divider]]
+name = "SENT_CLK"
+input = "PLL0_PHI"
+control = { module = "MC_CGM", offset = 0x82C, first_bit = 10, last_bit = 15 }
+
+[[clock.divider]]
+name = "CAN_PLL_CLK"
+input = "PLL0_PHI"
+control = { module = "MC_CGM", offset = 0x848, first_bit = 12, last_bit = 15 }
+
+[[clock.divider]]
+name = "LFAST_CLK"
+input = "AC5_CLK"
+control = { module = "MC_CGM", offset = 0x8A8, first_bit = 11, last_bit = 15 }
+
+[[clock.divider]]
+name = "CLKOUT0"
+input = "AC6_CLK"
+control = { module = "MC_CGM", offset = 0x8C8, first_bit = 9, last_bit = 15 }
+
+[[clock.divider]]
+name = "ENET_CLK"
+input = "AC10_CLK"
+control = { module = "MC_CGM", offset = 0x948, first_bit = 12, last_bit = 15 }
+
+[[clock.divider]]
+name = "ENET_TIME_CLK"
+input = "AC11_CLK"
+control = { module = "MC_CGM", offset = 0x968, first_bit = 12, last_bit = 15 }
+
+[[peripheral]]
+name = "PBRIDGE_1"
+model = "aips"
+base = 0xF8000000
+size = 0x4000
+reset = "module"
+clock = { bus = "HALFSYS_CLK" }
+
+[[peripheral]]
+name = "FLEXPWM_0"
+model = "flexpwm"
+base = 0xFBC00000
+size = 0x4000
+pctl = 255
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { reload0 = 655, compare0 = 656, capture0 = 657, reload1 = 658, compare1 = 659, capture1 = 660, reload2 = 661, compare2 = 662, capture2 = 663, reload3 = 664, compare3 = 665, capture3 = 666, fault = 667, reload_error = 668 }
+dma = [
+  { signal = "comp_val", mux = "DMAMUX_0", slot = 10 },
+  { signal = "capt", mux = "DMAMUX_0", slot = 11 },
+]
+param = { submodules = 4, faults = 4 }
+
+[[peripheral]]
+name = "CTU_0"
+model = "ctu"
+base = 0xFBC10000
+size = 0x4000
+pctl = 251
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { mrs = 700, t0 = 701, t1 = 702, t2 = 703, t3 = 704, t4 = 705, t5 = 706, t6 = 707, t7 = 708, fifo0 = 709, fifo1 = 710, fifo2 = 711, fifo3 = 712, adc = 713, error = 714 }
+dma = [
+  { signal = "ctu", mux = "DMAMUX_0", slot = 5 },
+  { signal = "fifo0", mux = "DMAMUX_0", slot = 6 },
+  { signal = "fifo1", mux = "DMAMUX_0", slot = 7 },
+  { signal = "fifo2", mux = "DMAMUX_0", slot = 8 },
+  { signal = "fifo3", mux = "DMAMUX_0", slot = 9 },
+]
+note = "The DMAMUX table counts the four FIFO requests from 1. Here they count from 0, as the interrupt table does."
+
+[[peripheral]]
+name = "ETIMER_0"
+model = "etimer"
+base = 0xFBC20000
+size = 0x4000
+pctl = 247
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { ch0 = 611, ch1 = 612, ch2 = 613, ch3 = 614, ch4 = 615, ch5 = 616, watchdog = 619, rcf = 621 }
+dma = [
+  { signal = "dreq0", mux = "DMAMUX_0", slot = 12 },
+  { signal = "dreq1", mux = "DMAMUX_0", slot = 13 },
+  { signal = "dreq2", mux = "DMAMUX_0", slot = 14 },
+  { signal = "dreq3", mux = "DMAMUX_0", slot = 15 },
+]
+param = { channels = 6, watchdog = true }
+
+[[peripheral]]
+name = "ETIMER_2"
+model = "etimer"
+base = 0xFBC28000
+size = 0x4000
+pctl = 245
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { ch0 = 633, ch1 = 634, ch2 = 635, ch3 = 636, ch4 = 637, ch5 = 638, rcf = 643 }
+dma = [
+  { signal = "dreq0", mux = "DMAMUX_0", slot = 16 },
+  { signal = "dreq1", mux = "DMAMUX_0", slot = 17 },
+]
+param = { channels = 6, watchdog = false }
+
+[[peripheral]]
+name = "SGEN_0"
+model = "sgen"
+base = 0xFBC40000
+size = 0x4000
+pctl = 239
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", protocol = "SGEN_CLK" }
+irq = { error = 732 }
+
+[[peripheral]]
+name = "ADC_0"
+model = "adc"
+base = 0xFBE00000
+size = 0x4000
+pctl = 237
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", adc = "ADC_CLK" }
+irq = { eoc = 496, error = 497, watchdog = 498 }
+dma = [{ signal = "dma", mux = "DMAMUX_0", slot = 18 }]
+param = { channels = 16 }
+
+[[peripheral]]
+name = "ADC_2"
+model = "adc"
+base = 0xFBE08000
+size = 0x4000
+pctl = 235
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", adc = "ADC_CLK" }
+irq = { eoc = 504, error = 505, watchdog = 506 }
+dma = [{ signal = "dma", mux = "DMAMUX_0", slot = 19 }]
+param = { channels = 16 }
+
+[[peripheral]]
+name = "SENT_1"
+model = "sent"
+base = 0xFBE5C000
+size = 0x4000
+pctl = 214
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", protocol = "SENT_CLK" }
+irq = { ch0_fast = 582, ch0_slow = 583, ch0_error = 584, ch1_fast = 585, ch1_slow = 586, ch1_error = 587 }
+dma = [
+  { signal = "fast", mux = "DMAMUX_0", slot = 22 },
+  { signal = "slow", mux = "DMAMUX_0", slot = 23 },
+]
+param = { channels = 2 }
+
+[[peripheral]]
+name = "DSPI_2"
+model = "dspi"
+base = 0xFBE70000
+size = 0x4000
+pctl = 209
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { fifo_error = 277, eoqf = 278, tfff = 279, tcf = 280, rfdf = 281 }
+dma = [
+  { signal = "tfff", mux = "DMAMUX_0", slot = 1 },
+  { signal = "rfdf", mux = "DMAMUX_0", slot = 2 },
+]
+param = { chip_selects = 4 }
+
+[[peripheral]]
+name = "DSPI_3"
+model = "dspi"
+base = 0xFBE74000
+size = 0x4000
+pctl = 208
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { fifo_error = 286, eoqf = 287, tfff = 288, tcf = 289, rfdf = 290 }
+dma = [
+  { signal = "tfff", mux = "DMAMUX_0", slot = 3 },
+  { signal = "rfdf", mux = "DMAMUX_0", slot = 4 },
+]
+param = { chip_selects = 4 }
+
+[[peripheral]]
+name = "LINFLEXD_0"
+model = "linflexd"
+base = 0xFBE84000
+size = 0x4000
+pctl = 204
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", baud = "HALFSYS_CLK" }
+irq = { rxi = 376, txi = 377, err = 378 }
+dma = [
+  { signal = "tx", mux = "DMAMUX_0", slot = 20 },
+  { signal = "rx", mux = "DMAMUX_0", slot = 21 },
+]
+
+[[peripheral]]
+name = "FCCU"
+model = "fccu"
+base = 0xFBF58000
+size = 0x4000
+reg_prot = true
+reset = "survives-functional"
+clock = { bus = "PBRIDGE_CLK", safe = "IRCOSC" }
+irq = { alarm = 488, config_timeout = 489 }
+param = { faults = 75 }
+
+[[peripheral]]
+name = "DMAMUX_1"
+model = "dmamux"
+base = 0xFBF6C000
+size = 0x4000
+pctl = 146
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+param = { slots = 64, channels = 16, first_channel = 16, triggers = 4 }
+
+[[peripheral]]
+name = "CMU_0"
+model = "cmu"
+base = 0xFBFB0200
+size = 0x40
+reg_prot = true
+reset = "module"
+clock = { monitored = "MOTC_CLK", reference = "IRCOSC", crystal = "XOSC" }
+
+[[peripheral]]
+name = "CMU_1"
+model = "cmu"
+base = 0xFBFB0240
+size = 0x40
+reg_prot = true
+reset = "module"
+clock = { monitored = "SYS_CLK", reference = "IRCOSC" }
+
+[[peripheral]]
+name = "CMU_2"
+model = "cmu"
+base = 0xFBFB0280
+size = 0x40
+reg_prot = true
+reset = "module"
+clock = { monitored = "PBRIDGE_CLK", reference = "IRCOSC" }
+
+[[peripheral]]
+name = "CMU_3"
+model = "cmu"
+base = 0xFBFB02C0
+size = 0x40
+reg_prot = true
+reset = "module"
+clock = { monitored = "ADC_CLK", reference = "IRCOSC" }
+
+[[peripheral]]
+name = "CMU_4"
+model = "cmu"
+base = 0xFBFB0300
+size = 0x40
+reg_prot = true
+reset = "module"
+clock = { monitored = "SENT_CLK", reference = "IRCOSC" }
+note = "The memory map ends this block at 0xFBFB03FF and also gives its size as 64 bytes. The size is used."
+
+[[peripheral]]
+name = "PBRIDGE_0"
+model = "aips"
+base = 0xFC000000
+size = 0x4000
+reset = "module"
+clock = { bus = "HALFSYS_CLK" }
+
+[[peripheral]]
+name = "XBAR_0"
+model = "xbar"
+base = 0xFC004000
+size = 0x4000
+reset = "module"
+clock = { bus = "SYS_CLK" }
+param = { masters = 4, slaves = 5 }
+
+[[peripheral]]
+name = "SMPU_0"
+model = "smpu"
+base = 0xFC010000
+size = 0x4000
+reset = "module"
+clock = { bus = "SYS_CLK" }
+param = { regions = 16 }
+
+[[peripheral]]
+name = "XBIC_0"
+model = "unmodeled"
+base = 0xFC018000
+size = 0x4000
+reset = "module"
+
+[[peripheral]]
+name = "PRAM"
+model = "pram"
+base = 0xFC020000
+size = 0x4000
+reset = "module"
+clock = { bus = "SYS_CLK" }
+
+[[peripheral]]
+name = "PCM"
+model = "unmodeled"
+base = 0xFC028000
+size = 0x4000
+reset = "module"
+
+[[peripheral]]
+name = "PFLASH"
+model = "pflash"
+base = 0xFC030000
+size = 0x4000
+reset = "module"
+clock = { bus = "SYS_CLK" }
+
+[[peripheral]]
+name = "XBIC_1"
+model = "unmodeled"
+base = 0xFC034000
+size = 0x4000
+reset = "module"
+
+[[peripheral]]
+name = "INTC_0"
+model = "intc"
+base = 0xFC040000
+size = 0x4000
+reset = "module"
+clock = { bus = "HALFSYS_CLK" }
+irq = { sw0 = 0, sw1 = 1, sw2 = 2, sw3 = 3, sw4 = 4, sw5 = 5, sw6 = 6, sw7 = 7, sw8 = 8, sw9 = 9, sw10 = 10, sw11 = 11, sw12 = 12, sw13 = 13, sw14 = 14, sw15 = 15 }
+param = { processors = 1, vectors = 1024, software = 16, priorities = 32 }
+
+[[peripheral]]
+name = "SWT_0"
+model = "swt"
+base = 0xFC050000
+size = 0x4000
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", counter = "IRCOSC" }
+irq = { timeout = 32 }
+param = { core = 0 }
+
+[[peripheral]]
+name = "STM_0"
+model = "stm"
+base = 0xFC068000
+size = 0x4000
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { ch0 = 36, ch1 = 37, ch2 = 38, ch3 = 39 }
+param = { channels = 4, core = 0 }
+
+[[peripheral]]
+name = "EIM"
+model = "unmodeled"
+base = 0xFC07C000
+size = 0x4000
+reset = "module"
+
+[[peripheral]]
+name = "DMA_0"
+model = "edma"
+base = 0xFC0A0000
+size = 0x4000
+reset = "module"
+clock = { bus = "HALFSYS_CLK" }
+irq = { error = 52, ch0 = 53, ch1 = 54, ch2 = 55, ch3 = 56, ch4 = 57, ch5 = 58, ch6 = 59, ch7 = 60, ch8 = 61, ch9 = 62, ch10 = 63, ch11 = 64, ch12 = 65, ch13 = 66, ch14 = 67, ch15 = 68, ch16 = 69, ch17 = 70, ch18 = 71, ch19 = 72, ch20 = 73, ch21 = 74, ch22 = 75, ch23 = 76, ch24 = 77, ch25 = 78, ch26 = 79, ch27 = 80, ch28 = 81, ch29 = 82, ch30 = 83, ch31 = 84 }
+param = { channels = 32 }
+
+[[peripheral]]
+name = "ENET_0"
+model = "enet"
+base = 0xFC0B0000
+size = 0x4000
+pctl = 12
+reg_prot = true
+reset = "module"
+clock = { bus = "SYS_CLK", protocol = "ENET_CLK", timer = "ENET_TIME_CLK" }
+irq = { timer = 216, tx = 217, rx = 218, error = 219 }
+
+[[peripheral]]
+name = "DCL_IPS0"
+model = "unmodeled"
+base = 0xFFC00104
+size = 0x4
+reset = "module"
+note = "One register that the self-test unit uses."
+
+[[peripheral]]
+name = "FLEXPWM_1"
+model = "flexpwm"
+base = 0xFFC04000
+size = 0x4000
+pctl = 144
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { reload0 = 670, compare0 = 671, capture0 = 672, reload1 = 673, compare1 = 674, capture1 = 675, reload2 = 676, compare2 = 677, capture2 = 678, reload3 = 679, compare3 = 680, capture3 = 681, fault = 682, reload_error = 683 }
+dma = [
+  { signal = "comp_val", mux = "DMAMUX_1", slot = 16 },
+  { signal = "capt", mux = "DMAMUX_1", slot = 17 },
+]
+param = { submodules = 4, faults = 4 }
+
+[[peripheral]]
+name = "GENERIC_CONTROL"
+model = "unmodeled"
+base = 0xFFC0C000
+size = 0x4
+reset = "module"
+
+[[peripheral]]
+name = "RCCU_STAT"
+model = "unmodeled"
+base = 0xFFC0C004
+size = 0x4
+reset = "module"
+
+[[peripheral]]
+name = "CTU_1"
+model = "ctu"
+base = 0xFFC14000
+size = 0x4000
+pctl = 141
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { mrs = 716, t0 = 717, t1 = 718, t2 = 719, t3 = 720, t4 = 721, t5 = 722, t6 = 723, t7 = 724, fifo0 = 725, fifo1 = 726, fifo2 = 727, fifo3 = 728, adc = 729, error = 730 }
+dma = [
+  { signal = "ctu", mux = "DMAMUX_1", slot = 5 },
+  { signal = "fifo0", mux = "DMAMUX_1", slot = 6 },
+  { signal = "fifo1", mux = "DMAMUX_1", slot = 7 },
+  { signal = "fifo2", mux = "DMAMUX_1", slot = 8 },
+  { signal = "fifo3", mux = "DMAMUX_1", slot = 9 },
+]
+note = "See CTU_0 for the FIFO numbers."
+
+[[peripheral]]
+name = "ETIMER_1"
+model = "etimer"
+base = 0xFFC24000
+size = 0x4000
+pctl = 137
+reg_prot = true
+reset = "module"
+clock = { motor = "MOTC_CLK" }
+irq = { ch0 = 622, ch1 = 623, ch2 = 624, ch3 = 625, ch4 = 626, ch5 = 627, rcf = 632 }
+dma = [
+  { signal = "dreq0", mux = "DMAMUX_1", slot = 10 },
+  { signal = "dreq1", mux = "DMAMUX_1", slot = 11 },
+]
+param = { channels = 6, watchdog = false }
+
+[[peripheral]]
+name = "ADC_1"
+model = "adc"
+base = 0xFFE04000
+size = 0x4000
+pctl = 126
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", adc = "ADC_CLK" }
+irq = { eoc = 500, error = 501, watchdog = 502 }
+dma = [{ signal = "dma", mux = "DMAMUX_1", slot = 12 }]
+param = { channels = 16 }
+
+[[peripheral]]
+name = "ADC_3"
+model = "adc"
+base = 0xFFE0C000
+size = 0x4000
+pctl = 124
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", adc = "ADC_CLK" }
+irq = { eoc = 508, error = 509, watchdog = 510 }
+dma = [{ signal = "dma", mux = "DMAMUX_1", slot = 13 }]
+param = { channels = 16 }
+
+[[peripheral]]
+name = "FLEXRAY_0"
+model = "unmodeled"
+base = 0xFFE50000
+size = 0x4000
+pctl = 107
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", crystal = "XOSC", pll = "FRAY_PLL_CLK" }
+irq = { lrne_drne = 453, lrce_drce = 454, fifo_a = 455, fifo_b = 456, wakeup = 457, protocol = 458, chi_error = 459, tx_buffer = 460, rx_buffer = 461, module = 462 }
+
+[[peripheral]]
+name = "SENT_0"
+model = "sent"
+base = 0xFFE5C000
+size = 0x4000
+pctl = 104
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", protocol = "SENT_CLK" }
+irq = { ch0_fast = 570, ch0_slow = 571, ch0_error = 572, ch1_fast = 573, ch1_slow = 574, ch1_error = 575 }
+dma = [
+  { signal = "fast", mux = "DMAMUX_1", slot = 22 },
+  { signal = "slow", mux = "DMAMUX_1", slot = 23 },
+]
+param = { channels = 2 }
+
+[[peripheral]]
+name = "DSPI_0"
+model = "dspi"
+base = 0xFFE70000
+size = 0x4000
+pctl = 99
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { fifo_error = 259, eoqf = 260, tfff = 261, tcf = 262, rfdf = 263 }
+dma = [
+  { signal = "tfff", mux = "DMAMUX_1", slot = 1 },
+  { signal = "rfdf", mux = "DMAMUX_1", slot = 2 },
+]
+param = { chip_selects = 8 }
+
+[[peripheral]]
+name = "DSPI_1"
+model = "dspi"
+base = 0xFFE74000
+size = 0x4000
+pctl = 98
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { fifo_error = 268, eoqf = 269, tfff = 270, tcf = 271, rfdf = 272 }
+dma = [
+  { signal = "tfff", mux = "DMAMUX_1", slot = 3 },
+  { signal = "rfdf", mux = "DMAMUX_1", slot = 4 },
+]
+param = { chip_selects = 8 }
+
+[[peripheral]]
+name = "LINFLEXD_1"
+model = "linflexd"
+base = 0xFFE90000
+size = 0x4000
+pctl = 91
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", baud = "HALFSYS_CLK" }
+irq = { rxi = 380, txi = 381, err = 382 }
+dma = [
+  { signal = "tx", mux = "DMAMUX_1", slot = 14 },
+  { signal = "rx", mux = "DMAMUX_1", slot = 15 },
+]
+
+[[peripheral]]
+name = "CAN_0"
+model = "flexcan"
+base = 0xFFEC0000
+size = 0x4000
+pctl = 79
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", crystal = "XOSC", pll = "CAN_PLL_CLK" }
+irq = { error = 520, bus_off = 521, mb0_3 = 522, mb4_7 = 523, mb8_11 = 524, mb12_15 = 525, mb16_31 = 526, mb32_39 = 527, mb40_47 = 528, mb48_55 = 529, mb56_63 = 530 }
+param = { message_buffers = 64 }
+
+[[peripheral]]
+name = "CAN_1"
+model = "flexcan"
+base = 0xFFEC4000
+size = 0x4000
+pctl = 78
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", crystal = "XOSC", pll = "CAN_PLL_CLK" }
+irq = { error = 533, bus_off = 534, mb0_3 = 535, mb4_7 = 536, mb8_11 = 537, mb12_15 = 538, mb16_31 = 539, mb32_39 = 540, mb40_47 = 541, mb48_55 = 542, mb56_63 = 543 }
+param = { message_buffers = 64 }
+
+[[peripheral]]
+name = "CAN_2"
+model = "flexcan"
+base = 0xFFEC8000
+size = 0x4000
+pctl = 77
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK", crystal = "XOSC", pll = "CAN_PLL_CLK" }
+irq = { error = 546, bus_off = 547, mb0_3 = 548, mb4_7 = 549, mb8_11 = 550, mb12_15 = 551, mb16_31 = 552, mb32_39 = 553, mb40_47 = 554, mb48_55 = 555, mb56_63 = 556 }
+param = { message_buffers = 64 }
+
+[[peripheral]]
+name = "STCU2"
+model = "stcu"
+base = 0xFFF44000
+size = 0x4000
+reg_prot = true
+reset = "survives-functional"
+
+[[peripheral]]
+name = "MEMU"
+model = "memu"
+base = 0xFFF50000
+size = 0x4000
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+
+[[peripheral]]
+name = "CRC_0"
+model = "crc"
+base = 0xFFF64000
+size = 0x4000
+pctl = 38
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+
+[[peripheral]]
+name = "DMAMUX_0"
+model = "dmamux"
+base = 0xFFF6C000
+size = 0x4000
+pctl = 36
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+param = { slots = 64, channels = 16, first_channel = 0, triggers = 4 }
+
+[[peripheral]]
+name = "PIT_0"
+model = "pit"
+base = 0xFFF84000
+size = 0x4000
+pctl = 30
+reg_prot = true
+reset = "module"
+clock = { bus = "PBRIDGE_CLK" }
+irq = { ch0 = 226, ch1 = 227, ch2 = 228, ch3 = 229 }
+param = { channels = 4 }
+
+[[peripheral]]
+name = "WKPU"
+model = "wkpu"
+base = 0xFFF98000
+size = 0x4000
+reset = "module"
+
+[[peripheral]]
+name = "MC_PCU"
+model = "mc_pcu"
+base = 0xFFFA0000
+size = 0x400
+reset = "module"
+note = "The PMC shares the 16 KB slot from offset 0x400."
+
+[[peripheral]]
+name = "PMC"
+model = "unmodeled"
+base = 0xFFFA0400
+size = 0x400
+reg_prot = true
+reset = "power-up"
+irq = { monitor = 477, temperature = 478 }
+
+[[peripheral]]
+name = "TSENS_0"
+model = "tsens"
+note = "No registers of its own. The PMC holds its controls."
+
+[[peripheral]]
+name = "TSENS_1"
+model = "tsens"
+note = "See TSENS_0."
+
+[[peripheral]]
+name = "MC_RGM"
+model = "mc_rgm"
+base = 0xFFFA8000
+size = 0x4000
+reg_prot = true
+reset = "power-up"
+clock = { safe = "IRCOSC" }
+irq = { event = 255 }
+
+[[peripheral]]
+name = "IRCOSC"
+model = "ircosc"
+base = 0xFFFB0000
+size = 0x40
+reset = "oscillators"
+
+[[peripheral]]
+name = "XOSC"
+model = "xosc"
+base = 0xFFFB0080
+size = 0x40
+reset = "oscillators"
+irq = { counter = 242 }
+
+[[peripheral]]
+name = "PLLDIG"
+model = "plldig"
+base = 0xFFFB0100
+size = 0x40
+reg_prot = true
+reset = "module"
+
+[[peripheral]]
+name = "MC_CGM"
+model = "mc_cgm"
+base = 0xFFFB0000
+window = 0x700
+size = 0x3900
+reg_prot = true
+reset = "module"
+note = "Registers start at offset 0x700. The oscillators and the PLL use the start of the 16 KB slot."
+
+[[peripheral]]
+name = "MC_ME"
+model = "mc_me"
+base = 0xFFFB8000
+size = 0x4000
+reg_prot = true
+reset = "module"
+irq = { safe = 251, mode_transition = 252, invalid_mode = 253, invalid_config = 254 }
+
+[[peripheral]]
+name = "SIUL2"
+model = "siul2"
+base = 0xFFFC0000
+size = 0x4000
+reg_prot = true
+reset = "module"
+clock = { filter = "IRCOSC" }
+irq = { eirq0 = 243, eirq1 = 244, eirq2 = 245, eirq3 = 246 }
+dma = [
+  { signal = "req0", mux = "DMAMUX_1", slot = 24 },
+  { signal = "req1", mux = "DMAMUX_1", slot = 25 },
+  { signal = "req2", mux = "DMAMUX_1", slot = 26 },
+  { signal = "req3", mux = "DMAMUX_1", slot = 27 },
+]
+param = { external_interrupts = 32 }
+
+[[peripheral]]
+name = "SIPI_0"
+model = "unmodeled"
+base = 0xFFFD0000
+size = 0x4000
+pctl = 11
+reg_prot = true
+reset = "module"
+irq = { read0 = 594, read1 = 595, read2 = 596, read3 = 597, error1 = 602, error2 = 603, trigger = 604 }
+dma = [
+  { signal = "ch0", mux = "DMAMUX_1", slot = 18 },
+  { signal = "ch1", mux = "DMAMUX_1", slot = 19 },
+  { signal = "ch2", mux = "DMAMUX_1", slot = 20 },
+  { signal = "ch3", mux = "DMAMUX_1", slot = 21 },
+]
+note = "The interrupt table counts the read channels from 1. Here they count from 0, as the DMAMUX table does."
+
+[[peripheral]]
+name = "LFAST_0"
+model = "unmodeled"
+base = 0xFFFD8000
+size = 0x4000
+pctl = 9
+reg_prot = true
+reset = "module"
+clock = { protocol = "LFAST_CLK" }
+irq = { tx = 605, tx_exception = 606, rx = 607, rx_exception = 608, rx_iclc = 609 }
+
+[[peripheral]]
+name = "C55FMC"
+model = "c55fmc"
+base = 0xFFFE0000
+size = 0x4000
+reg_prot = true
+reset = "module"
+irq = { done = 185 }
+
+[[peripheral]]
+name = "SSCM"
+model = "sscm"
+base = 0xFFFF8000
+size = 0x4000
+reg_prot = true
+reset = "module"
+
+[[peripheral]]
+name = "JTAGC"
+model = "unmodeled"
+
+[[peripheral]]
+name = "NPC"
+model = "unmodeled"
+note = "Nexus port controller."
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "MASTER_RELOAD" }
+to = { module = "CTU_0", signal = "PWM_REL" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG0_0" }
+to = { module = "CTU_0", signal = "PWM_ODD_0" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG0_1" }
+to = { module = "CTU_0", signal = "PWM_ODD_1" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG0_2" }
+to = { module = "CTU_0", signal = "PWM_ODD_2" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG0_3" }
+to = { module = "CTU_0", signal = "PWM_ODD_3" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG1_0" }
+to = { module = "CTU_0", signal = "PWM_EVEN_0" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG1_1" }
+to = { module = "CTU_0", signal = "PWM_EVEN_1" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG1_2" }
+to = { module = "CTU_0", signal = "PWM_EVEN_2" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "OUT_TRIG1_3" }
+to = { module = "CTU_0", signal = "PWM_EVEN_3" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "PWMX0" }
+to = { module = "CTU_0", signal = "RPWM_0" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "PWMX1" }
+to = { module = "CTU_0", signal = "RPWM_1" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "PWMX2" }
+to = { module = "CTU_0", signal = "RPWM_2" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "PWMX3" }
+to = { module = "CTU_0", signal = "RPWM_3" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "MASTER_RELOAD" }
+to = { module = "CTU_1", signal = "PWM_REL" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG0_0" }
+to = { module = "CTU_1", signal = "PWM_ODD_0" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG0_1" }
+to = { module = "CTU_1", signal = "PWM_ODD_1" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG0_2" }
+to = { module = "CTU_1", signal = "PWM_ODD_2" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG0_3" }
+to = { module = "CTU_1", signal = "PWM_ODD_3" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG1_0" }
+to = { module = "CTU_1", signal = "PWM_EVEN_0" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG1_1" }
+to = { module = "CTU_1", signal = "PWM_EVEN_1" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG1_2" }
+to = { module = "CTU_1", signal = "PWM_EVEN_2" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "OUT_TRIG1_3" }
+to = { module = "CTU_1", signal = "PWM_EVEN_3" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "PWMX0" }
+to = { module = "CTU_1", signal = "RPWM_0" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "PWMX1" }
+to = { module = "CTU_1", signal = "RPWM_1" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "PWMX2" }
+to = { module = "CTU_1", signal = "RPWM_2" }
+
+[[route]]
+from = { module = "FLEXPWM_1", signal = "PWMX3" }
+to = { module = "CTU_1", signal = "RPWM_3" }
+
+[[route]]
+from = { module = "ETIMER_0", signal = "T2" }
+to = { module = "CTU_0", signal = "ETIMER1_IN" }
+
+[[route]]
+from = { module = "ETIMER_2", signal = "T2" }
+to = { module = "CTU_1", signal = "ETIMER1_IN" }
+
+[[route]]
+from = { module = "ETIMER_1", signal = "T2" }
+to = { module = "CTU_0", signal = "ETIMER2_IN" }
+
+[[route]]
+from = { module = "ETIMER_2", signal = "T5" }
+to = { module = "CTU_1", signal = "ETIMER2_IN" }
+
+[[route]]
+from = { module = "CTU_0", signal = "TRIGGER_0" }
+to = { module = "ADC_0", signal = "INJECTION_TRIGGER" }
+
+[[route]]
+from = { module = "ADC_0", signal = "NEXT_CMD" }
+to = { module = "CTU_0", signal = "NEXT_CMD_0" }
+
+[[route]]
+from = { module = "CTU_0", signal = "TRIGGER_1" }
+to = { module = "ADC_1", signal = "INJECTION_TRIGGER" }
+
+[[route]]
+from = { module = "ADC_1", signal = "NEXT_CMD" }
+to = { module = "CTU_0", signal = "NEXT_CMD_1" }
+
+[[route]]
+from = { module = "CTU_1", signal = "TRIGGER_0" }
+to = { module = "ADC_2", signal = "INJECTION_TRIGGER" }
+
+[[route]]
+from = { module = "ADC_2", signal = "NEXT_CMD" }
+to = { module = "CTU_1", signal = "NEXT_CMD_0" }
+
+[[route]]
+from = { module = "CTU_1", signal = "TRIGGER_1" }
+to = { module = "ADC_3", signal = "INJECTION_TRIGGER" }
+
+[[route]]
+from = { module = "ADC_3", signal = "NEXT_CMD" }
+to = { module = "CTU_1", signal = "NEXT_CMD_1" }
+
+[[route]]
+from = { module = "ETIMER_0", signal = "T1" }
+to = { module = "FLEXPWM_0", signal = "EXT_FORCE" }
+
+[[route]]
+from = { module = "ETIMER_1", signal = "T1" }
+to = { module = "FLEXPWM_0", signal = "CLOCK" }
+
+[[route]]
+from = { module = "ETIMER_2", signal = "T1" }
+to = { module = "FLEXPWM_1", signal = "EXT_FORCE" }
+
+[[route]]
+from = { module = "ETIMER_2", signal = "T3" }
+to = { module = "FLEXPWM_1", signal = "CLOCK" }
+
+[[route]]
+from = { module = "FLEXPWM_0", signal = "MASTER_RELOAD" }
+to = { module = "FLEXPWM_1", signal = "EXT_SYNC" }
+
+[[route]]
+from = { module = "CTU_0", signal = "ETIMER1_TRG" }
+to = { module = "ETIMER_0", signal = "AUX_0" }
+
+[[route]]
+from = { module = "ETIMER_1", signal = "T2" }
+to = { module = "ETIMER_0", signal = "AUX_1" }
+
+[[route]]
+from = { module = "DSPI_1", signal = "SCK" }
+to = { module = "ETIMER_0", signal = "AUX_2" }
+
+[[route]]
+from = { module = "ETIMER_2", signal = "T4" }
+to = { module = "ETIMER_0", signal = "AUX_3" }
+
+[[route]]
+from = { module = "ENET_0", signal = "TIMER3" }
+to = { module = "ETIMER_0", signal = "AUX_4" }
+
+[[route]]
+from = { module = "CTU_0", signal = "ETIMER2_TRG" }
+to = { module = "ETIMER_1", signal = "AUX_0" }
+
+[[route]]
+from = { module = "ETIMER_0", signal = "T2" }
+to = { module = "ETIMER_1", signal = "AUX_1" }
+
+[[route]]
+from = { module = "FLEXRAY_0", signal = "FR_CA_TX" }
+to = { module = "ETIMER_1", signal = "AUX_2" }
+
+[[route]]
+from = { module = "CTU_1", signal = "ETIMER4_TRG" }
+to = { module = "ETIMER_1", signal = "AUX_3" }
+
+[[route]]
+from = { module = "ENET_0", signal = "TIMER3" }
+to = { module = "ETIMER_1", signal = "AUX_4" }
+
+[[route]]
+from = { module = "CTU_1", signal = "ETIMER1_TRG" }
+to = { module = "ETIMER_2", signal = "AUX_0" }
+
+[[route]]
+from = { module = "CTU_1", signal = "ETIMER2_TRG" }
+to = { module = "ETIMER_2", signal = "AUX_1" }
+
+[[route]]
+from = { module = "CTU_0", signal = "ETIMER3_TRG" }
+to = { module = "ETIMER_2", signal = "AUX_2" }
+
+[[route]]
+from = { module = "ETIMER_0", signal = "T4" }
+to = { module = "ETIMER_2", signal = "AUX_3" }
+
+[[route]]
+from = { module = "ENET_0", signal = "TIMER3" }
+to = { module = "ETIMER_2", signal = "AUX_4" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH0" }
+to = { module = "DMAMUX_0", signal = "TRIGGER_0" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH0" }
+to = { module = "DMAMUX_1", signal = "TRIGGER_0" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH1" }
+to = { module = "DMAMUX_0", signal = "TRIGGER_1" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH1" }
+to = { module = "DMAMUX_1", signal = "TRIGGER_1" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH2" }
+to = { module = "DMAMUX_0", signal = "TRIGGER_2" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH2" }
+to = { module = "DMAMUX_1", signal = "TRIGGER_2" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH3" }
+to = { module = "DMAMUX_0", signal = "TRIGGER_3" }
+
+[[route]]
+from = { module = "PIT_0", signal = "CH3" }
+to = { module = "DMAMUX_1", signal = "TRIGGER_3" }
+
+[[route]]
+from = { module = "TSENS_0", signal = "OUT" }
+to = { module = "ADC_0", signal = "CH15" }
+
+[[route]]
+from = { module = "TSENS_1", signal = "OUT" }
+to = { module = "ADC_1", signal = "CH15" }
+
+[[route]]
+from = { module = "PMC", signal = "BANDGAP" }
+to = { module = "ADC_0", signal = "CH10" }
+
+[[route]]
+from = { module = "PMC", signal = "BANDGAP" }
+to = { module = "ADC_1", signal = "CH10" }
+
+[[route]]
+from = { module = "PMC", signal = "BANDGAP" }
+to = { module = "ADC_2", signal = "CH10" }
+
+[[route]]
+from = { module = "PMC", signal = "BANDGAP" }
+to = { module = "ADC_3", signal = "CH10" }
+
+[[route]]
+from = { module = "TSENS_0", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF0" }
+
+[[route]]
+from = { module = "TSENS_1", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF0" }
+
+[[route]]
+from = { module = "PMC", signal = "LVD" }
+to = { module = "FCCU", signal = "NCF2" }
+
+[[route]]
+from = { module = "PMC", signal = "HVD" }
+to = { module = "FCCU", signal = "NCF3" }
+
+[[route]]
+from = { module = "PMC", signal = "SELF_TEST" }
+to = { module = "FCCU", signal = "NCF4" }
+
+[[route]]
+from = { module = "SSCM", signal = "DCF_PARITY" }
+to = { module = "FCCU", signal = "NCF5" }
+
+[[route]]
+from = { module = "SSCM", signal = "CONFIGURATION" }
+to = { module = "FCCU", signal = "NCF6" }
+
+[[route]]
+from = { module = "C55FMC", signal = "RESET_ERROR" }
+to = { module = "FCCU", signal = "NCF6" }
+
+[[route]]
+from = { module = "STCU2", signal = "CONTROL_FAULT" }
+to = { module = "FCCU", signal = "NCF7" }
+
+[[route]]
+from = { module = "STCU2", signal = "CRITICAL" }
+to = { module = "FCCU", signal = "NCF8" }
+
+[[route]]
+from = { module = "STCU2", signal = "NON_CRITICAL" }
+to = { module = "FCCU", signal = "NCF9" }
+
+[[route]]
+from = { module = "SWT_0", signal = "RESET_REQUEST" }
+to = { module = "FCCU", signal = "NCF14" }
+
+[[route]]
+from = { module = "MEMU", signal = "RAM_CORRECTABLE" }
+to = { module = "FCCU", signal = "NCF15" }
+
+[[route]]
+from = { module = "MEMU", signal = "RAM_UNCORRECTABLE" }
+to = { module = "FCCU", signal = "NCF16" }
+
+[[route]]
+from = { module = "MEMU", signal = "RAM_OVERFLOW" }
+to = { module = "FCCU", signal = "NCF17" }
+
+[[route]]
+from = { module = "MEMU", signal = "PERIPHERAL_CORRECTABLE" }
+to = { module = "FCCU", signal = "NCF18" }
+
+[[route]]
+from = { module = "MEMU", signal = "PERIPHERAL_UNCORRECTABLE" }
+to = { module = "FCCU", signal = "NCF19" }
+
+[[route]]
+from = { module = "MEMU", signal = "PERIPHERAL_OVERFLOW" }
+to = { module = "FCCU", signal = "NCF20" }
+
+[[route]]
+from = { module = "MEMU", signal = "FLASH_CORRECTABLE" }
+to = { module = "FCCU", signal = "NCF21" }
+
+[[route]]
+from = { module = "MEMU", signal = "FLASH_UNCORRECTABLE" }
+to = { module = "FCCU", signal = "NCF22" }
+
+[[route]]
+from = { module = "MEMU", signal = "FLASH_OVERFLOW" }
+to = { module = "FCCU", signal = "NCF23" }
+
+[[route]]
+from = { module = "PLLDIG", signal = "PLL0_LOSS_OF_LOCK" }
+to = { module = "FCCU", signal = "NCF24" }
+
+[[route]]
+from = { module = "PLLDIG", signal = "PLL1_LOSS_OF_LOCK" }
+to = { module = "FCCU", signal = "NCF25" }
+
+[[route]]
+from = { module = "CMU_0", signal = "CRYSTAL_OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF26" }
+
+[[route]]
+from = { module = "CMU_0", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF27" }
+
+[[route]]
+from = { module = "CMU_1", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF28" }
+
+[[route]]
+from = { module = "CMU_2", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF29" }
+
+[[route]]
+from = { module = "CMU_3", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF30" }
+
+[[route]]
+from = { module = "CMU_4", signal = "OUT_OF_RANGE" }
+to = { module = "FCCU", signal = "NCF31" }
+
+[[route]]
+from = { module = "SIUL2", signal = "EIRQ0" }
+to = { module = "FCCU", signal = "NCF32" }
+
+[[route]]
+from = { module = "PFLASH", signal = "ADDRESS_ENCODE" }
+to = { module = "FCCU", signal = "NCF33" }
+
+[[route]]
+from = { module = "C55FMC", signal = "VOLTAGE_CURRENT" }
+to = { module = "FCCU", signal = "NCF33" }
+
+[[route]]
+from = { module = "PFLASH", signal = "ECC_EDC" }
+to = { module = "FCCU", signal = "NCF34" }
+
+[[route]]
+from = { module = "PFLASH", signal = "ADDRESS_ECC" }
+to = { module = "FCCU", signal = "NCF35" }
+
+[[route]]
+from = { module = "PFLASH", signal = "TRANSACTION" }
+to = { module = "FCCU", signal = "NCF36" }
+
+[[route]]
+from = { module = "PFLASH", signal = "CALIBRATION" }
+to = { module = "FCCU", signal = "NCF37" }
+
+[[route]]
+from = { module = "XBAR_0", signal = "TRANSACTION" }
+to = { module = "FCCU", signal = "NCF38" }
+
+[[route]]
+from = { module = "PRAM", signal = "ALARM" }
+to = { module = "FCCU", signal = "NCF39" }
+
+[[route]]
+from = { module = "MC_RGM", signal = "SAFE_MODE" }
+to = { module = "FCCU", signal = "NCF46" }
+
+[[route]]
+from = { module = "ADC_0", signal = "CRITICAL" }
+to = { module = "FCCU", signal = "NCF47" }
+
+[[route]]
+from = { module = "ADC_1", signal = "CRITICAL" }
+to = { module = "FCCU", signal = "NCF48" }
+
+[[route]]
+from = { module = "ADC_2", signal = "CRITICAL" }
+to = { module = "FCCU", signal = "NCF49" }
+
+[[route]]
+from = { module = "ADC_3", signal = "CRITICAL" }
+to = { module = "FCCU", signal = "NCF50" }
+
+[[route]]
+from = { module = "ADC_0", signal = "NON_CRITICAL" }
+to = { module = "FCCU", signal = "NCF51" }
+
+[[route]]
+from = { module = "ADC_1", signal = "NON_CRITICAL" }
+to = { module = "FCCU", signal = "NCF52" }
+
+[[route]]
+from = { module = "ADC_2", signal = "NON_CRITICAL" }
+to = { module = "FCCU", signal = "NCF53" }
+
+[[route]]
+from = { module = "ADC_3", signal = "NON_CRITICAL" }
+to = { module = "FCCU", signal = "NCF54" }
+
+[[route]]
+from = { module = "INTC_0", signal = "MONITOR0" }
+to = { module = "FCCU", signal = "NCF56" }
+
+[[route]]
+from = { module = "INTC_0", signal = "MONITOR1" }
+to = { module = "FCCU", signal = "NCF57" }
+
+[[route]]
+from = { module = "INTC_0", signal = "MONITOR2" }
+to = { module = "FCCU", signal = "NCF58" }
+
+[[route]]
+from = { module = "C55FMC", signal = "LOW_POWER_ENTRY" }
+to = { module = "FCCU", signal = "NCF70" }
+
+[[route]]
+from = { module = "SMPU_0", signal = "TRANSACTION" }
+to = { module = "FCCU", signal = "NCF71" }
+
+[[route]]
+from = { module = "SWT_0", signal = "FIRST_TIMEOUT" }
+to = { module = "FCCU", signal = "NCF72" }
+
+[[route]]
+from = { module = "PMC", signal = "DCF" }
+to = { module = "FCCU", signal = "NCF73" }
+
+[[route]]
+from = { module = "FCCU", signal = "DCF" }
+to = { module = "FCCU", signal = "NCF74" }
+
+[[dedicated]]
+name = "XTAL"
+role = "crystal output"
+drivable = false
+
+[[dedicated]]
+name = "EXTAL"
+role = "crystal or clock input"
+drivable = true
+
+[[dedicated]]
+name = "RESET_B"
+role = "functional reset, open drain"
+drivable = true
+
+[[dedicated]]
+name = "EXT_POR_B"
+role = "power-on reset input"
+drivable = true
+
+[[dedicated]]
+name = "VPP_TEST"
+role = "factory test supply"
+drivable = false
+
+[[dedicated]]
+name = "JCOMP"
+role = "JTAG enable"
+drivable = true
+
+[[dedicated]]
+name = "TCK"
+role = "JTAG clock"
+drivable = true
+
+[[dedicated]]
+name = "TMS"
+role = "JTAG mode select"
+drivable = true
+
+[[dedicated]]
+name = "MDO0"
+role = "Nexus message data output"
+drivable = false
+
+[[dedicated]]
+name = "BCTRL"
+role = "ballast transistor base control"
+drivable = false
+
+[[dedicated]]
+name = "FCCU_F0"
+role = "fault output or input"
+drivable = true
+
+[[dedicated]]
+name = "FCCU_F1"
+role = "fault output or input"
+drivable = true
+
+[[dedicated]]
+name = "AURORA_TX0P"
+role = "Nexus Aurora transmit pair"
+drivable = false
+
+[[dedicated]]
+name = "AURORA_TX0N"
+role = "Nexus Aurora transmit pair"
+drivable = false
+
+[[dedicated]]
+name = "AURORA_TX1P"
+role = "Nexus Aurora transmit pair"
+drivable = false
+
+[[dedicated]]
+name = "AURORA_TX1N"
+role = "Nexus Aurora transmit pair"
+drivable = false
+
+[[dedicated]]
+name = "AURORA_CLKP"
+role = "Nexus Aurora reference clock"
+drivable = true
+
+[[dedicated]]
+name = "AURORA_CLKN"
+role = "Nexus Aurora reference clock"
+drivable = true

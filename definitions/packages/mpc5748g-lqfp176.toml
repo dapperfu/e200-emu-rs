@@ -1,0 +1,202 @@
+# MPC5748G-LQFP176: pin to signal. Format: docs/definitions.md.
+# EP is the exposed pad.
+schema = 1
+name = "MPC5748G-LQFP176"
+device = "MPC5748G"
+body = "LQFP176-EP"
+pins = 177
+source = "MPC5748G RM Rev. 7.1, attached workbook IO_Signal_Description_and_Input_Multiplexing_Tables, Rev. 6, sheets IO Signal Table, Supply Pins and Misc Pins"
+missing = []
+unbonded = [
+  "PD11", "PI9", "PI10", "PJ5", "PJ6", "PJ7", "PJ8", "PJ9", "PJ10", "PJ11",
+  "PJ12", "PJ13", "PJ14", "PJ15", "PK0", "PK1", "PK2", "PK3", "PK4", "PK5",
+  "PK6", "PK7", "PK8", "PK9", "PK10", "PK11", "PK12", "PK13", "PK14", "PK15",
+  "PL0", "PL1", "PL2", "PL3", "PL4", "PL5", "PL6", "PL7", "PL8", "PL9",
+  "PL10", "PL11", "PL12", "PL13", "PL14", "PL15", "PM0", "PM1", "PM2", "PM3",
+  "PM4", "PM5", "PM6", "PM7", "PM8", "PM9", "PM10", "PM11", "PM12", "PM13",
+  "PM14", "PM15", "PN0", "PN1", "PN2", "PN3", "PN4", "PN5", "PN6", "PN7",
+  "PN8", "PN9", "PN10", "PN11", "PN12", "PN13", "PN14", "PN15", "PO0", "PO1",
+  "PO2", "PO3", "PO4", "PO5", "PO6", "PO7", "PO8", "PO9", "PO10", "PO11",
+  "PO12", "PO13", "PO14", "PO15", "PP0", "PP1", "PP2", "PP3", "PP4", "PP5",
+  "PP6", "PP7", "PP8", "PP9", "PP10", "PP11", "PP12", "PP13", "PP14", "PP15",
+  "PQ0", "PQ1", "PQ2", "PQ3", "PQ4", "PQ5", "PQ6", "PQ7",
+]
+
+[pin]
+1 = { pad = "PB3" }
+2 = { pad = "PC9" }
+3 = { pad = "PC14" }
+4 = { pad = "PC15" }
+5 = { pad = "PJ4" }
+6 = { supply = "VDD_HV_A" }
+7 = { ground = "VSS_HV" }
+8 = { pad = "PH15" }
+9 = { pad = "PH13" }
+10 = { pad = "PH14" }
+11 = { pad = "PI6" }
+12 = { pad = "PI7" }
+13 = { pad = "PG5" }
+14 = { pad = "PG4" }
+15 = { pad = "PG3" }
+16 = { pad = "PG2" }
+17 = { pad = "PA2" }
+18 = { pad = "PE0" }
+19 = { pad = "PA1" }
+20 = { pad = "PE1" }
+21 = { pad = "PE8" }
+22 = { pad = "PE9" }
+23 = { pad = "PE10" }
+24 = { pad = "PA0" }
+25 = { pad = "PE11" }
+26 = { ground = "VSS_HV_VPP" }
+27 = { supply = "VDD_HV_FLA" }
+28 = { ground = "VSS_HV" }
+29 = { dedicated = "RESET" }
+30 = { supply = "VDD_LP_DEC" }
+31 = { supply = "VDD_LV" }
+32 = { dedicated = "VRC_CTRL" }
+33 = { pad = "PG9" }
+34 = { pad = "PG8" }
+35 = { pad = "PC11" }
+36 = { pad = "PC10" }
+37 = { pad = "PG7" }
+38 = { pad = "PG6" }
+39 = { pad = "PB0" }
+40 = { pad = "PB1" }
+41 = { pad = "PF9" }
+42 = { pad = "PF8" }
+43 = { pad = "PF12" }
+44 = { pad = "PC6" }
+45 = { pad = "PC7" }
+46 = { pad = "PF10" }
+47 = { pad = "PF11" }
+48 = { pad = "PA15" }
+49 = { pad = "PF13" }
+50 = { pad = "PA14" }
+51 = { pad = "PA4" }
+52 = { pad = "PA13" }
+53 = { pad = "PA12" }
+54 = { supply = "VDD_LV" }
+55 = { ground = "VSS_HV" }
+56 = { dedicated = "XTAL" }
+57 = { ground = "VSS_HV" }
+58 = { dedicated = "EXTAL" }
+59 = { supply = "VDD_HV_A" }
+60 = { pad = "PB9" }
+61 = { pad = "PB8" }
+62 = { pad = "PB10" }
+63 = { pad = "PF0" }
+64 = { pad = "PF1" }
+65 = { pad = "PF2" }
+66 = { pad = "PF3" }
+67 = { pad = "PF4" }
+68 = { pad = "PF5" }
+69 = { pad = "PF6" }
+70 = { pad = "PF7" }
+71 = { pad = "PJ3" }
+72 = { pad = "PJ2" }
+73 = { pad = "PJ1" }
+74 = { pad = "PJ0" }
+75 = { pad = "PI15" }
+76 = { pad = "PI14" }
+77 = { pad = "PD0" }
+78 = { pad = "PD1" }
+79 = { pad = "PD2" }
+80 = { pad = "PD3" }
+81 = { pad = "PD4" }
+82 = { pad = "PD5" }
+83 = { pad = "PD6" }
+84 = { pad = "PD7" }
+85 = { supply = "VDD_HV_A" }
+86 = { ground = "VSS_HV" }
+87 = { pad = "PD8" }
+88 = { pad = "PB4" }
+89 = { ground = "VSS_HV_ADC0" }
+90 = { supply = "VDD_HV_ADC0" }
+91 = { pad = "PB5" }
+92 = { pad = "PB6" }
+93 = { pad = "PB7" }
+94 = { pad = "PD9" }
+95 = { pad = "PD10" }
+96 = { pad = "PB11" }
+97 = { ground = "VSS_HV_ADC1" }
+98 = { supply = "VDD_HV_ADC1_REF" }
+99 = { supply = "VDD_HV_ADC1" }
+100 = { pad = "PD12" }
+101 = { pad = "PB12" }
+102 = { pad = "PD13" }
+103 = { pad = "PB13" }
+104 = { pad = "PD14" }
+105 = { pad = "PB14" }
+106 = { pad = "PD15" }
+107 = { pad = "PB15" }
+108 = { pad = "PI8" }
+109 = { ground = "VSS_LV" }
+110 = { supply = "VDD_LV" }
+111 = { pad = "PI11" }
+112 = { pad = "PI12" }
+113 = { pad = "PI13" }
+114 = { pad = "PA3" }
+115 = { pad = "PG13" }
+116 = { pad = "PG12" }
+117 = { pad = "PH0" }
+118 = { pad = "PH1" }
+119 = { pad = "PH2" }
+120 = { pad = "PH3" }
+121 = { pad = "PG1" }
+122 = { pad = "PG0" }
+123 = { ground = "VSS_HV" }
+124 = { supply = "VDD_HV_B" }
+125 = { pad = "PF15" }
+126 = { pad = "PF14" }
+127 = { pad = "PE13" }
+128 = { pad = "PA7" }
+129 = { pad = "PA8" }
+130 = { pad = "PA9" }
+131 = { pad = "PA10" }
+132 = { pad = "PA11" }
+133 = { pad = "PE12" }
+134 = { pad = "PG14" }
+135 = { pad = "PG15" }
+136 = { pad = "PE14" }
+137 = { pad = "PE15" }
+138 = { pad = "PG10" }
+139 = { pad = "PG11" }
+140 = { pad = "PH11" }
+141 = { pad = "PH12" }
+142 = { pad = "PI5" }
+143 = { pad = "PI4" }
+144 = { pad = "PC3" }
+145 = { pad = "PC2" }
+146 = { pad = "PA5" }
+147 = { pad = "PA6" }
+148 = { pad = "PH10" }
+149 = { pad = "PC1" }
+150 = { ground = "VSS_HV" }
+151 = { supply = "VDD_HV_A" }
+152 = { supply = "VDD_LV" }
+153 = { dedicated = "PORST" }
+154 = { pad = "PC0" }
+155 = { pad = "PH9" }
+156 = { pad = "PE2" }
+157 = { pad = "PE3" }
+158 = { pad = "PC5" }
+159 = { pad = "PC4" }
+160 = { pad = "PE4" }
+161 = { pad = "PE5" }
+162 = { pad = "PH4" }
+163 = { pad = "PH5" }
+164 = { pad = "PH6" }
+165 = { pad = "PH7" }
+166 = { pad = "PH8" }
+167 = { pad = "PE6" }
+168 = { pad = "PE7" }
+169 = { pad = "PI3" }
+170 = { pad = "PI2" }
+171 = { pad = "PI1" }
+172 = { pad = "PI0" }
+173 = { pad = "PC12" }
+174 = { pad = "PC13" }
+175 = { pad = "PC8" }
+176 = { pad = "PB2" }
+EP = { ground = "VSS_LV" }
