@@ -1044,7 +1044,7 @@ impl System {
     /// Purpose: Run one register access, or stop with a diagnostic when no model covers it.
     /// Constraints: A register in an allowed range reads as zero instead, and the run no longer
     /// qualifies as evidence.
-    /// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: SAFE-003, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
     fn register(
         &mut self,
         slot: Slot,
@@ -1183,7 +1183,7 @@ impl System {
     /// Purpose: Name every fault input of the FCCU that never reports.
     /// Rationale: Firmware that relies on such a fault sees none, which looks like a healthy
     /// device.
-    /// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: MCU-032, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
     fn silent_faults(&self) -> Vec<Capability> {
         let silicon = &self.device.silicon;
         let source = |(slot, to): (Slot, &Dest)| match to {
