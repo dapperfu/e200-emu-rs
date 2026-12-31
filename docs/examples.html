@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples - e200-rs</title>
+<meta name="description" content="Each example shows commands and the output they gave. Run them in the root of the clone, after the build in the README. They were run on 2026-12-31 with version 0.1.0.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Use the simulator</p>
+<h1>Examples</h1>
+<p>Each example shows commands and the output they gave. Run them in the root of the clone, after the build in the <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/README.md">README</a>. They were run on 2026-12-31 with version 0.1.0.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Example</th><th scope="col">Shows</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><a href="#1-run-blink5-and-see-its-leds">1. Blink5</a></th><td>A scenario, its report and a waveform</td></tr>
+<tr><th scope="row"><a href="#2-test-your-own-program">2. Your own program</a></th><td>A scenario from nothing, wiring of pins, a failure and its cause</td></tr>
+<tr><th scope="row"><a href="#3-buttons-potentiometer-and-can">3. Buttons and CAN</a></th><td>Button, potentiometer, CAN frames</td></tr>
+<tr><th scope="row"><a href="#4-pwm-fault">4. PWM fault</a></th><td>Fault injection and how to read the trace</td></tr>
+<tr><th scope="row"><a href="#5-freertos-can-and-xcp">5. FreeRTOS, CAN and XCP</a></th><td>Several tasks and an XCP master</td></tr>
+<tr><th scope="row"><a href="#6-debug-through-the-gdb-protocol">6. GDB protocol</a></th><td>Breakpoint, memory, registers</td></tr>
+<tr><th scope="row"><a href="#7-drive-a-run-from-python">7. Python</a></th><td>A test that reacts to the firmware</td></tr>
+<tr><th scope="row"><a href="#8-the-browser-laboratory">8. Browser</a></th><td>Upload, press a button, waveform</td></tr>
+<tr><th scope="row"><a href="#9-a-run-that-stops-at-something-unmodeled">9. Unmodeled hardware</a></th><td>Exit status 3 and what to do</td></tr>
+<tr><th scope="row"><a href="#10-an-unexpected-reset">10. Unexpected reset</a></th><td>Finding the cause</td></tr>
+<tr><th scope="row"><a href="#11-one-core-without-a-device">11. One core</a></th><td>Instructions without a device</td></tr>
+</tbody>
+</table></div>
+<p>Examples 1, 3, 5, 6, 7 and 8 use ELF files that are tracked in a submodule:</p>
+<pre><code class="language-sh">git submodule update --init firmware/DEVKIT-MPC5744P-Examples
+</code></pre>
+<p>Examples 2, 4, 9 and 10 compile a program. They need a clang with VLE support for the e200, and <code>LLVM_DIR</code> has to name its folder. No MPC5748G program is tracked. <a href="acceptance.html#run-it">Acceptance of real firmware</a> says how to build some.</p>
+<p>The examples write to <code>mine/</code>. Delete it afterwards.</p>
+<pre><code class="language-sh">mkdir -p mine
+</code></pre>
+<nav aria-label="Contents"><ul>
+<li><a href="#1-run-blink5-and-see-its-leds">1. Run Blink5 and see its LEDs</a></li>
+<li><a href="#2-test-your-own-program">2. Test your own program</a></li>
+<li><a href="#3-buttons-potentiometer-and-can">3. Buttons, potentiometer and CAN</a></li>
+<li><a href="#4-pwm-fault">4. PWM fault</a></li>
+<li><a href="#5-freertos-can-and-xcp">5. FreeRTOS, CAN and XCP</a></li>
+<li><a href="#6-debug-through-the-gdb-protocol">6. Debug through the GDB protocol</a></li>
+<li><a href="#7-drive-a-run-from-python">7. Drive a run from Python</a></li>
+<li><a href="#8-the-browser-laboratory">8. The browser laboratory</a></li>
+<li><a href="#9-a-run-that-stops-at-something-unmodeled">9. A run that stops at something unmodeled</a></li>
+<li><a href="#10-an-unexpected-reset">10. An unexpected reset</a></li>
+<li><a href="#11-one-core-without-a-device">11. One core without a device</a></li>
+</ul></nav>
+<h2 id="1-run-blink5-and-see-its-leds">1. Run Blink5 and see its LEDs</h2>
+<p><code>run</code> executes the program. It checks nothing but that the requested end was reached.</p>
+<pre><code class="language-sh">target/release/e200-sim run firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf --board DEVKIT-MPC5744P --time 100ms
+</code></pre>
+<pre><code class="language-text">completed: the requested time was reached
+time 100000000000 ps
+dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
+</code></pre>
+<p><code>test</code> runs a scenario, which also says what must happen. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/scenarios/blink5.yaml">blink5.yaml</a> checks the periods and duty cycles of the LEDs.</p>
+<pre><code class="language-sh">target/release/e200-sim test scenarios/blink5.yaml --capture mine/blink5.vcd
+</code></pre>
+<pre><code class="language-text">blink5_leds: pass
+</code></pre>
+<p><code>mine/blink5.vcd</code> opens in any VCD viewer. This prints the first edges of PA4, the fastest LED. It has the code <code>!</code> in this file:</p>
+<pre><code class="language-sh">awk '/^#/ {t = substr($0, 2)} /^[01z]!$/ {printf &quot;%.3f ms %s\n&quot;, t / 1e9, $0}' mine/blink5.vcd | head -6
+</code></pre>
+<pre><code class="language-text">0.000 ms 0!
+62.019 ms 1!
+77.655 ms 0!
+93.269 ms 1!
+108.905 ms 0!
+124.530 ms 1!
+</code></pre>
+<p>The first line is the level at the start, and <code>z</code> would be an open pin. PA4 rises every 31.25 ms, which is 32 Hz.</p>
+<h2 id="2-test-your-own-program">2. Test your own program</h2>
+<p>A small program stands for yours here. It toggles PA4 with a timer and copies the input PA5 to PA6. Save it as <code>mine/main.c</code>. The two <code>#ifdef</code> parts belong to examples 9 and 10.</p>
+<pre><code class="language-c">#include &lt;stdint.h&gt;
+
+#define REG32(address) (*(volatile uint32_t *)(address))
+#define REG16(address) (*(volatile uint16_t *)(address))
+#define REG8(address)  (*(volatile uint8_t *)(address))
+
+#define SWT_0_CR        REG32(0xFC050000u)
+#define SWT_0_TO        REG32(0xFC050008u)
+#define STM_0_CR        REG32(0xFC068000u)
+#define STM_0_CNT       REG32(0xFC068004u)
+#define FCCU_CTRL       REG32(0xFBF58000u)
+#define FCCU_CTRLK      REG32(0xFBF58004u)
+#define FCCU_NCFS_CFG0  REG32(0xFBF5804Cu)
+#define FCCU_TRANS_LOCK REG32(0xFBF580F0u)
+#define FLEXRAY_MCR     REG16(0xFFE50002u)
+#define SIUL2_MSCR(n)   REG32(0xFFFC0240u + 4u * (n))
+#define SIUL2_GPDO(n)   REG8(0xFFFC1300u + (n))
+#define SIUL2_GPDI(n)   REG8(0xFFFC1500u + (n))
+
+enum { PA4 = 4, PA5 = 5, PA6 = 6, HALF_PERIOD = 8000 };
+
+int main(void)
+{
+    uint32_t last;
+
+    SIUL2_MSCR(PA4) = 0x02000000u; /* output buffer on */
+    SIUL2_MSCR(PA5) = 0x00080000u; /* input buffer on */
+    SIUL2_MSCR(PA6) = 0x02000000u;
+    STM_0_CR = 1u;                 /* count */
+
+#ifdef USE_WATCHDOG
+    /* Fault input 14 of the FCCU is the reset request of SWT_0. Let it reset the chip.
+     * NOT A TEMPLATE FOR HARDWARE. This works in the simulator. The chip wants CTRLK and CTRL
+     * written with consecutive instructions, which C does not guarantee
+     * (MPC5744P Reference Manual Addendum Rev. 2, 3.6.3; Reference Manual Rev. 6, 69.6.2). */
+    FCCU_TRANS_LOCK = 0xBCu;       /* unlock the configuration */
+    FCCU_CTRLK = 0x913756AFu;
+    FCCU_CTRL = 1u;                /* OP1: configuration state */
+    while ((FCCU_CTRL &amp; 0xC0u) != 0xC0u) {
+    }
+    FCCU_NCFS_CFG0 = 2u &lt;&lt; 28;     /* long functional reset */
+    FCCU_CTRLK = 0x825A132Bu;
+    FCCU_CTRL = 2u;                /* OP2: normal state */
+    while ((FCCU_CTRL &amp; 0xC0u) != 0xC0u) {
+    }
+    SWT_0_TO = 160000u;            /* 10 ms at 16 MHz */
+    SWT_0_CR = 0xFF000001u;        /* on, and nobody services it */
+#endif
+#ifdef USE_FLEXRAY
+    (void)FLEXRAY_MCR;
+#endif
+
+    last = STM_0_CNT;
+    for (;;) {
+        SIUL2_GPDO(PA6) = SIUL2_GPDI(PA5);
+        if (STM_0_CNT - last &gt;= HALF_PERIOD) { /* every 500 us */
+            last += HALF_PERIOD;
+            SIUL2_GPDO(PA4) ^= 1u;
+        }
+    }
+}
+</code></pre>
+<p><strong>Do not copy the FCCU part to hardware.</strong> It works in the simulator, which does not check the distance between the two writes. The manual requires that FCCU_CTRLK and FCCU_CTRL are written with consecutive instructions (MPC5744P Reference Manual Rev. 6, 69.6.2, and Addendum Rev. 2, 3.6.3). A C compiler may put other instructions between them, and in the build shown here it did so in both pairs. On a chip, write such a pair in assembly and check the disassembly.</p>
+<p>The start-up code and the linker script come from the <a href="https://github.com/dapperfu/e200-emu-rs/tree/main/firmware/acceptance">acceptance programs</a>. They stop the watchdog, set up the stack and write the boot header. Save this as <code>mine/build.sh</code>:</p>
+<pre><code class="language-sh">set -eu
+cc=&quot;$LLVM_DIR/bin/clang --target=powerpc-unknown-eabi -mcpu=e200z4251n3 -mbig-endian -mvle -mregnames -O1 -g -ffreestanding&quot;
+name=$1
+shift
+$cc -c firmware/acceptance/start.S -o mine/start.o
+$cc &quot;$@&quot; -c mine/main.c -o &quot;mine/$name.o&quot;
+&quot;$LLVM_DIR/bin/ld.lld&quot; -T firmware/acceptance/acceptance.ld mine/start.o &quot;mine/$name.o&quot; -o &quot;mine/$name.elf&quot;
+</code></pre>
+<pre><code class="language-sh">sh mine/build.sh blink
+</code></pre>
+<p>First look at whether the simulator can start the file:</p>
+<pre><code class="language-sh">target/release/e200-sim run mine/blink.elf --board DEVKIT-MPC5744P --time 50ms
+</code></pre>
+<pre><code class="language-text">completed: the requested time was reached
+time 50000000000 ps
+dut.0 e200z4251n3, 800000 instructions, pc 0x0100007c &lt;main+0x2c&gt;
+</code></pre>
+<p>A program without a boot header needs <code>--boot entry</code>, or <code>boot: entry</code> in a scenario. <code>e200-sim boards DEVKIT-MPC5744P</code> lists the names of all pins, parts and jumpers.</p>
+<p>Now the scenario, <code>mine/first.yaml</code>. It connects PA4 to PA5 with a wire and cuts the wire after 30 ms. PA4, PA5 and PA6 are pins 4, 6 and 8 of the connector J1.</p>
+<pre><code class="language-yaml">schema: 1
+name: first
+devices:
+  dut:
+    device: MPC5744P
+    revision: &quot;2&quot;
+    board: DEVKIT-MPC5744P
+    firmware: {path: mine/blink.elf}
+duration: 50ms
+timing: instruction-timed
+
+nets:
+  wire: {connect: [dut.J1-4, dut.J1-6]}
+
+stimuli:
+  - {id: cut, at: 30ms, fault: {disconnect: dut.J1-6}}
+
+assertions:
+  - {id: blinks, frequency: {signal: dut.J1-4, between: [5ms, 50ms], equals: 1kHz, tolerance: 1%}}
+  - {id: copied, frequency: {signal: dut.J1-8, between: [5ms, 30ms], equals: 1kHz, tolerance: 1%}}
+</code></pre>
+<p><code>--check</code> finds mistakes in the file without running it. It prints nothing when the file is correct.</p>
+<pre><code class="language-sh">target/release/e200-sim test mine/first.yaml --check
+target/release/e200-sim test mine/first.yaml
+</code></pre>
+<pre><code class="language-text">first: fail
+  run: the duration was reached
+  blinks: fail: expected the frequency of dut.J1-4 in [5 ms, 50 ms) is 1 kHz ± 1 %, observed 499.988 Hz over 22 cycles
+  copied: fail: expected the frequency of dut.J1-8 in [5 ms, 30 ms) is 1 kHz ± 1 %, observed 499.98 Hz over 12 cycles
+e200-sim: first: fail: 2 of 2 assertions did not pass
+</code></pre>
+<p>The exit status is 1. The program is wrong, not the scenario. It assumes that the timer counts at 16 MHz. The STM runs on PBRIDGE_CLK, which is half of the system clock after a reset (MPC5744P Reference Manual Rev. 6, 7.9.1 and 27.3.12). Change <code>HALF_PERIOD</code> to 4000, then:</p>
+<pre><code class="language-sh">sh mine/build.sh blink
+target/release/e200-sim test mine/first.yaml
+</code></pre>
+<pre><code class="language-text">first: pass
+</code></pre>
+<p>Nothing checks PA6 after the cut yet. An input that nothing drives has no defined level, so give it a <code>pull</code> component if the test needs one. <a href="scenarios.html">Scenarios</a> has all stimuli and assertions.</p>
+<p>For another program, change <code>path</code>, the pins and the times. For the MPC5748G, use <code>device: MPC5748G</code>, <code>revision: &quot;RM Rev. 7.1&quot;</code> and <code>board: DEVKIT-MPC5748G-rev-D</code> or <code>-rev-B</code>, as in <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/scenarios/mpc5748g-hello.yaml">mpc5748g-hello.yaml</a>. One ELF file has to hold the programs of all its cores that the test needs.</p>
+<h2 id="3-buttons-potentiometer-and-can">3. Buttons, potentiometer and CAN</h2>
+<p>Buttons_Pot_CAN toggles the blue LED with SW1 and sends the buttons, LEDs and the potentiometer every 10 ms in frame 0x120. It answers XCP commands on 0x7E0 with 0x7E1. Save this as <code>mine/bench.yaml</code>:</p>
+<pre><code class="language-yaml">schema: 1
+name: bench
+devices:
+  dut:
+    device: MPC5744P
+    revision: &quot;2&quot;
+    board: DEVKIT-MPC5744P
+    firmware: {path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf}
+duration: 400ms
+timing: instruction-timed
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 100%}}
+  - {id: button, at: 200ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: connect, at: 350ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
+
+assertions:
+  # The program samples every 10 ms and wants two equal samples. LEDs are on while low.
+  - {id: blue-on, response: {after: {stimulus: button}, within: 21ms, signal: dut.LED_BLUE, edge: falling}}
+  # Byte 0: SW1 and blue LED. Bytes 1 and 2: potentiometer. The 4 lowest bits are not compared.
+  - id: status
+    can_frames: {network: dut.CAN0, id: 0x120, data: 05 0f f0 ff, mask: ff ff f0 ff, between: [230ms, 300ms], count: {min: 6, max: 8}}
+  - id: xcp-answer
+    can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 05 01 08 00 08 01 01, between: [350ms, 400ms], count: 1}
+</code></pre>
+<pre><code class="language-sh">target/release/e200-sim test mine/bench.yaml --json &gt; mine/bench.json
+python3 -c 'import json; [print(a[&quot;id&quot;], a[&quot;verdict&quot;], &quot;|&quot;, a[&quot;observed&quot;]) for a in json.load(open(&quot;mine/bench.json&quot;))[&quot;assertions&quot;]]'
+</code></pre>
+<pre><code class="language-text">blue-on pass | 15.84390625 ms after 200 ms
+status pass | 7 frames, 0 more with other data
+xcp-answer pass | 1 frames, 0 more with other data
+</code></pre>
+<p>Take the expected values from your source or from a manual, not from a first run. The JSON report also has the frames and edges that decided each check. A longer test of the same program is <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/scenarios/buttons-pot-can.yaml">buttons-pot-can.yaml</a>.</p>
+<p>A board potentiometer stands in the middle until the first <code>turn</code>.</p>
+<h2 id="4-pwm-fault">4. PWM fault</h2>
+<p><a href="https://github.com/dapperfu/e200-emu-rs/blob/main/firmware/acceptance/pwm-fault/main.c">pwm-fault</a> makes 1 kHz with 40 % on J1-1. A low level on J6-17 switches it off in hardware.</p>
+<pre><code class="language-sh">firmware/acceptance/build.sh
+target/release/e200-sim test scenarios/pwm-fault-shutdown.yaml scenarios/pwm-fault-during-pulse.yaml
+</code></pre>
+<pre><code class="language-text">pwm_fault_shutdown: pass
+pwm_fault_during_pulse: pass
+</code></pre>
+<p>The second scenario pulls the fault input low at 50.25 ms, in the middle of a pulse:</p>
+<pre><code class="language-sh">target/release/e200-sim test scenarios/pwm-fault-during-pulse.yaml --capture mine/pulse.vcd
+awk '/^#/ {t = substr($0, 2)} /^[01z]!$/ {printf &quot;%.6f ms %s\n&quot;, t / 1e9, $0}' mine/pulse.vcd | tail -4
+</code></pre>
+<pre><code class="language-text">49.055312 ms 1!
+49.455312 ms 0!
+50.055312 ms 1!
+50.250000 ms 0!
+</code></pre>
+<p>How to read it:</p>
+<ul>
+<li>The pulse at 49.055 ms lasts 0.4 ms, which is 40 % of 1 ms.</li>
+<li>The next one would end at 50.455 ms. It ends at the time of the fault, and nothing follows.</li>
+<li>The delay is zero, because the model has no gate delays. That does not say how fast the real chip is.</li>
+</ul>
+<p>The first scenario trips at 50 ms, when the PWM is low anyway. There <code>becomes: low</code> holds at once, and only <code>stays_until</code> and <code>no-restart</code> show the shutdown. So choose the time of a fault with care, or use <code>edge</code>.</p>
+<h2 id="5-freertos-can-and-xcp">5. FreeRTOS, CAN and XCP</h2>
+<p>FreeRTOS_XCP has a counter task, an ADC task and an XCP server on one CAN controller. The scenario turns the potentiometer, plays the XCP master, reads two variables and switches the blue LED off through a third.</p>
+<pre><code class="language-sh">target/release/e200-sim test scenarios/freertos-xcp.yaml
+</code></pre>
+<pre><code class="language-text">freertos_xcp: pass
+</code></pre>
+<p>These lines of <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/scenarios/freertos-xcp.yaml">freertos-xcp.yaml</a> connect and read one byte. The address of the variable comes from <code>e200-sim inspect FILE --symbols</code>:</p>
+<pre><code class="language-yaml">stimuli:
+  - {at: 155ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
+  - {at: 160ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 83 dc}}
+</code></pre>
+<p>To do the same for your program:</p>
+<ol>
+<li>Keep the RTOS port that you use on the board. The simulator needs none of its own.</li>
+<li>Find the start-up time by capturing a pin, and put the checks behind it.</li>
+<li>Send each command after the answer to the previous one is due. Check the answer by its bytes.</li>
+<li>Compare the addresses after each build. They move.</li>
+</ol>
+<p>Other tools can join the simulated bus through SocketCAN, with <code>--can dut.CAN0=vcan0</code>, or all buses with <a href="cli.html#every-can-bus-of-a-chip"><code>--can-host</code></a>. The run then keeps to real time. Such a run cannot be repeated exactly, see <a href="cli.html#network-and-can">Command line</a>.</p>
+<h2 id="6-debug-through-the-gdb-protocol">6. Debug through the GDB protocol</h2>
+<p>Start the simulator in one terminal. It waits before the first instruction.</p>
+<pre><code class="language-sh">target/release/e200-sim run firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf --board DEVKIT-MPC5744P --time 100ms --gdb 127.0.0.1:3333 --halt-on-reset
+</code></pre>
+<p>A GDB with PowerPC VLE support or an LLDB connects as <a href="debugging.html">Debugging firmware</a> describes. That page also says which debuggers were tried. This example uses the small client of this repository, which needs only Python. <code>inspect --symbols</code> gives the addresses.</p>
+<pre><code class="language-sh">target/release/e200-sim inspect firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf --symbols | grep -E ' (blink_task|J1_04_freq_hz)$'
+python3 tools/firmware/rsp.py 127.0.0.1:3333 break=0x01007648 continue mem=0x40000008,4
+</code></pre>
+<pre><code class="language-text">0x01007648  0x000000d0  blink_task
+0x40000008  0x00000004  J1_04_freq_hz
+break=0x01007648 OK
+stopped T0520:01007648;thread:1;
+40000008: 42000000
+</code></pre>
+<p>The core stopped before the first instruction of <code>blink_task</code>. The variable holds 0x42000000, which is 32.0 as a <code>float</code>. The client then detaches, and the run goes on to its end:</p>
+<pre><code class="language-text">gdb: listening on 127.0.0.1:3333
+completed: the requested time was reached
+time 100000000000 ps
+dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
+</code></pre>
+<p>This is the same result as in example 1: reading and breakpoints change nothing.</p>
+<p><strong>Check the line table before you trust source lines.</strong> A debugger takes them from the ELF file, and the compiler can write them wrong. This was measured with clang 24.0.0git, commit <code>e757016a91a7</code>, with VLE code at <code>-O0</code> and <code>-O1</code>. The table ends before the code does, so later instructions get a wrong line or none, and a breakpoint on a source line can stop in the wrong place. Breakpoints on addresses are not affected.</p>
+<p>Compare the end of the table with the end of the function, here for the program of example 2:</p>
+<pre><code class="language-sh">target/release/e200-sim inspect mine/blink.elf --symbols | grep ' main$'
+&quot;$LLVM_DIR/bin/llvm-dwarfdump&quot; --debug-line mine/blink.elf | grep end_sequence
+</code></pre>
+<pre><code class="language-text">0x01000050  0x00000040  main
+0x0000000001000050     36      0      0   0             0       0  is_stmt end_sequence
+0x000000000100007c     59      9      0   0             0       0  end_sequence
+</code></pre>
+<p><code>main</code> is 0x40 bytes long and ends at 0x01000090. The table ends at 0x0100007C, 20 bytes too early. Both addresses should be equal. If they differ, the table is wrong. If they agree, single lines can still be wrong. <code>readelf --debug-dump=decodedline</code> shows the same table. For a single place, compare the source line in the output of <code>disasm</code> with the instruction, as in <a href="#9-a-run-that-stops-at-something-unmodeled">example 9</a>.</p>
+<p><code>Blink5.elf</code> was built with another commit, <code>575de68f54d8</code>. Its table for <code>blink_task</code> runs to the end of the function.</p>
+<h2 id="7-drive-a-run-from-python">7. Drive a run from Python</h2>
+<p>A scenario has fixed stimuli. A script can react to what the firmware does. Save this as <code>mine/press.py</code>:</p>
+<pre><code class="language-python">from e200_sil import HIGH, LOW, MS, Client
+
+LED = &quot;dut.LED_BLUE&quot;
+
+with Client.tcp(&quot;127.0.0.1&quot;, 5000, timeout=300) as sim:
+    sim.capture(LED)
+    for expected in (&quot;low&quot;, &quot;high&quot;):  # low is on
+        run = sim.run_for(100 * MS)
+        assert run.reason == &quot;time_reached&quot;, run.stop
+        sim.drive(&quot;dut.SW1&quot;, HIGH)
+        sim.run_for(50 * MS)
+        sim.drive(&quot;dut.SW1&quot;, LOW)
+        assert sim.observe(LED)[0].state == expected
+    for edge in sim.edges():
+        print(f&quot;{edge.time / MS:8.3f} ms {edge.endpoint} {edge.state}&quot;)
+    frames, _ = sim.can_receive(&quot;dut.CAN0&quot;)
+    print(len(frames), &quot;frames, the last with&quot;, frames[-1].data.hex())
+</code></pre>
+<p>Start the server in one terminal, and the script in another:</p>
+<pre><code class="language-sh">target/release/e200-sim serve firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --board DEVKIT-MPC5744P --timing instruction-timed --tcp 127.0.0.1:5000 --once
+</code></pre>
+<pre><code class="language-sh">PYTHONPATH=clients/python python3 mine/press.py
+</code></pre>
+<pre><code class="language-text">  35.758 ms dut.LED_BLUE high
+ 115.820 ms dut.LED_BLUE low
+ 265.856 ms dut.LED_BLUE high
+27 frames, the last with 01080080
+</code></pre>
+<p>Time stands still between the calls, so the script may take as long as it wants. See the <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">client</a> for pytest, and <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/tools/firmware/pwm_adc_loop.py">pwm_adc_loop.py</a> for a control loop with a plant.</p>
+<h2 id="8-the-browser-laboratory">8. The browser laboratory</h2>
+<p>Build and open the page as <a href="browser-lab.html#build-and-open">Browser laboratory</a> describes. The build needs <code>wasm-pack</code> and <code>wasm-bindgen</code>. Then:</p>
+<ol>
+<li>Choose <strong>DEVKIT-MPC5744P Rev E1</strong> and <strong>Instruction-timed</strong>, and tick <strong>Strict</strong>. The page starts with functional timing and without strict mode, unlike the command line.</li>
+<li>Select <strong>Load ELF</strong> and take <code>Buttons_Pot_CAN_MPC5744P.elf</code> from the folder in example 3. The state becomes Ready and Evidence shows Qualifying.</li>
+<li>Set <strong>Pace</strong> to <strong>As fast as possible</strong>.</li>
+<li>In the logic analyzer, enter <code>LED_BLUE</code> as the endpoint and select <strong>Record</strong>.</li>
+<li>Enter <code>100 ms</code> next to <strong>Run for</strong> and select <strong>Run for duration</strong>.</li>
+<li>Tick <strong>SW1</strong>, run 50 ms, untick it and run 50 ms more. The lamp LED_BLUE is on now.</li>
+<li>Select <strong>Show all</strong>. The channel is open at first, then high, and falls at about 116 ms, as in example 7.</li>
+<li>The <strong>CAN</strong> view lists 17 frames. <strong>Export</strong> saves the waveform as VCD.</li>
+</ol>
+<p>The slider of RV1 starts in the middle at 1.650 V, which the program reads as 0x0800. <strong>Resets</strong> stays at None.</p>
+<h2 id="9-a-run-that-stops-at-something-unmodeled">9. A run that stops at something unmodeled</h2>
+<p>This variant of the program from example 2 reads a FlexRay register:</p>
+<pre><code class="language-sh">sh mine/build.sh flexray -DUSE_FLEXRAY
+target/release/e200-sim run mine/flexray.elf --board DEVKIT-MPC5744P --time 50ms
+</code></pre>
+<pre><code class="language-text">stopped: unsupported: dut: FLEXRAY_0+0x2, 16-bit read: no model exists for this block (core 0 at PC 0x01000074, time 9687500 ps)
+time 9687500 ps
+dut.0 e200z4251n3, 155 instructions, pc 0x01000074 &lt;main+0x24&gt;
+e200-sim: unsupported: dut: FLEXRAY_0+0x2, 16-bit read: no model exists for this block (core 0 at PC 0x01000074, time 9687500 ps)
+</code></pre>
+<p>The exit status is 3. The program did nothing wrong. The simulator refuses to guess what the register holds.</p>
+<ol>
+<li>
+<p>The message has the block, the offset in it and the program counter. The last line gives the function, <code>main</code>. The disassembly shows the instruction:</p>
+<pre><code class="language-sh">target/release/e200-sim disasm mine/flexray.elf --device MPC5744P --start 0x01000074 --end 0x01000076 | grep -v '^;'
+</code></pre>
+<pre><code class="language-text"> 1000074:  a144      se_lhz r4, 2(r4)
+</code></pre>
+<p>Without the <code>grep</code>, the output also names source lines. They are as good as the line table that the compiler wrote. The clang used here writes a wrong one for VLE code: it names line 58 for this read, which stands in line 50. <a href="#6-debug-through-the-gdb-protocol">Example 6</a> shows how to check a table.</p>
+</li>
+<li>
+<p>See what is known about the block:</p>
+<pre><code class="language-sh">target/release/e200-sim capabilities --device MPC5744P | grep 'FLEXRAY_0:'
+</code></pre>
+<pre><code class="language-text">unsupported     FLEXRAY_0: no model exists for this block
+</code></pre>
+</li>
+<li>
+<p>If the test does not need the block, leave that part out of the test build, or let its registers read as zero:</p>
+<pre><code class="language-sh">target/release/e200-sim run mine/flexray.elf --board DEVKIT-MPC5744P --time 50ms --no-strict --allow-unmodeled 0xFFE50000-0xFFE53FFF
+</code></pre>
+<pre><code class="language-text">completed: the requested time was reached
+time 50000000000 ps
+dut.0 e200z4251n3, 800000 instructions, pc 0x01000082 &lt;main+0x32&gt;
+not evidence: the program used a part without a model
+</code></pre>
+</li>
+</ol>
+<p>The last line means that the result cannot count as evidence, and why. A driver that waits for a flag in such a block will wait forever.</p>
+<h2 id="10-an-unexpected-reset">10. An unexpected reset</h2>
+<p>A reset does not end a run, so look for it. This variant turns the watchdog on and never services it:</p>
+<pre><code class="language-sh">sh mine/build.sh watchdog -DUSE_WATCHDOG
+target/release/e200-sim run mine/watchdog.elf --board DEVKIT-MPC5744P --time 50ms
+</code></pre>
+<pre><code class="language-text">completed: the requested time was reached
+time 50000000000 ps
+dut functional resets: 1, first at 14107312500 ps, by FCCU, long reaction (MC_RGM FES flag 0x20)
+dut.0 e200z4251n3, 800000 instructions, pc 0x0100008c &lt;main+0x3c&gt;
+</code></pre>
+<p>The third line has the number, the time and the cause. The exit status is still 0. How to go on:</p>
+<ul>
+<li>The FCCU reset the chip, so ask which fault it saw. The program enabled a reaction to input 14 only, the reset request of SWT_0.</li>
+<li>The times fit. The watchdog expires after 10 ms. The FCCU then waits in its alarm state for 65535 clocks of 16 MHz, 4.1 ms.</li>
+<li>There is no second reset, because the program now hangs at <code>main+0x3c</code>. This is the first <code>while</code> loop. A functional reset does not clear the FCCU, so it is not in the normal state and refuses OP1.</li>
+</ul>
+<p>To fail a test on any reset, add this to a scenario:</p>
+<pre><code class="language-yaml">assertions:
+  - {id: no-reset, resets: {device: dut, count: 0}}
+</code></pre>
+<p><strong>The two chips differ.</strong> On the MPC5744P, a time-out of SWT_0 is only a fault signal to the FCCU. By default the FCCU does not reset the chip for it (Reference Manual Rev. 6, 7.9.2, and Addendum Rev. 2, 2.4.13). A program that forgets the watchdog therefore runs on. On the MPC5748G the watchdog resets the chip directly. This is <code>hello</code> from the <a href="acceptance.html">acceptance tests</a>, run for 60 ms on DEVKIT-MPC5748G-rev-D:</p>
+<pre><code class="language-text">completed: the requested time was reached
+time 60000000000 ps
+dut destructive resets: 3, first at 20000000000 ps, by time-out of SWT_0 (MC_RGM DES flag 0x80)
+dut.0 e200z4204n3, 960000 instructions, pc 0x01000000
+dut.1 e200z4204n3, 960000 instructions, pc 0x011d0000
+dut.2 e200z210n3, 480000 instructions, pc 0x013a0000
+</code></pre>
+<p>If your chip has a DCF record that turns SWT_0 off, use <code>--watchdog off</code>, or <code>watchdog: false</code> in a scenario. With it, <code>hello</code> runs without a reset.</p>
+<h2 id="11-one-core-without-a-device">11. One core without a device</h2>
+<p><code>core</code> runs a program on a core with plain memory. It suits instruction tests and algorithms. The file is a small test program of this repository.</p>
+<pre><code class="language-sh">target/release/e200-sim core crates/e200-debug/tests/data/inline.elf --profile e200z4251n3 --instructions 1000
+</code></pre>
+<pre><code class="language-text">completed: the requested instruction count was reached
+time 10000000 ps
+dut.0 e200z4251n3, 1000 instructions, pc 0x01000036 &lt;_start+0xe&gt;
+</code></pre>
+<p>The program may not touch a peripheral. <code>mine/blink.elf</code> stops at its first access to the watchdog, with exit status 3. <code>capabilities --profile e200z4251n3</code> lists the instruction groups of a core. <code>crates/e200-isa</code> and <code>crates/e200-core</code> can also be used as Rust libraries.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
