@@ -450,16 +450,25 @@ passage = "The form is listed as optional and not implemented, and the double-pr
 reference = "e200z760RM Rev. 2, table of EFPU instructions and note of table 5-15"
 
 [[difference]]
-forms = ["efpu.efsmadd", "efpu.efsmsub", "efpu.efsnmadd", "efpu.efsnmsub"]
+forms = ["efpu.efsadd", "efpu.efssub", "efpu.efsmadd", "efpu.efsmsub", "efpu.evfsadd", "efpu.evfssub"]
 when = ["zero-result", "ours-completes"]
-items = { gpr = 0xFFFF_FFFF }
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
 verdict = "qemu-wrong"
 note = "QEMU gives a denormal number or the other zero for an underflow."
 passage = "An underflow stores +0, or -0 when rounding to minus infinity, whatever the sign of the exact result."
-reference = "e200z4RM Rev. 0, efsmadd"
+reference = "e200z4RM Rev. 0, efsmadd and efssub; e200z760RM Rev. 2, evfsadd and evfssub"
 
 [[difference]]
-forms = ["efpu.*add", "efpu.*sub"]
+forms = ["efpu.efsnmadd", "efpu.efsnmsub"]
+when = ["zero-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives a denormal number or the other zero for an underflow."
+passage = "An underflow stores -0, or +0 when rounding to minus infinity, whatever the sign of the exact result."
+reference = "e200z4RM Rev. 0, efsnmadd and efsnmsub"
+
+[[difference]]
+forms = ["efpu.efsadd", "efpu.efssub", "efpu.efsmadd", "efpu.efsmsub", "efpu.evfsadd", "efpu.evfssub"]
 when = ["rounding-mode", "exact-zero", "ours-completes"]
 items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
 verdict = "unresolved"

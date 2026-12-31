@@ -587,7 +587,13 @@ struct KnownFile {
 }
 
 pub fn known(text: &str) -> Result<Vec<Known>> {
-    Ok(toml::from_str::<KnownFile>(text)?.difference)
+    let list = toml::from_str::<KnownFile>(text)?.difference;
+    // Such a pattern would match nothing, and the entry would explain nothing.
+    let inside = |f: &&String| f.len() > 1 && f[1..f.len() - 1].contains('*');
+    match list.iter().flat_map(|k| &k.forms).find(inside) {
+        Some(f) => Err(format!("{KNOWN}: {f}: `*` can stand only at the start or the end").into()),
+        None => Ok(list),
+    }
 }
 
 /// The class of an item: all general registers count as `gpr`.

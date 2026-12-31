@@ -101,3 +101,17 @@ fn random_instructions_match_qemu_or_a_judged_difference() {
         assert!(s.equal > 0);
     }
 }
+
+#[test]
+fn a_pattern_that_matches_nothing_is_refused() {
+    let entry = |form: &str| {
+        format!(
+            "[[difference]]\nforms = [\"{form}\"]\nitems = {{ cr = 1 }}\nverdict = \"unresolved\"\n\
+             note = \"n\"\npassage = \"p\"\nreference = \"r\"\n"
+        )
+    };
+    for form in ["*", "*u", "spe.*", "booke.add"] {
+        assert!(differential::known(&entry(form)).is_ok(), "{form}");
+    }
+    assert!(differential::known(&entry("efpu.*add")).is_err());
+}
