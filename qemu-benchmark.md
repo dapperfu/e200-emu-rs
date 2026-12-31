@@ -60,7 +60,7 @@ Without the LED reading:
 | 1 ms | 24.2 | 197 | 116 |
 | 10 ms | 152 | 1,735 | 927 |
 
-Up to 10 us the time hardly depends on the length of the step, so the exchange of messages dominates. In a loop with 1 ms steps and one reading, e200-sim runs 29 times faster than real time, and QEMU 4.7 or 7.6 times.
+Up to 10 us the time hardly depends on the length of the step, so the exchange of messages dominates. In longer steps e200-sim also gains from skipping the idle loop, which firmware that is busy would not allow. In a loop with 1 ms steps and one reading, e200-sim runs 29 times faster than real time, and QEMU 4.7 or 7.6 times.
 
 ## From reset to the first light
 
