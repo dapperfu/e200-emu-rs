@@ -260,6 +260,8 @@ mod tests {
     use crate::definition::{Device, mpc5744p, mpc5748g};
     use crate::factory::Surroundings;
     use e200_memory::{Attrs, Bus, Width};
+    use sim_kernel::SimTime;
+    use sim_nets::Logic;
     use std::sync::Arc;
 
     const SR_UNCERR: u32 = 0x70;
@@ -274,7 +276,7 @@ mod tests {
         }
         s
     }
-    fn memu(s: &System, name: &str, offset: u32) -> u64 {
+    fn word(s: &System, name: &str, offset: u32) -> u64 {
         let slot = slot(&s.device, name).unwrap();
         let base = s.device.silicon.peripheral[slot].base.unwrap();
         s.look(base + offset, Width::Word).unwrap()
@@ -297,7 +299,7 @@ mod tests {
             );
         }
         assert_eq!(s.problem, None);
-        (memu(&s, at.0, at.1) as u32).leading_zeros()
+        (word(&s, at.0, at.1) as u32).leading_zeros()
     }
 
     /// Verifies MEM-012. MPC5744PRM Rev. 6, Table 7-31.
@@ -364,13 +366,13 @@ mod tests {
             access(&mut s, 0x00F8_0004, Access::Read, 0),
             Ok(0x1555_1555)
         );
-        assert_eq!(memu(&s, "MEMU_0", 0xCC4), 0x00F8_0000);
-        assert_eq!(memu(&s, "MEMU_0", SR_UNCERR), 0);
+        assert_eq!(word(&s, "MEMU_0", 0xCC4), 0x00F8_0000);
+        assert_eq!(word(&s, "MEMU_0", SR_UNCERR), 0);
         // The core finds the error of the code flash once more.
         let r = access(&mut s, 0x0100_0000, Access::Read, 0);
         assert_eq!(r, Err(BusErrorKind::DataError));
-        assert_eq!(memu(&s, "MEMU_0", SR_UNCERR), 1 << 31);
-        assert_eq!(memu(&s, "MEMU_0", SR_UNCERR + 4), 0x0100_0000);
+        assert_eq!(word(&s, "MEMU_0", SR_UNCERR), 1 << 31);
+        assert_eq!(word(&s, "MEMU_0", SR_UNCERR + 4), 0x0100_0000);
     }
 
     /// Verifies MEM-012. A partial write repairs one wrong bit and reports it, a whole write
@@ -382,11 +384,11 @@ mod tests {
         let cpu = Attrs::supervisor(MasterId(0));
         s.upset(a, 1).unwrap();
         s.write(a, Width::Double, 5, cpu).unwrap();
-        assert_eq!(memu(&s, "MEMU", 4), 0);
+        assert_eq!(word(&s, "MEMU", 4), 0);
         s.upset(a, 1).unwrap();
         s.write(a, Width::Byte, 1, cpu).unwrap();
         assert_eq!(
-            [4, 0x20, 0x24].map(|o| memu(&s, "MEMU", o)),
+            [4, 0x20, 0x24].map(|o| word(&s, "MEMU", o)),
             [0x10, 0x8000_00FF, a.into()]
         );
         assert_eq!(
@@ -396,11 +398,43 @@ mod tests {
         s.upset(a + 8, 1).unwrap();
         s.upset(a + 16, 1).unwrap();
         s.read(a + 14, Width::Word, Access::Read, cpu).unwrap();
-        let second = [0x2C, 0x34].map(|o| memu(&s, "MEMU", o));
+        let second = [0x2C, 0x34].map(|o| word(&s, "MEMU", o));
         assert_eq!(second, [u64::from(a) + 8, u64::from(a) + 16]);
         // Core data memory has its own source, 0.
         s.upset(0x5080_0000, 1).unwrap();
         access(&mut s, 0x5080_0000, Access::Read, 0).unwrap();
-        assert_eq!(memu(&s, "MEMU", 0x3C), 0x5080_0000);
+        assert_eq!(word(&s, "MEMU", 0x3C), 0x5080_0000);
+    }
+
+    /// Verifies MCU-031. MPC5744PRM Addendum Rev. 2, Table 2-22; MPC5748GRM Rev. 7.1,
+    /// Table 76-2.
+    #[test]
+    fn error_pins_and_machine_checks_reach_the_fccu() {
+        const NCF_S1: u32 = 0x84;
+        let mut s = system(mpc5744p().unwrap());
+        let siul2 = slot(&s.device, "SIUL2").unwrap();
+        let ireer = s.device.silicon.peripheral[siul2].base.unwrap() + 0x28;
+        let cpu = Attrs::supervisor(MasterId(0));
+        s.write(ireer, Width::Word, 1, cpu).unwrap();
+        s.input(SimTime::ZERO, 173, Logic::High);
+        assert_eq!(word(&s, "FCCU", NCF_S1), 1, "NCF[32]");
+        assert!(s.machine_check(0, true) && !s.machine_check(0, true));
+        assert_eq!(word(&s, "FCCU", NCF_S1), 1 << 12 | 1, "NCF[44]");
+
+        let mut s = system(mpc5748g().unwrap());
+        for core in 0..3 {
+            s.machine_check(core, true);
+        }
+        assert_eq!(word(&s, "FCCU", NCF_S1), 7 << 19, "NCF[51] to NCF[53]");
+        s.input(SimTime::ZERO, 501, Logic::High);
+        assert_eq!(word(&s, "FCCU", NCF_S1), 15 << 19, "NCF[54]");
+        let all = s.capabilities();
+        let silent = |n: u32| {
+            let start = format!("FCCU fault NCF{n}: ");
+            all.iter().any(|c| c.feature.starts_with(&start))
+        };
+        let expected = [19, 20, 21, 55, 59, 60, 61];
+        let found: Vec<_> = (16..25).chain(51..62).filter(|n| silent(*n)).collect();
+        assert_eq!(found, expected);
     }
 }

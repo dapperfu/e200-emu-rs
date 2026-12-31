@@ -1014,10 +1014,10 @@ impl System {
             let Some(Block::Flash(f)) = self.units[self.flash].block_mut() else {
                 return None;
             };
-            if !f.idle() || f.array().is_upset(target, width) {
+            if !f.idle() {
                 return None;
             }
-            let data = f.array().read(target, width).ok()?;
+            let data = f.array().read_clean(target, width)?;
             let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
             let hit = *line == target & LINE;
             *line = target & LINE;

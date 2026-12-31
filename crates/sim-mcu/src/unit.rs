@@ -19,6 +19,14 @@ impl FlashStore {
         let region = self.0.iter().find(|m| m.contains(addr, width.bytes()));
         region.map_or(Err(BusErrorKind::Unmapped), |m| m.read(addr, width))
     }
+    /// The answer to a read that meets no error.
+    pub fn read_clean(&self, addr: u32, width: Width) -> Option<u64> {
+        let region = self.0.iter().find(|m| m.contains(addr, width.bytes()))?;
+        if region.is_upset(addr, width) {
+            return None;
+        }
+        region.read(addr, width).ok()
+    }
     /// Whether a read meets an injected fault.
     pub fn is_upset(&self, addr: u32, width: Width) -> bool {
         self.0.iter().any(|m| m.is_upset(addr, width))
