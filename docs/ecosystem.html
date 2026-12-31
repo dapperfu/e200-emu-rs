@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The two projects - e200-rs</title>
+<meta name="description" content="Two projects run the ELF file that you would flash, without the board:">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Use the simulator</p>
+<h1>The two projects</h1>
+<p>Two projects run the ELF file that you would flash, without the board:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Project</th><th scope="col">What it is</th><th scope="col">Use it to</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><strong>e200-rs</strong> (this one)</th><td>The simulator of chip and board, with a test harness built in</td><td>Test firmware from the command line, in CI, from Python or with a debugger</td></tr>
+<tr><th scope="row"><a href="https://github.com/dapperfu/DEVKIT-MPC5744P-SIL">DEVKIT-MPC5744P-SIL</a></th><td>A window that shows the DEVKIT-MPC5744P and runs e200-rs inside</td><td>Watch the LEDs, turn the potentiometer, press the buttons and exchange CAN frames by hand</td></tr>
+</tbody>
+</table></div>
+<p>e200-rs works alone. DEVKIT-MPC5744P-SIL needs e200-rs and contains no chip model of its own. Neither uses QEMU.</p>
+<pre><code class="language-text">                    firmware.elf
+                         |
+  +----------------------v-----------------------+
+  | e200-rs                                      |
+  |   core - peripherals - pads - nets - board   |
+  |                      |                       |
+  |                 SimControl                   |
+  |      drive - run - observe - fault - CAN     |
+  +-----+------------+-------------+-------------+
+        |            |             |
+   scenarios    SIL protocol    in process
+   (YAML, CI)   (Python, ...)      |
+                     |             |
+                     |   +---------v-----------+
+                     +---&gt; DEVKIT-MPC5744P-SIL |
+                  attach | window or web page  |
+                         +---------------------+
+</code></pre>
+<nav aria-label="Contents"><ul>
+<li><a href="#how-e200-rs-works">How e200-rs works</a></li>
+<li><a href="#the-built-in-harness">The built-in harness</a></li>
+<li><a href="#what-devkit-mpc5744p-sil-adds">What DEVKIT-MPC5744P-SIL adds</a></li>
+<li><a href="#which-one-to-use">Which one to use</a></li>
+</ul></nav>
+<h2 id="how-e200-rs-works">How e200-rs works</h2>
+<ol>
+<li>It loads the ELF file into the flash and SRAM of the model and starts it as the boot ROM would.</li>
+<li>The core executes the instructions. Accesses to registers reach models of the peripherals, such as timers, ADC and FlexCAN.</li>
+<li>A peripheral reaches the outside only through the pad that the firmware configured, as on the chip. So a wrong pin setting shows up as a wrong pin.</li>
+<li>Nets connect the pads to the connectors, LEDs, buttons and potentiometer of the board, and to any wires that a test adds.</li>
+<li>Everything shares one virtual time in picoseconds. The same run gives the same result again, however fast the computer is.</li>
+</ol>
+<p>The parts and their contracts are in <a href="interfaces.html">Internal interfaces</a>. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/README.md#what-a-result-means">The README</a> says what a result can and cannot show.</p>
+<h2 id="the-built-in-harness">The built-in harness</h2>
+<p>On a bench, a test needs equipment around the board: supplies, switches, a logic analyzer, a CAN adapter, and a script that keeps them in step. In e200-rs this equipment is part of the simulator and runs on the same virtual time as the firmware. The firmware needs no test code and no special build.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">On the bench</th><th scope="col">In e200-rs</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Press a button, turn the potentiometer</th><td><code>press</code>, <code>turn</code></td></tr>
+<tr><th scope="row">Signal generator, voltage source</th><td><code>drive</code>, <code>periodic</code>, <code>waveform</code></td></tr>
+<tr><th scope="row">CAN adapter</th><td><code>can</code>, and <code>can_frames</code> to check what the firmware sent</td></tr>
+<tr><th scope="row">Logic analyzer</th><td><code>capture</code>, written as a VCD file</td></tr>
+<tr><th scope="row">Cut a wire, short two pins</th><td><code>fault</code></td></tr>
+<tr><th scope="row">Read the result and decide</th><td><code>assertions</code>, with the verdict pass, fail, inconclusive or error</td></tr>
+</tbody>
+</table></div>
+<p>There are three ways to use it. All of them go through the same interface, <code>SimControl</code>:</p>
+<ul>
+<li><strong>A scenario</strong> is one YAML file with the wiring, the actions and what must happen. <code>e200-sim test</code> runs it. The exit status and a JUnit file give the result to a CI job. See <a href="scenarios.html">Scenarios</a>.</li>
+<li><strong>The SIL protocol</strong> lets a program decide the next step from what it has seen. <code>e200-sim serve</code> offers it over a socket, and there is a <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Python client</a>. See <a href="protocol.html">SIL protocol</a>.</li>
+<li><strong>In process</strong>, a Rust program calls the simulator directly. DEVKIT-MPC5744P-SIL does this.</li>
+</ul>
+<p>This runs two of the scenarios in the repository, after the <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/README.md#first-run">build and the submodule</a>:</p>
+<pre><code class="language-sh">target/release/e200-sim test scenarios/blink5.yaml scenarios/fault-manager.yaml --junit results.xml
+</code></pre>
+<pre><code class="language-text">blink5_leds: pass
+fault_manager: pass
+</code></pre>
+<h2 id="what-devkit-mpc5744p-sil-adds">What DEVKIT-MPC5744P-SIL adds</h2>
+<p>It puts a photograph of the board in a window and connects it to the simulator. The LEDs light up on the photograph as the firmware drives their pins. The buttons and the potentiometer drive the same board parts that <code>press</code> and <code>turn</code> do.</p>
+<ul>
+<li><strong>Desktop program</strong>: speed control, joining the CAN bus to SocketCAN or vcan-rs, a GDB server, plots, recordings as MDF4 and HDF5, screenshots and videos.</li>
+<li><strong>Web page</strong>: board, CAN bus, example programs and an XCP client in <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/">one HTML file</a> that needs no server.</li>
+</ul>
+<p>It shows only the DEVKIT-MPC5744P. The MPC5748G boards run in e200-rs without this window. e200-rs also has a page of its own, the <a href="browser-lab.html">browser laboratory</a>, which shows pins and registers of every board instead of a photograph.</p>
+<p>The window can also show a simulation that <code>e200-sim serve</code> runs, with <code>[sim] attach</code>. The server takes one client at a time, so a test program and the window cannot share it.</p>
+<h2 id="which-one-to-use">Which one to use</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Task</th><th scope="col">Use</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">See what a program does, or show it to someone</th><td>DEVKIT-MPC5744P-SIL</td></tr>
+<tr><th scope="row">Try inputs by hand, or use CAN and XCP tools of the host</th><td>DEVKIT-MPC5744P-SIL</td></tr>
+<tr><th scope="row">Check the same behavior after every change</th><td>A scenario in e200-rs</td></tr>
+<tr><th scope="row">Inject a fault at an exact time</th><td>A scenario in e200-rs</td></tr>
+<tr><th scope="row">Co-simulate with a plant model</th><td>The SIL protocol of e200-rs</td></tr>
+</tbody>
+</table></div>
+<p>A common way is to find the behavior in the window, and then write it down as a scenario. The ELF file is the same for both.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
