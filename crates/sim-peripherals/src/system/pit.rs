@@ -7,9 +7,7 @@
 //! `IrqLine` is the channel number; the RTI follows the last channel. `Effect::Trigger` uses the
 //! same numbers and is a pulse: true, then false. Clock inputs: `CLOCK_PIT`, `CLOCK_RTI`.
 use super::regs::*;
-use crate::{
-    Capability, CapabilityStatus::*, ClockInput, Ctx, Effect, Peripheral, ResetKind, Token,
-};
+use crate::{Capability, CapabilityStatus::*, ClockInput, Ctx, Peripheral, ResetKind, Token};
 use serde::{Deserialize, Serialize};
 use sim_kernel::{Rate, SimTime};
 
@@ -201,9 +199,7 @@ impl Pit {
         loop {
             self.put(self.tflg + i, 1);
             let source = self.line(i) as u16;
-            for level in [true, false] {
-                ctx.push(Effect::Trigger { source, level });
-            }
+            pulse(source, ctx);
             let load = self.val(self.ldval + i);
             if let Some(c) = self.st.channels.get_mut(i) {
                 c.since = c.since.and_then(|s| s.checked_add(u64::from(c.value) + 1));
@@ -267,6 +263,8 @@ impl Block for Pit {
             }
             "TCTRL" => {
                 let i = h.i as usize;
+                // The RTI has no CHN bit.
+                let data = if self.is_rti(i) { data & !CHN } else { data };
                 let (old, new) = self.store(h, data, lanes);
                 if (old ^ new) & (TEN | CHN) != 0 {
                     // Only this channel changes; the others keep their phase and events.
