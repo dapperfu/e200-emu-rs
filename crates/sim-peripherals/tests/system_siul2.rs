@@ -4,7 +4,7 @@ mod support;
 
 use e200_memory::Width;
 use sim_nets::{Drive, Logic};
-use sim_peripherals::system::{siul2::*, *};
+use sim_peripherals::system::siul2::*;
 use sim_peripherals::*;
 use support::Bench;
 
