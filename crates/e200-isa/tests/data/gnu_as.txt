@@ -1,0 +1,1774 @@
+# Encodings checked against GNU as (powerpc-eabivle binutils): mode, inventory id, word, source text.
+# "." in a branch is the address of the instruction.
+vle	booke.add	7f985a14	add r28, r24, r11
+vle	booke.add	7d5b2214	add r10, r27, r4
+vle	booke.add	7e5aa214	add r18, r26, r20
+vle	booke.addo	7c20f614	addo r1, r0, r30
+vle	booke.addo	7db3ae14	addo r13, r19, r21
+vle	booke.addo	7e5aa614	addo r18, r26, r20
+vle	booke.add.	7c3a0215	add. r1, r26, r0
+vle	booke.add.	7da8e215	add. r13, r8, r28
+vle	booke.add.	7e5aa215	add. r18, r26, r20
+vle	booke.addo.	7dca4e15	addo. r14, r10, r9
+vle	booke.addo.	7d186e15	addo. r8, r24, r13
+vle	booke.addo.	7e5aa615	addo. r18, r26, r20
+vle	booke.addc	7f786014	addc r27, r24, r12
+vle	booke.addc	7eb14814	addc r21, r17, r9
+vle	booke.addc	7e5aa014	addc r18, r26, r20
+vle	booke.addco	7dbf3c14	addco r13, r31, r7
+vle	booke.addco	7e0f2414	addco r16, r15, r4
+vle	booke.addco	7e5aa414	addco r18, r26, r20
+vle	booke.addc.	7cbe6015	addc. r5, r30, r12
+vle	booke.addc.	7d65e815	addc. r11, r5, r29
+vle	booke.addc.	7e5aa015	addc. r18, r26, r20
+vle	booke.addco.	7cc6cc15	addco. r6, r6, r25
+vle	booke.addco.	7edaac15	addco. r22, r26, r21
+vle	booke.addco.	7e5aa415	addco. r18, r26, r20
+vle	booke.adde	7d8c4114	adde r12, r12, r8
+vle	booke.adde	7e9aa114	adde r20, r26, r20
+vle	booke.adde	7e5aa114	adde r18, r26, r20
+vle	booke.addeo	7fc28514	addeo r30, r2, r16
+vle	booke.addeo	7cc4fd14	addeo r6, r4, r31
+vle	booke.addeo	7e5aa514	addeo r18, r26, r20
+vle	booke.adde.	7d54b915	adde. r10, r20, r23
+vle	booke.adde.	7ee37915	adde. r23, r3, r15
+vle	booke.adde.	7e5aa115	adde. r18, r26, r20
+vle	booke.addeo.	7dfb2d15	addeo. r15, r27, r5
+vle	booke.addeo.	7f4bad15	addeo. r26, r11, r21
+vle	booke.addeo.	7e5aa515	addeo. r18, r26, r20
+vle	booke.subf	7f955050	subf r28, r21, r10
+vle	booke.subf	7cb8b050	subf r5, r24, r22
+vle	booke.subf	7e5aa050	subf r18, r26, r20
+vle	booke.subfo	7c2e0c50	subfo r1, r14, r1
+vle	booke.subfo	7d04a450	subfo r8, r4, r20
+vle	booke.subfo	7e5aa450	subfo r18, r26, r20
+vle	booke.subf.	7e8e0851	subf. r20, r14, r1
+vle	booke.subf.	7ced9851	subf. r7, r13, r19
+vle	booke.subf.	7e5aa051	subf. r18, r26, r20
+vle	booke.subfo.	7fd21451	subfo. r30, r18, r2
+vle	booke.subfo.	7c03d451	subfo. r0, r3, r26
+vle	booke.subfo.	7e5aa451	subfo. r18, r26, r20
+vle	booke.subfc	7cd42010	subfc r6, r20, r4
+vle	booke.subfc	7fe00810	subfc r31, r0, r1
+vle	booke.subfc	7e5aa010	subfc r18, r26, r20
+vle	booke.subfco	7f82ec10	subfco r28, r2, r29
+vle	booke.subfco	7c76b410	subfco r3, r22, r22
+vle	booke.subfco	7e5aa410	subfco r18, r26, r20
+vle	booke.subfc.	7c98b011	subfc. r4, r24, r22
+vle	booke.subfc.	7f422011	subfc. r26, r2, r4
+vle	booke.subfc.	7e5aa011	subfc. r18, r26, r20
+vle	booke.subfco.	7d55a411	subfco. r10, r21, r20
+vle	booke.subfco.	7e60d411	subfco. r19, r0, r26
+vle	booke.subfco.	7e5aa411	subfco. r18, r26, r20
+vle	booke.subfe	7c650110	subfe r3, r5, r0
+vle	booke.subfe	7fecb110	subfe r31, r12, r22
+vle	booke.subfe	7e5aa110	subfe r18, r26, r20
+vle	booke.subfeo	7f6c9510	subfeo r27, r12, r18
+vle	booke.subfeo	7c31f510	subfeo r1, r17, r30
+vle	booke.subfeo	7e5aa510	subfeo r18, r26, r20
+vle	booke.subfe.	7cbd4111	subfe. r5, r29, r8
+vle	booke.subfe.	7cb79111	subfe. r5, r23, r18
+vle	booke.subfe.	7e5aa111	subfe. r18, r26, r20
+vle	booke.subfeo.	7c79ed11	subfeo. r3, r25, r29
+vle	booke.subfeo.	7ccbcd11	subfeo. r6, r11, r25
+vle	booke.subfeo.	7e5aa511	subfeo. r18, r26, r20
+vle	booke.addme	7cd001d4	addme r6, r16
+vle	booke.addme	7c5301d4	addme r2, r19
+vle	booke.addme	7e5a01d4	addme r18, r26
+vle	booke.addmeo	7efe05d4	addmeo r23, r30
+vle	booke.addmeo	7e1a05d4	addmeo r16, r26
+vle	booke.addmeo	7e5a05d4	addmeo r18, r26
+vle	booke.addme.	7d9d01d5	addme. r12, r29
+vle	booke.addme.	7f0b01d5	addme. r24, r11
+vle	booke.addme.	7e5a01d5	addme. r18, r26
+vle	booke.addmeo.	7e1805d5	addmeo. r16, r24
+vle	booke.addmeo.	7d0c05d5	addmeo. r8, r12
+vle	booke.addmeo.	7e5a05d5	addmeo. r18, r26
+vle	booke.addze	7c290194	addze r1, r9
+vle	booke.addze	7e120194	addze r16, r18
+vle	booke.addze	7e5a0194	addze r18, r26
+vle	booke.addzeo	7f8c0594	addzeo r28, r12
+vle	booke.addzeo	7e940594	addzeo r20, r20
+vle	booke.addzeo	7e5a0594	addzeo r18, r26
+vle	booke.addze.	7d950195	addze. r12, r21
+vle	booke.addze.	7f8d0195	addze. r28, r13
+vle	booke.addze.	7e5a0195	addze. r18, r26
+vle	booke.addzeo.	7d8c0595	addzeo. r12, r12
+vle	booke.addzeo.	7e100595	addzeo. r16, r16
+vle	booke.addzeo.	7e5a0595	addzeo. r18, r26
+vle	booke.subfme	7cfe01d0	subfme r7, r30
+vle	booke.subfme	7e9d01d0	subfme r20, r29
+vle	booke.subfme	7e5a01d0	subfme r18, r26
+vle	booke.subfmeo	7ccd05d0	subfmeo r6, r13
+vle	booke.subfmeo	7c2105d0	subfmeo r1, r1
+vle	booke.subfmeo	7e5a05d0	subfmeo r18, r26
+vle	booke.subfme.	7d8301d1	subfme. r12, r3
+vle	booke.subfme.	7e2e01d1	subfme. r17, r14
+vle	booke.subfme.	7e5a01d1	subfme. r18, r26
+vle	booke.subfmeo.	7d9a05d1	subfmeo. r12, r26
+vle	booke.subfmeo.	7da205d1	subfmeo. r13, r2
+vle	booke.subfmeo.	7e5a05d1	subfmeo. r18, r26
+vle	booke.subfze	7e490190	subfze r18, r9
+vle	booke.subfze	7e700190	subfze r19, r16
+vle	booke.subfze	7e5a0190	subfze r18, r26
+vle	booke.subfzeo	7c8d0590	subfzeo r4, r13
+vle	booke.subfzeo	7d1b0590	subfzeo r8, r27
+vle	booke.subfzeo	7e5a0590	subfzeo r18, r26
+vle	booke.subfze.	7e220191	subfze. r17, r2
+vle	booke.subfze.	7e860191	subfze. r20, r6
+vle	booke.subfze.	7e5a0191	subfze. r18, r26
+vle	booke.subfzeo.	7e6f0591	subfzeo. r19, r15
+vle	booke.subfzeo.	7ee40591	subfzeo. r23, r4
+vle	booke.subfzeo.	7e5a0591	subfzeo. r18, r26
+vle	booke.neg	7e9a00d0	neg r20, r26
+vle	booke.neg	7ee600d0	neg r23, r6
+vle	booke.neg	7e5a00d0	neg r18, r26
+vle	booke.nego	7d9404d0	nego r12, r20
+vle	booke.nego	7e1104d0	nego r16, r17
+vle	booke.nego	7e5a04d0	nego r18, r26
+vle	booke.neg.	7f5f00d1	neg. r26, r31
+vle	booke.neg.	7d3d00d1	neg. r9, r29
+vle	booke.neg.	7e5a00d1	neg. r18, r26
+vle	booke.nego.	7e3d04d1	nego. r17, r29
+vle	booke.nego.	7e4604d1	nego. r18, r6
+vle	booke.nego.	7e5a04d1	nego. r18, r26
+vle	booke.mullw	7c4221d6	mullw r2, r2, r4
+vle	booke.mullw	7c7951d6	mullw r3, r25, r10
+vle	booke.mullw	7e5aa1d6	mullw r18, r26, r20
+vle	booke.mullwo	7e5e05d6	mullwo r18, r30, r0
+vle	booke.mullwo	7dc2c5d6	mullwo r14, r2, r24
+vle	booke.mullwo	7e5aa5d6	mullwo r18, r26, r20
+vle	booke.mullw.	7c9131d7	mullw. r4, r17, r6
+vle	booke.mullw.	7c6cb1d7	mullw. r3, r12, r22
+vle	booke.mullw.	7e5aa1d7	mullw. r18, r26, r20
+vle	booke.mullwo.	7c14add7	mullwo. r0, r20, r21
+vle	booke.mullwo.	7e38bdd7	mullwo. r17, r24, r23
+vle	booke.mullwo.	7e5aa5d7	mullwo. r18, r26, r20
+vle	booke.divw	7c9e4bd6	divw r4, r30, r9
+vle	booke.divw	7c16cbd6	divw r0, r22, r25
+vle	booke.divw	7e5aa3d6	divw r18, r26, r20
+vle	booke.divwo	7feb27d6	divwo r31, r11, r4
+vle	booke.divwo	7d5a1fd6	divwo r10, r26, r3
+vle	booke.divwo	7e5aa7d6	divwo r18, r26, r20
+vle	booke.divw.	7d70bbd7	divw. r11, r16, r23
+vle	booke.divw.	7e0a6bd7	divw. r16, r10, r13
+vle	booke.divw.	7e5aa3d7	divw. r18, r26, r20
+vle	booke.divwo.	7edf17d7	divwo. r22, r31, r2
+vle	booke.divwo.	7d888fd7	divwo. r12, r8, r17
+vle	booke.divwo.	7e5aa7d7	divwo. r18, r26, r20
+vle	booke.divwu	7da3e396	divwu r13, r3, r28
+vle	booke.divwu	7c710396	divwu r3, r17, r0
+vle	booke.divwu	7e5aa396	divwu r18, r26, r20
+vle	booke.divwuo	7f2e1796	divwuo r25, r14, r2
+vle	booke.divwuo	7cca5796	divwuo r6, r10, r10
+vle	booke.divwuo	7e5aa796	divwuo r18, r26, r20
+vle	booke.divwu.	7fdf1397	divwu. r30, r31, r2
+vle	booke.divwu.	7eb63397	divwu. r21, r22, r6
+vle	booke.divwu.	7e5aa397	divwu. r18, r26, r20
+vle	booke.divwuo.	7f8a5f97	divwuo. r28, r10, r11
+vle	booke.divwuo.	7caa3797	divwuo. r5, r10, r6
+vle	booke.divwuo.	7e5aa797	divwuo. r18, r26, r20
+vle	booke.mulhw	7f2f3096	mulhw r25, r15, r6
+vle	booke.mulhw	7f4c4896	mulhw r26, r12, r9
+vle	booke.mulhw	7e5aa096	mulhw r18, r26, r20
+vle	booke.mulhw.	7deb9097	mulhw. r15, r11, r18
+vle	booke.mulhw.	7c8aa097	mulhw. r4, r10, r20
+vle	booke.mulhw.	7e5aa097	mulhw. r18, r26, r20
+vle	booke.mulhwu	7f533016	mulhwu r26, r19, r6
+vle	booke.mulhwu	7d6a8816	mulhwu r11, r10, r17
+vle	booke.mulhwu	7e5aa016	mulhwu r18, r26, r20
+vle	booke.mulhwu.	7c50c017	mulhwu. r2, r16, r24
+vle	booke.mulhwu.	7f886817	mulhwu. r28, r8, r13
+vle	booke.mulhwu.	7e5aa017	mulhwu. r18, r26, r20
+vle	booke.cmp	7d8bb800	cmp cr3, 0, r11, r23
+vle	booke.cmp	7c869800	cmp cr1, 0, r6, r19
+vle	booke.cmp	7e1aa000	cmp cr4, 0, r26, r20
+vle	booke.cmpl	7c8ba840	cmpl cr1, 0, r11, r21
+vle	booke.cmpl	7e9dd840	cmpl cr5, 0, r29, r27
+vle	booke.cmpl	7e1aa040	cmpl cr4, 0, r26, r20
+vle	booke.isel	7f611d9e	isel r27, r1, r3, 22
+vle	booke.isel	7e547bde	isel r18, r20, r15, 15
+vle	booke.isel	7e5aa59e	isel r18, r26, r20, 22
+vle	booke.and	7c2dc038	and r13, r1, r24
+vle	booke.and	7efc2038	and r28, r23, r4
+vle	booke.and	7e5aa038	and r26, r18, r20
+vle	booke.and.	7d04f039	and. r4, r8, r30
+vle	booke.and.	7e3d1839	and. r29, r17, r3
+vle	booke.and.	7e5aa039	and. r26, r18, r20
+vle	booke.andc	7f8a5878	andc r10, r28, r11
+vle	booke.andc	7c597878	andc r25, r2, r15
+vle	booke.andc	7e5aa078	andc r26, r18, r20
+vle	booke.andc.	7e56a879	andc. r22, r18, r21
+vle	booke.andc.	7cedd079	andc. r13, r7, r26
+vle	booke.andc.	7e5aa079	andc. r26, r18, r20
+vle	booke.nor	7f20b0f8	nor r0, r25, r22
+vle	booke.nor	7d7188f8	nor r17, r11, r17
+vle	booke.nor	7e5aa0f8	nor r26, r18, r20
+vle	booke.nor.	7d58d0f9	nor. r24, r10, r26
+vle	booke.nor.	7c1da0f9	nor. r29, r0, r20
+vle	booke.nor.	7e5aa0f9	nor. r26, r18, r20
+vle	booke.eqv	7c9ffa38	eqv r31, r4, r31
+vle	booke.eqv	7e786a38	eqv r24, r19, r13
+vle	booke.eqv	7e5aa238	eqv r26, r18, r20
+vle	booke.eqv.	7eb40a39	eqv. r20, r21, r1
+vle	booke.eqv.	7df2c239	eqv. r18, r15, r24
+vle	booke.eqv.	7e5aa239	eqv. r26, r18, r20
+vle	booke.xor	7c728a78	xor r18, r3, r17
+vle	booke.xor	7ceeda78	xor r14, r7, r27
+vle	booke.xor	7e5aa278	xor r26, r18, r20
+vle	booke.xor.	7e7dca79	xor. r29, r19, r25
+vle	booke.xor.	7dbfb279	xor. r31, r13, r22
+vle	booke.xor.	7e5aa279	xor. r26, r18, r20
+vle	booke.orc	7d172338	orc r23, r8, r4
+vle	booke.orc	7f68f338	orc r8, r27, r30
+vle	booke.orc	7e5aa338	orc r26, r18, r20
+vle	booke.orc.	7de65b39	orc. r6, r15, r11
+vle	booke.orc.	7e5ef339	orc. r30, r18, r30
+vle	booke.orc.	7e5aa339	orc. r26, r18, r20
+vle	booke.or	7da5eb78	or r5, r13, r29
+vle	booke.or	7e036b78	or r3, r16, r13
+vle	booke.or	7e5aa378	or r26, r18, r20
+vle	booke.or.	7c16a379	or. r22, r0, r20
+vle	booke.or.	7c0a6b79	or. r10, r0, r13
+vle	booke.or.	7e5aa379	or. r26, r18, r20
+vle	booke.nand	7d71a3b8	nand r17, r11, r20
+vle	booke.nand	7fd363b8	nand r19, r30, r12
+vle	booke.nand	7e5aa3b8	nand r26, r18, r20
+vle	booke.nand.	7c4debb9	nand. r13, r2, r29
+vle	booke.nand.	7fa8dbb9	nand. r8, r29, r27
+vle	booke.nand.	7e5aa3b9	nand. r26, r18, r20
+vle	booke.cntlzw	7d1f0034	cntlzw r31, r8
+vle	booke.cntlzw	7e920034	cntlzw r18, r20
+vle	booke.cntlzw	7e5a0034	cntlzw r26, r18
+vle	booke.cntlzw.	7edd0035	cntlzw. r29, r22
+vle	booke.cntlzw.	7d220035	cntlzw. r2, r9
+vle	booke.cntlzw.	7e5a0035	cntlzw. r26, r18
+vle	booke.extsh	7c1e0734	extsh r30, r0
+vle	booke.extsh	7e500734	extsh r16, r18
+vle	booke.extsh	7e5a0734	extsh r26, r18
+vle	booke.extsh.	7ca00735	extsh. r0, r5
+vle	booke.extsh.	7ea20735	extsh. r2, r21
+vle	booke.extsh.	7e5a0735	extsh. r26, r18
+vle	booke.extsb	7e7f0774	extsb r31, r19
+vle	booke.extsb	7ff60774	extsb r22, r31
+vle	booke.extsb	7e5a0774	extsb r26, r18
+vle	booke.extsb.	7e7e0775	extsb. r30, r19
+vle	booke.extsb.	7fa90775	extsb. r9, r29
+vle	booke.extsb.	7e5a0775	extsb. r26, r18
+vle	booke.slw	7e2d9830	slw r13, r17, r19
+vle	booke.slw	7defc030	slw r15, r15, r24
+vle	booke.slw	7e5aa030	slw r26, r18, r20
+vle	booke.slw.	7c859031	slw. r5, r4, r18
+vle	booke.slw.	7ccd4031	slw. r13, r6, r8
+vle	booke.slw.	7e5aa031	slw. r26, r18, r20
+vle	booke.srw	7f510c30	srw r17, r26, r1
+vle	booke.srw	7d00ec30	srw r0, r8, r29
+vle	booke.srw	7e5aa430	srw r26, r18, r20
+vle	booke.srw.	7d316431	srw. r17, r9, r12
+vle	booke.srw.	7cb13431	srw. r17, r5, r6
+vle	booke.srw.	7e5aa431	srw. r26, r18, r20
+vle	booke.sraw	7cf6e630	sraw r22, r7, r28
+vle	booke.sraw	7fe67630	sraw r6, r31, r14
+vle	booke.sraw	7e5aa630	sraw r26, r18, r20
+vle	booke.sraw.	7f8dc631	sraw. r13, r28, r24
+vle	booke.sraw.	7c117e31	sraw. r17, r0, r15
+vle	booke.sraw.	7e5aa631	sraw. r26, r18, r20
+vle	booke.srawi	7c9bfe70	srawi r27, r4, 31
+vle	booke.srawi	7d3b1670	srawi r27, r9, 2
+vle	booke.srawi	7e5aa670	srawi r26, r18, 20
+vle	booke.srawi.	7d817671	srawi. r1, r12, 14
+vle	booke.srawi.	7fd5be71	srawi. r21, r30, 23
+vle	booke.srawi.	7e5aa671	srawi. r26, r18, 20
+vle	booke.lwzx	7fdd282e	lwzx r30, r29, r5
+vle	booke.lwzx	7cfd802e	lwzx r7, r29, r16
+vle	booke.lwzx	7e5aa02e	lwzx r18, r26, r20
+vle	booke.lwzux	7e2f706e	lwzux r17, r15, r14
+vle	booke.lwzux	7dcab86e	lwzux r14, r10, r23
+vle	booke.lwzux	7e5aa06e	lwzux r18, r26, r20
+vle	booke.lbzx	7d9120ae	lbzx r12, r17, r4
+vle	booke.lbzx	7ccf50ae	lbzx r6, r15, r10
+vle	booke.lbzx	7e5aa0ae	lbzx r18, r26, r20
+vle	booke.lbzux	7d6710ee	lbzux r11, r7, r2
+vle	booke.lbzux	7cdf50ee	lbzux r6, r31, r10
+vle	booke.lbzux	7e5aa0ee	lbzux r18, r26, r20
+vle	booke.lhzx	7fd5022e	lhzx r30, r21, r0
+vle	booke.lhzx	7e86922e	lhzx r20, r6, r18
+vle	booke.lhzx	7e5aa22e	lhzx r18, r26, r20
+vle	booke.lhzux	7c5e026e	lhzux r2, r30, r0
+vle	booke.lhzux	7e5aa26e	lhzux r18, r26, r20
+vle	booke.lhax	7c291aae	lhax r1, r9, r3
+vle	booke.lhax	7ddbcaae	lhax r14, r27, r25
+vle	booke.lhax	7e5aa2ae	lhax r18, r26, r20
+vle	booke.lhaux	7f2efaee	lhaux r25, r14, r31
+vle	booke.lhaux	7fb112ee	lhaux r29, r17, r2
+vle	booke.lhaux	7e5aa2ee	lhaux r18, r26, r20
+vle	booke.stwx	7ce8792e	stwx r7, r8, r15
+vle	booke.stwx	7d07092e	stwx r8, r7, r1
+vle	booke.stwx	7e5aa12e	stwx r18, r26, r20
+vle	booke.stwux	7e6e296e	stwux r19, r14, r5
+vle	booke.stwux	7e51096e	stwux r18, r17, r1
+vle	booke.stwux	7e5aa16e	stwux r18, r26, r20
+vle	booke.stbx	7e2691ae	stbx r17, r6, r18
+vle	booke.stbx	7e9541ae	stbx r20, r21, r8
+vle	booke.stbx	7e5aa1ae	stbx r18, r26, r20
+vle	booke.stbux	7c4679ee	stbux r2, r6, r15
+vle	booke.stbux	7c6e29ee	stbux r3, r14, r5
+vle	booke.stbux	7e5aa1ee	stbux r18, r26, r20
+vle	booke.sthx	7dadfb2e	sthx r13, r13, r31
+vle	booke.sthx	7d212b2e	sthx r9, r1, r5
+vle	booke.sthx	7e5aa32e	sthx r18, r26, r20
+vle	booke.sthux	7dfafb6e	sthux r15, r26, r31
+vle	booke.sthux	7ccbe36e	sthux r6, r11, r28
+vle	booke.sthux	7e5aa36e	sthux r18, r26, r20
+vle	booke.lwbrx	7c3b642c	lwbrx r1, r27, r12
+vle	booke.lwbrx	7eff142c	lwbrx r23, r31, r2
+vle	booke.lwbrx	7e5aa42c	lwbrx r18, r26, r20
+vle	booke.lhbrx	7f5c962c	lhbrx r26, r28, r18
+vle	booke.lhbrx	7dcc1e2c	lhbrx r14, r12, r3
+vle	booke.lhbrx	7e5aa62c	lhbrx r18, r26, r20
+vle	booke.stwbrx	7d28bd2c	stwbrx r9, r8, r23
+vle	booke.stwbrx	7d04dd2c	stwbrx r8, r4, r27
+vle	booke.stwbrx	7e5aa52c	stwbrx r18, r26, r20
+vle	booke.sthbrx	7e818f2c	sthbrx r20, r1, r17
+vle	booke.sthbrx	7d3a6f2c	sthbrx r9, r26, r13
+vle	booke.sthbrx	7e5aa72c	sthbrx r18, r26, r20
+vle	booke.lwarx	7cf1e028	lwarx r7, r17, r28
+vle	booke.lwarx	7e964828	lwarx r20, r22, r9
+vle	booke.lwarx	7e5aa028	lwarx r18, r26, r20
+vle	booke.stwcx.	7c1f512d	stwcx. r0, r31, r10
+vle	booke.stwcx.	7ed8092d	stwcx. r22, r24, r1
+vle	booke.stwcx.	7e5aa12d	stwcx. r18, r26, r20
+vle	booke.mcrxr	7f800400	mcrxr cr7
+vle	booke.mcrxr	7e000400	mcrxr cr4
+vle	booke.mfcr	7d400026	mfcr r10
+vle	booke.mfcr	7c800026	mfcr r4
+vle	booke.mfcr	7e400026	mfcr r18
+vle	booke.mtcrf	7c0be120	mtcrf 190, r0
+vle	booke.mtcrf	7cc3d120	mtcrf 61, r6
+vle	booke.mtcrf	7e4aa120	mtcrf 170, r18
+vle	booke.tw	7e9be008	tw 20, r27, r28
+vle	booke.tw	7ce44808	tw 7, r4, r9
+vle	booke.tw	7e5aa008	tw 18, r26, r20
+vle	booke.wait	7c00007c	wait
+vle	booke.mfspr	7f176aa6	mfspr r24, 439
+vle	booke.mfspr	7dc112a6	mfspr r14, 65
+vle	booke.mfspr	7e5aa2a6	mfspr r18, 666
+vle	booke.mtspr	7fac6ba6	mtspr 428, r29
+vle	booke.mtspr	7c3bcba6	mtspr 827, r1
+vle	booke.mtspr	7e5aa3a6	mtspr 666, r18
+vle	booke.mfdcr	7dda6286	mfdcr r14, 410
+vle	booke.mfdcr	7e9a4a86	mfdcr r20, 314
+vle	booke.mfdcr	7e5aa286	mfdcr r18, 666
+vle	booke.mtdcr	7c0d1b86	mtdcr 109, r0
+vle	booke.mtdcr	7dba9386	mtdcr 602, r13
+vle	booke.mtdcr	7e5aa386	mtdcr 666, r18
+vle	booke.mfpmr	7c82da9c	mfpmr r4, 866
+vle	booke.mfpmr	7fe3c29c	mfpmr r31, 771
+vle	booke.mfpmr	7e5aa29c	mfpmr r18, 666
+vle	booke.mtpmr	7e4fb39c	mtpmr 719, r18
+vle	booke.mtpmr	7e872b9c	mtpmr 167, r20
+vle	booke.mtpmr	7e5aa39c	mtpmr 666, r18
+vle	booke.mfmsr	7c4000a6	mfmsr r2
+vle	booke.mfmsr	7f8000a6	mfmsr r28
+vle	booke.mfmsr	7e4000a6	mfmsr r18
+vle	booke.mtmsr	7da00124	mtmsr r13
+vle	booke.mtmsr	7dc00124	mtmsr r14
+vle	booke.mtmsr	7e400124	mtmsr r18
+vle	booke.wrtee	7c800106	wrtee r4
+vle	booke.wrtee	7d600106	wrtee r11
+vle	booke.wrtee	7e400106	wrtee r18
+vle	booke.wrteei	7c008146	wrteei 1
+vle	booke.msync	7c0004ac	msync
+vle	booke.mbar	7e4006ac	mbar 18
+vle	booke.mbar	7ca006ac	mbar 5
+vle	booke.dcbst	7c00306c	dcbst 0, r6
+vle	booke.dcbst	7c04586c	dcbst r4, r11
+vle	booke.dcbst	7c1aa06c	dcbst r26, r20
+vle	booke.dcbf	7c1580ac	dcbf r21, r16
+vle	booke.dcbf	7c1d38ac	dcbf r29, r7
+vle	booke.dcbf	7c1aa0ac	dcbf r26, r20
+vle	booke.dcbi	7c09b3ac	dcbi r9, r22
+vle	booke.dcbi	7c1b03ac	dcbi r27, r0
+vle	booke.dcbi	7c1aa3ac	dcbi r26, r20
+vle	booke.dcba	7c0de5ec	dcba r13, r28
+vle	booke.dcba	7c1135ec	dcba r17, r6
+vle	booke.dcba	7c1aa5ec	dcba r26, r20
+vle	booke.dcbz	7c0e27ec	dcbz r14, r4
+vle	booke.dcbz	7c026fec	dcbz r2, r13
+vle	booke.dcbz	7c1aa7ec	dcbz r26, r20
+vle	booke.icbi	7c1cbfac	icbi r28, r23
+vle	booke.icbi	7c1e3fac	icbi r30, r7
+vle	booke.icbi	7c1aa7ac	icbi r26, r20
+vle	booke.icbt	7dbca82c	icbt 13, r28, r21
+vle	booke.icbt	7c27702c	icbt 1, r7, r14
+vle	booke.icbt	7e5aa02c	icbt 18, r26, r20
+vle	booke.dcbtls	7eb8294c	dcbtls 21, r24, r5
+vle	booke.dcbtls	7f5bd14c	dcbtls 26, r27, r26
+vle	booke.dcbtls	7e5aa14c	dcbtls 18, r26, r20
+vle	booke.dcbtstls	7d01410c	dcbtstls 8, r1, r8
+vle	booke.dcbtstls	7f61390c	dcbtstls 27, r1, r7
+vle	booke.dcbtstls	7e5aa10c	dcbtstls 18, r26, r20
+vle	booke.dcblc	7f65f30c	dcblc 27, r5, r30
+vle	booke.dcblc	7f635b0c	dcblc 27, r3, r11
+vle	booke.dcblc	7e5aa30c	dcblc 18, r26, r20
+vle	booke.icbtls	7c4f5bcc	icbtls 2, r15, r11
+vle	booke.icbtls	7e269bcc	icbtls 17, r6, r19
+vle	booke.icbtls	7e5aa3cc	icbtls 18, r26, r20
+vle	booke.icblc	7c0ca1cc	icblc 0, r12, r20
+vle	booke.icblc	7fa769cc	icblc 29, r7, r13
+vle	booke.icblc	7e5aa1cc	icblc 18, r26, r20
+vle	booke.tlbre	7c000764	tlbre
+vle	booke.tlbwe	7c0007a4	tlbwe
+vle	booke.tlbsync	7c00046c	tlbsync
+vle	booke.tlbsx	7c034724	tlbsx r3, r8
+vle	booke.tlbsx	7c1a2724	tlbsx r26, r4
+vle	booke.tlbsx	7c1aa724	tlbsx r26, r20
+vle	booke.tlbivax	7c14d624	tlbivax r20, r26
+vle	booke.tlbivax	7c11d624	tlbivax r17, r26
+vle	booke.tlbivax	7c1aa624	tlbivax r26, r20
+vle	booke.mpure	7e000764	mpure
+vle	booke.mpuwe	7e0007a4	mpuwe
+vle	booke.mpusync	7e00046c	mpusync
+vle	booke.lswi	7d0d94aa	lswi r8, r13, 18
+vle	booke.lswi	7f3314aa	lswi r25, r19, 2
+vle	booke.lswi	7e5aa4aa	lswi r18, r26, 20
+vle	booke.lswx	7d4bc42a	lswx r10, r11, r24
+vle	booke.lswx	7e5aa42a	lswx r18, r26, r20
+vle	booke.stswi	7cab5daa	stswi r5, r11, 11
+vle	booke.stswi	7c2c05aa	stswi r1, r12, 0
+vle	booke.stswi	7e5aa5aa	stswi r18, r26, 20
+vle	booke.stswx	7d89e52a	stswx r12, r9, r28
+vle	booke.stswx	7fd6dd2a	stswx r30, r22, r27
+vle	booke.stswx	7e5aa52a	stswx r18, r26, r20
+vle	booke.mfapidi	7c6b0226	mfapidi r3, r11
+vle	booke.mfapidi	7c4e0226	mfapidi r2, r14
+vle	booke.mfapidi	7e5a0226	mfapidi r18, r26
+vle	booke.mfdcrx	7e380206	mfdcrx r17, r24
+vle	booke.mfdcrx	7ced0206	mfdcrx r7, r13
+vle	booke.mfdcrx	7e5a0206	mfdcrx r18, r26
+vle	booke.mtdcrx	7d930306	mtdcrx r19, r12
+vle	booke.mtdcrx	7e9a0306	mtdcrx r26, r20
+vle	booke.mtdcrx	7e5a0306	mtdcrx r26, r18
+vle	vle16.se_illegal	0000	se_illegal
+vle	vle16.se_isync	0001	se_isync
+vle	vle16.se_sc	0002	se_sc
+vle	vle16.se_blr	0004	se_blr
+vle	vle16.se_blrl	0005	se_blrl
+vle	vle16.se_bctr	0006	se_bctr
+vle	vle16.se_bctrl	0007	se_bctrl
+vle	vle16.se_rfi	0008	se_rfi
+vle	vle16.se_rfci	0009	se_rfci
+vle	vle16.se_rfdi	000a	se_rfdi
+vle	vle16.se_rfmci	000b	se_rfmci
+vle	vle16.se_not	002d	se_not r29
+vle	vle16.se_not	002b	se_not r27
+vle	vle16.se_not	0025	se_not r5
+vle	vle16.se_neg	003e	se_neg r30
+vle	vle16.se_neg	0037	se_neg r7
+vle	vle16.se_neg	0035	se_neg r5
+vle	vle16.se_mflr	008a	se_mflr r26
+vle	vle16.se_mflr	0084	se_mflr r4
+vle	vle16.se_mflr	0085	se_mflr r5
+vle	vle16.se_mtlr	0093	se_mtlr r3
+vle	vle16.se_mtlr	009d	se_mtlr r29
+vle	vle16.se_mtlr	0095	se_mtlr r5
+vle	vle16.se_mfctr	00a9	se_mfctr r25
+vle	vle16.se_mfctr	00a8	se_mfctr r24
+vle	vle16.se_mfctr	00a5	se_mfctr r5
+vle	vle16.se_mtctr	00b7	se_mtctr r7
+vle	vle16.se_mtctr	00ba	se_mtctr r26
+vle	vle16.se_mtctr	00b5	se_mtctr r5
+vle	vle16.se_extzb	00c2	se_extzb r2
+vle	vle16.se_extzb	00c1	se_extzb r1
+vle	vle16.se_extzb	00c5	se_extzb r5
+vle	vle16.se_extsb	00dd	se_extsb r29
+vle	vle16.se_extsb	00db	se_extsb r27
+vle	vle16.se_extsb	00d5	se_extsb r5
+vle	vle16.se_extzh	00e7	se_extzh r7
+vle	vle16.se_extzh	00e5	se_extzh r5
+vle	vle16.se_extsh	00ff	se_extsh r31
+vle	vle16.se_extsh	00fd	se_extsh r29
+vle	vle16.se_extsh	00f5	se_extsh r5
+vle	vle16.se_mr	0178	se_mr r24, r7
+vle	vle16.se_mr	0110	se_mr r0, r1
+vle	vle16.se_mr	01a5	se_mr r5, r26
+vle	vle16.se_mtar	0285	se_mtar r13, r24
+vle	vle16.se_mtar	02ed	se_mtar r21, r30
+vle	vle16.se_mtar	02a5	se_mtar r13, r26
+vle	vle16.se_mfar	0390	se_mfar r0, r17
+vle	vle16.se_mfar	0317	se_mfar r7, r9
+vle	vle16.se_mfar	03a5	se_mfar r5, r18
+vle	vle16.se_add	04d6	se_add r6, r29
+vle	vle16.se_add	049a	se_add r26, r25
+vle	vle16.se_add	04a5	se_add r5, r26
+vle	vle16.se_mullw	05a4	se_mullw r4, r26
+vle	vle16.se_mullw	05fb	se_mullw r27, r31
+vle	vle16.se_mullw	05a5	se_mullw r5, r26
+vle	vle16.se_sub	06a9	se_sub r25, r26
+vle	vle16.se_sub	0657	se_sub r7, r5
+vle	vle16.se_sub	06a5	se_sub r5, r26
+vle	vle16.se_subf	073d	se_subf r29, r3
+vle	vle16.se_subf	0742	se_subf r2, r4
+vle	vle16.se_subf	07a5	se_subf r5, r26
+vle	vle16.se_cmp	0c50	se_cmp r0, r5
+vle	vle16.se_cmp	0cc5	se_cmp r5, r28
+vle	vle16.se_cmp	0ca5	se_cmp r5, r26
+vle	vle16.se_cmpl	0d71	se_cmpl r1, r7
+vle	vle16.se_cmpl	0dbf	se_cmpl r31, r27
+vle	vle16.se_cmpl	0da5	se_cmpl r5, r26
+vle	vle16.se_cmph	0e34	se_cmph r4, r3
+vle	vle16.se_cmph	0e81	se_cmph r1, r24
+vle	vle16.se_cmph	0ea5	se_cmph r5, r26
+vle	vle16.se_cmphl	0f4f	se_cmphl r31, r4
+vle	vle16.se_cmphl	0f9b	se_cmphl r27, r25
+vle	vle16.se_cmphl	0fa5	se_cmphl r5, r26
+vle	vle16.se_srw	4081	se_srw r1, r24
+vle	vle16.se_srw	40c8	se_srw r24, r28
+vle	vle16.se_srw	40a5	se_srw r5, r26
+vle	vle16.se_sraw	410b	se_sraw r27, r0
+vle	vle16.se_sraw	4106	se_sraw r6, r0
+vle	vle16.se_sraw	41a5	se_sraw r5, r26
+vle	vle16.se_slw	42aa	se_slw r26, r26
+vle	vle16.se_slw	4242	se_slw r2, r4
+vle	vle16.se_slw	42a5	se_slw r5, r26
+vle	vle16.se_or	44e2	se_or r2, r30
+vle	vle16.se_or	4489	se_or r25, r24
+vle	vle16.se_or	44a5	se_or r5, r26
+vle	vle16.se_andc	4504	se_andc r4, r0
+vle	vle16.se_andc	45d8	se_andc r24, r29
+vle	vle16.se_andc	45a5	se_andc r5, r26
+vle	vle16.se_and	461e	se_and r30, r1
+vle	vle16.se_and	4677	se_and r7, r7
+vle	vle16.se_and	46a5	se_and r5, r26
+vle	vle16.se_and.	47a4	se_and. r4, r26
+vle	vle16.se_and.	4736	se_and. r6, r3
+vle	vle16.se_and.	47a5	se_and. r5, r26
+vle	vle16.se_addi	2111	se_addi r1, 18
+vle	vle16.se_addi	2030	se_addi r0, 4
+vle	vle16.se_addi	21a5	se_addi r5, 27
+vle	vle16.se_cmpli	22d7	se_cmpli r7, 14
+vle	vle16.se_cmpli	23b4	se_cmpli r4, 28
+vle	vle16.se_cmpli	23a5	se_cmpli r5, 27
+vle	vle16.se_subi	2587	se_subi r7, 25
+vle	vle16.se_subi	244e	se_subi r30, 5
+vle	vle16.se_subi	25a5	se_subi r5, 27
+vle	vle16.se_subi.	26a1	se_subi. r1, 11
+vle	vle16.se_subi.	26a2	se_subi. r2, 11
+vle	vle16.se_subi.	27a5	se_subi. r5, 27
+vle	vle16.se_cmpi	2a46	se_cmpi r6, 4
+vle	vle16.se_cmpi	2af3	se_cmpi r3, 15
+vle	vle16.se_cmpi	2ba5	se_cmpi r5, 26
+vle	vle16.se_bmaski	2c9f	se_bmaski r31, 9
+vle	vle16.se_bmaski	2c32	se_bmaski r2, 3
+vle	vle16.se_bmaski	2da5	se_bmaski r5, 26
+vle	vle16.se_andi	2eee	se_andi r30, 14
+vle	vle16.se_andi	2e7f	se_andi r31, 7
+vle	vle16.se_andi	2fa5	se_andi r5, 26
+vle	vle16.se_bclri	6160	se_bclri r0, 22
+vle	vle16.se_bclri	6173	se_bclri r3, 23
+vle	vle16.se_bclri	61a5	se_bclri r5, 26
+vle	vle16.se_bgeni	6264	se_bgeni r4, 6
+vle	vle16.se_bgeni	62f1	se_bgeni r1, 15
+vle	vle16.se_bgeni	63a5	se_bgeni r5, 26
+vle	vle16.se_bseti	64e4	se_bseti r4, 14
+vle	vle16.se_bseti	6534	se_bseti r4, 19
+vle	vle16.se_bseti	65a5	se_bseti r5, 26
+vle	vle16.se_btsti	67e3	se_btsti r3, 30
+vle	vle16.se_btsti	6660	se_btsti r0, 6
+vle	vle16.se_btsti	67a5	se_btsti r5, 26
+vle	vle16.se_srwi	69f1	se_srwi r1, 31
+vle	vle16.se_srwi	683d	se_srwi r29, 3
+vle	vle16.se_srwi	69a5	se_srwi r5, 26
+vle	vle16.se_srawi	6bba	se_srawi r26, 27
+vle	vle16.se_srawi	6ad0	se_srawi r0, 13
+vle	vle16.se_srawi	6ba5	se_srawi r5, 26
+vle	vle16.se_slwi	6ca4	se_slwi r4, 10
+vle	vle16.se_slwi	6de5	se_slwi r5, 30
+vle	vle16.se_slwi	6da5	se_slwi r5, 26
+vle	vle16.se_li	49d3	se_li r3, 29
+vle	vle16.se_li	4ddc	se_li r28, 93
+vle	vle16.se_li	4da5	se_li r5, 90
+vle	vle16.se_lbz	8326	se_lbz r2, 3(r6)
+vle	vle16.se_lbz	8487	se_lbz r24, 4(r7)
+vle	vle16.se_lbz	85a5	se_lbz r26, 5(r5)
+vle	vle16.se_stb	9df2	se_stb r31, 13(r2)
+vle	vle16.se_stb	94b8	se_stb r27, 4(r24)
+vle	vle16.se_stb	95a5	se_stb r26, 5(r5)
+vle	vle16.se_lhz	ad4d	se_lhz r4, 26(r29)
+vle	vle16.se_lhz	aa49	se_lhz r4, 20(r25)
+vle	vle16.se_lhz	a5a5	se_lhz r26, 10(r5)
+vle	vle16.se_sth	b871	se_sth r7, 16(r1)
+vle	vle16.se_sth	bdc9	se_sth r28, 26(r25)
+vle	vle16.se_sth	b5a5	se_sth r26, 10(r5)
+vle	vle16.se_lwz	c2a9	se_lwz r26, 8(r25)
+vle	vle16.se_lwz	cad0	se_lwz r29, 40(r0)
+vle	vle16.se_lwz	c5a5	se_lwz r26, 20(r5)
+vle	vle16.se_stw	d385	se_stw r24, 12(r5)
+vle	vle16.se_stw	d08b	se_stw r24, 0(r27)
+vle	vle16.se_stw	d5a5	se_stw r26, 20(r5)
+vle	vle16.se_bc	e6ee	se_bc 1, 2, .-36
+vle	vle16.se_bc	e308	se_bc 0, 3, .+16
+vle	vle16.se_bc	e5a5	se_bc 1, 1, .-182
+vle	vle16.se_b	e81c	se_b .+56
+vle	vle16.se_b	e82a	se_b .+84
+vle	vle16.se_b	e8a5	se_b .-182
+vle	vle16.se_bl	e978	se_bl .+240
+vle	vle16.se_bl	e96c	se_bl .+216
+vle	vle16.se_bl	e9a5	se_bl .-182
+vle	vle32.e_lbzu	1a0c00e0	e_lbzu r16, -32(r12)
+vle	vle32.e_lbzu	1bc30008	e_lbzu r30, 8(r3)
+vle	vle32.e_lbzu	1a5a00a5	e_lbzu r18, -91(r26)
+vle	vle32.e_lhzu	18f10179	e_lhzu r7, 121(r17)
+vle	vle32.e_lhzu	19bf0186	e_lhzu r13, -122(r31)
+vle	vle32.e_lhzu	1a5a01a5	e_lhzu r18, -91(r26)
+vle	vle32.e_lwzu	18e30221	e_lwzu r7, 33(r3)
+vle	vle32.e_lwzu	182f0202	e_lwzu r1, 2(r15)
+vle	vle32.e_lwzu	1a5a02a5	e_lwzu r18, -91(r26)
+vle	vle32.e_lhau	18e10325	e_lhau r7, 37(r1)
+vle	vle32.e_lhau	18320387	e_lhau r1, -121(r18)
+vle	vle32.e_lhau	1a5a03a5	e_lhau r18, -91(r26)
+vle	vle32.e_stbu	1ac30406	e_stbu r22, 6(r3)
+vle	vle32.e_stbu	186404e7	e_stbu r3, -25(r4)
+vle	vle32.e_stbu	1a5a04a5	e_stbu r18, -91(r26)
+vle	vle32.e_sthu	1866053b	e_sthu r3, 59(r6)
+vle	vle32.e_sthu	1b89058b	e_sthu r28, -117(r9)
+vle	vle32.e_sthu	1a5a05a5	e_sthu r18, -91(r26)
+vle	vle32.e_stwu	1b190667	e_stwu r24, 103(r25)
+vle	vle32.e_stwu	1a7b06ad	e_stwu r19, -83(r27)
+vle	vle32.e_stwu	1a5a06a5	e_stwu r18, -91(r26)
+vle	vle32.e_lmw	199208ca	e_lmw r12, -54(r18)
+vle	vle32.e_lmw	1a6b08af	e_lmw r19, -81(r11)
+vle	vle32.e_lmw	1a5a08a5	e_lmw r18, -91(r26)
+vle	vle32.e_stmw	18a50910	e_stmw r5, 16(r5)
+vle	vle32.e_stmw	1be609f3	e_stmw r31, -13(r6)
+vle	vle32.e_stmw	1a5a09a5	e_stmw r18, -91(r26)
+vle	vle32.e_lmvgprw	180a102f	e_lmvgprw 47(r10)
+vle	vle32.e_lmvgprw	18021028	e_lmvgprw 40(r2)
+vle	vle32.e_lmvgprw	181a10a5	e_lmvgprw -91(r26)
+vle	vle32.e_stmvgprw	181b110b	e_stmvgprw 11(r27)
+vle	vle32.e_stmvgprw	18191166	e_stmvgprw 102(r25)
+vle	vle32.e_stmvgprw	181a11a5	e_stmvgprw -91(r26)
+vle	vle32.e_lmvsprw	182a102c	e_lmvsprw 44(r10)
+vle	vle32.e_lmvsprw	1822100b	e_lmvsprw 11(r2)
+vle	vle32.e_lmvsprw	183a10a5	e_lmvsprw -91(r26)
+vle	vle32.e_stmvsprw	183311ca	e_stmvsprw -54(r19)
+vle	vle32.e_stmvsprw	183111af	e_stmvsprw -81(r17)
+vle	vle32.e_stmvsprw	183a11a5	e_stmvsprw -91(r26)
+vle	vle32.e_lmvsrrw	1897104d	e_lmvsrrw 77(r23)
+vle	vle32.e_lmvsrrw	18951042	e_lmvsrrw 66(r21)
+vle	vle32.e_lmvsrrw	189a10a5	e_lmvsrrw -91(r26)
+vle	vle32.e_stmvsrrw	189e11fc	e_stmvsrrw -4(r30)
+vle	vle32.e_stmvsrrw	189f11cc	e_stmvsrrw -52(r31)
+vle	vle32.e_stmvsrrw	189a11a5	e_stmvsrrw -91(r26)
+vle	vle32.e_lmvcsrrw	18b5105f	e_lmvcsrrw 95(r21)
+vle	vle32.e_lmvcsrrw	18a010e0	e_lmvcsrrw -32(0)
+vle	vle32.e_lmvcsrrw	18ba10a5	e_lmvcsrrw -91(r26)
+vle	vle32.e_stmvcsrrw	18bc11de	e_stmvcsrrw -34(r28)
+vle	vle32.e_stmvcsrrw	18b9114d	e_stmvcsrrw 77(r25)
+vle	vle32.e_stmvcsrrw	18ba11a5	e_stmvcsrrw -91(r26)
+vle	vle32.e_lmvdsrrw	18d01075	e_lmvdsrrw 117(r16)
+vle	vle32.e_lmvdsrrw	18d7105a	e_lmvdsrrw 90(r23)
+vle	vle32.e_lmvdsrrw	18da10a5	e_lmvdsrrw -91(r26)
+vle	vle32.e_stmvdsrrw	18c51194	e_stmvdsrrw -108(r5)
+vle	vle32.e_stmvdsrrw	18d0116f	e_stmvdsrrw 111(r16)
+vle	vle32.e_stmvdsrrw	18da11a5	e_stmvdsrrw -91(r26)
+vle	vle32.e_lmvmcsrrw	18f310e1	e_lmvmcsrrw -31(r19)
+vle	vle32.e_lmvmcsrrw	18e110e6	e_lmvmcsrrw -26(r1)
+vle	vle32.e_lmvmcsrrw	18fa10a5	e_lmvmcsrrw -91(r26)
+vle	vle32.e_stmvmcsrrw	18ed1188	e_stmvmcsrrw -120(r13)
+vle	vle32.e_stmvmcsrrw	18e211c6	e_stmvmcsrrw -58(r2)
+vle	vle32.e_stmvmcsrrw	18fa11a5	e_stmvmcsrrw -91(r26)
+vle	vle32.e_addi	194284ab	e_addi r10, r2, 0xffffffab
+vle	vle32.e_addi	183a83c0	e_addi r1, r26, 0xc0000000
+vle	vle32.e_addi	1a5a85a5	e_addi r18, r26, 0xffffa5ff
+vle	vle32.e_addi.	1a078cc1	e_addi. r16, r7, 0xffffffc1
+vle	vle32.e_addi.	1b78894e	e_addi. r27, r24, 0x4e00
+vle	vle32.e_addi.	1a5a8da5	e_addi. r18, r26, 0xffffa5ff
+vle	vle32.e_addic	186892a6	e_addic r3, r8, 0xa60000
+vle	vle32.e_addic	1bac97b8	e_addic r29, r12, 0xb8ffffff
+vle	vle32.e_addic	1a5a95a5	e_addic r18, r26, 0xffffa5ff
+vle	vle32.e_addic.	1a209db5	e_addic. r17, r0, 0xffffb5ff
+vle	vle32.e_addic.	1b4e9cbe	e_addic. r26, r14, 0xffffffbe
+vle	vle32.e_addic.	1a5a9da5	e_addic. r18, r26, 0xffffa5ff
+vle	vle32.e_subfic	19f9b392	e_subfic r15, r25, 0x92000000
+vle	vle32.e_subfic	1beeb237	e_subfic r31, r14, 0x370000
+vle	vle32.e_subfic	1a5ab5a5	e_subfic r18, r26, 0xffffa5ff
+vle	vle32.e_subfic.	18b9be83	e_subfic. r5, r25, 0xff83ffff
+vle	vle32.e_subfic.	1b54bf57	e_subfic. r26, r20, 0x57ffffff
+vle	vle32.e_subfic.	1a5abda5	e_subfic. r18, r26, 0xffffa5ff
+vle	vle32.e_mulli	1b77a208	e_mulli r27, r23, 0x80000
+vle	vle32.e_mulli	18f2a573	e_mulli r7, r18, 0xffff73ff
+vle	vle32.e_mulli	1a5aa5a5	e_mulli r18, r26, 0xffffa5ff
+vle	vle32.e_andi	1bc8c4fd	e_andi r8, r30, 0xfffffffd
+vle	vle32.e_andi	18a2c516	e_andi r2, r5, 0xffff16ff
+vle	vle32.e_andi	1a5ac5a5	e_andi r26, r18, 0xffffa5ff
+vle	vle32.e_andi.	1a12ccd6	e_andi. r18, r16, 0xffffffd6
+vle	vle32.e_andi.	1992c8d2	e_andi. r18, r12, 0xd2
+vle	vle32.e_andi.	1a5acda5	e_andi. r26, r18, 0xffffa5ff
+vle	vle32.e_ori	1894d4d6	e_ori r20, r4, 0xffffffd6
+vle	vle32.e_ori	19d5d2f1	e_ori r21, r14, 0xf10000
+vle	vle32.e_ori	1a5ad5a5	e_ori r26, r18, 0xffffa5ff
+vle	vle32.e_ori.	18fbdcb4	e_ori. r27, r7, 0xffffffb4
+vle	vle32.e_ori.	19cdd8c2	e_ori. r13, r14, 0xc2
+vle	vle32.e_ori.	1a5adda5	e_ori. r26, r18, 0xffffa5ff
+vle	vle32.e_xori	197de628	e_xori r29, r11, 0xff28ffff
+vle	vle32.e_xori	1abbe474	e_xori r27, r21, 0xffffff74
+vle	vle32.e_xori	1a5ae5a5	e_xori r26, r18, 0xffffa5ff
+vle	vle32.e_xori.	188feaae	e_xori. r15, r4, 0xae0000
+vle	vle32.e_xori.	1885e923	e_xori. r5, r4, 0x2300
+vle	vle32.e_xori.	1a5aeda5	e_xori. r26, r18, 0xffffa5ff
+vle	vle32.e_cmpi	1813ac13	e_cmpi cr0, r19, 0xffffff13
+vle	vle32.e_cmpi	1828abfb	e_cmpi cr1, r8, 0xfb000000
+vle	vle32.e_cmpi	185aada5	e_cmpi cr2, r26, 0xffffa5ff
+vle	vle32.e_cmpli	18ada9d0	e_cmpli cr1, r13, 0xd000
+vle	vle32.e_cmpli	18e4ad7b	e_cmpli cr3, r4, 0xffff7bff
+vle	vle32.e_cmpli	18daada5	e_cmpli cr2, r26, 0xffffa5ff
+vle	vle32.e_add16i	1fadf5de	e_add16i r29, r13, -2594
+vle	vle32.e_add16i	1fd7a7f5	e_add16i r30, r23, -22539
+vle	vle32.e_add16i	1e5aa5a5	e_add16i r18, r26, -23131
+vle	vle32.e_lbz	3203d841	e_lbz r16, -10175(r3)
+vle	vle32.e_lbz	30777c44	e_lbz r3, 31812(r23)
+vle	vle32.e_lbz	325aa5a5	e_lbz r18, -23131(r26)
+vle	vle32.e_stb	340f70db	e_stb r0, 28891(r15)
+vle	vle32.e_stb	349819f1	e_stb r4, 6641(r24)
+vle	vle32.e_stb	365aa5a5	e_stb r18, -23131(r26)
+vle	vle32.e_lha	3b636e62	e_lha r27, 28258(r3)
+vle	vle32.e_lha	3b415795	e_lha r26, 22421(r1)
+vle	vle32.e_lha	3a5aa5a5	e_lha r18, -23131(r26)
+vle	vle32.e_lwz	53c93ecc	e_lwz r30, 16076(r9)
+vle	vle32.e_lwz	52024e44	e_lwz r16, 20036(r2)
+vle	vle32.e_lwz	525aa5a5	e_lwz r18, -23131(r26)
+vle	vle32.e_stw	5692b781	e_stw r20, -18559(r18)
+vle	vle32.e_stw	54333bb0	e_stw r1, 15280(r19)
+vle	vle32.e_stw	565aa5a5	e_stw r18, -23131(r26)
+vle	vle32.e_lhz	5befd652	e_lhz r31, -10670(r15)
+vle	vle32.e_lhz	599be8c0	e_lhz r12, -5952(r27)
+vle	vle32.e_lhz	5a5aa5a5	e_lhz r18, -23131(r26)
+vle	vle32.e_sth	5cffb2a1	e_sth r7, -19807(r31)
+vle	vle32.e_sth	5fded574	e_sth r30, -10892(r30)
+vle	vle32.e_sth	5e5aa5a5	e_sth r18, -23131(r26)
+vle	vle32.e_li	7375524c	e_li r27, -349620
+vle	vle32.e_li	72a97492	e_li r21, -111470
+vle	vle32.e_li	725a25a5	e_li r18, 316837
+vle	vle32.e_add2i.	73528d6f	e_add2i. r18, -10897
+vle	vle32.e_add2i.	73128910	e_add2i. r18, -16112
+vle	vle32.e_add2i.	725a8da5	e_add2i. r26, -27227
+vle	vle32.e_add2is	70369108	e_add2is r22, 2312
+vle	vle32.e_add2is	70fe9063	e_add2is r30, 14435
+vle	vle32.e_add2is	725a95a5	e_add2is r26, -27227
+vle	vle32.e_cmp16i	73b09fda	e_cmp16i r16, -4134
+vle	vle32.e_cmp16i	72369b9f	e_cmp16i r22, -29793
+vle	vle32.e_cmp16i	725a9da5	e_cmp16i r26, -27227
+vle	vle32.e_mull2i	72f2a51d	e_mull2i r18, -17123
+vle	vle32.e_mull2i	717ea015	e_mull2i r30, 22549
+vle	vle32.e_mull2i	725aa5a5	e_mull2i r26, -27227
+vle	vle32.e_cmpl16i	73f8a94b	e_cmpl16i r24, 63819
+vle	vle32.e_cmpl16i	71edacc3	e_cmpl16i r13, 31939
+vle	vle32.e_cmpl16i	725aada5	e_cmpl16i r26, 38309
+vle	vle32.e_cmph16i	71cfb059	e_cmph16i r15, 28761
+vle	vle32.e_cmph16i	724fb05b	e_cmph16i r15, -28581
+vle	vle32.e_cmph16i	725ab5a5	e_cmph16i r26, -27227
+vle	vle32.e_cmphl16i	71d5bfd9	e_cmphl16i r21, 30681
+vle	vle32.e_cmphl16i	72fbbb8e	e_cmphl16i r27, 48014
+vle	vle32.e_cmphl16i	725abda5	e_cmphl16i r26, 38309
+vle	vle32.e_or2i	73ccc3ab	e_or2i r30, 25515
+vle	vle32.e_or2i	7197c217	e_or2i r12, 47639
+vle	vle32.e_or2i	725ac5a5	e_or2i r18, 54693
+vle	vle32.e_and2i.	7279cfdd	e_and2i. r19, 53213
+vle	vle32.e_and2i.	73ddcd9c	e_and2i. r30, 60828
+vle	vle32.e_and2i.	725acda5	e_and2i. r18, 54693
+vle	vle32.e_or2is	71b2d2cb	e_or2is r13, 37579
+vle	vle32.e_or2is	7282d0fe	e_or2is r20, 4350
+vle	vle32.e_or2is	725ad5a5	e_or2is r18, 54693
+vle	vle32.e_lis	7035e730	e_lis r1, 44848
+vle	vle32.e_lis	72b7e279	e_lis r21, 47737
+vle	vle32.e_lis	725ae5a5	e_lis r18, 54693
+vle	vle32.e_and2is.	70f2e925	e_and2is. r7, 37157
+vle	vle32.e_and2is.	720aea8e	e_and2is. r16, 21134
+vle	vle32.e_and2is.	725aeda5	e_and2is. r18, 54693
+vle	vle32.e_rlwimi	743aa942	e_rlwimi r26, r1, 21, 5, 1
+vle	vle32.e_rlwimi	7748e88a	e_rlwimi r8, r26, 29, 2, 5
+vle	vle32.e_rlwimi	765aa5a4	e_rlwimi r26, r18, 20, 22, 18
+vle	vle32.e_rlwinm	756c5b67	e_rlwinm r12, r11, 11, 13, 19
+vle	vle32.e_rlwinm	761730a7	e_rlwinm r23, r16, 6, 2, 19
+vle	vle32.e_rlwinm	765aa5a5	e_rlwinm r26, r18, 20, 22, 18
+vle	vle32.e_b	787b5046	e_b .+8081478
+vle	vle32.e_b	78059ebe	e_b .+368318
+vle	vle32.e_b	785aa5a4	e_b .+5940644
+vle	vle32.e_bl	79960bb7	e_bl .-6943818
+vle	vle32.e_bl	78f1b127	e_bl .+15839526
+vle	vle32.e_bl	785aa5a5	e_bl .+5940644
+vle	vle32.e_bc	7a39afec	e_bc 3, 9, .-20500
+vle	vle32.e_bc	7a0daace	e_bc 0, 13, .-21810
+vle	vle32.e_bc	7a1aa5a4	e_bc 1, 10, .-23132
+vle	vle32.e_bcl	7a1d5445	e_bcl 1, 13, .+21572
+vle	vle32.e_bcl	7a292b8f	e_bcl 2, 9, .+11150
+vle	vle32.e_bcl	7a1aa5a5	e_bcl 1, 10, .-23132
+vle	vle32.e_cmph	7c89401c	e_cmph cr1, r9, r8
+vle	vle32.e_cmph	7d84881c	e_cmph cr3, r4, r17
+vle	vle32.e_cmph	7e1aa01c	e_cmph cr4, r26, r20
+vle	vle32.e_cmphl	7e11585c	e_cmphl cr4, r17, r11
+vle	vle32.e_cmphl	7f8b305c	e_cmphl cr7, r11, r6
+vle	vle32.e_cmphl	7e1aa05c	e_cmphl cr4, r26, r20
+vle	vle32.e_mcrf	7d1c0020	e_mcrf cr2, cr7
+vle	vle32.e_mcrf	7d080020	e_mcrf cr2, cr2
+vle	vle32.e_mcrf	7e180020	e_mcrf cr4, cr6
+vle	vle32.e_crnor	7d48f842	e_crnor 10, 8, 31
+vle	vle32.e_crnor	7ee38842	e_crnor 23, 3, 17
+vle	vle32.e_crnor	7e5aa042	e_crnor 18, 26, 20
+vle	vle32.e_crandc	7dbdc102	e_crandc 13, 29, 24
+vle	vle32.e_crandc	7c29a102	e_crandc 1, 9, 20
+vle	vle32.e_crandc	7e5aa102	e_crandc 18, 26, 20
+vle	vle32.e_crxor	7c3c8182	e_crxor 1, 28, 16
+vle	vle32.e_crxor	7f40e182	e_crxor 26, 0, 28
+vle	vle32.e_crxor	7e5aa182	e_crxor 18, 26, 20
+vle	vle32.e_crnand	7cf041c2	e_crnand 7, 16, 8
+vle	vle32.e_crnand	7f5b19c2	e_crnand 26, 27, 3
+vle	vle32.e_crnand	7e5aa1c2	e_crnand 18, 26, 20
+vle	vle32.e_crand	7c950202	e_crand 4, 21, 0
+vle	vle32.e_crand	7faa1a02	e_crand 29, 10, 3
+vle	vle32.e_crand	7e5aa202	e_crand 18, 26, 20
+vle	vle32.e_creqv	7d41ea42	e_creqv 10, 1, 29
+vle	vle32.e_creqv	7fd31a42	e_creqv 30, 19, 3
+vle	vle32.e_creqv	7e5aa242	e_creqv 18, 26, 20
+vle	vle32.e_crorc	7d42db42	e_crorc 10, 2, 27
+vle	vle32.e_crorc	7f820b42	e_crorc 28, 2, 1
+vle	vle32.e_crorc	7e5aa342	e_crorc 18, 26, 20
+vle	vle32.e_cror	7e0ff382	e_cror 16, 15, 30
+vle	vle32.e_cror	7df0fb82	e_cror 15, 16, 31
+vle	vle32.e_cror	7e5aa382	e_cror 18, 26, 20
+vle	vle32.e_slwi	7fc08070	e_slwi r0, r30, 16
+vle	vle32.e_slwi	7da8e070	e_slwi r8, r13, 28
+vle	vle32.e_slwi	7e5aa070	e_slwi r26, r18, 20
+vle	vle32.e_slwi.	7c176071	e_slwi. r23, r0, 12
+vle	vle32.e_slwi.	7fc19871	e_slwi. r1, r30, 19
+vle	vle32.e_slwi.	7e5aa071	e_slwi. r26, r18, 20
+vle	vle32.e_srwi	7c94bc70	e_srwi r20, r4, 23
+vle	vle32.e_srwi	7d89e470	e_srwi r9, r12, 28
+vle	vle32.e_srwi	7e5aa470	e_srwi r26, r18, 20
+vle	vle32.e_srwi.	7ea9e471	e_srwi. r9, r21, 28
+vle	vle32.e_srwi.	7cd1f471	e_srwi. r17, r6, 30
+vle	vle32.e_srwi.	7e5aa471	e_srwi. r26, r18, 20
+vle	vle32.e_rlw	7d31ea30	e_rlw r17, r9, r29
+vle	vle32.e_rlw	7faca230	e_rlw r12, r29, r20
+vle	vle32.e_rlw	7e5aa230	e_rlw r26, r18, r20
+vle	vle32.e_rlw.	7c3bc231	e_rlw. r27, r1, r24
+vle	vle32.e_rlw.	7f2f2a31	e_rlw. r15, r25, r5
+vle	vle32.e_rlw.	7e5aa231	e_rlw. r26, r18, r20
+vle	vle32.e_rlwi	7c4bea70	e_rlwi r11, r2, 29
+vle	vle32.e_rlwi	7c031a70	e_rlwi r3, r0, 3
+vle	vle32.e_rlwi	7e5aa270	e_rlwi r26, r18, 20
+vle	vle32.e_rlwi.	7cb57a71	e_rlwi. r21, r5, 15
+vle	vle32.e_rlwi.	7e19ba71	e_rlwi. r25, r16, 23
+vle	vle32.e_rlwi.	7e5aa271	e_rlwi. r26, r18, 20
+vle	vle32.e_sc	7c000048	e_sc
+booke	booke.add	7f985a14	add r28, r24, r11
+booke	booke.add	7d5b2214	add r10, r27, r4
+booke	booke.add	7e5aa214	add r18, r26, r20
+booke	booke.addo	7c20f614	addo r1, r0, r30
+booke	booke.addo	7db3ae14	addo r13, r19, r21
+booke	booke.addo	7e5aa614	addo r18, r26, r20
+booke	booke.add.	7c3a0215	add. r1, r26, r0
+booke	booke.add.	7da8e215	add. r13, r8, r28
+booke	booke.add.	7e5aa215	add. r18, r26, r20
+booke	booke.addo.	7dca4e15	addo. r14, r10, r9
+booke	booke.addo.	7d186e15	addo. r8, r24, r13
+booke	booke.addo.	7e5aa615	addo. r18, r26, r20
+booke	booke.addc	7f786014	addc r27, r24, r12
+booke	booke.addc	7eb14814	addc r21, r17, r9
+booke	booke.addc	7e5aa014	addc r18, r26, r20
+booke	booke.addco	7dbf3c14	addco r13, r31, r7
+booke	booke.addco	7e0f2414	addco r16, r15, r4
+booke	booke.addco	7e5aa414	addco r18, r26, r20
+booke	booke.addc.	7cbe6015	addc. r5, r30, r12
+booke	booke.addc.	7d65e815	addc. r11, r5, r29
+booke	booke.addc.	7e5aa015	addc. r18, r26, r20
+booke	booke.addco.	7cc6cc15	addco. r6, r6, r25
+booke	booke.addco.	7edaac15	addco. r22, r26, r21
+booke	booke.addco.	7e5aa415	addco. r18, r26, r20
+booke	booke.adde	7d8c4114	adde r12, r12, r8
+booke	booke.adde	7e9aa114	adde r20, r26, r20
+booke	booke.adde	7e5aa114	adde r18, r26, r20
+booke	booke.addeo	7fc28514	addeo r30, r2, r16
+booke	booke.addeo	7cc4fd14	addeo r6, r4, r31
+booke	booke.addeo	7e5aa514	addeo r18, r26, r20
+booke	booke.adde.	7d54b915	adde. r10, r20, r23
+booke	booke.adde.	7ee37915	adde. r23, r3, r15
+booke	booke.adde.	7e5aa115	adde. r18, r26, r20
+booke	booke.addeo.	7dfb2d15	addeo. r15, r27, r5
+booke	booke.addeo.	7f4bad15	addeo. r26, r11, r21
+booke	booke.addeo.	7e5aa515	addeo. r18, r26, r20
+booke	booke.subf	7f955050	subf r28, r21, r10
+booke	booke.subf	7cb8b050	subf r5, r24, r22
+booke	booke.subf	7e5aa050	subf r18, r26, r20
+booke	booke.subfo	7c2e0c50	subfo r1, r14, r1
+booke	booke.subfo	7d04a450	subfo r8, r4, r20
+booke	booke.subfo	7e5aa450	subfo r18, r26, r20
+booke	booke.subf.	7e8e0851	subf. r20, r14, r1
+booke	booke.subf.	7ced9851	subf. r7, r13, r19
+booke	booke.subf.	7e5aa051	subf. r18, r26, r20
+booke	booke.subfo.	7fd21451	subfo. r30, r18, r2
+booke	booke.subfo.	7c03d451	subfo. r0, r3, r26
+booke	booke.subfo.	7e5aa451	subfo. r18, r26, r20
+booke	booke.subfc	7cd42010	subfc r6, r20, r4
+booke	booke.subfc	7fe00810	subfc r31, r0, r1
+booke	booke.subfc	7e5aa010	subfc r18, r26, r20
+booke	booke.subfco	7f82ec10	subfco r28, r2, r29
+booke	booke.subfco	7c76b410	subfco r3, r22, r22
+booke	booke.subfco	7e5aa410	subfco r18, r26, r20
+booke	booke.subfc.	7c98b011	subfc. r4, r24, r22
+booke	booke.subfc.	7f422011	subfc. r26, r2, r4
+booke	booke.subfc.	7e5aa011	subfc. r18, r26, r20
+booke	booke.subfco.	7d55a411	subfco. r10, r21, r20
+booke	booke.subfco.	7e60d411	subfco. r19, r0, r26
+booke	booke.subfco.	7e5aa411	subfco. r18, r26, r20
+booke	booke.subfe	7c650110	subfe r3, r5, r0
+booke	booke.subfe	7fecb110	subfe r31, r12, r22
+booke	booke.subfe	7e5aa110	subfe r18, r26, r20
+booke	booke.subfeo	7f6c9510	subfeo r27, r12, r18
+booke	booke.subfeo	7c31f510	subfeo r1, r17, r30
+booke	booke.subfeo	7e5aa510	subfeo r18, r26, r20
+booke	booke.subfe.	7cbd4111	subfe. r5, r29, r8
+booke	booke.subfe.	7cb79111	subfe. r5, r23, r18
+booke	booke.subfe.	7e5aa111	subfe. r18, r26, r20
+booke	booke.subfeo.	7c79ed11	subfeo. r3, r25, r29
+booke	booke.subfeo.	7ccbcd11	subfeo. r6, r11, r25
+booke	booke.subfeo.	7e5aa511	subfeo. r18, r26, r20
+booke	booke.addme	7cd001d4	addme r6, r16
+booke	booke.addme	7c5301d4	addme r2, r19
+booke	booke.addme	7e5a01d4	addme r18, r26
+booke	booke.addmeo	7efe05d4	addmeo r23, r30
+booke	booke.addmeo	7e1a05d4	addmeo r16, r26
+booke	booke.addmeo	7e5a05d4	addmeo r18, r26
+booke	booke.addme.	7d9d01d5	addme. r12, r29
+booke	booke.addme.	7f0b01d5	addme. r24, r11
+booke	booke.addme.	7e5a01d5	addme. r18, r26
+booke	booke.addmeo.	7e1805d5	addmeo. r16, r24
+booke	booke.addmeo.	7d0c05d5	addmeo. r8, r12
+booke	booke.addmeo.	7e5a05d5	addmeo. r18, r26
+booke	booke.addze	7c290194	addze r1, r9
+booke	booke.addze	7e120194	addze r16, r18
+booke	booke.addze	7e5a0194	addze r18, r26
+booke	booke.addzeo	7f8c0594	addzeo r28, r12
+booke	booke.addzeo	7e940594	addzeo r20, r20
+booke	booke.addzeo	7e5a0594	addzeo r18, r26
+booke	booke.addze.	7d950195	addze. r12, r21
+booke	booke.addze.	7f8d0195	addze. r28, r13
+booke	booke.addze.	7e5a0195	addze. r18, r26
+booke	booke.addzeo.	7d8c0595	addzeo. r12, r12
+booke	booke.addzeo.	7e100595	addzeo. r16, r16
+booke	booke.addzeo.	7e5a0595	addzeo. r18, r26
+booke	booke.subfme	7cfe01d0	subfme r7, r30
+booke	booke.subfme	7e9d01d0	subfme r20, r29
+booke	booke.subfme	7e5a01d0	subfme r18, r26
+booke	booke.subfmeo	7ccd05d0	subfmeo r6, r13
+booke	booke.subfmeo	7c2105d0	subfmeo r1, r1
+booke	booke.subfmeo	7e5a05d0	subfmeo r18, r26
+booke	booke.subfme.	7d8301d1	subfme. r12, r3
+booke	booke.subfme.	7e2e01d1	subfme. r17, r14
+booke	booke.subfme.	7e5a01d1	subfme. r18, r26
+booke	booke.subfmeo.	7d9a05d1	subfmeo. r12, r26
+booke	booke.subfmeo.	7da205d1	subfmeo. r13, r2
+booke	booke.subfmeo.	7e5a05d1	subfmeo. r18, r26
+booke	booke.subfze	7e490190	subfze r18, r9
+booke	booke.subfze	7e700190	subfze r19, r16
+booke	booke.subfze	7e5a0190	subfze r18, r26
+booke	booke.subfzeo	7c8d0590	subfzeo r4, r13
+booke	booke.subfzeo	7d1b0590	subfzeo r8, r27
+booke	booke.subfzeo	7e5a0590	subfzeo r18, r26
+booke	booke.subfze.	7e220191	subfze. r17, r2
+booke	booke.subfze.	7e860191	subfze. r20, r6
+booke	booke.subfze.	7e5a0191	subfze. r18, r26
+booke	booke.subfzeo.	7e6f0591	subfzeo. r19, r15
+booke	booke.subfzeo.	7ee40591	subfzeo. r23, r4
+booke	booke.subfzeo.	7e5a0591	subfzeo. r18, r26
+booke	booke.neg	7e9a00d0	neg r20, r26
+booke	booke.neg	7ee600d0	neg r23, r6
+booke	booke.neg	7e5a00d0	neg r18, r26
+booke	booke.nego	7d9404d0	nego r12, r20
+booke	booke.nego	7e1104d0	nego r16, r17
+booke	booke.nego	7e5a04d0	nego r18, r26
+booke	booke.neg.	7f5f00d1	neg. r26, r31
+booke	booke.neg.	7d3d00d1	neg. r9, r29
+booke	booke.neg.	7e5a00d1	neg. r18, r26
+booke	booke.nego.	7e3d04d1	nego. r17, r29
+booke	booke.nego.	7e4604d1	nego. r18, r6
+booke	booke.nego.	7e5a04d1	nego. r18, r26
+booke	booke.mullw	7c4221d6	mullw r2, r2, r4
+booke	booke.mullw	7c7951d6	mullw r3, r25, r10
+booke	booke.mullw	7e5aa1d6	mullw r18, r26, r20
+booke	booke.mullwo	7e5e05d6	mullwo r18, r30, r0
+booke	booke.mullwo	7dc2c5d6	mullwo r14, r2, r24
+booke	booke.mullwo	7e5aa5d6	mullwo r18, r26, r20
+booke	booke.mullw.	7c9131d7	mullw. r4, r17, r6
+booke	booke.mullw.	7c6cb1d7	mullw. r3, r12, r22
+booke	booke.mullw.	7e5aa1d7	mullw. r18, r26, r20
+booke	booke.mullwo.	7c14add7	mullwo. r0, r20, r21
+booke	booke.mullwo.	7e38bdd7	mullwo. r17, r24, r23
+booke	booke.mullwo.	7e5aa5d7	mullwo. r18, r26, r20
+booke	booke.divw	7c9e4bd6	divw r4, r30, r9
+booke	booke.divw	7c16cbd6	divw r0, r22, r25
+booke	booke.divw	7e5aa3d6	divw r18, r26, r20
+booke	booke.divwo	7feb27d6	divwo r31, r11, r4
+booke	booke.divwo	7d5a1fd6	divwo r10, r26, r3
+booke	booke.divwo	7e5aa7d6	divwo r18, r26, r20
+booke	booke.divw.	7d70bbd7	divw. r11, r16, r23
+booke	booke.divw.	7e0a6bd7	divw. r16, r10, r13
+booke	booke.divw.	7e5aa3d7	divw. r18, r26, r20
+booke	booke.divwo.	7edf17d7	divwo. r22, r31, r2
+booke	booke.divwo.	7d888fd7	divwo. r12, r8, r17
+booke	booke.divwo.	7e5aa7d7	divwo. r18, r26, r20
+booke	booke.divwu	7da3e396	divwu r13, r3, r28
+booke	booke.divwu	7c710396	divwu r3, r17, r0
+booke	booke.divwu	7e5aa396	divwu r18, r26, r20
+booke	booke.divwuo	7f2e1796	divwuo r25, r14, r2
+booke	booke.divwuo	7cca5796	divwuo r6, r10, r10
+booke	booke.divwuo	7e5aa796	divwuo r18, r26, r20
+booke	booke.divwu.	7fdf1397	divwu. r30, r31, r2
+booke	booke.divwu.	7eb63397	divwu. r21, r22, r6
+booke	booke.divwu.	7e5aa397	divwu. r18, r26, r20
+booke	booke.divwuo.	7f8a5f97	divwuo. r28, r10, r11
+booke	booke.divwuo.	7caa3797	divwuo. r5, r10, r6
+booke	booke.divwuo.	7e5aa797	divwuo. r18, r26, r20
+booke	booke.mulhw	7f2f3096	mulhw r25, r15, r6
+booke	booke.mulhw	7f4c4896	mulhw r26, r12, r9
+booke	booke.mulhw	7e5aa096	mulhw r18, r26, r20
+booke	booke.mulhw.	7deb9097	mulhw. r15, r11, r18
+booke	booke.mulhw.	7c8aa097	mulhw. r4, r10, r20
+booke	booke.mulhw.	7e5aa097	mulhw. r18, r26, r20
+booke	booke.mulhwu	7f533016	mulhwu r26, r19, r6
+booke	booke.mulhwu	7d6a8816	mulhwu r11, r10, r17
+booke	booke.mulhwu	7e5aa016	mulhwu r18, r26, r20
+booke	booke.mulhwu.	7c50c017	mulhwu. r2, r16, r24
+booke	booke.mulhwu.	7f886817	mulhwu. r28, r8, r13
+booke	booke.mulhwu.	7e5aa017	mulhwu. r18, r26, r20
+booke	booke.addi	39ebbdea	addi r15, r11, -16918
+booke	booke.addi	388698e1	addi r4, r6, -26399
+booke	booke.addi	3a5aa5a5	addi r18, r26, -23131
+booke	booke.addis	3ccbacac	addis r6, r11, -21332
+booke	booke.addis	3e9dde63	addis r20, r29, -8605
+booke	booke.addis	3e5aa5a5	addis r18, r26, -23131
+booke	booke.addic	33611dab	addic r27, r1, 7595
+booke	booke.addic	32547be1	addic r18, r20, 31713
+booke	booke.addic	325aa5a5	addic r18, r26, -23131
+booke	booke.addic.	342dc1d5	addic. r1, r13, -15915
+booke	booke.addic.	36fc201e	addic. r23, r28, 8222
+booke	booke.addic.	365aa5a5	addic. r18, r26, -23131
+booke	booke.subfic	2104f541	subfic r8, r4, -2751
+booke	booke.subfic	223d1e77	subfic r17, r29, 7799
+booke	booke.subfic	225aa5a5	subfic r18, r26, -23131
+booke	booke.mulli	1f8a5d4e	mulli r28, r10, 23886
+booke	booke.mulli	1c597ebf	mulli r2, r25, 32447
+booke	booke.mulli	1e5aa5a5	mulli r18, r26, -23131
+booke	booke.cmp	7e16a800	cmp cr4, 0, r22, r21
+booke	booke.cmp	7c8dd000	cmp cr1, 0, r13, r26
+booke	booke.cmp	7e1aa000	cmp cr4, 0, r26, r20
+booke	booke.cmpl	7f00b040	cmpl cr6, 0, r0, r22
+booke	booke.cmpl	7d118840	cmpl cr2, 0, r17, r17
+booke	booke.cmpl	7e1aa040	cmpl cr4, 0, r26, r20
+booke	booke.cmpi	2d18d436	cmpi cr2, 0, r24, -11210
+booke	booke.cmpi	2c1da6f9	cmpi cr0, 0, r29, -22791
+booke	booke.cmpi	2e1aa5a5	cmpi cr4, 0, r26, -23131
+booke	booke.cmpli	289ffb98	cmpli cr1, 0, r31, 64408
+booke	booke.cmpli	2a186bae	cmpli cr4, 0, r24, 27566
+booke	booke.cmpli	2a1aa5a5	cmpli cr4, 0, r26, 42405
+booke	booke.isel	7eb40b1e	isel r21, r20, r1, 12
+booke	booke.isel	7df2c6de	isel r15, r18, r24, 27
+booke	booke.isel	7e5aa59e	isel r18, r26, r20, 22
+booke	booke.and	7c728838	and r18, r3, r17
+booke	booke.and	7ceed838	and r14, r7, r27
+booke	booke.and	7e5aa038	and r26, r18, r20
+booke	booke.and.	7e7dc839	and. r29, r19, r25
+booke	booke.and.	7dbfb039	and. r31, r13, r22
+booke	booke.and.	7e5aa039	and. r26, r18, r20
+booke	booke.andc	7d172078	andc r23, r8, r4
+booke	booke.andc	7f68f078	andc r8, r27, r30
+booke	booke.andc	7e5aa078	andc r26, r18, r20
+booke	booke.andc.	7de65879	andc. r6, r15, r11
+booke	booke.andc.	7e5ef079	andc. r30, r18, r30
+booke	booke.andc.	7e5aa079	andc. r26, r18, r20
+booke	booke.nor	7da5e8f8	nor r5, r13, r29
+booke	booke.nor	7e0368f8	nor r3, r16, r13
+booke	booke.nor	7e5aa0f8	nor r26, r18, r20
+booke	booke.nor.	7c16a0f9	nor. r22, r0, r20
+booke	booke.nor.	7c0a68f9	nor. r10, r0, r13
+booke	booke.nor.	7e5aa0f9	nor. r26, r18, r20
+booke	booke.eqv	7d71a238	eqv r17, r11, r20
+booke	booke.eqv	7fd36238	eqv r19, r30, r12
+booke	booke.eqv	7e5aa238	eqv r26, r18, r20
+booke	booke.eqv.	7c4dea39	eqv. r13, r2, r29
+booke	booke.eqv.	7fa8da39	eqv. r8, r29, r27
+booke	booke.eqv.	7e5aa239	eqv. r26, r18, r20
+booke	booke.xor	7d1f5a78	xor r31, r8, r11
+booke	booke.xor	7e929a78	xor r18, r20, r19
+booke	booke.xor	7e5aa278	xor r26, r18, r20
+booke	booke.xor.	7edd7a79	xor. r29, r22, r15
+booke	booke.xor.	7d22ea79	xor. r2, r9, r29
+booke	booke.xor.	7e5aa279	xor. r26, r18, r20
+booke	booke.orc	7c1e4338	orc r30, r0, r8
+booke	booke.orc	7e50cb38	orc r16, r18, r25
+booke	booke.orc	7e5aa338	orc r26, r18, r20
+booke	booke.orc.	7ca0fb39	orc. r0, r5, r31
+booke	booke.orc.	7ea27339	orc. r2, r21, r14
+booke	booke.orc.	7e5aa339	orc. r26, r18, r20
+booke	booke.or	7e7fab78	or r31, r19, r21
+booke	booke.or	7ff67b78	or r22, r31, r15
+booke	booke.or	7e5aa378	or r26, r18, r20
+booke	booke.or.	7e7ef379	or. r30, r19, r30
+booke	booke.or.	7fa93b79	or. r9, r29, r7
+booke	booke.or.	7e5aa379	or. r26, r18, r20
+booke	booke.nand	7e2d9bb8	nand r13, r17, r19
+booke	booke.nand	7defc3b8	nand r15, r15, r24
+booke	booke.nand	7e5aa3b8	nand r26, r18, r20
+booke	booke.nand.	7c8593b9	nand. r5, r4, r18
+booke	booke.nand.	7ccd43b9	nand. r13, r6, r8
+booke	booke.nand.	7e5aa3b9	nand. r26, r18, r20
+booke	booke.cntlzw	7f510034	cntlzw r17, r26
+booke	booke.cntlzw	7d000034	cntlzw r0, r8
+booke	booke.cntlzw	7e5a0034	cntlzw r26, r18
+booke	booke.cntlzw.	7d310035	cntlzw. r17, r9
+booke	booke.cntlzw.	7cb10035	cntlzw. r17, r5
+booke	booke.cntlzw.	7e5a0035	cntlzw. r26, r18
+booke	booke.extsh	7cf60734	extsh r22, r7
+booke	booke.extsh	7fe60734	extsh r6, r31
+booke	booke.extsh	7e5a0734	extsh r26, r18
+booke	booke.extsh.	7f8d0735	extsh. r13, r28
+booke	booke.extsh.	7c110735	extsh. r17, r0
+booke	booke.extsh.	7e5a0735	extsh. r26, r18
+booke	booke.extsb	7c9b0774	extsb r27, r4
+booke	booke.extsb	7d3b0774	extsb r27, r9
+booke	booke.extsb	7e5a0774	extsb r26, r18
+booke	booke.extsb.	7d810775	extsb. r1, r12
+booke	booke.extsb.	7fd50775	extsb. r21, r30
+booke	booke.extsb.	7e5a0775	extsb. r26, r18
+booke	booke.ori	63dd2863	ori r29, r30, 10339
+booke	booke.ori	60fd866b	ori r29, r7, 34411
+booke	booke.ori	625aa5a5	ori r26, r18, 42405
+booke	booke.oris	662f7213	oris r15, r17, 29203
+booke	booke.oris	65cab885	oris r10, r14, 47237
+booke	booke.oris	665aa5a5	oris r26, r18, 42405
+booke	booke.xori	699126e8	xori r17, r12, 9960
+booke	booke.xori	68cf538e	xori r15, r6, 21390
+booke	booke.xori	6a5aa5a5	xori r26, r18, 42405
+booke	booke.xoris	6d6714f1	xoris r7, r11, 5361
+booke	booke.xoris	6cdf52ad	xoris r31, r6, 21165
+booke	booke.xoris	6e5aa5a5	xoris r26, r18, 42405
+booke	booke.andi.	73d502e8	andi. r21, r30, 744
+booke	booke.andi.	728692ac	andi. r6, r20, 37548
+booke	booke.andi.	725aa5a5	andi. r26, r18, 42405
+booke	booke.andis.	76b5ee65	andis. r21, r21, 61029
+booke	booke.andis.	745e02f9	andis. r30, r2, 761
+booke	booke.andis.	765aa5a5	andis. r26, r18, 42405
+booke	booke.slw	7c291830	slw r9, r1, r3
+booke	booke.slw	7ddbc830	slw r27, r14, r25
+booke	booke.slw	7e5aa030	slw r26, r18, r20
+booke	booke.slw.	7f2ef831	slw. r14, r25, r31
+booke	booke.slw.	7fb11031	slw. r17, r29, r2
+booke	booke.slw.	7e5aa031	slw. r26, r18, r20
+booke	booke.srw	7ce87c30	srw r8, r7, r15
+booke	booke.srw	7d070c30	srw r7, r8, r1
+booke	booke.srw	7e5aa430	srw r26, r18, r20
+booke	booke.srw.	7e6e2c31	srw. r14, r19, r5
+booke	booke.srw.	7e510c31	srw. r17, r18, r1
+booke	booke.srw.	7e5aa431	srw. r26, r18, r20
+booke	booke.sraw	7e269630	sraw r6, r17, r18
+booke	booke.sraw	7e954630	sraw r21, r20, r8
+booke	booke.sraw	7e5aa630	sraw r26, r18, r20
+booke	booke.sraw.	7c467e31	sraw. r6, r2, r15
+booke	booke.sraw.	7c6e2e31	sraw. r14, r3, r5
+booke	booke.sraw.	7e5aa631	sraw. r26, r18, r20
+booke	booke.srawi	7dadfe70	srawi r13, r13, 31
+booke	booke.srawi	7d212e70	srawi r1, r9, 5
+booke	booke.srawi	7e5aa670	srawi r26, r18, 20
+booke	booke.srawi.	7dfafe71	srawi. r26, r15, 31
+booke	booke.srawi.	7ccbe671	srawi. r11, r6, 28
+booke	booke.srawi.	7e5aa671	srawi. r26, r18, 20
+booke	booke.rlwimi	503b6278	rlwimi r27, r1, 12, 9, 28
+booke	booke.rlwimi	52ff1202	rlwimi r31, r23, 2, 8, 1
+booke	booke.rlwimi	525aa5a4	rlwimi r26, r18, 20, 22, 18
+booke	booke.rlwimi.	535c97fd	rlwimi. r28, r26, 18, 31, 30
+booke	booke.rlwimi.	51cc1ead	rlwimi. r12, r14, 3, 26, 22
+booke	booke.rlwimi.	525aa5a5	rlwimi. r26, r18, 20, 22, 18
+booke	booke.rlwinm	5528bda0	rlwinm r8, r9, 23, 22, 16
+booke	booke.rlwinm	5504dd2e	rlwinm r4, r8, 27, 20, 23
+booke	booke.rlwinm	565aa5a4	rlwinm r26, r18, 20, 22, 18
+booke	booke.rlwinm.	56818bbf	rlwinm. r1, r20, 17, 14, 31
+booke	booke.rlwinm.	553a68e5	rlwinm. r26, r9, 13, 3, 18
+booke	booke.rlwinm.	565aa5a5	rlwinm. r26, r18, 20, 22, 18
+booke	booke.rlwnm	5cf1e436	rlwnm r17, r7, r28, 16, 27
+booke	booke.rlwnm	5e964bac	rlwnm r22, r20, r9, 14, 22
+booke	booke.rlwnm	5e5aa5a4	rlwnm r26, r18, r20, 22, 18
+booke	booke.rlwnm.	5f9f2ddd	rlwnm. r31, r28, r5, 23, 14
+booke	booke.rlwnm.	5eb9750f	rlwnm. r25, r21, r14, 20, 7
+booke	booke.rlwnm.	5e5aa5a5	rlwnm. r26, r18, r20, 22, 18
+booke	booke.lwz	8300e142	lwz r24, -7870(0)
+booke	booke.lwz	82338016	lwz r17, -32746(r19)
+booke	booke.lwz	825aa5a5	lwz r18, -23131(r26)
+booke	booke.lwzu	841f50ce	lwzu r0, 20686(r31)
+booke	booke.lwzu	86d80e6d	lwzu r22, 3693(r24)
+booke	booke.lwzu	865aa5a5	lwzu r18, -23131(r26)
+booke	booke.lbz	89a09507	lbz r13, -27385(0)
+booke	booke.lbz	8b015a67	lbz r24, 23143(r1)
+booke	booke.lbz	8a5aa5a5	lbz r18, -23131(r26)
+booke	booke.lbzu	8df9a861	lbzu r15, -22431(r25)
+booke	booke.lbzu	8e4c4f7b	lbzu r18, 20347(r12)
+booke	booke.lbzu	8e5aa5a5	lbzu r18, -23131(r26)
+booke	booke.stw	93c735ea	stw r30, 13802(r7)
+booke	booke.stw	923419b7	stw r17, 6583(r20)
+booke	booke.stw	925aa5a5	stw r18, -23131(r26)
+booke	booke.stwu	955fcff6	stwu r10, -12298(r31)
+booke	booke.stwu	948f0766	stwu r4, 1894(r15)
+booke	booke.stwu	965aa5a5	stwu r18, -23131(r26)
+booke	booke.stb	981bebb7	stb r0, -5193(r27)
+booke	booke.stb	98c3d521	stb r6, -10975(r3)
+booke	booke.stb	9a5aa5a5	stb r18, -23131(r26)
+booke	booke.stbu	9e9be252	stbu r20, -7598(r27)
+booke	booke.stbu	9ce4487a	stbu r7, 18554(r4)
+booke	booke.stbu	9e5aa5a5	stbu r18, -23131(r26)
+booke	booke.lhz	a086fd6f	lhz r4, -657(r6)
+booke	booke.lhz	a24a17ba	lhz r18, 6074(r10)
+booke	booke.lhz	a25aa5a5	lhz r18, -23131(r26)
+booke	booke.lhzu	a7176d64	lhzu r24, 28004(r23)
+booke	booke.lhzu	a5c11119	lhzu r14, 4377(r1)
+booke	booke.lhzu	a65aa5a5	lhzu r18, -23131(r26)
+booke	booke.lha	abac6de8	lha r29, 28136(r12)
+booke	booke.lha	a83bc8e0	lha r1, -14112(r27)
+booke	booke.lha	aa5aa5a5	lha r18, -23131(r26)
+booke	booke.lhau	adda6213	lhau r14, 25107(r26)
+booke	booke.lhau	ae9a493f	lhau r20, 18751(r26)
+booke	booke.lhau	ae5aa5a5	lhau r18, -23131(r26)
+booke	booke.sth	b00d18c1	sth r0, 6337(r13)
+booke	booke.sth	b1ba962b	sth r13, -27093(r26)
+booke	booke.sth	b25aa5a5	sth r18, -23131(r26)
+booke	booke.sthu	b482db14	sthu r4, -9452(r2)
+booke	booke.sthu	b7e3c264	sthu r31, -15772(r3)
+booke	booke.sthu	b65aa5a5	sthu r18, -23131(r26)
+booke	booke.lmw	ba4fb3d3	lmw r18, -19501(r15)
+booke	booke.lmw	ba872ce9	lmw r20, 11497(r7)
+booke	booke.stmw	bc5517e4	stmw r2, 6116(r21)
+booke	booke.stmw	bf91d6b0	stmw r28, -10576(r17)
+booke	booke.stmw	be5aa5a5	stmw r18, -23131(r26)
+booke	booke.lwzx	7db9302e	lwzx r13, r25, r6
+booke	booke.lwzx	7dd9082e	lwzx r14, r25, r1
+booke	booke.lwzx	7e5aa02e	lwzx r18, r26, r20
+booke	booke.lwzux	7c8d106e	lwzux r4, r13, r2
+booke	booke.lwzux	7d70106e	lwzux r11, r16, r2
+booke	booke.lwzux	7e5aa06e	lwzux r18, r26, r20
+booke	booke.lbzx	7c2698ae	lbzx r1, r6, r19
+booke	booke.lbzx	7d0db8ae	lbzx r8, r13, r23
+booke	booke.lbzx	7e5aa0ae	lbzx r18, r26, r20
+booke	booke.lbzux	7edd70ee	lbzux r22, r29, r14
+booke	booke.lbzux	7f71e8ee	lbzux r27, r17, r29
+booke	booke.lbzux	7e5aa0ee	lbzux r18, r26, r20
+booke	booke.lhzx	7e45fa2e	lhzx r18, r5, r31
+booke	booke.lhzx	7cacfa2e	lhzx r5, r12, r31
+booke	booke.lhzx	7e5aa22e	lhzx r18, r26, r20
+booke	booke.lhzux	7ee45a6e	lhzux r23, r4, r11
+booke	booke.lhzux	7e5aa26e	lhzux r18, r26, r20
+booke	booke.lhax	7d7582ae	lhax r11, r21, r16
+booke	booke.lhax	7e5d3aae	lhax r18, r29, r7
+booke	booke.lhax	7e5aa2ae	lhax r18, r26, r20
+booke	booke.lhaux	7d69b2ee	lhaux r11, r9, r22
+booke	booke.lhaux	7fbb02ee	lhaux r29, r27, r0
+booke	booke.lhaux	7e5aa2ee	lhaux r18, r26, r20
+booke	booke.stwx	7e2de12e	stwx r17, r13, r28
+booke	booke.stwx	7c71312e	stwx r3, r17, r6
+booke	booke.stwx	7e5aa12e	stwx r18, r26, r20
+booke	booke.stwux	7d6e216e	stwux r11, r14, r4
+booke	booke.stwux	7da2696e	stwux r13, r2, r13
+booke	booke.stwux	7e5aa16e	stwux r18, r26, r20
+booke	booke.stbx	7e1cb9ae	stbx r16, r28, r23
+booke	booke.stbx	7cde39ae	stbx r6, r30, r7
+booke	booke.stbx	7e5aa1ae	stbx r18, r26, r20
+booke	booke.stbux	7f13a1ee	stbux r24, r19, r20
+booke	booke.stbux	7e4c71ee	stbux r18, r12, r14
+booke	booke.stbux	7e5aa1ee	stbux r18, r26, r20
+booke	booke.sthx	7c0db32e	sthx r0, r13, r22
+booke	booke.sthx	7e77232e	sthx r19, r23, r4
+booke	booke.sthx	7e5aa32e	sthx r18, r26, r20
+booke	booke.sthux	7dbcab6e	sthux r13, r28, r21
+booke	booke.sthux	7c27736e	sthux r1, r7, r14
+booke	booke.sthux	7e5aa36e	sthux r18, r26, r20
+booke	booke.lwbrx	7eb82c2c	lwbrx r21, r24, r5
+booke	booke.lwbrx	7f5bd42c	lwbrx r26, r27, r26
+booke	booke.lwbrx	7e5aa42c	lwbrx r18, r26, r20
+booke	booke.lhbrx	7d01462c	lhbrx r8, r1, r8
+booke	booke.lhbrx	7f613e2c	lhbrx r27, r1, r7
+booke	booke.lhbrx	7e5aa62c	lhbrx r18, r26, r20
+booke	booke.stwbrx	7f65f52c	stwbrx r27, r5, r30
+booke	booke.stwbrx	7f635d2c	stwbrx r27, r3, r11
+booke	booke.stwbrx	7e5aa52c	stwbrx r18, r26, r20
+booke	booke.sthbrx	7c4f5f2c	sthbrx r2, r15, r11
+booke	booke.sthbrx	7e269f2c	sthbrx r17, r6, r19
+booke	booke.sthbrx	7e5aa72c	sthbrx r18, r26, r20
+booke	booke.lwarx	7c0ca028	lwarx r0, r12, r20
+booke	booke.lwarx	7fa76828	lwarx r29, r7, r13
+booke	booke.lwarx	7e5aa028	lwarx r18, r26, r20
+booke	booke.lharx	7f7c48e8	lharx r27, r28, r9
+booke	booke.lharx	7d95c8e8	lharx r12, r21, r25
+booke	booke.lharx	7e5aa0e8	lharx r18, r26, r20
+booke	booke.lbarx	7c0da868	lbarx r0, r13, r21
+booke	booke.lbarx	7d417868	lbarx r10, r1, r15
+booke	booke.lbarx	7e5aa068	lbarx r18, r26, r20
+booke	booke.stwcx.	7f11d92d	stwcx. r24, r17, r27
+booke	booke.stwcx.	7fa4292d	stwcx. r29, r4, r5
+booke	booke.stwcx.	7e5aa12d	stwcx. r18, r26, r20
+booke	booke.sthcx.	7c6345ad	sthcx. r3, r3, r8
+booke	booke.sthcx.	7c5a25ad	sthcx. r2, r26, r4
+booke	booke.sthcx.	7e5aa5ad	sthcx. r18, r26, r20
+booke	booke.stbcx.	7dd4d56d	stbcx. r14, r20, r26
+booke	booke.stbcx.	7f51d56d	stbcx. r26, r17, r26
+booke	booke.stbcx.	7e5aa56d	stbcx. r18, r26, r20
+booke	booke.b	4b884c88	b .-7844728
+booke	booke.b	493b6304	b .+20669188
+booke	booke.b	4a5aa5a4	b .-27613788
+booke	booke.bl	4a269e89	bl .-31023480
+booke	booke.bl	4b0e8431	bl .-15825872
+booke	booke.bl	4a5aa5a5	bl .-27613788
+booke	booke.ba	4a903936	ba -24102604
+booke	booke.ba	4b66bc4e	ba -10044340
+booke	booke.ba	4a5aa5a6	ba -27613788
+booke	booke.bla	490d937b	bla 17666936
+booke	booke.bla	4b3315ab	bla -13429336
+booke	booke.bla	4a5aa5a7	bla -27613788
+booke	booke.bc	414bc068	bc 10, 11, .-16280
+booke	booke.bc	419965a8	bc 12, 25, .+26024
+booke	booke.bc	425aa5a4	bc 18, 26, .-23132
+booke	booke.bcl	40ab5c9d	bcl 5, 11, .+23708
+booke	booke.bcl	402c0521	bcl 1, 12, .+1312
+booke	booke.bcl	425aa5a5	bcl 18, 26, .-23132
+booke	booke.bca	4189e3c6	bca 12, 9, -7228
+booke	booke.bca	425aa5a6	bca 18, 26, -23132
+booke	booke.bcla	406ba91f	bcla 3, 11, -22244
+booke	booke.bcla	404e06db	bcla 2, 14, 1752
+booke	booke.bcla	425aa5a7	bcla 18, 26, -23132
+booke	booke.bclr	4e380020	bclr 17, 24
+booke	booke.bclr	4e5a0020	bclr 18, 26
+booke	booke.bclrl	4d930021	bclrl 12, 19
+booke	booke.bclrl	4e9a0021	bclrl 20, 26
+booke	booke.bclrl	4e5a0021	bclrl 18, 26
+booke	booke.crnor	4d9d9842	crnor 12, 29, 19
+booke	booke.crnor	4cfd2842	crnor 7, 29, 5
+booke	booke.crnor	4e5aa042	crnor 18, 26, 20
+booke	booke.crandc	4d132102	crandc 8, 19, 4
+booke	booke.crandc	4d7fe102	crandc 11, 31, 28
+booke	booke.crandc	4e5aa102	crandc 18, 26, 20
+booke	booke.crxor	4c82a982	crxor 4, 2, 21
+booke	booke.crxor	4c9fe982	crxor 4, 31, 29
+booke	booke.crxor	4e5aa182	crxor 18, 26, 20
+booke	booke.crnand	4fbac9c2	crnand 29, 26, 25
+booke	booke.crnand	4cf809c2	crnand 7, 24, 1
+booke	booke.crnand	4e5aa1c2	crnand 18, 26, 20
+booke	booke.crand	4d36aa02	crand 9, 22, 21
+booke	booke.crand	4ce9c202	crand 7, 9, 24
+booke	booke.crand	4e5aa202	crand 18, 26, 20
+booke	booke.creqv	4dcb8a42	creqv 14, 11, 17
+booke	booke.creqv	4d389a42	creqv 9, 24, 19
+booke	booke.creqv	4e5aa242	creqv 18, 26, 20
+booke	booke.crorc	4ea49342	crorc 21, 4, 18
+booke	booke.crorc	4d03e342	crorc 8, 3, 28
+booke	booke.crorc	4e5aa342	crorc 18, 26, 20
+booke	booke.cror	4ddd1b82	cror 14, 29, 3
+booke	booke.cror	4f83cb82	cror 28, 3, 25
+booke	booke.cror	4e5aa382	cror 18, 26, 20
+booke	booke.mcrf	4e0c0000	mcrf cr4, cr3
+booke	booke.mcrf	4f800000	mcrf cr7, cr0
+booke	booke.mcrf	4e180000	mcrf cr4, cr6
+booke	booke.mcrxr	7f000400	mcrxr cr6
+booke	booke.mcrxr	7c800400	mcrxr cr1
+booke	booke.mcrxr	7e000400	mcrxr cr4
+booke	booke.mfcr	7c600026	mfcr r3
+booke	booke.mfcr	7d200026	mfcr r9
+booke	booke.mfcr	7e400026	mfcr r18
+booke	booke.mtcrf	7fa7d120	mtcrf 125, r29
+booke	booke.mtcrf	7f600120	mtcrf 0, r27
+booke	booke.mtcrf	7e4aa120	mtcrf 170, r18
+booke	booke.tw	7ce4c008	tw 7, r4, r24
+booke	booke.tw	7f49b008	tw 26, r9, r22
+booke	booke.tw	7e5aa008	tw 18, r26, r20
+booke	booke.twi	0c6f5c93	twi 3, r15, 23699
+booke	booke.twi	0c51c8cd	twi 2, r17, -14131
+booke	booke.twi	0e5aa5a5	twi 18, r26, -23131
+booke	booke.sc	44000002	sc
+booke	booke.rfi	4c000064	rfi
+booke	booke.rfci	4c000066	rfci
+booke	booke.rfdi	4c00004e	rfdi
+booke	booke.rfmci	4c00004c	rfmci
+booke	booke.dnh	4f3da98c	dnh 25, 949
+booke	booke.dnh	4ec3218c	dnh 22, 100
+booke	booke.dnh	4e5aa18c	dnh 18, 852
+booke	booke.wait	7c00007c	wait
+booke	booke.mfspr	7d0152a6	mfspr r8, 321
+booke	booke.mfspr	7da7daa6	mfspr r13, 871
+booke	booke.mfspr	7e5aa2a6	mfspr r18, 666
+booke	booke.mtspr	7dbd0ba6	mtspr 61, r13
+booke	booke.mtspr	7d218ba6	mtspr 545, r9
+booke	booke.mtspr	7e5aa3a6	mtspr 666, r18
+booke	booke.mfdcr	7c632286	mfdcr r3, 131
+booke	booke.mfdcr	7f2e8286	mfdcr r25, 526
+booke	booke.mfdcr	7e5aa286	mfdcr r18, 666
+booke	booke.mtdcr	7ccb9386	mtdcr 587, r6
+booke	booke.mtdcr	7d9a3b86	mtdcr 250, r12
+booke	booke.mtdcr	7e5aa386	mtdcr 666, r18
+booke	booke.mfpmr	7e49329c	mfpmr r18, 201
+booke	booke.mfpmr	7fbee29c	mfpmr r29, 926
+booke	booke.mfpmr	7e5aa29c	mfpmr r18, 666
+booke	booke.mtpmr	7d197b9c	mtpmr 505, r8
+booke	booke.mtpmr	7dad1b9c	mtpmr 109, r13
+booke	booke.mtpmr	7e5aa39c	mtpmr 666, r18
+booke	booke.mfmsr	7e8000a6	mfmsr r20
+booke	booke.mfmsr	7f2000a6	mfmsr r25
+booke	booke.mfmsr	7e4000a6	mfmsr r18
+booke	booke.mtmsr	7c000124	mtmsr r0
+booke	booke.mtmsr	7dc00124	mtmsr r14
+booke	booke.mtmsr	7e400124	mtmsr r18
+booke	booke.wrtee	7ee00106	wrtee r23
+booke	booke.wrtee	7e600106	wrtee r19
+booke	booke.wrtee	7e400106	wrtee r18
+booke	booke.wrteei	7c008146	wrteei 1
+booke	booke.isync	4c00012c	isync
+booke	booke.msync	7c0004ac	msync
+booke	booke.mbar	7cc006ac	mbar 6
+booke	booke.mbar	7d6006ac	mbar 11
+booke	booke.mbar	7e4006ac	mbar 18
+booke	booke.dcbst	7c0aa86c	dcbst r10, r21
+booke	booke.dcbst	7c0a106c	dcbst r10, r2
+booke	booke.dcbst	7c1aa06c	dcbst r26, r20
+booke	booke.dcbf	7c19c0ac	dcbf r25, r24
+booke	booke.dcbf	7c1680ac	dcbf r22, r16
+booke	booke.dcbf	7c1aa0ac	dcbf r26, r20
+booke	booke.dcbi	7c1033ac	dcbi r16, r6
+booke	booke.dcbi	7c084bac	dcbi r8, r9
+booke	booke.dcbi	7c1aa3ac	dcbi r26, r20
+booke	booke.dcba	7c10f5ec	dcba r16, r30
+booke	booke.dcba	7c0995ec	dcba r9, r18
+booke	booke.dcba	7c1aa5ec	dcba r26, r20
+booke	booke.dcbz	7c001fec	dcbz 0, r3
+booke	booke.dcbz	7c0897ec	dcbz r8, r18
+booke	booke.dcbz	7c1aa7ec	dcbz r26, r20
+booke	booke.icbi	7c1c57ac	icbi r28, r10
+booke	booke.icbi	7c10d7ac	icbi r16, r26
+booke	booke.icbi	7c1aa7ac	icbi r26, r20
+booke	booke.dcbt	7d62ca2c	dcbt 11, r2, r25
+booke	booke.dcbt	7e57da2c	dcbt 18, r23, r27
+booke	booke.dcbt	7e5aa22c	dcbt 18, r26, r20
+booke	booke.dcbtst	7e52b1ec	dcbtst 18, r18, r22
+booke	booke.dcbtst	7c5d41ec	dcbtst 2, r29, r8
+booke	booke.dcbtst	7e5aa1ec	dcbtst 18, r26, r20
+booke	booke.icbt	7d63802c	icbt 11, r3, r16
+booke	booke.icbt	7cc6f82c	icbt 6, r6, r31
+booke	booke.icbt	7e5aa02c	icbt 18, r26, r20
+booke	booke.dcbtls	7c08a94c	dcbtls 0, r8, r21
+booke	booke.dcbtls	7ebe614c	dcbtls 21, r30, r12
+booke	booke.dcbtls	7e5aa14c	dcbtls 18, r26, r20
+booke	booke.dcbtstls	7d3f590c	dcbtstls 9, r31, r11
+booke	booke.dcbtstls	7eb0610c	dcbtstls 21, r16, r12
+booke	booke.dcbtstls	7e5aa10c	dcbtstls 18, r26, r20
+booke	booke.dcblc	7dcb0b0c	dcblc 14, r11, r1
+booke	booke.dcblc	7c005b0c	dcblc 0, 0, r11
+booke	booke.dcblc	7e5aa30c	dcblc 18, r26, r20
+booke	booke.icbtls	7ee65bcc	icbtls 23, r6, r11
+booke	booke.icbtls	7c34abcc	icbtls 1, r20, r21
+booke	booke.icbtls	7e5aa3cc	icbtls 18, r26, r20
+booke	booke.icblc	7c7df1cc	icblc 3, r29, r30
+booke	booke.icblc	7e8879cc	icblc 20, r8, r15
+booke	booke.icblc	7e5aa1cc	icblc 18, r26, r20
+booke	booke.tlbre	7c000764	tlbre
+booke	booke.tlbwe	7c0007a4	tlbwe
+booke	booke.tlbsync	7c00046c	tlbsync
+booke	booke.tlbsx	7c167f24	tlbsx r22, r15
+booke	booke.tlbsx	7c10bf24	tlbsx r16, r23
+booke	booke.tlbsx	7c1aa724	tlbsx r26, r20
+booke	booke.tlbivax	7c04b624	tlbivax r4, r22
+booke	booke.tlbivax	7c0f4624	tlbivax r15, r8
+booke	booke.tlbivax	7c1aa624	tlbivax r26, r20
+booke	booke.mpure	7e000764	mpure
+booke	booke.mpuwe	7e0007a4	mpuwe
+booke	booke.mpusync	7e00046c	mpusync
+booke	booke.lswi	7e3e3caa	lswi r17, r30, 7
+booke	booke.lswi	7f385caa	lswi r25, r24, 11
+booke	booke.lswi	7e5aa4aa	lswi r18, r26, 20
+booke	booke.lswx	7ca7442a	lswx r5, r7, r8
+booke	booke.lswx	7eb00c2a	lswx r21, r16, r1
+booke	booke.lswx	7e5aa42a	lswx r18, r26, r20
+booke	booke.stswi	7eacd5aa	stswi r21, r12, 26
+booke	booke.stswi	7f5b85aa	stswi r26, r27, 16
+booke	booke.stswi	7e5aa5aa	stswi r18, r26, 20
+booke	booke.stswx	7e11bd2a	stswx r16, r17, r23
+booke	booke.stswx	7c496d2a	stswx r2, r9, r13
+booke	booke.stswx	7e5aa52a	stswx r18, r26, r20
+booke	booke.mfapidi	7c2e0226	mfapidi r1, r14
+booke	booke.mfapidi	7d410226	mfapidi r10, r1
+booke	booke.mfapidi	7e5a0226	mfapidi r18, r26
+booke	booke.mfdcrx	7c260206	mfdcrx r1, r6
+booke	booke.mfdcrx	7e150206	mfdcrx r16, r21
+booke	booke.mfdcrx	7e5a0206	mfdcrx r18, r26
+booke	booke.mtdcrx	7e0c0306	mtdcrx r12, r16
+booke	booke.mtdcrx	7fc30306	mtdcrx r3, r30
+booke	booke.mtdcrx	7e5a0306	mtdcrx r26, r18
+booke	booke.lfs	c0f17479	lfs f7, 29817(r17)
+booke	booke.lfs	c1bfa586	lfs f13, -23162(r31)
+booke	booke.lfs	c25aa5a5	lfs f18, -23131(r26)
+booke	booke.lfsu	c4e34121	lfsu f7, 16673(r3)
+booke	booke.lfsu	c42f6902	lfsu f1, 26882(r15)
+booke	booke.lfsu	c65aa5a5	lfsu f18, -23131(r26)
+booke	booke.lfd	c8e10325	lfd f7, 805(r1)
+booke	booke.lfd	c8329587	lfd f1, -27257(r18)
+booke	booke.lfd	ca5aa5a5	lfd f18, -23131(r26)
+booke	booke.lfdu	cec3d606	lfdu f22, -10746(r3)
+booke	booke.lfdu	cc6438e7	lfdu f3, 14567(r4)
+booke	booke.lfdu	ce5aa5a5	lfdu f18, -23131(r26)
+booke	booke.stfs	d0665e3b	stfs f3, 24123(r6)
+booke	booke.stfs	d3897c8b	stfs f28, 31883(r9)
+booke	booke.stfs	d25aa5a5	stfs f18, -23131(r26)
+booke	booke.stfsu	d719de67	stfsu f24, -8601(r25)
+booke	booke.stfsu	d67b71ad	stfsu f19, 29101(r27)
+booke	booke.stfsu	d65aa5a5	stfsu f18, -23131(r26)
+booke	booke.stfd	d99254ca	stfd f12, 21706(r18)
+booke	booke.stfd	da6b28af	stfd f19, 10415(r11)
+booke	booke.stfd	da5aa5a5	stfd f18, -23131(r26)
+booke	booke.stfdu	dca53d10	stfdu f5, 15632(r5)
+booke	booke.stfdu	dfe6dcf3	stfdu f31, -8973(r6)
+booke	booke.stfdu	de5aa5a5	stfdu f18, -23131(r26)
+booke	booke.lfsx	7f6acc2e	lfsx f27, r10, r25
+booke	booke.lfsx	7fe2ac2e	lfsx f31, r2, r21
+booke	booke.lfsx	7e5aa42e	lfsx f18, r26, r20
+booke	booke.lfsux	7e7b6c6e	lfsux f19, r27, r13
+booke	booke.lfsux	7c190c6e	lfsux f0, r25, r1
+booke	booke.lfsux	7e5aa46e	lfsux f18, r26, r20
+booke	booke.lfdx	7f2aecae	lfdx f25, r10, r29
+booke	booke.lfdx	7f62a4ae	lfdx f27, r2, r20
+booke	booke.lfdx	7e5aa4ae	lfdx f18, r26, r20
+booke	booke.lfdux	7f73d4ee	lfdux f27, r19, r26
+booke	booke.lfdux	7c5134ee	lfdux f2, r17, r6
+booke	booke.lfdux	7e5aa4ee	lfdux f18, r26, r20
+booke	booke.stfsx	7e17a52e	stfsx f16, r23, r20
+booke	booke.stfsx	7d557d2e	stfsx f10, r21, r15
+booke	booke.stfsx	7e5aa52e	stfsx f18, r26, r20
+booke	booke.stfsux	7dde556e	stfsux f14, r30, r10
+booke	booke.stfsux	7f5f7d6e	stfsux f26, r31, r15
+booke	booke.stfsux	7e5aa56e	stfsux f18, r26, r20
+booke	booke.stfdx	7c352dae	stfdx f1, r21, r5
+booke	booke.stfdx	7ea02dae	stfdx f21, 0, r5
+booke	booke.stfdx	7e5aa5ae	stfdx f18, r26, r20
+booke	booke.stfdux	7c7c65ee	stfdux f3, r28, r12
+booke	booke.stfdux	7c99edee	stfdux f4, r25, r29
+booke	booke.stfdux	7e5aa5ee	stfdux f18, r26, r20
+booke	booke.stfiwx	7f30bfae	stfiwx f25, r16, r23
+booke	booke.stfiwx	7f17afae	stfiwx f24, r23, r21
+booke	booke.stfiwx	7e5aa7ae	stfiwx f18, r26, r20
+booke	booke.fdivs	ed05a824	fdivs f8, f5, f21
+booke	booke.fdivs	eed08824	fdivs f22, f16, f17
+booke	booke.fdivs	ee5aa024	fdivs f18, f26, f20
+booke	booke.fdivs.	ecf30825	fdivs. f7, f19, f1
+booke	booke.fdivs.	ec615025	fdivs. f3, f1, f10
+booke	booke.fdivs.	ee5aa025	fdivs. f18, f26, f20
+booke	booke.fsubs	ed6dd028	fsubs f11, f13, f26
+booke	booke.fsubs	ec827028	fsubs f4, f2, f14
+booke	booke.fsubs	ee5aa028	fsubs f18, f26, f20
+booke	booke.fsubs.	ed427829	fsubs. f10, f2, f15
+booke	booke.fsubs.	ec3a1029	fsubs. f1, f26, f2
+booke	booke.fsubs.	ee5aa029	fsubs. f18, f26, f20
+booke	booke.fadds	ee07302a	fadds f16, f7, f6
+booke	booke.fadds	ef78282a	fadds f27, f24, f5
+booke	booke.fadds	ee5aa02a	fadds f18, f26, f20
+booke	booke.fadds.	ec68002b	fadds. f3, f8, f0
+booke	booke.fadds.	efac902b	fadds. f29, f12, f18
+booke	booke.fadds.	ee5aa02b	fadds. f18, f26, f20
+booke	booke.fsqrts	ee20382c	fsqrts f17, f7
+booke	booke.fsqrts	ef40a82c	fsqrts f26, f21
+booke	booke.fsqrts	ee40a02c	fsqrts f18, f20
+booke	booke.fsqrts.	ede0382d	fsqrts. f15, f7
+booke	booke.fsqrts.	efe0302d	fsqrts. f31, f6
+booke	booke.fsqrts.	ee40a02d	fsqrts. f18, f20
+booke	booke.fmuls	ecb906b2	fmuls f5, f25, f26
+booke	booke.fmuls	ef540772	fmuls f26, f20, f29
+booke	booke.fmuls	ee5a05b2	fmuls f18, f26, f22
+booke	booke.fmuls.	ef770233	fmuls. f27, f23, f8
+booke	booke.fmuls.	ecf20573	fmuls. f7, f18, f21
+booke	booke.fmuls.	ee5a05b3	fmuls. f18, f26, f22
+booke	booke.fmsubs	efc84cf8	fmsubs f30, f8, f19, f9
+booke	booke.fmsubs	eca25538	fmsubs f5, f2, f20, f10
+booke	booke.fmsubs	ee5aa5b8	fmsubs f18, f26, f22, f20
+booke	booke.fmsubs.	ee1254f9	fmsubs. f16, f18, f19, f10
+booke	booke.fmsubs.	ed9280f9	fmsubs. f12, f18, f3, f16
+booke	booke.fmsubs.	ee5aa5b9	fmsubs. f18, f26, f22, f20
+booke	booke.fmadds	ec9424fa	fmadds f4, f20, f19, f4
+booke	booke.fmadds	edd5c2fa	fmadds f14, f21, f11, f24
+booke	booke.fmadds	ee5aa5ba	fmadds f18, f26, f22, f20
+booke	booke.fmadds.	ecfbc4bb	fmadds. f7, f27, f18, f24
+booke	booke.fmadds.	edcd10fb	fmadds. f14, f13, f3, f2
+booke	booke.fmadds.	ee5aa5bb	fmadds. f18, f26, f22, f20
+booke	booke.fnmsubs	ed7d263c	fnmsubs f11, f29, f24, f4
+booke	booke.fnmsubs	eebb447c	fnmsubs f21, f27, f17, f8
+booke	booke.fnmsubs	ee5aa5bc	fnmsubs f18, f26, f22, f20
+booke	booke.fnmsubs.	ec8f3abd	fnmsubs. f4, f15, f10, f7
+booke	booke.fnmsubs.	ec85d13d	fnmsubs. f4, f5, f4, f26
+booke	booke.fnmsubs.	ee5aa5bd	fnmsubs. f18, f26, f22, f20
+booke	booke.fnmadds	ee93dc3e	fnmadds f20, f19, f16, f27
+booke	booke.fnmadds	ef28dbfe	fnmadds f25, f8, f15, f27
+booke	booke.fnmadds	ee5aa5be	fnmadds f18, f26, f22, f20
+booke	booke.fnmadds.	eeada9ff	fnmadds. f21, f13, f7, f21
+booke	booke.fnmadds.	ed645d7f	fnmadds. f11, f4, f21, f11
+booke	booke.fnmadds.	ee5aa5bf	fnmadds. f18, f26, f22, f20
+booke	booke.fres	efa0f030	fres f29, f30
+booke	booke.fres	efc0a030	fres f30, f20
+booke	booke.fres	ee40a030	fres f18, f20
+booke	booke.fres.	ee00d831	fres. f16, f27
+booke	booke.fres.	ec607831	fres. f3, f15
+booke	booke.fres.	ee40a031	fres. f18, f20
+booke	booke.fdiv	fc0f7024	fdiv f0, f15, f14
+booke	booke.fdiv	fc981824	fdiv f4, f24, f3
+booke	booke.fdiv	fe5aa024	fdiv f18, f26, f20
+booke	booke.fdiv.	ff636825	fdiv. f27, f3, f13
+booke	booke.fdiv.	ff415025	fdiv. f26, f1, f10
+booke	booke.fdiv.	fe5aa025	fdiv. f18, f26, f20
+booke	booke.fsub	ffc93828	fsub f30, f9, f7
+booke	booke.fsub	fe024828	fsub f16, f2, f9
+booke	booke.fsub	fe5aa028	fsub f18, f26, f20
+booke	booke.fsub.	fe92b029	fsub. f20, f18, f22
+booke	booke.fsub.	fc333829	fsub. f1, f19, f7
+booke	booke.fsub.	fe5aa029	fsub. f18, f26, f20
+booke	booke.fadd	ffefd02a	fadd f31, f15, f26
+booke	booke.fadd	fd9be82a	fadd f12, f27, f29
+booke	booke.fadd	fe5aa02a	fadd f18, f26, f20
+booke	booke.fadd.	fcffb02b	fadd. f7, f31, f22
+booke	booke.fadd.	ffded02b	fadd. f30, f30, f26
+booke	booke.fadd.	fe5aa02b	fadd. f18, f26, f20
+booke	booke.fsqrt	ff60502c	fsqrt f27, f10
+booke	booke.fsqrt	fea0702c	fsqrt f21, f14
+booke	booke.fsqrt	fe40a02c	fsqrt f18, f20
+booke	booke.fsqrt.	ff40d82d	fsqrt. f26, f27
+booke	booke.fsqrt.	ff00082d	fsqrt. f24, f1
+booke	booke.fsqrt.	fe40a02d	fsqrt. f18, f20
+booke	booke.fmul	fc360132	fmul f1, f22, f4
+booke	booke.fmul	fcfe0072	fmul f7, f30, f1
+booke	booke.fmul	fe5a05b2	fmul f18, f26, f22
+booke	booke.fmul.	ffb007f3	fmul. f29, f16, f31
+booke	booke.fmul.	fe3603b3	fmul. f17, f22, f14
+booke	booke.fmul.	fe5a05b3	fmul. f18, f26, f22
+booke	booke.fmsub	fef2ed38	fmsub f23, f18, f20, f29
+booke	booke.fmsub	fd7ea838	fmsub f11, f30, f0, f21
+booke	booke.fmsub	fe5aa5b8	fmsub f18, f26, f22, f20
+booke	booke.fmsub.	fff8a179	fmsub. f31, f24, f5, f20
+booke	booke.fmsub.	fdedf4f9	fmsub. f15, f13, f19, f30
+booke	booke.fmsub.	fe5aa5b9	fmsub. f18, f26, f22, f20
+booke	booke.fmadd	fdcf387a	fmadd f14, f15, f1, f7
+booke	booke.fmadd	fe4fb87a	fmadd f18, f15, f1, f23
+booke	booke.fmadd	fe5aa5ba	fmadd f18, f26, f22, f20
+booke	booke.fmadd.	fdd597fb	fmadd. f14, f21, f31, f18
+booke	booke.fmadd.	fefbe3bb	fmadd. f23, f27, f14, f28
+booke	booke.fmadd.	fe5aa5bb	fmadd. f18, f26, f22, f20
+booke	booke.fnmsub	ffcc6bbc	fnmsub f30, f12, f14, f13
+booke	booke.fnmsub	fd97ea3c	fnmsub f12, f23, f8, f29
+booke	booke.fnmsub	fe5aa5bc	fnmsub f18, f26, f22, f20
+booke	booke.fnmsub.	fe796ffd	fnmsub. f19, f25, f31, f13
+booke	booke.fnmsub.	ffdd3dbd	fnmsub. f30, f29, f22, f7
+booke	booke.fnmsub.	fe5aa5bd	fnmsub. f18, f26, f22, f20
+booke	booke.fnmadd	fdb212fe	fnmadd f13, f18, f11, f2
+booke	booke.fnmadd	fe82a8fe	fnmadd f20, f2, f3, f21
+booke	booke.fnmadd	fe5aa5be	fnmadd f18, f26, f22, f20
+booke	booke.fnmadd.	fc35673f	fnmadd. f1, f21, f28, f12
+booke	booke.fnmadd.	feb70a7f	fnmadd. f21, f23, f9, f1
+booke	booke.fnmadd.	fe5aa5bf	fnmadd. f18, f26, f22, f20
+booke	booke.fsel	fcf2612e	fsel f7, f18, f4, f12
+booke	booke.fsel	fe0a8aae	fsel f16, f10, f10, f17
+booke	booke.fsel	fe5aa5ae	fsel f18, f26, f22, f20
+booke	booke.fsel.	fc3aa96f	fsel. f1, f26, f5, f21
+booke	booke.fsel.	ff48e8af	fsel. f26, f8, f2, f29
+booke	booke.fsel.	fe5aa5af	fsel. f18, f26, f22, f20
+booke	booke.frsqrte	fd605834	frsqrte f11, f11
+booke	booke.frsqrte	fe003034	frsqrte f16, f6
+booke	booke.frsqrte	fe40a034	frsqrte f18, f20
+booke	booke.frsqrte.	fc605035	frsqrte. f3, f10
+booke	booke.frsqrte.	fc009835	frsqrte. f0, f19
+booke	booke.frsqrte.	fe40a035	frsqrte. f18, f20
+booke	booke.frsp	fd800818	frsp f12, f1
+booke	booke.frsp	fce0b018	frsp f7, f22
+booke	booke.frsp	fe40a018	frsp f18, f20
+booke	booke.frsp.	fc60a819	frsp. f3, f21
+booke	booke.frsp.	fd00a819	frsp. f8, f21
+booke	booke.frsp.	fe40a019	frsp. f18, f20
+booke	booke.fctiw	fec0501c	fctiw f22, f10
+booke	booke.fctiw	fee0281c	fctiw f23, f5
+booke	booke.fctiw	fe40a01c	fctiw f18, f20
+booke	booke.fctiw.	fc80401d	fctiw. f4, f8
+booke	booke.fctiw.	fde0881d	fctiw. f15, f17
+booke	booke.fctiw.	fe40a01d	fctiw. f18, f20
+booke	booke.fctiwz	fe20581e	fctiwz f17, f11
+booke	booke.fctiwz	ffc0301e	fctiwz f30, f6
+booke	booke.fctiwz	fe40a01e	fctiwz f18, f20
+booke	booke.fctiwz.	fd40501f	fctiwz. f10, f10
+booke	booke.fctiwz.	fd60801f	fctiwz. f11, f16
+booke	booke.fctiwz.	fe40a01f	fctiwz. f18, f20
+booke	booke.fneg	fd40f850	fneg f10, f31
+booke	booke.fneg	fee08850	fneg f23, f17
+booke	booke.fneg	fe40a050	fneg f18, f20
+booke	booke.fneg.	fda0c051	fneg. f13, f24
+booke	booke.fneg.	fc20a051	fneg. f1, f20
+booke	booke.fneg.	fe40a051	fneg. f18, f20
+booke	booke.fmr	fc208090	fmr f1, f16
+booke	booke.fmr	ff40e090	fmr f26, f28
+booke	booke.fmr	fe40a090	fmr f18, f20
+booke	booke.fmr.	fce04091	fmr. f7, f8
+booke	booke.fmr.	ff401891	fmr. f26, f3
+booke	booke.fmr.	fe40a091	fmr. f18, f20
+booke	booke.fnabs	fc800110	fnabs f4, f0
+booke	booke.fnabs	ffa01910	fnabs f29, f3
+booke	booke.fnabs	fe40a110	fnabs f18, f20
+booke	booke.fnabs.	fd40e911	fnabs. f10, f29
+booke	booke.fnabs.	ffc01911	fnabs. f30, f3
+booke	booke.fnabs.	fe40a111	fnabs. f18, f20
+booke	booke.fabs	fd40da10	fabs f10, f27
+booke	booke.fabs	ff800a10	fabs f28, f1
+booke	booke.fabs	fe40a210	fabs f18, f20
+booke	booke.fabs.	fe00f211	fabs. f16, f30
+booke	booke.fabs.	fde0fa11	fabs. f15, f31
+booke	booke.fabs.	fe40a211	fabs. f18, f20
+booke	booke.fctid	ffc0865c	fctid f30, f16
+booke	booke.fctid	fda0e65c	fctid f13, f28
+booke	booke.fctid	fe40a65c	fctid f18, f20
+booke	booke.fctidz	fc00665e	fctidz f0, f12
+booke	booke.fctidz	ffc09e5e	fctidz f30, f19
+booke	booke.fctidz	fe40a65e	fctidz f18, f20
+booke	booke.fcfid	fc80be9c	fcfid f4, f23
+booke	booke.fcfid	fd80e69c	fcfid f12, f28
+booke	booke.fcfid	fe40a69c	fcfid f18, f20
+booke	booke.fcmpu	fe89e000	fcmpu cr5, f9, f28
+booke	booke.fcmpu	fc91f000	fcmpu cr1, f17, f30
+booke	booke.fcmpu	fe1aa000	fcmpu cr4, f26, f20
+booke	booke.fcmpo	fd11e840	fcmpo cr2, f17, f29
+booke	booke.fcmpo	ff8ca040	fcmpo cr7, f12, f20
+booke	booke.fcmpo	fe1aa040	fcmpo cr4, f26, f20
+booke	booke.mcrfs	fc180080	mcrfs cr0, cr6
+booke	booke.mcrfs	ff0c0080	mcrfs cr6, cr3
+booke	booke.mcrfs	fe180080	mcrfs cr4, cr6
+booke	booke.mffs	fc40048e	mffs f2
+booke	booke.mffs	fc00048e	mffs f0
+booke	booke.mffs	fe40048e	mffs f18
+booke	booke.mffs.	fca0048f	mffs. f5
+booke	booke.mffs.	fe00048f	mffs. f16
+booke	booke.mffs.	fe40048f	mffs. f18
+booke	booke.mtfsb1	fe80004c	mtfsb1 20
+booke	booke.mtfsb1	fea0004c	mtfsb1 21
+booke	booke.mtfsb1	fe40004c	mtfsb1 18
+booke	booke.mtfsb1.	fc20004d	mtfsb1. 1
+booke	booke.mtfsb1.	fd20004d	mtfsb1. 9
+booke	booke.mtfsb1.	fe40004d	mtfsb1. 18
+booke	booke.mtfsb0	fc40008c	mtfsb0 2
+booke	booke.mtfsb0	fd00008c	mtfsb0 8
+booke	booke.mtfsb0	fe40008c	mtfsb0 18
+booke	booke.mtfsb0.	fc00008d	mtfsb0. 0
+booke	booke.mtfsb0.	fde0008d	mtfsb0. 15
+booke	booke.mtfsb0.	fe40008d	mtfsb0. 18
+booke	booke.mtfsfi	fd80b10c	mtfsfi cr3, 11
+booke	booke.mtfsfi	fc00f10c	mtfsfi cr0, 15
+booke	booke.mtfsfi	fe00a10c	mtfsfi cr4, 10
+booke	booke.mtfsfi.	fe00a10d	mtfsfi. cr4, 10
+booke	booke.mtfsfi.	fd00f10d	mtfsfi. cr2, 15
+booke	booke.mtfsf	fd42c58e	mtfsf 161, f24
+booke	booke.mtfsf	fd30b58e	mtfsf 152, f22
+booke	booke.mtfsf	fc5aa58e	mtfsf 45, f20
+booke	booke.mtfsf.	fd22758f	mtfsf. 145, f14
+booke	booke.mtfsf.	fc82358f	mtfsf. 65, f6
+booke	booke.mtfsf.	fc5aa58f	mtfsf. 45, f20

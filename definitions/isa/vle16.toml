@@ -1,17 +1,83 @@
-# 16-bit VLE forms. Bit numbers in `fields` follow the manual: bit 0 is the most significant.
-# A field is name=ranges:kind[<<shift][+bias]. Kinds: u, s, r4 (r0-r7, r24-r31), ar4 (r8-r23).
+# 16-bit VLE forms.
+#
+# Bit numbers in `fields` follow the manual: bit 0 is the most significant.
+# A field is name=ranges:kind[<<shift][+bias], or name=#value for an operand the form fixes.
+# Kinds: u, s, r4 (r0-r7, r24-r31), ar4 (r8-r23), sci8 (F, SCL and UI8 joined).
+# Fields are listed in the order the handler reads them. `suffixes` are mnemonic endings and
+# the bit that each one sets; every combination is a form of its own.
+# `mask` covers reserved bits that must be zero. `reserved` holds those that hardware ignores.
+# Missing keys come from `defaults`.
+defaults = { width = 16, modes = ["vle"], requires = ["vle"], timing = "alu", requirement = "ISA-023", reference = "VLEPEM Rev. 0, chapter 3 and Table B-3" }
 
-[[insn]]
-id = "vle16.se_add"
-mnemonic = "se_add"
-width = 16
-modes = ["vle"]
-mask = 0xFF00
-value = 0x0400
-fields = ["rx=12..15:r4", "ry=8..11:r4"]
-syntax = "{rx}, {ry}"
-requires = ["vle"]
-handler = "integer::se_add"
-timing = "alu"
-requirement = "ISA-023"
-reference = "VLEPEM Rev. 0, se_add"
+insn = [
+  # C format
+  { id = "vle16.se_illegal", mask = 0xFFFF, value = 0x0000, handler = "control::illegal", timing = "trap" },
+  { id = "vle16.se_isync", mask = 0xFFFF, value = 0x0001, handler = "system::isync", timing = "sync" },
+  { id = "vle16.se_sc", mask = 0xFFFF, value = 0x0002, handler = "control::sc", timing = "trap" },
+  { id = "vle16.se_blr", mask = 0xFFFE, value = 0x0004, suffixes = ["l=0x1"], fields = ["bo=#20", "bi=#0", "link=15:u"], handler = "control::bclr", timing = "branch" },
+  { id = "vle16.se_bctr", mask = 0xFFFE, value = 0x0006, suffixes = ["l=0x1"], fields = ["bo=#20", "bi=#0", "link=15:u"], handler = "control::bcctr", timing = "branch" },
+  { id = "vle16.se_rfi", mask = 0xFFFF, value = 0x0008, handler = "control::rfi", privileged = true, timing = "return" },
+  { id = "vle16.se_rfci", mask = 0xFFFF, value = 0x0009, handler = "control::rfci", privileged = true, timing = "return" },
+  { id = "vle16.se_rfdi", mask = 0xFFFF, value = 0x000A, handler = "control::rfdi", requires = ["vle", "debug_apu"], privileged = true, timing = "return", constraints = "Illegal while HID0[DAPUEN] is 0." },
+  { id = "vle16.se_rfmci", mask = 0xFFFF, value = 0x000B, handler = "control::rfmci", requires = ["vle", "machine_check_apu"], privileged = true, timing = "return" },
+  { id = "vle16.se_dnh", mask = 0xFFFF, value = 0x000F, handler = "control::illegal", requires = ["vle", "debug_apu"], timing = "trap", reference = "e200z4RM Rev. 0, section 3.11.1", constraints = "Halts only when an external debugger has set EDBCR0[DNH_EN]. Otherwise it is illegal." },
+
+  # R format
+  { id = "vle16.se_not", mask = 0xFFF0, value = 0x0020, fields = ["rx=12..15:r4", "rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "logic::nor" },
+  { id = "vle16.se_neg", mask = 0xFFF0, value = 0x0030, fields = ["rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "integer::neg" },
+  { id = "vle16.se_mflr", mask = 0xFFF0, value = 0x0080, fields = ["rx=12..15:r4"], syntax = "{rx}", handler = "system::mflr" },
+  { id = "vle16.se_mtlr", mask = 0xFFF0, value = 0x0090, fields = ["rx=12..15:r4"], syntax = "{rx}", handler = "system::mtlr" },
+  { id = "vle16.se_mfctr", mask = 0xFFF0, value = 0x00A0, fields = ["rx=12..15:r4"], syntax = "{rx}", handler = "system::mfctr" },
+  { id = "vle16.se_mtctr", mask = 0xFFF0, value = 0x00B0, fields = ["rx=12..15:r4"], syntax = "{rx}", handler = "system::mtctr" },
+  { id = "vle16.se_extzb", mask = 0xFFF0, value = 0x00C0, fields = ["rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "logic::extzb" },
+  { id = "vle16.se_extsb", mask = 0xFFF0, value = 0x00D0, fields = ["rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "logic::extsb" },
+  { id = "vle16.se_extzh", mask = 0xFFF0, value = 0x00E0, fields = ["rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "logic::extzh" },
+  { id = "vle16.se_extsh", mask = 0xFFF0, value = 0x00F0, fields = ["rx=12..15:r4", "rx=12..15:r4"], syntax = "{rx}", handler = "logic::extsh" },
+
+  # RR format
+  { id = "vle16.se_mr", mask = 0xFF00, value = 0x0100, fields = ["rx=12..15:r4", "ry=8..11:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::or" },
+  { id = "vle16.se_mtar", mask = 0xFF00, value = 0x0200, fields = ["arx=12..15:ar4", "ry=8..11:r4", "ry=8..11:r4"], syntax = "{arx}, {ry}", handler = "logic::or" },
+  { id = "vle16.se_mfar", mask = 0xFF00, value = 0x0300, fields = ["rx=12..15:r4", "ary=8..11:ar4", "ary=8..11:ar4"], syntax = "{rx}, {ary}", handler = "logic::or" },
+  { id = "vle16.se_add", mask = 0xFF00, value = 0x0400, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::add" },
+  { id = "vle16.se_mullw", mask = 0xFF00, value = 0x0500, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::mullw", timing = "mul" },
+  { id = "vle16.se_sub", mask = 0xFF00, value = 0x0600, fields = ["rx=12..15:r4", "ry=8..11:r4", "rx=12..15:r4"], syntax = "{rx}, {ry}", handler = "integer::subf" },
+  { id = "vle16.se_subf", mask = 0xFF00, value = 0x0700, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::subf" },
+  { id = "vle16.se_cmp", mask = 0xFF00, value = 0x0C00, fields = ["bf=#0", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::cmp" },
+  { id = "vle16.se_cmpl", mask = 0xFF00, value = 0x0D00, fields = ["bf=#0", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::cmpl" },
+  { id = "vle16.se_cmph", mask = 0xFF00, value = 0x0E00, fields = ["bf=#0", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::cmph" },
+  { id = "vle16.se_cmphl", mask = 0xFF00, value = 0x0F00, fields = ["bf=#0", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "integer::cmphl" },
+  { id = "vle16.se_srw", mask = 0xFF00, value = 0x4000, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::srw" },
+  { id = "vle16.se_sraw", mask = 0xFF00, value = 0x4100, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::sraw" },
+  { id = "vle16.se_slw", mask = 0xFF00, value = 0x4200, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::slw" },
+  { id = "vle16.se_or", mask = 0xFF00, value = 0x4400, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::or" },
+  { id = "vle16.se_andc", mask = 0xFF00, value = 0x4500, fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4"], syntax = "{rx}, {ry}", handler = "logic::andc" },
+  { id = "vle16.se_and", mask = 0xFE00, value = 0x4600, suffixes = [".=0x100"], fields = ["rx=12..15:r4", "rx=12..15:r4", "ry=8..11:r4", "record=7:u"], syntax = "{rx}, {ry}", handler = "logic::and" },
+
+  # IM5, OIM5 and IM7 formats
+  { id = "vle16.se_addi", mask = 0xFE00, value = 0x2000, fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u+1"], syntax = "{rx}, {imm}", handler = "integer::add_imm" },
+  { id = "vle16.se_cmpli", mask = 0xFE00, value = 0x2200, fields = ["bf=#0", "rx=12..15:r4", "imm=7..11:u+1"], syntax = "{rx}, {imm}", handler = "integer::cmpli" },
+  { id = "vle16.se_subi", mask = 0xFC00, value = 0x2400, suffixes = [".=0x200"], fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u+1", "record=6:u"], syntax = "{rx}, {imm}", handler = "integer::sub_imm" },
+  { id = "vle16.se_cmpi", mask = 0xFE00, value = 0x2A00, fields = ["bf=#0", "rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "integer::cmpi" },
+  { id = "vle16.se_bmaski", mask = 0xFE00, value = 0x2C00, fields = ["rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::bmaski" },
+  { id = "vle16.se_andi", mask = 0xFE00, value = 0x2E00, fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::andi" },
+  { id = "vle16.se_bclri", mask = 0xFE00, value = 0x6000, fields = ["rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::bclri" },
+  { id = "vle16.se_bgeni", mask = 0xFE00, value = 0x6200, fields = ["rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::bgeni" },
+  { id = "vle16.se_bseti", mask = 0xFE00, value = 0x6400, fields = ["rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::bseti" },
+  { id = "vle16.se_btsti", mask = 0xFE00, value = 0x6600, fields = ["rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::btsti" },
+  { id = "vle16.se_srwi", mask = 0xFE00, value = 0x6800, fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::srwi" },
+  { id = "vle16.se_srawi", mask = 0xFE00, value = 0x6A00, fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::srawi" },
+  { id = "vle16.se_slwi", mask = 0xFE00, value = 0x6C00, fields = ["rx=12..15:r4", "rx=12..15:r4", "imm=7..11:u"], syntax = "{rx}, {imm}", handler = "logic::slwi" },
+  { id = "vle16.se_li", mask = 0xF800, value = 0x4800, fields = ["rx=12..15:r4", "imm=5..11:u"], syntax = "{rx}, {imm}", handler = "integer::li" },
+
+  # SD4 format
+  { id = "vle16.se_lbz", mask = 0xF000, value = 0x8000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_lbz", timing = "load" },
+  { id = "vle16.se_stb", mask = 0xF000, value = 0x9000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_stb", timing = "store" },
+  { id = "vle16.se_lhz", mask = 0xF000, value = 0xA000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u<<1"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_lhz", timing = "load" },
+  { id = "vle16.se_sth", mask = 0xF000, value = 0xB000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u<<1"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_sth", timing = "store" },
+  { id = "vle16.se_lwz", mask = 0xF000, value = 0xC000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u<<2"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_lwz", timing = "load" },
+  { id = "vle16.se_stw", mask = 0xF000, value = 0xD000, fields = ["rz=8..11:r4", "rx=12..15:r4", "disp=4..7:u<<2"], syntax = "{rz}, {disp}({rx})", handler = "memory::se_stw", timing = "store" },
+
+  # BD8 format
+  { id = "vle16.se_bc", mask = 0xF800, value = 0xE000, fields = ["bo=5:u", "bi=6..7:u", "disp=8..15:s<<1"], syntax = "{bo}, {bi}, {disp:pc}", handler = "control::bc_vle", timing = "branch" },
+  { id = "vle16.se_b", mask = 0xFE00, value = 0xE800, suffixes = ["l=0x100"], fields = ["disp=8..15:s<<1", "absolute=#0", "link=7:u"], syntax = "{disp:pc}", handler = "control::b", timing = "branch" },
+]
