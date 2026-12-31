@@ -1,6 +1,6 @@
 /* Purpose: a control loop. FlexPWM_0 A0 on PA11 drives a plant, CTU_0 triggers ADC_0 at a fixed
  * point of each PWM cycle, and the CPU sets the next duty cycle from the result.
- * Reference: Req: ACC-010, docs/acceptance.md
+ * Reference: Req: ACC-010, docs/acceptance.html
  * Registers: MPC5744P Reference Manual Rev. 6 (06/2016), the section is given at each step.
  *
  * All clocks are 16 MHz, so 1 count is 62.5 ns.

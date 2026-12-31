@@ -1,6 +1,6 @@
 """Purpose: close the loop of firmware/acceptance/pwm-adc-loop with a plant, over the SIL protocol.
 
-Reference: Req: ACC-010, BOARD-010, docs/acceptance.md
+Reference: Req: ACC-010, BOARD-010, docs/acceptance.html
 
 usage: pwm_adc_loop.py E200_SIM ELF
 Exit status: 0 all checks passed, 1 not all of them. The output does not depend on the host.

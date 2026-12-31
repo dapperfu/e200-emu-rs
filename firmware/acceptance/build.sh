@@ -1,6 +1,6 @@
 #!/bin/bash
 # Purpose: build the acceptance programs of this repository.
-# Reference: Req: SCN-015, ACC-010, ACC-012, docs/acceptance.md
+# Reference: Req: SCN-015, ACC-010, ACC-012, docs/acceptance.html
 #
 # usage: firmware/acceptance/build.sh
 # Each directory beside this script is one program. They share start.S and acceptance.ld. NAME.elf

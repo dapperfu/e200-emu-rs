@@ -3,7 +3,7 @@
 # Rationale: The MPC5748G examples link one program per core and join them as S-records, which
 # hold neither an entry point nor segment permissions.
 # Constraints: Only program headers are kept. The entry point is that of the first file.
-# Reference: Req: ACC-012, docs/acceptance.md
+# Reference: Req: ACC-012, docs/acceptance.html
 import struct
 import sys
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Purpose: build example firmware that has no tracked ELF, without writing into the submodule.
-# Reference: Req: ACC-012, docs/acceptance.md
+# Reference: Req: ACC-012, docs/acceptance.html
 #
 # usage: tools/firmware/build.sh [example directory...]
 # The sources are the commit checked out in the submodule, exported with `git archive`, so local

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Purpose: build MPC5748G example firmware, which has no tracked ELF, outside of the submodule.
-# Reference: Req: ACC-012, docs/acceptance.md
+# Reference: Req: ACC-012, docs/acceptance.html
 #
 # usage: tools/firmware/build-mpc5748g.sh [example...]
 # Each example has one program per core. They are joined into target/firmware/mpc5748g/<name>.elf.

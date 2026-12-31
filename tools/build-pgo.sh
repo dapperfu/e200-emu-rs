@@ -3,7 +3,7 @@
 #   the example programs use it.
 # Rationale: The interpreter is made of many small branches. A profile saves up to a quarter of
 #   the time, where wider vector instructions do not help at all (docs/performance.md).
-# Assumptions: The firmware of the training scenarios is built (docs/acceptance.md).
+# Assumptions: The firmware of the training scenarios is built (docs/acceptance.html).
 # Constraints: llvm-profdata has to come from the LLVM of the compiler. It is a part of the rustup
 #   component llvm-tools, which this script does not install.
 # Reference: Req: TIME-004, plans/20261231_111250_simulation-speed.md
