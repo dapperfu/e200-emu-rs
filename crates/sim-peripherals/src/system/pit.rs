@@ -67,7 +67,7 @@ impl State for St {
     }
 }
 
-/// Reference: Req: MCU-015, TIME-015, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-014, TIME-015, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md
 pub struct Pit {
     cfg: PitConfig,
     map: Map,
