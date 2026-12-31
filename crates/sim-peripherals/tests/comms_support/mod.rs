@@ -56,6 +56,8 @@ pub struct Rig {
     /// Wired-AND LIN bus of the first two models: their driven levels.
     pub lin: Option<[bool; 2]>,
     pub wires: Vec<OpenDrain>,
+    /// Ethernet cable between two models.
+    pub cable: Option<[usize; 2]>,
     pub outputs: Vec<(SimTime, usize, Port, bool)>,
     pub drives: Vec<(SimTime, usize, Port, Drive)>,
     pub irqs: Vec<(SimTime, usize, IrqLine, bool)>,
@@ -186,6 +188,10 @@ impl Rig {
             Effect::Frame { bytes, .. } => {
                 if let Some(b) = &mut self.can {
                     b.request(self.now, i, CanRequest::decode(&bytes).unwrap());
+                }
+                if let Some([a, b]) = self.cable {
+                    let peer = if i == a { b } else { a };
+                    self.nested(peer, work, |m, c| m.frame(0, &bytes, c));
                 }
                 self.frames.push((self.now, i, bytes));
             }
