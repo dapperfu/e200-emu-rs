@@ -4,6 +4,7 @@
 pub mod adc;
 pub mod bctu;
 pub mod ctu;
+pub mod emios;
 pub mod etimer;
 pub mod flexpwm;
 mod util;
@@ -11,5 +12,6 @@ mod util;
 pub use adc::{Adc, AdcConfig};
 pub use bctu::Bctu;
 pub use ctu::Ctu;
+pub use emios::Emios;
 pub use etimer::ETimer;
 pub use flexpwm::FlexPwm;
