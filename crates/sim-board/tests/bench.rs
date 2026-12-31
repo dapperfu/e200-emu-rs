@@ -469,7 +469,9 @@ fn a_used_up_limit_completes_the_simulation() {
             assert_eq!(asked, Ok(StopReason::InstructionLimit));
             assert_eq!(b.state(), SimState::Paused);
         }
+        // The limit falls on the same instruction when idle rounds are skipped.
         let mut whole = start(config, &echo());
+        whole.skip_idle(true);
         assert_eq!(whole.run_until(ms(1)), limit);
         assert_eq!(b.run_until(ms(1)), limit);
         assert!(b.snapshot() == whole.snapshot());
