@@ -3,6 +3,7 @@
 use crate::{Result, repo};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
@@ -12,6 +13,8 @@ pub enum Outcome {
     Failed,
     /// Ignored, or the test itself reported that its inputs are missing.
     NotRun,
+    /// It ran, but the observations do not decide it.
+    Inconclusive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +24,35 @@ pub struct TestResult {
     /// The test path inside the binary.
     pub name: String,
     pub outcome: Outcome,
+}
+
+/// One question that a program answered.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Check {
+    pub name: String,
+    pub outcome: Outcome,
+    /// What was seen, or why there is no answer.
+    pub detail: String,
+}
+
+impl Check {
+    pub fn new(name: &str, outcome: Outcome, detail: impl Into<String>) -> Check {
+        Check {
+            name: name.into(),
+            outcome,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// One execution of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgramRun {
+    /// Path of a scenario or script, or the command of this tool.
+    pub source: String,
+    /// SHA-256 of the files that decide the result: source, firmware and tool.
+    pub inputs: BTreeMap<String, String>,
+    pub checks: Vec<Check>,
 }
 
 /// One execution of the test suite.
@@ -33,6 +65,9 @@ pub struct Run {
     /// Path of the firmware images the tests used, if any.
     pub firmware: Option<String>,
     pub tests: Vec<TestResult>,
+    /// Programs outside `cargo test`. Empty unless they were asked for.
+    #[serde(default)]
+    pub programs: Vec<ProgramRun>,
 }
 
 impl Run {
@@ -81,6 +116,26 @@ pub fn parse(source: &str, text: &str) -> Vec<TestResult> {
     tests
 }
 
+fn reports_missing(stderr: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(stderr);
+    text.lines().any(|l| l.starts_with("NOT RUN"))
+}
+
+/// Finds the tests that wrote `NOT RUN` directly to standard error.
+///
+/// Purpose: Such a line passes by the capture of the test harness, so it does not name its test.
+/// Rationale: Alone, a test owns all that its process writes. `alone` runs one and returns its
+/// standard error. This costs little, because a test without its inputs ends early.
+/// Reference: Req: VFY-004, QPV-007, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn attribute(tests: &mut [TestResult], alone: impl Fn(&str) -> Result<Vec<u8>>) -> Result<()> {
+    for t in tests.iter_mut().filter(|t| t.outcome == Outcome::Passed) {
+        if reports_missing(&alone(&t.name)?) {
+            t.outcome = Outcome::NotRun;
+        }
+    }
+    Ok(())
+}
+
 /// Builds and runs the tests that `cargo test <args>` selects.
 pub fn run(root: &Path, args: &[String]) -> Result<Run> {
     let built = Command::new("cargo")
@@ -97,6 +152,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<Run> {
         toolchain: repo::output(root, "rustc", &["--version"])?.trim().into(),
         firmware: std::env::var("E200_FIRMWARE").ok(),
         tests: vec![],
+        programs: vec![],
     };
     for line in String::from_utf8_lossy(&built.stdout).lines() {
         let message: Value = serde_json::from_str(line)?;
@@ -112,12 +168,16 @@ pub fn run(root: &Path, args: &[String]) -> Result<Run> {
         }
         let source = Path::new(source).strip_prefix(root)?.to_string_lossy();
         let dir = Path::new(manifest).parent().unwrap_or(root);
-        let out = Command::new(exe)
-            .current_dir(dir)
-            .env("CARGO_MANIFEST_DIR", dir)
-            .arg("--show-output")
-            .output()?;
+        let start = |args: &[&str]| {
+            let mut command = Command::new(exe);
+            command.current_dir(dir).env("CARGO_MANIFEST_DIR", dir);
+            command.args(args).output()
+        };
+        let out = start(&["--show-output"])?;
         let mut tests = parse(&source, &String::from_utf8_lossy(&out.stdout));
+        if reports_missing(&out.stderr) {
+            attribute(&mut tests, |name| Ok(start(&["--exact", name])?.stderr))?;
+        }
         let failed = tests.iter().any(|t| t.outcome == Outcome::Failed);
         if !out.status.success() && !failed {
             // The process ended before it could name the test, for example on a stack overflow.

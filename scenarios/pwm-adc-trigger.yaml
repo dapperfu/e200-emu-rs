@@ -47,13 +47,13 @@ stimuli:
   - {at: 75ms, drive: {signal: sense, value: 2.4V}}
 
 assertions:
-  - {id: carrier, requirements: [ACC-010], period: {signal: pwm, between: [50ms, 85ms], equals: 100us, tolerance: 1ns}}
-  - {id: trigger-time, requirements: [ACC-010], response: {after: {edge: {signal: pwm, edge: rising, between: [50ms, 80ms]}}, not_before: 24937ns, within: 25250ns, signal: trigger, edge: any}}
-  - {id: one-trigger-per-cycle, requirements: [ACC-010], edge_count: {signal: trigger, between: [50ms, 80ms], edge: any, count: 300}}
-  - {id: conversion-time, requirements: [ACC-010], response: {after: {edge: {signal: trigger, edge: any, between: [50ms, 80ms]}}, not_before: 5us, within: 10us, signal: updated, edge: any}}
-  - {id: one-result-per-cycle, requirements: [ACC-010], edge_count: {signal: updated, between: [50ms, 80ms], edge: any, count: 300}}
-  - {id: half-scale, requirements: [ACC-010], pulse_width: {signal: pwm, between: [50ms, 60ms], level: high, equals: 50us, tolerance: 63ns}}
-  - {id: above-setpoint, requirements: [ACC-010], pulse_width: {signal: pwm, between: [60300us, 65ms], level: high, equals: 22875ns, tolerance: 63ns}}
-  - {id: below-setpoint, requirements: [ACC-010], pulse_width: {signal: pwm, between: [65300us, 70ms], level: high, equals: 84937500ps, tolerance: 63ns}}
-  - {id: upper-limit, requirements: [ACC-010], pulse_width: {signal: pwm, between: [70300us, 75ms], level: high, equals: 95us, tolerance: 63ns}}
-  - {id: lower-limit, requirements: [ACC-010], pulse_width: {signal: pwm, between: [75300us, 85ms], level: high, equals: 5us, tolerance: 63ns}}
+  - {id: carrier, requirements: [MCU-017], period: {signal: pwm, between: [50ms, 85ms], equals: 100us, tolerance: 1ns}}
+  - {id: trigger-time, requirements: [MCU-021], response: {after: {edge: {signal: pwm, edge: rising, between: [50ms, 80ms]}}, not_before: 24937ns, within: 25250ns, signal: trigger, edge: any}}
+  - {id: one-trigger-per-cycle, requirements: [MCU-021], edge_count: {signal: trigger, between: [50ms, 80ms], edge: any, count: 300}}
+  - {id: conversion-time, requirements: [MCU-021], response: {after: {edge: {signal: trigger, edge: any, between: [50ms, 80ms]}}, not_before: 5us, within: 10us, signal: updated, edge: any}}
+  - {id: one-result-per-cycle, requirements: [MCU-021], edge_count: {signal: updated, between: [50ms, 80ms], edge: any, count: 300}}
+  - {id: half-scale, requirements: [MCU-021], pulse_width: {signal: pwm, between: [50ms, 60ms], level: high, equals: 50us, tolerance: 63ns}}
+  - {id: above-setpoint, requirements: [MCU-021], pulse_width: {signal: pwm, between: [60300us, 65ms], level: high, equals: 22875ns, tolerance: 63ns}}
+  - {id: below-setpoint, requirements: [MCU-021], pulse_width: {signal: pwm, between: [65300us, 70ms], level: high, equals: 84937500ps, tolerance: 63ns}}
+  - {id: upper-limit, requirements: [MCU-021], pulse_width: {signal: pwm, between: [70300us, 75ms], level: high, equals: 95us, tolerance: 63ns}}
+  - {id: lower-limit, requirements: [MCU-021], pulse_width: {signal: pwm, between: [75300us, 85ms], level: high, equals: 5us, tolerance: 63ns}}

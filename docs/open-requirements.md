@@ -8,31 +8,21 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 
 | Requirement | What is missing |
 |---|---|
-| BOARD-010 | No plant model inside the simulator. A plant runs as an external client, such as `tools/firmware/pwm_adc_loop.py` |
 | MODE-010 | No pipelines, issue width, caches or bus contention. The mode is refused, as the SRS allows before it is qualified |
 | RES-003, RES-004, HW-003 | No measured speed or memory use is reported, and no reference host is named. `crates/sim-board/examples/speed.rs` is a start |
-| SW-001, PKG-001, LOG-003 | No README, build instructions or toolchain file. [definitions.md](definitions.md) covers devices and boards only |
-| LOG-002 | No register of the reference documents. The sources name the revision at each use |
-| ENV-006 | No list of tested operating systems, browsers and toolchains |
-| LOG-005 | No migration notes for the configuration and snapshot formats |
 | LOG-006, PREC-004, PKG-008 | No release: no notes, no list of what is qualified, no version and checksum for artifacts |
-| TRAIN-001, TRAIN-002, TRAIN-003, TRAIN-004, TRAIN-005 | No worked examples. The scenarios and the page exist, a guide through them does not |
 
 ## Code, but no test
 
 | Requirement | What a test should show |
 |---|---|
-| ACC-001, ACC-003, ACC-004, ACC-006, ACC-007, ACC-008, ACC-010 | [Scenarios](acceptance.md) passed when run by hand. No recorded test runs them, because they need ELFs that are built outside Cargo |
-| TIME-004, TIME-016 | Order of core, stimulus, clock and interrupt at one time. A timer that goes on while its core waits |
-| MEM-009 | Order and side effects of byte, halfword and word accesses |
 | ISA-012 | Instructions of the e200z2 core of the MPC5748G. Only short programs run on it |
-| ISA-018, ISA-002, ISA-004 | Contents of the profiles. The build refuses duplicate identifiers and forms without a source |
-| TIME-020, API-003, ENV-002 | `e200-verify equivalence` compares native and WebAssembly runs, outside the recorded tests |
+| ISA-002, ISA-004 | The build refuses duplicate identifiers and forms without a source |
+| API-003 | Equal behavior of the native and the WebAssembly bindings. `equivalence` compares the core and the device below them |
 | RES-005 | Tracing that is off or limited to some channels |
-| DATA-005 | Overflow of virtual time |
 | WEB-005, WEB-009, WEB-015, USER-002, USER-003 | The page in a browser. Only the model behind it is tested |
 | SEC-007, WEB-002 | Tests exist and pass, but count as Not Run until `web/pkg` is built, because they have to see the generated files too |
-| API-002, API-004, VFY-005, SEC-009, COMM-001 | Bindings, session lifetime, contents of the evidence record, texts of refusals, a run without a network |
+| API-002, API-004, SEC-009, COMM-001 | Bindings, session lifetime, texts of refusals, a run without a network |
 | QUAL-016 | Coverage for each instruction form, profile and peripheral |
 
 ## Needs hardware or the user
@@ -52,6 +42,7 @@ These need an inspection, analysis or demonstration with a record. None is recor
 
 - **Structure of the code:** ARCH-001, ARCH-002, ARCH-003, ARCH-008, INT-001, INT-002, INT-003, INT-004, INT-005, INT-006, INT-009, IMPL-001, IMPL-004, IMPL-005, IMPL-007, IMPL-008, IMPL-009, IMPL-010, IMPL-012, IMPL-013, IMPL-014, IMPL-015, IMPL-016, IMPL-017, MEM-001, NET-009, TIME-017, DATA-001, DATA-002, DATA-003, DATA-004, DATA-008, SEC-003, SEC-008, QUAL-001, QUAL-005, QUAL-006, QUAL-007.
 - **Tests as a whole:** QUAL-009, QUAL-010, QUAL-011, QPV-001, QPV-004, QPV-005, VFY-002, VFY-007.
+- **Documents that exist but nobody has inspected:** SW-001, PKG-001, LOG-002, LOG-003, LOG-005, ENV-006, TRAIN-001, TRAIN-002, TRAIN-003, TRAIN-004, TRAIN-005.
 - **Documents:** PAD-032, DATA-006, FILE-001, IFID-001, IFID-002, IFID-003, API-006, SIL-028, USER-001, PREC-001, PREC-002, PREC-003.
 - **Build and delivery:** SW-002, SW-003, SW-004, ENV-003, ENV-004, HW-001, HW-002, PKG-002, PKG-003, PKG-004, PKG-005, PKG-006, PKG-007.
 

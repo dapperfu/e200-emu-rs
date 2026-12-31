@@ -24,8 +24,8 @@ timing: functional
 strict: true
 
 assertions:
-  - {id: core-0, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [3ms, 50ms], equals: low}}
-  - {id: core-1, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [3ms, 50ms], equals: low}}
-  - {id: core-2, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [3ms, 50ms], equals: low}}
-  - {id: clkout, requirements: [ACC-012], period: {signal: dut.PG7, between: [3ms, 3010us], equals: 62500ps, tolerance: 1ns}}
-  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
+  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [3ms, 50ms], equals: low}}
+  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [3ms, 50ms], equals: low}}
+  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [3ms, 50ms], equals: low}}
+  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [3ms, 3010us], equals: 62500ps, tolerance: 1ns}}
+  - {id: no-reset, requirements: [MCU-007], resets: {device: dut, count: 0}}
