@@ -87,11 +87,11 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
         ),
         (
             "run ELF --board nothing --time 1ms",
-            "Known: DEVKIT-MPC5744P-rev-E1",
+            "The boards are DEVKIT-MPC5744P-rev-E1",
         ),
         (
             "run ELF --board DEVKIT-MPC5748G --time 1ms",
-            "DEVKIT-MPC5748G-rev-D",
+            "revisions B and D",
         ),
         ("run ELF --device MPC9 --time 1ms", "unknown device 'MPC9'"),
         (
@@ -179,7 +179,7 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
         ("serve ELF", "needs a target"),
         ("serve --can can0=vcan0", "needs a target"),
         ("serve --origin http://localhost", "needs --websocket"),
-        ("boards nothing", "unknown board"),
+        ("boards nothing", "no board"),
     ] {
         let (code, _, err) = run(line);
         assert_eq!(code, 2, "{line}: {err}");
@@ -190,28 +190,135 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
     }
 }
 
-/// Until the device model is connected, these commands must not pretend to work.
+/// Blink5 as its authors built it. The build script finds it. Without it, the tests that use it
+/// are ignored.
+#[cfg(firmware)]
+const BLINK5: &str = env!("BLINK5");
+#[cfg(not(firmware))]
+const BLINK5: &str = "missing";
+
+/// Verifies CLI-002, FW-001. No code of the firmware changes.
 #[test]
-fn commands_without_an_engine_say_so() {
-    let scenario = std::fs::read_to_string(format!(
-        "{}/../../scenarios/pwm-fault-shutdown.yaml",
-        env!("CARGO_MANIFEST_DIR")
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
+fn unmodified_firmware_runs_on_the_board() {
+    let line = format!("run {} --board devkit-mpc5744p --time 2ms --json", BLINK5);
+    let r = json(&line);
+    assert_eq!(r["outcome"], "completed");
+    assert_eq!(r["time_ps"], "2000000000");
+    assert_eq!(r["cores"][0]["profile"], "e200z4251n3");
+    assert_ne!(r["cores"][0]["retired"], "0");
+    assert_eq!(r["firmware"]["sha256"].as_str().unwrap(), BLINK5_SHA256);
+    let covered = &r["coverage"]["registers"];
+    assert!(!covered.as_array().unwrap().is_empty());
+    let parts = r["capabilities"].as_array().unwrap();
+    assert!(parts.iter().any(|c| c["status"] == "unsupported"));
+    assert_eq!(run(&line), run(&line));
+
+    let (code, out, err) = run(&format!(
+        "run {} --board devkit-mpc5744p --instructions 1000",
+        BLINK5
     ));
-    let scenario = scenario.unwrap().replace("firmware/pwm-fault.elf", ELF);
-    let scenario = file("no-engine.yaml", scenario.as_bytes());
-    for line in [
-        "run ELF --board devkit-mpc5744p-rev-e1 --time 1ms",
-        "run ELF --package mpc5744p-mapbga257 --instructions 1",
-        "gdb ELF --device mpc5744p --listen 127.0.0.1:0",
-        "serve",
-        "serve ELF --board DEVKIT-MPC5744P --tcp 127.0.0.1:0",
-        &format!("test {}", scenario.display()),
-    ] {
-        let (code, _, err) = run(line);
-        assert_eq!(code, 5, "{line}: {err}");
-        assert!(err.contains("cannot simulate devices yet"), "{line}: {err}");
-        assert!(!err.contains("listening") && !err.contains("tcp"), "{err}");
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(out.contains("1000 instructions"), "{out}");
+}
+
+/// From the header of scenarios/blink5.yaml.
+const BLINK5_SHA256: &str = "e6117f91ec1b0a447d536428a2cc1203d15bc6a4b76b513ff0c58c2e2833e870";
+
+/// The LED on PA4 is dark for the first half of its period of 31.25 ms (main.c of Blink5), so it
+/// is low after 1 ms.
+#[test]
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
+fn a_scenario_on_the_board_passes_or_fails() {
+    for (level, expected) in [("low", 0), ("high", 1)] {
+        let text = format!(
+            "schema: 1\nname: {level}\ndevices:\n  dut:\n    device: MPC5744P\n    \
+             revision: \"2\"\n    board: DEVKIT-MPC5744P\n    firmware: {{path: \"{}\"}}\n\
+             duration: 2ms\nassertions:\n  - {{id: led, level_at: {{signal: dut.PA4, at: 1ms, \
+             equals: {level}}}}}\n",
+            BLINK5
+        );
+        let scenario = file(&format!("{level}.yaml"), text.as_bytes());
+        let (code, out, err) = run(&format!("test {}", scenario.display()));
+        assert_eq!(code, expected, "{out}{err}");
     }
+}
+
+/// Verifies CLI-005 on a device: reset, step, breakpoint, memory, detach.
+#[test]
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
+fn gdb_debugs_firmware_on_the_board() {
+    let symbols = json(&format!("inspect {} --json", BLINK5));
+    let symbols = symbols["symbols"].as_array().unwrap();
+    let main = symbols.iter().find(|s| s["name"] == "main").unwrap();
+    let main = main["address"].as_u64().unwrap();
+    let (child, mut s) = debugged(&format!(
+        "gdb {} --board devkit-mpc5744p --listen 127.0.0.1:0 --json",
+        BLINK5
+    ));
+    let start = ask(&mut s, "p20");
+    assert!(ask(&mut s, "s").starts_with("T05"));
+    assert_ne!(ask(&mut s, "p20"), start);
+    assert_eq!(ask(&mut s, &format!("Z0,{main:x},2")), "OK");
+    assert!(ask(&mut s, "c").starts_with("T05"));
+    assert_eq!(ask(&mut s, "p20"), format!("{main:08x}"));
+    assert_eq!(ask(&mut s, "m40000000,8").len(), 16);
+    assert!(ask(&mut s, "P3=00000001").starts_with('E'));
+    assert_eq!(ask(&mut s, "D"), "OK");
+    let (code, r) = finish(child);
+    assert_eq!((code, &r["outcome"]), (0, &"debugged".into()));
+    assert_eq!(r["qualifying"], true);
+}
+
+/// Verifies CLI-006 on the board without a frame: the example does not use CAN.
+#[test]
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
+fn can_networks_have_the_names_of_the_device() {
+    if !Path::new("/sys/class/net/vcan0").exists() {
+        eprintln!("not run: there is no vcan0");
+        return;
+    }
+    let line = format!("run {} --board devkit-mpc5744p --time 100us", BLINK5);
+    let (code, _, err) = run(&format!("{line} --can dut.CAN9=vcan0"));
+    assert_eq!(code, 2);
+    assert!(err.contains("dut.CAN9"), "{err}");
+    let r = json(&format!("{line} --can dut.CAN0=vcan0 --json"));
+    assert_eq!(r["reproducible"], false);
+}
+
+/// The server steps the real device for a client.
+#[test]
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
+fn a_client_runs_the_served_board() {
+    let mut child = command(&format!("serve {} --board devkit-mpc5744p --once", BLINK5))
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut first = String::new();
+    let mut err = BufReader::new(child.stderr.take().unwrap());
+    err.read_line(&mut first).unwrap();
+    let at = first.split_whitespace().last().unwrap();
+    assert!(at.starts_with("127.0.0.1:"), "{first}");
+    let mut s = TcpStream::connect(at).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    let mut replies = BufReader::new(s.try_clone().unwrap());
+    let mut ask = |op: &str, params: &str| -> Value {
+        let line = format!("{{\"v\":1,\"id\":\"x\",\"op\":\"{op}\",\"params\":{params}}}\n");
+        s.write_all(line.as_bytes()).unwrap();
+        let mut reply = String::new();
+        replies.read_line(&mut reply).unwrap();
+        let reply: Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(reply["ok"], true, "{reply}");
+        reply["result"].clone()
+    };
+    ask("HELLO", r#"{"versions":[1]}"#);
+    ask("READY", "{}");
+    ask("RUN_UNTIL", r#"{"until":"1000000000"}"#);
+    let seen = ask("OBSERVE", r#"{"endpoints":["dut.PA4"]}"#);
+    assert_eq!(seen["time"], "1000000000");
+    assert_eq!(seen["observations"][0]["state"], "low");
+    s.shutdown(std::net::Shutdown::Both).unwrap();
+    assert!(child.wait().unwrap().success());
 }
 
 /// Expected counts: every instruction costs one cycle in functional timing, so 100 of them take
@@ -251,16 +358,9 @@ fn a_stop_before_the_requested_end_gives_status_3() {
 }
 
 #[test]
+#[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
 fn firmware_that_needs_a_device_stops_on_a_bare_core() {
-    let root = std::env::var_os("E200_FIRMWARE").map(PathBuf::from);
-    let root =
-        root.unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../firmware").into());
-    let elf = root.join("DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf");
-    if !elf.exists() {
-        eprintln!("not run: {} is missing", elf.display());
-        return;
-    }
-    let elf = elf.display();
+    let elf = BLINK5;
     let (code, out, err) = run(&format!(
         "core {elf} --profile {PROFILE} --memory 0x40000000:0x60000 --instructions 1000000"
     ));
@@ -341,14 +441,10 @@ fn catalogs_name_what_is_not_modeled() {
         status("capabilities --json", "cycle-accurate timing"),
         "unsupported"
     );
-    assert_eq!(
-        status("capabilities --json", "device simulation"),
-        "unsupported"
-    );
-    assert_eq!(
-        status("capabilities --json --device MPC5744P", "block PIT_0"),
-        "unverified"
-    );
+    let device = "capabilities --json --device MPC5744P";
+    assert_eq!(status(device, "core 0 e200z4251n3"), "unverified");
+    assert_eq!(status(device, "PBRIDGE_1: register file"), "partial");
+    assert_eq!(status(device, "SENT_1"), "unsupported");
     status("capabilities --json --profile e200z6", "group booke");
 }
 
