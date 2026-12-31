@@ -114,6 +114,7 @@ fn press(b: &mut Bench, at: u64) {
         .unwrap();
 }
 
+/// Verifies CFG-001.
 #[test]
 fn board_names_never_choose_a_revision() {
     assert_eq!(board("devkit-MPC5744p-REV-e1").unwrap().file.revision, "E1");
@@ -128,6 +129,7 @@ fn board_names_never_choose_a_revision() {
 }
 
 /// Reference: Req: FW-004, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MCU-007.
 #[test]
 fn boot_header_search() {
     // MPC5744PRM Rev. 6: 0x5A and the VLE bit, then the start address.
@@ -162,6 +164,7 @@ fn boot_header_search() {
 }
 
 /// Reference: Req: PAD-018, BOARD-006, TIME-010, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies API-001, ARCH-006, BOARD-009, MEM-008, TIME-006.
 #[test]
 fn switch_to_led_and_contention() {
     let mut b = start(devkit(), &echo());
@@ -205,6 +208,7 @@ fn switch_to_led_and_contention() {
 }
 
 /// Reference: Req: PAD-018, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies BOARD-009.
 #[test]
 fn nets_links_and_faults() {
     let mut b = start(devkit(), &echo());
@@ -254,6 +258,7 @@ fn software_interrupt_in_both_vector_modes() {
 }
 
 /// Reference: Req: SNAP-001, SNAP-005, SNAP-006, SNAP-007, TIME-011, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies API-001, ARCH-004, ARCH-010, DATA-009, MODE-004, SNAP-002, SNAP-003, SNAP-004.
 #[test]
 fn snapshot_continues_and_slices_change_nothing() {
     let mut whole = start(devkit(), &echo());
@@ -318,6 +323,7 @@ fn snapshot_continues_and_slices_change_nothing() {
 }
 
 /// Reference: Req: SIL-008, DBG-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies FW-005, MODE-001, MODE-003, MODE-005, TIME-021.
 #[test]
 fn stepping_and_breakpoints() {
     let mut b = start(devkit(), &echo());
@@ -376,6 +382,7 @@ fn stepping_and_breakpoints() {
     assert!(!b.qualifying());
 }
 
+/// Verifies CPU-027.
 #[test]
 fn a_waiting_core_lets_time_pass() {
     let mut b = start(devkit(), &image(0, vec![code(0, &WAIT)]));
@@ -392,6 +399,7 @@ fn a_waiting_core_lets_time_pass() {
 }
 
 /// Reference: Req: MODE-012, MODE-013, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies ARCH-007, CFG-005, RES-001, SIL-024, TIME-022.
 #[test]
 fn strict_mode_and_limits() {
     let mut c = devkit();
@@ -441,6 +449,7 @@ fn strict_mode_and_limits() {
 /// SENT has no model.
 ///
 /// Reference: Req: MCU-010, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies ARCH-009, MEM-014, MODE-001, MODE-005, QUAL-008, SAFE-003.
 #[test]
 fn unmodeled_register_stops_with_a_diagnostic() {
     let device = sim_mcu::definition::mpc5744p().unwrap();
@@ -479,6 +488,7 @@ fn unmodeled_register_stops_with_a_diagnostic() {
 /// Two boards on one bench: the LED of the first presses the switch of the second.
 ///
 /// Reference: Req: BOARD-007, BOARD-008, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies ARCH-011, INT-010, MODE-001, TIME-001.
 #[test]
 fn two_boards_share_a_net() {
     let board = "DEVKIT-MPC5744P-rev-E1";
@@ -504,6 +514,7 @@ fn two_boards_share_a_net() {
 }
 
 /// Reference: Req: SCN-019, SCN-021, SCN-022, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies INT-008, QUAL-018.
 #[test]
 fn coverage_and_trace() {
     let mut plain = start(devkit(), &echo());
@@ -549,6 +560,7 @@ const CLOCK: [u32; 10] = [
 /// 16 MHz / 10 at the pin, only while something looks at it, and without any effect on the rest.
 ///
 /// Reference: Req: MCU-013, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies INT-008, PAD-023, QUAL-018.
 #[test]
 fn a_clock_output_reaches_its_pin() {
     let mut config = devkit();
@@ -587,6 +599,7 @@ fn a_clock_output_reaches_its_pin() {
 }
 
 /// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies IMPL-018, MCU-033, SAFE-003.
 #[test]
 fn an_output_function_without_a_model_is_noticed() {
     let words = [
