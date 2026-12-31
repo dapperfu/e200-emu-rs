@@ -729,6 +729,11 @@ impl Peripheral for I2c {
                 Modeled,
                 "MPC5748G RM 44.6.3",
             ),
+            (
+                "I2C SCL duty cycle",
+                Partial,
+                "Assumed: low and high for half of the divider each",
+            ),
             ("I2C DMA requests", Modeled, "MPC5748G RM 44.7.5"),
             ("I2C general call", Unsupported, "Not acknowledged"),
             ("I2C debug mode", Unsupported, "MPC5748G RM 44.6.7"),
