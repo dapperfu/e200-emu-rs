@@ -55,7 +55,7 @@
 </ul>
 </div>
 </div>
-<p class="source">The left side follows the user documentation of the earlier tool. <a href="https://dapperfu.github.io/e200-emu-rs/protocol-migration.html">Moving from qemu-eabivle-sil</a> compares the two in detail.</p>
+<p class="source">The left side follows the user documentation of the earlier tool. <a href="protocol-migration.html">Moving from qemu-eabivle-sil</a> compares the two in detail.</p>
 
 <p>The scenario runner, the socket protocol, the debugger and the web page all use that one interface, <code>SimControl</code>. A new hook is therefore written once. These are the ones that depend on being inside:</p>
 <div class="scroll"><table>
@@ -82,8 +82,8 @@
 
 <h2 id="clean-room">What "clean room" means here</h2>
 <ul>
-<li>The instructions and peripherals are written from the reference manuals. <a href="https://dapperfu.github.io/e200-emu-rs/references.html">References</a> lists them.</li>
-<li>The project does not open the source of QEMU. This is <a href="https://dapperfu.github.io/e200-emu-rs/verification.html#comparison-with-qemu">a written rule</a>.</li>
+<li>The instructions and peripherals are written from the reference manuals. <a href="references.html">References</a> lists them.</li>
+<li>The project does not open the source of QEMU. This is <a href="verification.html#comparison-with-qemu">a written rule</a>.</li>
 <li>QEMU runs beside e200-rs as a closed program. Random instructions run in both, and each difference is settled with the manual.</li>
 <li>Every crate forbids <code>unsafe</code> Rust.</li>
 </ul>
