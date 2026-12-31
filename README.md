@@ -1,0 +1,86 @@
+# e200-rs
+
+A simulator for NXP e200 microcontrollers, written in Rust. It runs the ELF file that you would flash, on a model of the chip and its board. You can press buttons, set voltages, send CAN frames, inject faults and check what the firmware does.
+
+| Board | Chip |
+|---|---|
+| DEVKIT-MPC5744P Rev E1 | MPC5744P, LQFP144 |
+| DEVKIT-MPC5748G Rev B and Rev D | MPC5748G, LQFP176 |
+
+It runs on the command line, from Python, with a debugger and in the browser. It does not use QEMU.
+
+## What a result means
+
+- **Nothing has been compared with hardware.** The models follow the manuals in [docs/references.md](docs/references.md).
+- **Timing is not qualified.** Times are repeatable, but they are not the times of the chip. Do not use them to prove a deadline.
+- It can show errors in logic: wrong pins, wrong register values, missing frames, a fault that is not handled, an unexpected reset.
+- It cannot show electrical problems, real execution times or the behavior of parts that have no model.
+- An access to something without a model stops the run and names it. `e200-sim capabilities --device MPC5744P` lists the gaps.
+
+A passed test does not replace a test on the board.
+
+## Build
+
+You need Rust 1.98.1, the version in the [CI workflow](.github/workflows/ci.yml). Other versions are [untested](docs/tested-environments.md). In the root of the clone:
+
+```sh
+cargo build --release --locked -p e200-cli
+target/release/e200-sim --version
+```
+
+```text
+e200-sim 0.1.0
+```
+
+`Cargo.lock` fixes the version of every dependency, and `--locked` keeps it. The first build downloads them. [docs/dependencies.md](docs/dependencies.md) lists them with their licenses.
+
+The browser page also needs the target `wasm32-unknown-unknown` and two tools, see [docs/browser-lab.md](docs/browser-lab.md#build-and-open).
+
+## First run
+
+The example programs for the MPC5744P are in a submodule and contain ELF files:
+
+```sh
+git submodule update --init firmware/DEVKIT-MPC5744P-Examples
+target/release/e200-sim run firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf --board DEVKIT-MPC5744P --time 100ms
+target/release/e200-sim test scenarios/blink5.yaml
+```
+
+```text
+completed: the requested time was reached
+time 100000000000 ps
+dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 <prvIdleTask+0x1a>
+blink5_leds: pass
+```
+
+`run` executes a program. `test` runs a scenario, which says what to do with the board and what must happen. The exit status is 0 for a pass, 1 for a failed check, 2 for a wrong input, 3 for a run that stopped early, for example at something without a model, and 4 when a check could not be decided.
+
+Then test your own ELF: [docs/examples.md](docs/examples.md#2-test-your-own-program) shows it from the first line of the scenario.
+
+## Where to go next
+
+| Task | Document |
+|---|---|
+| Worked examples | [examples.md](docs/examples.md) |
+| All commands and options | [cli.md](docs/cli.md) |
+| Write scenarios | [scenarios.md](docs/scenarios.md) |
+| Debug | [debugging.md](docs/debugging.md) |
+| Control a run from a program | [protocol.md](docs/protocol.md), [Python client](clients/python/README.md) |
+| Use the browser page | [browser-lab.md](docs/browser-lab.md) |
+| Firmware that was run, and how to build it | [acceptance.md](docs/acceptance.md) |
+| Add a core, board or device | [extending.md](docs/extending.md), [definitions.md](docs/definitions.md) |
+| Update to a new version | [migration.md](docs/migration.md) |
+| What is not done or not tested | [open-requirements.md](docs/open-requirements.md), [tested-environments.md](docs/tested-environments.md) |
+| Work on the simulator | [interfaces.md](docs/interfaces.md), [verification.md](docs/verification.md) |
+
+## Tests
+
+```sh
+cargo test --workspace --locked
+```
+
+Tests that need firmware report "not run" or "ignored" when it is missing. `E200_FIRMWARE` can name a folder with the firmware submodules. [docs/verification.md](docs/verification.md) describes the other checks.
+
+## License
+
+See [LICENSE](LICENSE).

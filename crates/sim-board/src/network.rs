@@ -1,8 +1,8 @@
 //! Frame-level CAN networks between controllers and an outside node.
 use serde::{Deserialize, Serialize};
-use sim_kernel::{Rate, SimTime};
+use sim_kernel::SimTime;
 use sim_mcu::control::CanFrame;
-use sim_peripherals::comms::can::{self, CanBus, CanIndication, CanRequest};
+use sim_peripherals::comms::can::{self, CanBus, CanFormat, CanIndication, CanLink, CanRequest};
 use std::collections::VecDeque;
 
 /// A controller: index of the device and of the peripheral in it.
@@ -12,15 +12,17 @@ pub type Member = (usize, usize);
 /// Rationale: The outside node acknowledges, as a bus analyzer on the bench does. Without it a
 /// single ECU would repeat its first frame for ever.
 /// Constraints: No pin carries these frames, see [`CanBus`]. A frame from outside keeps the
-/// source name it was sent with.
+/// source name it was sent with. The outside node uses the bit rates of the controller that
+/// joined last, and reads CAN FD as soon as one controller does. Its CAN FD frames do not switch
+/// the bit rate, because the record of a front end cannot ask for it.
 /// Reference: Req: BOARD-007, BOARD-011, BOARD-014, BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Network {
     pub name: String,
     pub members: Vec<Member>,
     bus: CanBus,
-    rates: Vec<Option<(Rate, bool)>>,
-    outside: Option<Rate>,
+    links: Vec<Option<CanLink>>,
+    outside: Option<CanLink>,
     /// Frames from outside with their source names.
     sending: VecDeque<(can::CanFrame, String)>,
     offered: bool,
@@ -34,7 +36,7 @@ impl Network {
         Network {
             name,
             bus: CanBus::new(members.len() + 1),
-            rates: vec![None; members.len()],
+            links: vec![None; members.len()],
             members,
             outside: None,
             sending: VecDeque::new(),
@@ -54,13 +56,9 @@ impl Network {
         }
         let members = [a.members, b.members].concat();
         let mut all = Network::new(name.to_owned(), members);
-        for (node, rate) in a.rates.into_iter().chain(b.rates).enumerate() {
-            if let Some((bit_rate, acknowledge)) = rate {
-                let request = CanRequest::Attach {
-                    bit_rate,
-                    acknowledge,
-                };
-                all.request(now, node, request);
+        for (node, link) in a.links.into_iter().chain(b.links).enumerate() {
+            if let Some(link) = link {
+                all.request(now, node, CanRequest::Attach(link));
             }
         }
         Ok(all)
@@ -68,25 +66,34 @@ impl Network {
 
     pub fn request(&mut self, now: SimTime, node: usize, request: CanRequest) {
         match &request {
-            CanRequest::Attach {
-                bit_rate,
-                acknowledge,
-            } => {
-                self.rates[node] = Some((*bit_rate, *acknowledge));
-                if self.outside != Some(*bit_rate) {
-                    self.outside = Some(*bit_rate);
-                    let attach = CanRequest::Attach {
-                        bit_rate: *bit_rate,
-                        acknowledge: true,
-                    };
+            CanRequest::Attach(link) => {
+                self.links[node] = Some(*link);
+                let outside = CanLink {
+                    acknowledge: true,
+                    fd: link.fd.or(self.outside.and_then(|o| o.fd)),
+                    ..*link
+                };
+                if self.outside != Some(outside) {
+                    self.outside = Some(outside);
+                    let attach = CanRequest::Attach(outside);
                     self.bus.request(now, self.members.len(), attach);
                 }
             }
-            CanRequest::Detach => self.rates[node] = None,
+            CanRequest::Detach => self.links[node] = None,
             _ => {}
         }
         self.bus.request(now, node, request);
         self.offer(now);
+    }
+
+    /// Format of a CAN FD frame from outside. `None` while no controller has CAN FD on.
+    pub fn fd_format(&self) -> Option<CanFormat> {
+        let fd = self.links.iter().flatten().find_map(|l| l.fd)?;
+        Some(CanFormat::Fd {
+            iso: fd.iso,
+            brs: false,
+            esi: false,
+        })
     }
 
     pub fn send(&mut self, now: SimTime, frame: can::CanFrame, source: String) {
@@ -136,7 +143,7 @@ impl Network {
                 id: o.frame.id,
                 extended: o.frame.extended,
                 remote: o.frame.remote,
-                fd: false,
+                fd: o.frame.is_fd(),
                 data: o.frame.data[..o.frame.data_len()].to_vec(),
                 source,
             });
@@ -159,5 +166,73 @@ impl Network {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim_kernel::Rate;
+    use sim_peripherals::comms::can::{BitCycles, FdLink, FdTiming};
+
+    fn attach(fd: Option<bool>) -> CanRequest {
+        // 40 MHz, 500 kbit/s and 2 Mbit/s.
+        let [nominal, data] = [(80, 64), (20, 16)].map(|(bit, sample)| BitCycles { bit, sample });
+        let clock = Rate::hz(40_000_000).unwrap();
+        CanRequest::Attach(CanLink {
+            bit_rate: Rate::hz(500_000).unwrap(),
+            acknowledge: true,
+            fd: fd.map(|iso| FdLink {
+                timing: FdTiming {
+                    clock,
+                    nominal,
+                    data,
+                },
+                iso,
+            }),
+        })
+    }
+
+    fn run(n: &mut Network) {
+        for _ in 0..4 {
+            if let Some(t) = n.next_event() {
+                n.advance(t, 10, |_| "ecu.CAN_1".into());
+            }
+        }
+    }
+
+    /// The outside node acknowledges a CAN FD frame, and the record of a front end shows it.
+    /// Verifies BOARD-011.
+    #[test]
+    fn can_fd_frames_reach_the_record() {
+        let mut n = Network::new("CAN_1".into(), vec![(0, 0)]);
+        n.request(SimTime::ZERO, 0, attach(None));
+        assert_eq!(n.fd_format(), None);
+        n.request(SimTime::ZERO, 0, attach(Some(true)));
+        let format = CanFormat::Fd {
+            iso: true,
+            brs: true,
+            esi: false,
+        };
+        let frame = can::CanFrame::with_format(0x555, false, format, &[0x55; 64]).unwrap();
+        let request = CanRequest::Transmit {
+            frame,
+            error_passive: false,
+        };
+        n.request(SimTime::ZERO, 0, request);
+        run(&mut n);
+        // And one from outside.
+        let format = n.fd_format().unwrap();
+        let frame = can::CanFrame::with_format(1, false, format, &[7; 12]).unwrap();
+        n.send(SimTime::from_ps(1_000_000_000), frame, "external".into());
+        run(&mut n);
+        let seen: Vec<_> = n
+            .frames
+            .iter()
+            .map(|f| (f.id, f.fd, f.data.len()))
+            .collect();
+        assert_eq!(seen, [(0x555, true, 64), (1, true, 12)]);
+        // 64 bytes with the rate switch: see the test of the controller for the sum.
+        assert_eq!(n.frames[0].time, SimTime::from_ps(327_000_000));
     }
 }
