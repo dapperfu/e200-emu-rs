@@ -22,4 +22,5 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 socketcan = { version = "4", default-features = false }
 
 [dev-dependencies]
+e200-debug.workspace = true
 sim-nets.workspace = true

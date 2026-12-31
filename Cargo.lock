@@ -672,6 +672,7 @@ dependencies = [
 name = "sim-native"
 version = "0.1.0"
 dependencies = [
+ "e200-debug",
  "serde_json",
  "sim-kernel",
  "sim-mcu",
