@@ -193,12 +193,18 @@ impl Memory {
         (off / GRANULE..=(off + len - 1) / GRANULE).map(|g| g * GRANULE)
     }
 
+    /// Whether every granule of an access has valid ECC. An aligned access has one.
+    fn valid(&self, off: u32, len: u32) -> bool {
+        let last = off + len - 1;
+        self.granule_valid(off) && (off / GRANULE == last / GRANULE || self.granule_valid(last))
+    }
+
     pub fn read(&self, addr: u32, width: Width) -> Result<u64, BusErrorKind> {
         let len = width.bytes();
         let off = self
             .offset(addr, u64::from(len))
             .ok_or(BusErrorKind::Unmapped)?;
-        if self.tracks_ecc() && !Self::granules(off, len).all(|g| self.granule_valid(g)) {
+        if self.tracks_ecc() && !self.valid(off, len) {
             return Err(BusErrorKind::DataError);
         }
         Ok(self.assemble(off, len))
@@ -207,7 +213,12 @@ impl Memory {
         let at = (off % PAGE) as usize;
         let page = self.pages.get(off / PAGE);
         if let Some(bytes) = page.and_then(|p| p.data.get(at..at + len as usize)) {
-            return bytes.iter().fold(0, |v, b| v << 8 | u64::from(*b));
+            return match *bytes {
+                [a] => a.into(),
+                [a, b] => u16::from_be_bytes([a, b]).into(),
+                [a, b, c, d] => u32::from_be_bytes([a, b, c, d]).into(),
+                _ => bytes.iter().fold(0, |v, b| v << 8 | u64::from(*b)),
+            };
         }
         (0..len).fold(0, |v, i| v << 8 | u64::from(self.byte(off + i)))
     }
@@ -221,7 +232,7 @@ impl Memory {
             return Err(BusErrorKind::Denied);
         }
         let full = len == GRANULE && off.is_multiple_of(GRANULE);
-        if self.tracks_ecc() && !full && !Self::granules(off, len).all(|g| self.granule_valid(g)) {
+        if self.tracks_ecc() && !full && !self.valid(off, len) {
             return Err(BusErrorKind::DataError);
         }
         let at = (off % PAGE) as usize;

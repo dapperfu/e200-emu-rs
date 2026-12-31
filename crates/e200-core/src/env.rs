@@ -88,6 +88,7 @@ impl<'a> Env<'a> {
     /// Constraints: A word-aligned instruction is read as one word.
     /// Reference: e200z4RM Rev. 0, 2.4.6 and 5.7.4; e200z0CORERM Rev. 0, 5.7
     /// Reference: Req: CPU-004, CPU-005, CPU-006, plans/20261230_215228_e200-sim-parallel-build.md
+    #[inline]
     pub fn fetch(&mut self, cpu: &CpuState) -> Result<Fetched, Exception> {
         let pc = cpu.pc;
         let mode = |byte_ordering, mismatched_vle| Exception::InsnStorage {
@@ -140,6 +141,7 @@ impl<'a> Env<'a> {
         Ok(done(first << 16 | rest))
     }
 
+    #[inline]
     fn fetch_word(&mut self, cpu: &CpuState, page: &Page) -> Result<u32, Exception> {
         let addr = page.real & !3;
         let attrs = self.attrs(cpu, page, false);
@@ -364,6 +366,7 @@ impl<'a> Env<'a> {
 
     /// Writes a word that still waits for its partner. The core calls this after each
     /// instruction.
+    #[inline]
     pub fn flush(&mut self, cpu: &CpuState) -> Result<(), Exception> {
         match self.held.take() {
             Some(h) => self.store_aligned(cpu, h.ea, &h.page, Width::Word, h.value),

@@ -63,6 +63,21 @@ pub(crate) struct Page {
     pub vle: bool,
 }
 
+impl Page {
+    /// Address and attributes without translation or protection.
+    #[inline]
+    fn flat(ea: u32) -> Self {
+        Page {
+            real: ea,
+            write_through: false,
+            cache_inhibited: false,
+            guarded: false,
+            little_endian: false,
+            vle: true,
+        }
+    }
+}
+
 /// Everything in a core except the registers that instructions reach directly.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct System {
@@ -322,8 +337,24 @@ impl System {
         Ok(())
     }
 
+    /// Rationale: Every access comes here, and without a TLB or an enabled MPU there is nothing
+    /// to look up.
     /// Reference: Req: MEM-004, MEM-005, plans/20261230_215228_e200-sim-parallel-build.md
+    #[inline]
     pub fn translate(
+        &mut self,
+        cpu: &CpuState,
+        ea: u32,
+        len: u32,
+        want: Permission,
+    ) -> Result<Page, Exception> {
+        if self.tlb.is_none() && !self.mpu.as_ref().is_some_and(Mpu::enabled) {
+            return Ok(Page::flat(ea));
+        }
+        self.look_up(cpu, ea, len, want)
+    }
+
+    fn look_up(
         &mut self,
         cpu: &CpuState,
         ea: u32,
@@ -364,14 +395,7 @@ impl System {
                 }
             }
         } else {
-            let mut page = Page {
-                real: ea,
-                write_through: false,
-                cache_inhibited: false,
-                guarded: false,
-                little_endian: false,
-                vle: true,
-            };
+            let mut page = Page::flat(ea);
             let mut allowed = true;
             if let Some(mpu) = &self.mpu {
                 let access = MpuAccess {
