@@ -466,3 +466,7 @@ reason = "Mode changes, PLL frequencies, gates and refused requests are tested o
 [requirement.TIME-014]
 coverage = "partial"
 reason = "The change from the internal oscillator to the PLL is checked through periods at pins. The lock time is that of the model and was not measured."
+
+[requirement.VFY-005]
+coverage = "partial"
+reason = "Recorded programs have the hashes of scenario, firmware and tool, and the revision of the source. Test results have no hash of their firmware, and no record names the revisions of the manuals."
