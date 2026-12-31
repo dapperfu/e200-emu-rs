@@ -12,6 +12,8 @@ pub mod fuzz;
 #[cfg(unix)]
 pub mod gdb;
 pub mod generate;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod layout;
 pub mod manifest;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod programs;

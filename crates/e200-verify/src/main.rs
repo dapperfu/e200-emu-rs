@@ -3,8 +3,8 @@
 
 use e200_verify::record::{Check, Outcome, ProgramRun};
 use e200_verify::{
-    Result, audit, differential, equivalence, fuzz, gdb, manifest, programs, record, repo, trace,
-    workload,
+    Result, audit, differential, equivalence, fuzz, gdb, layout, manifest, programs, record, repo,
+    trace, workload,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,6 +26,8 @@ usage: e200-verify <command>
                                   run changed inputs, or one stored input again
   manifest                        write the capability manifest
   audit [--write]                 check the dependency list, or update it
+  layout [--write]                check the stored types against the snapshot version, or record
+                                  them
 
 Results go to target/verify.";
 
@@ -205,6 +207,23 @@ fn audit(root: &Path, write: bool) -> Result<()> {
     verdict("audit", &wrong)
 }
 
+/// Reference: Req: SNAP-005, plans/20261230_215228_e200-sim-parallel-build.md
+fn layout(root: &Path, write: bool) -> Result<()> {
+    let path = root.join(layout::RECORD);
+    let present = layout::current(root)?;
+    let difference = layout::compare(
+        &std::fs::read_to_string(&path).unwrap_or_default(),
+        &present,
+    );
+    if write {
+        if let Err(message) = difference {
+            println!("before: {message}");
+        }
+        return save(&path, &present);
+    }
+    Ok(difference?)
+}
+
 /// Reference: Req: QPV-002, VFY-009, plans/20261230_215228_e200-sim-parallel-build.md
 fn equivalence(root: &Path, args: &[String]) -> Result<ProgramRun> {
     let (steps, seed) = (number(args, "--steps", 5000)?, number(args, "--seed", 1)?);
@@ -287,6 +306,7 @@ fn main() -> ExitCode {
         Some("fuzz") => fuzz(&root, &args[1..]),
         Some("manifest") => capability_manifest(&root),
         Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),
+        Some("layout") => layout(&root, args.iter().any(|a| a == "--write")),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
