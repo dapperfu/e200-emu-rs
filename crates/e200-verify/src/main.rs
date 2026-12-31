@@ -1,7 +1,7 @@
 //! Command line of the verification tools. `e200-verify` without arguments prints the usage.
 #![forbid(unsafe_code)]
 
-use e200_verify::{Result, record, repo, trace};
+use e200_verify::{Result, differential, gdb, record, repo, trace};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -10,6 +10,8 @@ usage: e200-verify <command>
 
   record [cargo test arguments]   run the tests and save the outcomes
   trace                           check requirement links and write the matrix
+  differential [--cases N] [--seed N] [--profile NAME] [--form ID-PREFIX]
+                                  compare single instructions with the QEMU binary
 
 Results go to target/verify.";
 
@@ -80,12 +82,56 @@ fn trace(root: &Path) -> Result<()> {
     verdict("trace", &errors)
 }
 
+/// The value after `name` in the arguments.
+fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let i = args.iter().position(|a| a == name)?;
+    args.get(i + 1).map(String::as_str)
+}
+
+fn number(args: &[String], name: &str, default: u64) -> Result<u64> {
+    let Some(text) = option(args, name) else {
+        return Ok(default);
+    };
+    text.parse()
+        .map_err(|_| format!("{name} {text}: not a number").into())
+}
+
+/// Reference: Req: QUAL-013, plans/20261230_215228_e200-sim-parallel-build.md
+fn differential(root: &Path, args: &[String]) -> Result<()> {
+    if gdb::binary().is_none() {
+        println!(
+            "differential: not run, no QEMU binary at {} or in E200_QEMU",
+            gdb::QEMU
+        );
+        return Ok(());
+    }
+    let known = differential::known(&std::fs::read_to_string(root.join(differential::KNOWN))?)?;
+    let (cases, seed) = (number(args, "--cases", 20)?, number(args, "--seed", 1)?);
+    let profile = option(args, "--profile");
+    let mut open = vec![];
+    let mut report = String::new();
+    for t in differential::TARGETS {
+        if profile.is_some_and(|p| p != t.profile) {
+            continue;
+        }
+        let s = differential::campaign(*t, seed, cases as usize, &known, option(args, "--form"))?;
+        let (text, unknown) = differential::report(&s, &known);
+        print!("{}", text.lines().next().unwrap_or(""));
+        println!(" {} unclassified groups", unknown.len());
+        report += &text;
+        open.extend(unknown);
+    }
+    save(&out_dir(root)?.join("differential.md"), &report)?;
+    verdict("differential", &open)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo::root();
     let done = match args.first().map(String::as_str) {
         Some("record") => record(&root, &args[1..]),
         Some("trace") => trace(&root),
+        Some("differential") => differential(&root, &args[1..]),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);

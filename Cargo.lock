@@ -110,6 +110,9 @@ dependencies = [
 name = "e200-verify"
 version = "0.1.0"
 dependencies = [
+ "e200-core",
+ "e200-isa",
+ "e200-memory",
  "serde",
  "serde_json",
  "toml",
