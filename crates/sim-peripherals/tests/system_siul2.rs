@@ -27,6 +27,7 @@ fn pin(b: &mut Bench<Siul2>, port: u16, high: bool) {
     b.call(|d, c| d.input(Port(port), Logic::from_bool(high), c));
 }
 
+/// Verifies MCU-008.
 #[test]
 fn identification_and_reset_values() {
     let mut p = siul();
@@ -53,6 +54,7 @@ fn identification_and_reset_values() {
     assert_eq!(g.r(0xA40), 0xF);
 }
 
+/// Verifies MCU-011.
 #[test]
 fn output_registers_are_views_of_the_same_bits() {
     let mut b = siul();
@@ -82,6 +84,7 @@ fn output_registers_are_views_of_the_same_bits() {
     assert!(b.dut.output_level(154));
 }
 
+/// Verifies MCU-011.
 #[test]
 fn inputs_need_the_input_buffer() {
     let mut b = siul();
@@ -94,6 +97,7 @@ fn inputs_need_the_input_buffer() {
     assert_eq!(b.r(0x1500), 0x0001_0000);
 }
 
+/// Verifies MCU-011.
 #[test]
 fn pad_updates_report_changes_once() {
     let mut b = Bench::new(Siul2::new(Siul2Config::mpc5744p(false)));
@@ -124,6 +128,7 @@ fn pad_updates_report_changes_once() {
     assert_eq!(b.dut.pad(0).pull, Some(true));
 }
 
+/// Verifies MCU-010.
 #[test]
 fn external_interrupts_select_edges_and_vectors() {
     let mut b = siul();
@@ -142,6 +147,7 @@ fn external_interrupts_select_edges_and_vectors() {
     assert!(b.irq(1));
 }
 
+/// Verifies MCU-010.
 #[test]
 fn dma_requests_clear_their_flag() {
     let mut b = siul();
