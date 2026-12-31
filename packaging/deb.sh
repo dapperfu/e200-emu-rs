@@ -45,7 +45,7 @@ Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $depends
 Section: devel
 Priority: optional
-Homepage: https://github.com/dapperfu/e200-rs
+Homepage: https://github.com/dapperfu/e200-emu-rs
 Description: simulator for NXP e200 microcontrollers and their boards
  Runs the ELF file of an MPC5744P or MPC5748G on a model of the chip and its
  board, with tests in YAML, a debugger port and a control protocol.
