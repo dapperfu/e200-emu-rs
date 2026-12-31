@@ -26,3 +26,4 @@ sim-mcu.workspace = true
 
 [dev-dependencies]
 e200-debug.workspace = true
+sim-scenario.workspace = true

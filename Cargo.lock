@@ -710,6 +710,7 @@ dependencies = [
  "sim-nets",
  "sim-pads",
  "sim-peripherals",
+ "sim-scenario",
  "toml",
 ]
 
