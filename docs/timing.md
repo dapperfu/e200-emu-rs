@@ -25,7 +25,7 @@ What the manuals state about the time of a memory or register access, and what t
 | Flash read, line not buffered | PFCR1[RWSC] wait states | P 31.5.1; G 73.6.1 | Yes, with one buffered line for instructions and one for data |
 | Flash read, line buffered | No wait state | P 31.5; G 10.3.1 | Yes |
 | SRAM read, PRCR1[FT_DIS] = 0 | 2 clocks, no wait state. On the MPC5744P 2 or 3, see below | P 30.3.1.2, Table 7-21; G 72.4.1.2 | Yes, with 2 clocks |
-| SRAM read, PRCR1[FT_DIS] = 1 | 1 wait state more | The same | Planned for the Z4 cores |
+| SRAM read, PRCR1[FT_DIS] = 1 | 1 wait state more | The same | Yes, for the Z4 cores. A fetch pays once for each doubleword |
 | SRAM write, aligned 64 bits | No wait state | P 30.3.2.1; G 72.4.2.1 | Yes |
 | SRAM write, smaller or unaligned | 1 wait state, for read-modify-write | P 30.3.2.2, 30.3.2.3; G 72.4.2.2, 72.4.2.3 | No, see store buffer |
 | Core data memory, own core | No wait state | P 14.4.8, 15.10.1 | Yes |
