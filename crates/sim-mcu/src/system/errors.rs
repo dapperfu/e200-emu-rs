@@ -127,7 +127,7 @@ impl System {
         }
         self.queue(slot, ctx);
     }
-    fn queue(&mut self, slot: Slot, ctx: Ctx) {
+    pub(super) fn queue(&mut self, slot: Slot, ctx: Ctx) {
         let effects = ctx.into_effects().into_iter().rev();
         self.stack.extend(effects.map(|e| (slot, e)));
     }

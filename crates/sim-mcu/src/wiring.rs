@@ -7,7 +7,7 @@
 //! Reference: Req: MCU-002, MCU-010, plans/20261230_215228_e200-sim-parallel-build.md
 use sim_peripherals::comms::{dmamux, dspi, edma, enet, flexcan, i2c, linflexd};
 use sim_peripherals::motor::{adc, bctu, ctu, emios, etimer, flexpwm, sgen};
-use sim_peripherals::system::{self, cmu, fccu, mc_rgm, plldig, siul2, wkpu};
+use sim_peripherals::system::{self, cmu, fccu, mc_rgm, plldig, siul2, wkpu, xbic};
 use sim_peripherals::{ClockInput, DmaLine, IrqLine, Port};
 
 /// The number after `prefix`, when nothing follows it.
@@ -274,6 +274,7 @@ pub fn source(model: &str, signal: &str) -> Vec<Source> {
         ("plldig", "PLL1_LOSS_OF_LOCK") => t(Some(plldig::LOSS_OF_LOCK + 1)),
         ("siul2", "EIRQ0") => t(Some(siul2::ERROR_INPUT)),
         ("mc_rgm", "SAFE_MODE") => t(Some(mc_rgm::SAFE_REQUEST)),
+        ("xbic", "ERROR") => t(Some(xbic::ERROR)),
         ("memu", _) => {
             let kinds = ["RAM", "PERIPHERAL", "FLASH"];
             let flags = ["CORRECTABLE", "UNCORRECTABLE", "OVERFLOW"];
@@ -408,7 +409,6 @@ mod tests {
                     "from unmodeled HVD",
                     "from unmodeled LVD",
                     "from unmodeled SELF_TEST",
-                    "from xbar TRANSACTION",
                     "in enet COL",
                     "in enet CRS",
                     "in enet RX",

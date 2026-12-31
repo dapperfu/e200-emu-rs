@@ -4,7 +4,7 @@ name = "MPC5744P"
 revision = "2"
 missing = [
   "Data sheet: the references do not hold it. No electrical limits, pull currents or flash timing are given.",
-  "FCCU faults 10 to 13, 40 to 43, 45 and 59 to 69 come from caches, checkers, test logic and debug logic, which have no peripheral entry. They have no route. Fault 44 comes from the core and is connected without one.",
+  "FCCU faults 10 to 13, 40 to 43, 45 and 60 to 69 come from caches, checkers, test logic and debug logic, which have no peripheral entry. They have no route. Fault 44 comes from the core and is connected without one.",
   "External pin routes to the CTU, FlexPWM, eTimer and SGEN are input multiplexers in the pad file.",
   "The clocks of the PCM, XBIC and EIM blocks are not stated.",
 ]
@@ -782,7 +782,7 @@ param = { regions = 16 }
 
 [[peripheral]]
 name = "XBIC_0"
-model = "unmodeled"
+model = "xbic"
 base = 0xFC018000
 size = 0x4000
 reset = "module"
@@ -812,7 +812,7 @@ clock = { bus = "SYS_CLK" }
 
 [[peripheral]]
 name = "XBIC_1"
-model = "unmodeled"
+model = "xbic"
 base = 0xFC034000
 size = 0x4000
 reset = "module"
@@ -1724,8 +1724,12 @@ from = { module = "PFLASH", signal = "CALIBRATION" }
 to = { module = "FCCU", signal = "NCF37" }
 
 [[route]]
-from = { module = "XBAR_0", signal = "TRANSACTION" }
+from = { module = "XBIC_0", signal = "ERROR" }
 to = { module = "FCCU", signal = "NCF38" }
+
+[[route]]
+from = { module = "XBIC_1", signal = "ERROR" }
+to = { module = "FCCU", signal = "NCF59" }
 
 [[route]]
 from = { module = "PRAM", signal = "ALARM" }
