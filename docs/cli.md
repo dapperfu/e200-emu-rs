@@ -4,19 +4,19 @@
 
 `e200-sim --help` lists the commands, and `e200-sim COMMAND --help` describes the options of one.
 
-| Command | Purpose | State |
-|---|---|---|
-| `run FILE` | Run firmware on a device or board | Waits for the device model |
-| `core FILE` | Run a program on one core with plain memory | Works |
-| `gdb FILE` | Load firmware and wait for GDB or LLDB | Waits for the device model |
-| `test SCENARIO...` | Run or check scenario files | `--check` works. Runs wait for the device model |
-| `serve [FILE]` | Serve the SIL protocol | Waits for the device model |
-| `inspect FILE` | Identity, segments, symbols and profile check of an ELF file | Works |
-| `disasm FILE` | Disassembly with symbols and source lines | Works |
-| `devices`, `boards [NAME]` | List the definitions | Works |
-| `capabilities` | Show what is modeled and what is not | Works |
+| Command | Purpose |
+|---|---|
+| `run FILE` | Run firmware on a device or board |
+| `core FILE` | Run a program on one core with plain memory |
+| `gdb FILE` | Load firmware and wait for GDB or LLDB |
+| `test SCENARIO...` | Run or check scenario files |
+| `serve [FILE]` | Serve the SIL protocol |
+| `inspect FILE` | Identity, segments, symbols and profile check of an ELF file |
+| `disasm FILE` | Disassembly with symbols and source lines |
+| `devices`, `boards [NAME]` | List the definitions |
+| `capabilities` | Show what is modeled and what is not |
 
-A command that waits for the device model checks its input first and then ends with status 5. There is no demonstration mode, so no output can be mistaken for a firmware result.
+Every result comes from the firmware that was named. There is no demonstration mode.
 
 ## Exit status
 
@@ -27,7 +27,7 @@ A command that waits for the device model checks its input first and then ends w
 | 2 | Error in the command line, a file or the configuration. Nothing was simulated |
 | 3 | Simulation error, or a stop before the requested end |
 | 4 | Inconclusive: the observations do not decide an assertion |
-| 5 | Not available in this build |
+| 5 | Not available in this build, such as CAN on a host without SocketCAN |
 
 With several scenarios, the status is the first that applies of 2, 5, 3, 1, 4 and 0. A signal such as Ctrl-C ends the program at once, without a report.
 
@@ -88,7 +88,7 @@ e200-sim serve blink.elf --board DEVKIT-MPC5744P --tcp 127.0.0.1:5000
 Nothing outside the program is reachable unless an option names it.
 
 - **No listener has a login or encryption.** Addresses other than loopback need `--expose-to-network`. Everyone who reaches the port then controls the simulation and can read the firmware.
-- `--can NETWORK=IFACE` joins a simulated CAN network to a Linux interface that exists. The program never creates or configures one. An interface other than `vcan` or `vxcan` needs `--allow-physical-can`, because frames then reach real hardware.
+- `--can NETWORK=IFACE`, as in `--can dut.CAN0=vcan0`, joins a simulated CAN network to a Linux interface that exists. The program never creates or configures one. An interface other than `vcan` or `vxcan` needs `--allow-physical-can`, because frames then reach real hardware.
 - A run with a live interface cannot be repeated, and its report says so. `--can-record FILE` stores the frames that came in, and `--can-replay FILE` repeats them without the interface.
 
 ## JSON output
@@ -110,16 +110,23 @@ The report of `run`, `gdb` and `core` has the format `e200-sim-run`:
 | `reproducible` | False with a live interface or after a debugger write |
 | `debugger`, `live_interfaces` | What took part from outside |
 | `limitations` | What the result does not show |
+| `capabilities` | What the device model covers, with the status `modeled`, `partial`, `unsupported` or `not-applicable`. Empty on a bare core |
 | `coverage` | Executed instruction forms and accessed registers. Null when nothing was recorded, as on a bare core |
 
 The report contains no date and no host data, so equal runs give equal reports. `test --json` prints the report of `sim-scenario`.
 
 ## Capabilities
 
-`capabilities` gives each feature one of three states. `--device NAME` lists the blocks of a device and `--profile NAME` the instruction groups of a core.
+`capabilities` gives each feature a state. `--device NAME` lists the blocks of a device and `--profile NAME` the instruction groups of a core.
 
 | State | Meaning |
 |---|---|
 | `supported` | Verified against a reference in a qualification run. No feature has this state yet |
 | `unverified` | Modeled from the manuals, without such evidence |
+| `partial` | Modeled in part, as the note says. Also without evidence |
 | `unsupported` | Not modeled. Using it stops the simulation |
+| `not applicable` | Has no meaning in a simulation |
+
+## Tests
+
+The tests that run Blink5 need the firmware submodule, or `E200_FIRMWARE` with the path of another checkout of it. Without the file, `cargo test` lists them as ignored.
