@@ -247,6 +247,17 @@ class Client:
     def fault(self, name: str, fault: Mapping[str, Any], at: int | None = None) -> None:
         self.call("FAULT", name=name, fault=fault, at=None if at is None else str(at))
 
+    def fault_memory_cell(
+        self, device: str, address: int, wrong_bits: int = 1, at: int | None = None
+    ) -> None:
+        """Makes one or two bits of the doubleword of SRAM or flash at `address` wrong.
+
+        This is a faulty cell and not a write. Only a read shows it, and a write by the firmware
+        repairs it. `ready()` lists such faults under `memory_cell_faults`.
+        """
+        fault = {"kind": "memory_cell", "device": device, "address": address}
+        self.fault("memory cell", {**fault, "wrong_bits": wrong_bits}, at)
+
     def observe(self, *endpoints: str) -> list[Observation]:
         r = self.call("OBSERVE", endpoints=endpoints)
         return [
