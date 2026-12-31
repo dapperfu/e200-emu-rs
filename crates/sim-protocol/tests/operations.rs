@@ -645,6 +645,7 @@ fn coverage_and_trace() {
     assert_eq!(r, json!({"events": [], "next": "3", "lost": "0"}));
 }
 
+/// Verifies CFG-002.
 #[test]
 fn configure_builds_a_simulation() {
     let mut target = Configurable {
@@ -687,6 +688,19 @@ fn configure_builds_a_simulation() {
     assert_eq!(c["strict"], true);
     assert_eq!(c["limits"]["time"], "9007199254740993");
     assert_eq!(c["limits"]["queued_events"], "9");
+    // Nothing shows a crystal or a voltage that the client did not set.
+    assert!(c["devices"][0].get("crystals").is_none());
+    assert!(c["devices"][0].get("environment").is_none());
+    let mut changed = config("MPC5744P");
+    let device = &mut changed["config"]["devices"][0];
+    device["crystals"] = json!([{"clock": "XOSC", "hz": 20_000_000}]);
+    device["environment"] = json!([{"name": "adc_reference", "microvolts": "5000000"}]);
+    let want = device.clone();
+    assert_eq!(call("CONFIGURE", changed)["ok"], true);
+    let got = &call("DESCRIBE", json!({}))["result"]["config"]["devices"][0];
+    for field in ["crystals", "environment"] {
+        assert_eq!(got[field], want[field]);
+    }
     // A fixed server refuses.
     let mut fixed = Client::new();
     fixed.fails("CONFIGURE", config("MPC5744P"), "unavailable");
