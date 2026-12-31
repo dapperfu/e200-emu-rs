@@ -2,8 +2,10 @@
 //!
 //! Every model keeps at most one scheduled event, with token 0.
 pub mod adc;
+pub mod etimer;
 pub mod flexpwm;
 mod util;
 
 pub use adc::{Adc, AdcConfig};
+pub use etimer::ETimer;
 pub use flexpwm::FlexPwm;
