@@ -178,7 +178,13 @@ impl Types {
                 }
                 "const" | "type" | "mod" if !next(2).is_empty() => {
                     let end = item_end(&t, i);
-                    let all = self.helpers.entry(next(1).into()).or_default();
+                    // Only an attribute such as `with = "text"` names a module. A field can have
+                    // the same name.
+                    let name = match t[i] {
+                        "mod" => format!("\"{}\"", next(1)),
+                        _ => next(1).into(),
+                    };
+                    let all = self.helpers.entry(name).or_default();
                     all.insert(normal(&t[i..end]));
                     // A module has items of its own.
                     i = if t[i] == "mod" { i + 1 } else { end };
@@ -207,7 +213,7 @@ impl Types {
 
     /// Adds the definitions that `text` names, and those that they name.
     fn close(&self, text: &str, seen: &mut BTreeSet<String>) {
-        for name in text.split([' ', '"']) {
+        for name in text.split(' ') {
             if let Some(all) = self.helpers.get(name)
                 && !seen.contains(name)
             {

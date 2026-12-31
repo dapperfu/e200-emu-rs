@@ -49,6 +49,7 @@ fn only_a_change_of_layout_changes_the_record() {
     for (from, to) in [
         ("a: 1", "a: 2"),
         ("LIMIT: u32 = 7", "LIMIT: u32 = 8"),
+        ("mod text", "mod b;\nmod text"),
         ("x: u8", "x: u16"),
         (
             "struct State {",
