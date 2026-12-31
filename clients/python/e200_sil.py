@@ -57,10 +57,13 @@ class Run:
 
 @dataclass(frozen=True)
 class Observation:
+    """`led` is `on`, `off` or `unknown` for an LED of the board, such as `dut.LED_RED`."""
+
     endpoint: str
     state: str
     microvolts: int | None
     contention: bool
+    led: str | None = None
 
 
 @dataclass(frozen=True)
@@ -246,7 +249,11 @@ class Client:
         r = self.call("OBSERVE", endpoints=endpoints)
         return [
             Observation(
-                o["endpoint"], o["state"], _optional(o.get("microvolts")), o["contention"]
+                o["endpoint"],
+                o["state"],
+                _optional(o.get("microvolts")),
+                o["contention"],
+                o.get("led"),
             )
             for o in r["observations"]
         ]
