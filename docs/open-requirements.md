@@ -8,9 +8,7 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 
 | Requirement | What is missing |
 |---|---|
-| CFG-002 | The crystal frequency comes from the board file. A run cannot change it, and no environment value can be set |
 | BOARD-010 | No plant model inside the simulator. A plant runs as an external client, such as `tools/firmware/pwm_adc_loop.py` |
-| BOARD-005 | Only the browser data combines net level and LED polarity. Scenarios and the protocol see the net |
 | MODE-010 | No pipelines, issue width, caches or bus contention. The mode is refused, as the SRS allows before it is qualified |
 | RES-003, RES-004, HW-003 | No measured speed or memory use is reported, and no reference host is named. `crates/sim-board/examples/speed.rs` is a start |
 | SW-001, PKG-001, LOG-003 | No README, build instructions or toolchain file. [definitions.md](definitions.md) covers devices and boards only |
@@ -25,7 +23,6 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 | Requirement | What a test should show |
 |---|---|
 | ACC-001, ACC-003, ACC-004, ACC-006, ACC-007, ACC-008, ACC-010 | [Scenarios](acceptance.md) passed when run by hand. No recorded test runs them, because they need ELFs that are built outside Cargo |
-| MODE-002 | A device without firmware refuses to run. So far only the state is checked |
 | TIME-004, TIME-016 | Order of core, stimulus, clock and interrupt at one time. A timer that goes on while its core waits |
 | MEM-009 | Order and side effects of byte, halfword and word accesses |
 | ISA-012 | Instructions of the e200z2 core of the MPC5748G. Only short programs run on it |
