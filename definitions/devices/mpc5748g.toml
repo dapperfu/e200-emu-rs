@@ -688,7 +688,7 @@ model = "swt"
 base = 0xFC050000
 size = 0x4000
 reset = "module"
-clock = { bus = "S40" }
+clock = { counter = "SIRC", bus = "S40" }
 irq = { timeout = 32 }
 param = { core = 0 }
 
@@ -698,7 +698,7 @@ model = "swt"
 base = 0xFC054000
 size = 0x4000
 reset = "module"
-clock = { bus = "S80" }
+clock = { counter = "SIRC", bus = "S80" }
 irq = { timeout = 33 }
 param = { core = 1 }
 
@@ -708,7 +708,7 @@ model = "swt"
 base = 0xFC058000
 size = 0x4000
 reset = "module"
-clock = { bus = "S80" }
+clock = { counter = "SIRC", bus = "S80" }
 irq = { timeout = 34 }
 param = { core = 2 }
 
@@ -718,7 +718,7 @@ model = "stm"
 base = 0xFC068000
 size = 0x4000
 reset = "module"
-clock = { bus = "FS80" }
+clock = { bus = "FS80", crystal = "FXOSC" }
 irq = { ch0 = 36, ch1 = 37, ch2 = 38, ch3 = 39 }
 param = { channels = 4 }
 
@@ -728,7 +728,7 @@ model = "stm"
 base = 0xFC06C000
 size = 0x4000
 reset = "module"
-clock = { bus = "FS80" }
+clock = { bus = "FS80", crystal = "FXOSC" }
 irq = { ch0 = 40, ch1 = 41, ch2 = 42, ch3 = 43 }
 param = { channels = 4 }
 
@@ -738,7 +738,7 @@ model = "stm"
 base = 0xFC070000
 size = 0x4000
 reset = "module"
-clock = { bus = "FS80" }
+clock = { bus = "FS80", crystal = "FXOSC" }
 irq = { ch0 = 44, ch1 = 45, ch2 = 46, ch3 = 47 }
 param = { channels = 4 }
 
@@ -1635,7 +1635,7 @@ base = 0xFFF84000
 size = 0x4000
 pctl = 91
 reset = "module"
-clock = { bus = "F40" }
+clock = { bus = "F40", rti = "FXOSC" }
 irq = { ch0 = 226, ch1 = 227, ch2 = 228, ch3 = 229, ch4 = 230, ch5 = 231, ch6 = 232, ch7 = 233, ch8 = 234, ch9 = 235, ch10 = 236, ch11 = 237, ch12 = 238, ch13 = 239, ch14 = 240, ch15 = 241, rti = 242 }
 param = { channels = 16, rti = true }
 
@@ -1720,14 +1720,14 @@ irq = { loss_of_lock = 480 }
 
 [[peripheral]]
 name = "SIRC"
-model = "unmodeled"
+model = "ircosc"
 base = 0xFFFB00C0
 size = 0x40
 reset = "power-up"
 
 [[peripheral]]
 name = "SXOSC"
-model = "unmodeled"
+model = "xosc"
 base = 0xFFFB0100
 size = 0x40
 reg_prot = true
@@ -1769,7 +1769,7 @@ base = 0xFFFC0000
 size = 0x4000
 reg_prot = true
 reset = "module"
-clock = { bus = "F40" }
+clock = { bus = "F40", filter = "FIRC" }
 irq = { eirq0 = 243, eirq1 = 244, eirq2 = 245, eirq3 = 246 }
 param = { external_interrupts = 32 }
 
