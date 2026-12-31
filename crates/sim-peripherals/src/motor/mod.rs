@@ -1,1 +1,7 @@
 //! Motor-control and analog peripherals: FlexPWM, eTimer, eMIOS, ADC, CTU and BCTU.
+//!
+//! Every model keeps at most one scheduled event, with token 0.
+pub mod flexpwm;
+mod util;
+
+pub use flexpwm::FlexPwm;
