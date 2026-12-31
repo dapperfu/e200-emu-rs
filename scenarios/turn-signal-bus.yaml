@@ -14,8 +14,7 @@
 #   MAX_DTO 0008, versions 01 01. SET_MTA and DOWNLOAD answer ff, SHORT_UPLOAD ff and the data.
 # - The addresses are those of the symbol table of the ELF.
 # - The text on the UART pin PD9 comes from the printf calls of src/main.c, 19200 baud 8N1.
-# - The ADC calibration before the first text takes about 30 ms, which is known only from our own model
-#   (see ecm1.yaml). The checks need it to end before 100 ms.
+# - The ADC calibration before the first text takes about 30 ms (see ecm1.yaml). The checks need it to end before 100 ms.
 schema: 1
 name: turn_signal_bus
 description: A lane change on CAN, and a signal to the right that XCP switches on.
