@@ -1023,7 +1023,13 @@ impl System {
             width,
             kind,
         };
+        // Purpose: Let the protection unit judge what crosses the crossbar.
+        // Rationale: It sits at the slave ports. A core has its own way to its data memory.
+        // Reference: MPC5744PRM Rev. 6, 7.4.4 and 20.3.2
+        // Reference: Req: MEM-006, plans/20261230_215228_e200-sim-parallel-build.md
         if let Some(s) = self.smpu
+            && matches!(self.units[s].block(), Some(Block::Smpu(p)) if p.enabled())
+            && !self.is_own_memory(addr, attrs.master)
             && let Some(Block::Smpu(p)) = self.units[s].block_mut()
         {
             let kind = match access {
