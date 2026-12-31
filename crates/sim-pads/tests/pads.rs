@@ -132,6 +132,7 @@ const IN: PadConfig = PadConfig {
 };
 
 /// Req: PAD-006, PAD-009, PAD-012, PAD-015, PAD-016
+/// Verifies PAD-010.
 #[test]
 fn driver_truth_table() {
     use DriverMode::{HighZ, OpenDrain, PushPull};
@@ -187,6 +188,7 @@ fn driver_truth_table() {
 }
 
 /// Req: PAD-007, PAD-008, PAD-014, PAD-018, PAD-030
+/// Verifies PAD-022.
 #[test]
 fn readback_shows_the_pin_not_the_register() {
     let mut r = Rig::plain();
@@ -537,6 +539,7 @@ fn illegal_external_drives_are_rejected() {
 }
 
 /// Req: PAD-003, PAD-006
+/// Verifies PAD-022.
 #[test]
 fn kinds_limit_the_driver() {
     for (kind, driven, read) in [
