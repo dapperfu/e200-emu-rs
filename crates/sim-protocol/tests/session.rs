@@ -64,6 +64,12 @@ fn bad_envelopes_have_codes() {
         ),
         ("[]", "invalid_request", Value::Null),
         (r#"[1,"a","READY",{}]"#, "invalid_request", Value::Null),
+        // A HELLO of the older protocol of qemu-eabivle-sil.
+        (
+            r#"{"v":2,"type":"HELLO","seq":1}"#,
+            "invalid_request",
+            Value::Null,
+        ),
         ("7", "invalid_request", Value::Null),
         (r#"{"id":"a","op":"READY"}"#, "invalid_request", json!("a")),
         (
