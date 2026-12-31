@@ -4,3 +4,4 @@
 pub mod control;
 pub mod definition;
 pub mod fake;
+pub mod wiring;

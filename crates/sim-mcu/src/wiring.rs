@@ -1,0 +1,383 @@
+//! Connects the names in a device definition to the numbers that the peripheral models use.
+//!
+//! Every function answers `None` for a name that no model implements. The device lists those
+//! connections as unsupported in its capability manifest.
+//!
+//! Purpose: Keep the names of the manuals in the definitions and the numbering in the models.
+//! Reference: Req: MCU-002, MCU-010, plans/20261230_215228_e200-sim-parallel-build.md
+use sim_peripherals::comms::{dmamux, dspi, edma, flexcan, linflexd};
+use sim_peripherals::motor::{adc, bctu, ctu, emios, etimer, flexpwm, sgen};
+use sim_peripherals::system::{self, cmu, fccu, mc_rgm, plldig, siul2, wkpu};
+use sim_peripherals::{ClockInput, DmaLine, IrqLine, Port};
+
+/// The number after `prefix`, when nothing follows it.
+fn num(name: &str, prefix: &str) -> Option<u16> {
+    name.strip_prefix(prefix)?.parse().ok()
+}
+/// Drops the instance suffix of the MPC5748G names: `CS0_3` is `CS0` of instance 3.
+fn stem(name: &str) -> &str {
+    name.split_once('_').map_or(name, |(s, _)| s)
+}
+
+/// Pad output signal of a model.
+pub fn output(model: &str, signal: &str) -> Option<Port> {
+    use flexpwm::ports;
+    Some(match model {
+        "flexpwm" => num(signal, "A")
+            .map(ports::pwm_a)
+            .or_else(|| num(signal, "B").map(ports::pwm_b))
+            .or_else(|| num(signal, "X").map(ports::pwm_x))?,
+        "etimer" => etimer::tio(num(signal, "ETC")?),
+        "dspi" => {
+            let s = stem(signal.trim_start_matches('d'));
+            match s {
+                "SCK" | "SCLK" => dspi::PORT_SCK,
+                "SOUT" => dspi::PORT_SOUT,
+                _ => Port(dspi::PORT_PCS.0 + num(s, "CS")?),
+            }
+        }
+        "flexcan" if signal.ends_with("TXD") || signal.ends_with("TX") => flexcan::PORT_TX,
+        "linflexd" if signal.ends_with("TXD") || signal.ends_with("TX") => linflexd::PORT_TX,
+        "emios" => emios_pin(signal)?,
+        "ctu" if signal == "EXT_TGR" => ctu::EXT_TRG,
+        "fccu" => Port(num(signal, "EOUT")?),
+        _ => return None,
+    })
+}
+
+/// `E0UC_10_H` is channel 10 of eMIOS_0.
+fn emios_pin(signal: &str) -> Option<Port> {
+    let channel = signal.split('_').nth(1)?;
+    channel.parse().ok().map(emios::pin)
+}
+
+/// Input signal of a model, behind the input multiplexer or directly at a pad.
+pub fn input(model: &str, signal: &str) -> Option<Port> {
+    use flexpwm::ports;
+    Some(match model {
+        "flexpwm" => match signal {
+            "EXT_SYNC" => ports::EXT_SYNC,
+            _ => num(signal, "FAULT")
+                .map(ports::fault)
+                .or_else(|| output(model, signal))?,
+        },
+        "etimer" | "emios" => output(model, signal)?,
+        "dspi" => match stem(signal.trim_start_matches('d')) {
+            "SCK" | "SCLK" => dspi::PORT_SCK_IN,
+            "SIN" => dspi::PORT_SIN,
+            "CS0" | "SS" => dspi::PORT_SS,
+            _ => return None,
+        },
+        "flexcan" if signal.ends_with("RXD") || signal.ends_with("RX") => flexcan::PORT_RX,
+        "linflexd" if signal.ends_with("RXD") || signal.ends_with("RX") => linflexd::PORT_RX,
+        "ctu" if signal == "EXT_IN" => ctu::EXT_IN,
+        "siul2" => Port(siul2::EIRQ + num(signal, "EIRQ").or_else(|| num(signal, "REQ"))?),
+        "wkpu" => match signal {
+            "NMI" | "NMI0" => wkpu::NMI,
+            _ => Port(wkpu::SOURCE + num(signal, "WKPU")?),
+        },
+        _ => return None,
+    })
+}
+
+/// Interrupt lines that share one named vector.
+pub fn irq(model: &str, signal: &str) -> Option<Vec<IrqLine>> {
+    let one = |l: IrqLine| Some(vec![l]);
+    let numbered = |prefix: &str| num(signal, prefix).map(|n| vec![IrqLine(n)]);
+    match (model, signal) {
+        ("adc", "eoc") => one(adc::IRQ_CONVERSION),
+        ("adc", "watchdog") => one(adc::IRQ_WATCHDOG),
+        ("adc", "error") => one(adc::IRQ_ERROR),
+        ("bctu", "list_last") => one(bctu::IRQ_LIST),
+        ("bctu", "data") => one(bctu::IRQ_DATA),
+        ("ctu", "mrs") => one(ctu::irqs::MRS),
+        ("ctu", "adc") => one(ctu::irqs::ADC),
+        ("ctu", "error") => one(ctu::irqs::ERROR),
+        ("ctu", _) => num(signal, "t")
+            .map(ctu::irqs::trigger)
+            .or_else(|| num(signal, "fifo").map(ctu::irqs::fifo))
+            .map(|l| vec![l]),
+        ("dspi", "fifo_error") => one(dspi::IRQ_ERROR),
+        ("dspi", "eoqf") => one(dspi::IRQ_EOQF),
+        ("dspi", "tfff") => one(dspi::IRQ_TFFF),
+        ("dspi", "tcf") => one(dspi::IRQ_TCF),
+        ("dspi", "rfdf") => one(dspi::IRQ_RFDF),
+        ("edma", "error") => one(edma::IRQ_ERROR),
+        ("etimer", "watchdog") => one(etimer::IRQ_WATCHDOG),
+        ("etimer", "rcf") => one(etimer::IRQ_REDUNDANT),
+        ("fccu", "alarm") => one(IrqLine(fccu::IRQ_ALARM as u16)),
+        ("fccu", "config_timeout") => one(IrqLine(fccu::IRQ_CONFIG_TIMEOUT as u16)),
+        ("flexcan", "error") => one(flexcan::IRQ_ERROR),
+        ("flexcan", "bus_off") => Some(vec![
+            flexcan::IRQ_BUS_OFF,
+            flexcan::IRQ_TX_WARNING,
+            flexcan::IRQ_RX_WARNING,
+            flexcan::IRQ_BUS_OFF_DONE,
+        ]),
+        ("flexcan", _) => {
+            let (first, last) = signal.strip_prefix("mb")?.split_once('_')?;
+            let (first, last): (u16, u16) = (first.parse().ok()?, last.parse().ok()?);
+            let line = |k| IrqLine(flexcan::IRQ_BUFFERS.0 + k);
+            Some((first / 4..=last / 4).map(line).collect())
+        }
+        ("flexpwm", "fault") => one(flexpwm::irqs::FAULT),
+        ("flexpwm", "reload_error") => one(flexpwm::irqs::RELOAD_ERROR),
+        ("flexpwm", _) => num(signal, "reload")
+            .map(flexpwm::irqs::reload)
+            .or_else(|| num(signal, "compare").map(flexpwm::irqs::compare))
+            .or_else(|| num(signal, "capture").map(flexpwm::irqs::capture))
+            .map(|l| vec![l]),
+        // Channels in pairs: `ch0_1`.
+        ("emios", _) => {
+            let (a, b) = signal.strip_prefix("ch")?.split_once('_')?;
+            let n = |s: &str| s.parse().ok().map(emios::irq);
+            Some(vec![n(a)?, n(b)?])
+        }
+        ("linflexd", "rxi") => one(linflexd::IRQ_RX),
+        ("linflexd", "txi") => one(linflexd::IRQ_TX),
+        ("linflexd", "err") => one(linflexd::IRQ_ERROR),
+        ("mc_me", "safe") => one(IrqLine(0)),
+        ("mc_me", "mode_transition") => one(IrqLine(1)),
+        ("mc_me", "invalid_mode") => one(IrqLine(2)),
+        ("mc_me", "invalid_config") => one(IrqLine(3)),
+        ("mc_rgm", "event") | ("swt", "timeout") | ("c55fmc", "done") => one(IrqLine(0)),
+        ("plldig", "loss_of_lock") | ("xosc", "counter") => one(IrqLine(0)),
+        ("sgen", "error") => one(sgen::IRQ_ERROR),
+        ("pit", "rti") => one(IrqLine(16)),
+        ("edma" | "etimer" | "pit" | "stm", _) => numbered("ch"),
+        ("siul2", _) => numbered("eirq"),
+        ("wkpu", _) => numbered("irq"),
+        _ => None,
+    }
+}
+
+/// DMA request line of a model.
+pub fn dma(model: &str, signal: &str) -> Option<DmaLine> {
+    match (model, signal) {
+        ("adc", "dma") => Some(adc::DMA),
+        ("ctu", "ctu") => Some(ctu::DMA_MRS),
+        ("ctu", _) => num(signal, "fifo").map(ctu::dma_fifo),
+        ("dspi", "tfff") => Some(dspi::DMA_TX),
+        ("dspi", "rfdf") => Some(dspi::DMA_RX),
+        ("etimer", _) => num(signal, "dreq").map(etimer::dma),
+        ("flexpwm", "comp_val") => Some(flexpwm::DMA_VALUES),
+        ("flexpwm", "capt") => Some(flexpwm::DMA_CAPTURE),
+        ("flexcan", "dma") => Some(flexcan::DMA_FIFO),
+        ("linflexd", "tx") => Some(linflexd::DMA_TX),
+        ("linflexd", "rx") => Some(linflexd::DMA_RX),
+        ("siul2" | "bctu", _) => num(signal, "req").map(DmaLine),
+        ("emios", _) => num(signal, "ch").map(emios::dma),
+        _ => None,
+    }
+}
+
+/// Clock input of a model. `split` marks a device whose DSPI and LINFlexD have a baud clock
+/// beside the bus clock.
+pub fn clock(model: &str, role: &str, split: bool) -> Option<ClockInput> {
+    match (model, role) {
+        ("adc", "adc") => Some(adc::CLOCK),
+        ("bctu", "bus") => Some(bctu::CLOCK),
+        ("cmu", "reference") => Some(cmu::CLOCK_REFERENCE),
+        ("cmu", "crystal") => Some(cmu::CLOCK_CRYSTAL),
+        ("cmu", "monitored") => Some(cmu::CLOCK_MONITORED),
+        ("ctu", "motor") => Some(ctu::CLOCK),
+        ("dspi", "baud") => Some(dspi::CLOCK_PROTOCOL),
+        ("dspi", "bus") if !split => Some(dspi::CLOCK_PROTOCOL),
+        ("edma", "bus") => Some(edma::CLOCK_BUS),
+        ("emios", "bus") => Some(emios::CLOCK),
+        ("etimer", "motor") => Some(etimer::CLOCK),
+        ("fccu", "safe") => Some(fccu::CLOCK_SAFE),
+        ("flexcan", "crystal") => Some(flexcan::CLOCK_OSCILLATOR),
+        ("flexcan", "pll") => Some(flexcan::CLOCK_PERIPHERAL),
+        ("flexpwm", "motor") => Some(flexpwm::CLOCK),
+        ("intc", "bus") => Some(ClockInput(0)),
+        ("linflexd", "baud") => Some(linflexd::CLOCK_LIN),
+        ("pit", "bus") => Some(system::CLOCK_PIT),
+        ("pit", "rti") => Some(system::CLOCK_RTI),
+        ("sgen", "protocol") => Some(sgen::CLOCK),
+        ("siul2", "filter") => Some(siul2::CLOCK_FILTER),
+        ("stm", "bus") => Some(system::CLOCK_SYSTEM),
+        ("stm", "crystal") => Some(system::CLOCK_FXOSC),
+        ("swt", "counter") => Some(ClockInput(0)),
+        _ => None,
+    }
+}
+
+/// Where an internal signal comes from: a trigger output, or a port that also reaches a pad.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Trigger(u16),
+    Port(Port),
+}
+
+pub fn source(model: &str, signal: &str) -> Vec<Source> {
+    let t = |n: Option<u16>| n.map(Source::Trigger).into_iter().collect::<Vec<_>>();
+    match (model, signal) {
+        ("ctu", _) => t(signal
+            .strip_suffix("_TRG")
+            .and_then(|s| num(s, "ETIMER"))
+            .map(ctu::etimer_trigger)),
+        ("etimer", _) => t(num(signal, "T").map(etimer::output)),
+        ("flexpwm", "MASTER_RELOAD") => t(Some(flexpwm::MASTER_RELOAD)),
+        ("flexpwm", _) => {
+            if let Some(n) = num(signal, "PWMX") {
+                return vec![Source::Port(flexpwm::ports::pwm_x(n))];
+            }
+            let pair = signal
+                .strip_prefix("OUT_TRIG")
+                .and_then(|s| s.split_once('_'));
+            t(
+                pair.and_then(|(k, sub)| {
+                    Some(flexpwm::out_trig(sub.parse().ok()?, k.parse().ok()?))
+                }),
+            )
+        }
+        ("pit", _) => t(num(signal, "CH")),
+        ("emios", _) => t(num(signal, "CH")
+            .or_else(|| num(signal, "FLAG"))
+            .map(emios::flag)),
+        ("cmu", "CRYSTAL_OUT_OF_RANGE") => t(Some(cmu::OLR)),
+        ("cmu", "OUT_OF_RANGE") => [cmu::FLL, cmu::FHH].map(Source::Trigger).to_vec(),
+        ("swt", "RESET_REQUEST") => t(Some(system::TRIGGER_RESET)),
+        ("swt", "FIRST_TIMEOUT" | "TIMEOUT") => t(Some(system::TRIGGER_TIMEOUT)),
+        ("plldig", "PLL0_LOSS_OF_LOCK" | "LOSS_OF_LOCK") => t(Some(plldig::LOSS_OF_LOCK)),
+        ("plldig", "PLL1_LOSS_OF_LOCK") => t(Some(plldig::LOSS_OF_LOCK + 1)),
+        ("mc_rgm", "SAFE_MODE") => t(Some(mc_rgm::SAFE_REQUEST)),
+        ("memu", _) => {
+            let kinds = ["RAM", "PERIPHERAL", "FLASH"];
+            let flags = ["CORRECTABLE", "UNCORRECTABLE", "OVERFLOW"];
+            let at = |list: [&str; 3], s: &str| list.iter().position(|x| *x == s);
+            t(signal
+                .split_once('_')
+                .and_then(|(k, f)| Some((3 * at(kinds, k)? + at(flags, f)?) as u16)))
+        }
+        ("dspi", "SCK") => vec![Source::Port(dspi::PORT_SCK)],
+        _ => vec![],
+    }
+}
+
+/// Trigger input of a model.
+pub fn sink(model: &str, signal: &str) -> Option<u16> {
+    match (model, signal) {
+        ("fccu", _) => num(signal, "NCF"),
+        ("ctu", "PWM_REL") => Some(ctu::inputs::PWM_REL),
+        ("ctu", "ETIMER1_IN") => Some(ctu::inputs::ETIMER1),
+        ("ctu", "ETIMER2_IN") => Some(ctu::inputs::ETIMER2),
+        ("ctu", _) => num(signal, "PWM_ODD_")
+            .map(ctu::inputs::pwm_trigger)
+            .or_else(|| num(signal, "PWM_EVEN_").map(|n| ctu::inputs::pwm_trigger(4 + n)))
+            .or_else(|| num(signal, "RPWM_").map(ctu::inputs::pwm_x)),
+        ("flexpwm", "EXT_SYNC") => Some(flexpwm::ports::EXT_SYNC.0),
+        ("flexpwm", "EXT_FORCE") => Some(flexpwm::ports::EXT_FORCE.0),
+        ("flexpwm", "CLOCK") => Some(flexpwm::ports::EXT_CLK.0),
+        ("etimer", _) => num(signal, "AUX_").map(|n| etimer::aux(n).0),
+        ("bctu", _) => num(signal, "TRIGGER"),
+        ("dmamux", _) => num(signal, "TRIGGER_").map(|n| dmamux::SINK_PERIODIC + n),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definition::{Device, mpc5744p, mpc5748g};
+    use std::collections::BTreeSet;
+
+    fn check(d: &Device) -> BTreeSet<String> {
+        let model = |m: &str| d.peripheral(m).map_or("", |p| p.model.as_str()).to_owned();
+        let mut missing = BTreeSet::new();
+        let mut note = |kind: &str, model: &str, name: &str, found: bool| {
+            if !found && model != "unmodeled" {
+                missing.insert(format!("{kind} {model} {name}"));
+            }
+        };
+        for p in &d.silicon.peripheral {
+            for name in p.irq.keys() {
+                note("irq", &p.model, name, irq(&p.model, name).is_some());
+            }
+            for r in &p.dma {
+                note(
+                    "dma",
+                    &p.model,
+                    &r.signal,
+                    dma(&p.model, &r.signal).is_some(),
+                );
+            }
+        }
+        for p in &d.pads.pad {
+            for o in &p.out {
+                let m = model(&o.module);
+                note("out", &m, stem(&o.signal), output(&m, &o.signal).is_some());
+            }
+            for o in &p.direct {
+                let m = model(&o.module);
+                note("direct", &m, &o.signal, input(&m, &o.signal).is_some());
+            }
+        }
+        for i in &d.pads.input {
+            let m = model(&i.module);
+            note("in", &m, stem(&i.signal), input(&m, &i.signal).is_some());
+        }
+        for r in &d.silicon.route {
+            let (from, to) = (model(&r.from.module), model(&r.to.module));
+            let s = source(&from, &r.from.signal);
+            note("from", &from, &r.from.signal, !s.is_empty());
+            note("to", &to, &r.to.signal, sink(&to, &r.to.signal).is_some());
+        }
+        missing
+    }
+
+    /// A name that no model knows must be on this list, so that a new definition entry or a
+    /// renamed signal cannot get lost.
+    #[test]
+    fn unconnected_names_are_known() {
+        let quiet = [
+            "enet", "xbar", "sent", "i2c", "stcu", "sscm", "mc_cgm", "pflash", "pram", "smpu", "aips",
+            "tsens", "intc", "adc", "c55fmc",
+        ];
+        for (device, expected) in [
+            (
+                mpc5744p().unwrap(),
+                vec![
+                    "from ctu TRIGGER_0",
+                    "from ctu TRIGGER_1",
+                    "from fccu DCF",
+                    "from siul2 EIRQ0",
+                    "in mc_rgm ABS0",
+                    "in mc_rgm ABS2",
+                    "in mc_rgm FAB",
+                    "to ctu NEXT_CMD_0",
+                    "to ctu NEXT_CMD_1",
+                ],
+            ),
+            (
+                mpc5748g().unwrap(),
+                vec![
+                    "dma dspi cmd",
+                    "dma dspi dsi",
+                    "dma fccu dma",
+                    "from bctu ADC0_TRIGGER",
+                    "from bctu ADC1_TRIGGER",
+                    "in fccu EIN",
+                    "irq dspi cmd_tcf",
+                    "irq dspi cmdfff",
+                    "irq dspi ddif",
+                    "irq dspi spef",
+                    "irq fccu eout",
+                    "irq flexcan pretended_network",
+                    "irq memu correctable",
+                    "to emios OUTPUT_DISABLE0",
+                    "to emios OUTPUT_DISABLE1",
+                    "to emios OUTPUT_DISABLE2",
+                    "to emios OUTPUT_DISABLE3",
+                ],
+            ),
+        ] {
+            let found: Vec<String> = check(&device)
+                .into_iter()
+                .filter(|s| !quiet.contains(&s.split(' ').nth(1).unwrap()))
+                .collect();
+            assert_eq!(found, expected, "{}", device.name());
+        }
+    }
+}
