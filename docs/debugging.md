@@ -73,7 +73,7 @@ They use no debug register of the guest and are set on every core of the device.
 
 ## Changing state
 
-Writes to registers and memory go through `SimControl`, which marks the run as no evidence. In strict mode it refuses them, and the debugger shows an error. GDB 15 and later also show the reason. Reading, breakpoints and stepping are allowed in strict mode.
+Writes to registers and memory go through `SimControl`, which marks the run as no evidence. In strict mode it refuses them, and the debugger shows an error. GDB versions that announce `error-message`, such as 17.1, also show the reason. Reading, breakpoints and stepping are allowed in strict mode.
 
 ## Monitor commands
 
@@ -86,4 +86,4 @@ Writes to registers and memory go through `SimControl`, which marks the run as n
 - Signals cannot be passed to the program. Conditions in the stub, tracepoints, reverse execution, non-stop mode, `load` into flash and `run` are not supported.
 - A packet body has at most 16384 bytes.
 - After connecting while the simulation is in the state Error or Completed, only reading and a reset are possible.
-- Source lines come from DWARF 2 to 5. Compressed debug sections and split DWARF are not read by `e200-debug`. The debuggers read the ELF file themselves.
+- Source lines were checked with DWARF 4 and 5, which the example firmware uses. Compressed debug sections and split DWARF are not read by `e200-debug`. The debuggers read the ELF file themselves.
