@@ -462,7 +462,7 @@ impl Bench {
     /// program. A strict run stops. Any other run goes on, but does not qualify as evidence.
     /// Constraints: The function that a pad has from reset, such as the JTAG output TDO, is no
     /// choice of the program. The capability list names it.
-    /// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: SAFE-003, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
     fn selected(&mut self, now: SimTime, i: usize, mscr: u16, pad: PadId, config: PadSetting) {
         let key = (mscr, config.source);
         let on = config.output_enable;
