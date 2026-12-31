@@ -10,6 +10,11 @@ Portable crates may use only the crates below. A new entry needs a reason and a 
 | `proptest` | Property tests, development only | To be recorded |
 | `serde_json` | Structured values for JavaScript | Yes |
 | `wasm-bindgen` | JavaScript interface of `sim-wasm` only | Yes |
+| `addr2line` 0.27 | Source lines and inlined functions by address (`e200-debug`). It saves writing a function and line index over DWARF | No in the parts built here. Only the `loader` feature, which is off, has it |
+| `gimli` 0.34 | DWARF parser under `addr2line` | Yes. `read/util.rs` has a fixed-capacity array type used for abbreviations and evaluation stacks. The `endian-reader` feature, which has more, is off |
+| `sha2` 0.10 | Firmware identity (`e200-debug`) | Yes. It casts a slice of blocks to arrays. `force-soft` leaves out the processor-specific code. Its helpers `block-buffer`, `generic-array` and `cpufeatures` also contain `unsafe` |
+
+`e200-debug` reads ELF files with its own parser of a few hundred lines without `unsafe`. The `object` crate was not taken, because only one class, byte order and machine are needed.
 
 ## `wasm-bindgen`
 

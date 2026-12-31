@@ -16,3 +16,12 @@ serde.workspace = true
 e200-isa.workspace = true
 e200-core.workspace = true
 e200-memory.workspace = true
+sim-kernel.workspace = true
+sim-mcu.workspace = true
+addr2line = { version = "0.27", default-features = false }
+gimli = { version = "0.34", default-features = false, features = ["read"] }
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }
+
+[dev-dependencies]
+proptest.workspace = true
+sim-nets.workspace = true
