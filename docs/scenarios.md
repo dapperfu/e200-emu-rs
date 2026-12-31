@@ -99,7 +99,7 @@ Each entry has `at`, optionally `id`, and one action.
 | `waveform` | `signal`, `points: [{after, value}]`, `repeat: {period, count}`, `source` |
 | `press`, `open` | `part`. `press` takes `for`, after which the switch opens |
 | `turn` | `part`, `to`: a percentage of the travel |
-| `can` | `network`, `id`, `extended`, `fd`, `remote`, `data` (hexadecimal), `repeat: {period, count}` |
+| `can` | `network`, `id`, `extended`, `fd`, `brs` and `esi` (only with `fd`), `remote`, `data` (hexadecimal), `repeat: {period, count}` |
 | `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until` |
 
 A CAN network is named `<device>.<controller>`, with the controller name of the board definition, such as `dut.CAN0`.
@@ -132,7 +132,7 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `duty` | The high share of all whole cycles is `equals` |
 | `response` | See below |
 | `never_together` | No two of `signals` have `level` at the same time |
-| `can_frames` | The frames with this `id`, `data` and length match `count` (default at least 1) and `period` |
+| `can_frames` | The frames with this `id`, `data` and length, and with `fd`, `brs` and `esi` where given, match `count` (default at least 1) and `period` |
 | `uart_text` | A UART sends the `lines` on the pin. See below |
 | `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
 
