@@ -624,3 +624,130 @@ fn evidence_names_the_deciding_edges() {
         (None, "low")
     );
 }
+
+/// Purpose: The level of a line that sends these frames from 100 us, 10 us for each bit. A frame
+/// is written as its bits in the order of transmission, with the start and stop bits.
+fn line(frames: &[String]) -> (String, u64) {
+    let (mut out, mut at, mut last) = (String::from("H"), 100, '1');
+    for bit in frames.iter().flat_map(|f| f.chars()) {
+        if bit != last {
+            out += &format!(" {at}{}", if bit == '1' { "H" } else { "L" });
+        }
+        (at, last) = (at + 10, bit);
+    }
+    if last == '0' {
+        out += &format!(" {at}H");
+    }
+    (out, at + 100)
+}
+
+/// Frames with `bits` data bits, and a parity bit when `odd` is given.
+fn frames(text: &str, bits: u32, odd: Option<bool>) -> Vec<String> {
+    let frame = |byte: u8| {
+        let data = (0..bits).map(|n| if byte >> n & 1 == 1 { '1' } else { '0' });
+        let ones = byte.count_ones() % 2 == 1;
+        let parity = odd.map(|odd| if ones != odd { '1' } else { '0' });
+        "0".chars().chain(data).chain(parity).chain(['1']).collect()
+    };
+    text.bytes().map(frame).collect()
+}
+
+fn text_check(baud: u32, format: &str, end: u64, lines: &str) -> String {
+    format!(
+        "uart_text: {{signal: a, between: [0us, {end}us], baud: {baud}, format: {format}, lines: [{lines}]}}"
+    )
+}
+
+/// Reference: Req: SCN-009, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn uart_text() {
+    let (wave, end) = line(&frames("x=1842\r\nok\nlast\n", 8, None));
+    let r = until(end, &[("a", &wave)]);
+    let check = |lines: &str| text_check(100_000, "8N1", end, lines);
+    let all = "2 of 2 expected lines among 3";
+    expect(&check("'x=184[23]', last"), &r, Pass, all);
+    expect(&check("'x=????', 'o[k]'"), &r, Pass, all);
+    let o = outcome(&check("last, ok"), &r);
+    assert_eq!(o.verdict, Fail);
+    assert_eq!(
+        o.observed,
+        r#"1 of 2 expected lines among 3, "ok" did not come. Last lines: "x=1842", "ok", "last""#
+    );
+    // A pattern is for a whole line, and one line answers one pattern only.
+    for lines in ["'x=184'", "'x=184[13]'", "'x=1842?'", "ok, ok"] {
+        assert_eq!(outcome(&check(lines), &r).verdict, Fail, "{lines}");
+    }
+}
+
+/// Reference: Req: SCN-009, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn uart_formats() {
+    // The letter a has three ones and c has four.
+    for (format, bits, odd) in [
+        ("8N1", 8, None),
+        ("8E1", 8, Some(false)),
+        ("8O1", 8, Some(true)),
+        ("7E1", 7, Some(false)),
+        ("7O1", 7, Some(true)),
+    ] {
+        let (wave, end) = line(&frames("ac\n", bits, odd));
+        let r = until(end, &[("a", &wave)]);
+        let check = text_check(100_000, format, end, "ac");
+        expect(&check, &r, Pass, "1 of 1 expected lines among 1");
+    }
+    let (wave, end) = line(&frames("ac\n", 8, Some(true)));
+    let r = until(end, &[("a", &wave)]);
+    let even = text_check(100_000, "8E1", end, "ac");
+    expect(&even, &r, Fail, "parity error in the character at 100 us");
+}
+
+/// Reference: Req: SCN-013, SCN-014, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn uart_errors_and_doubt() {
+    let mut bad = frames("ab\n", 8, None);
+    bad[1].replace_range(9.., "0");
+    let (wave, end) = line(&bad);
+    let check = text_check(100_000, "8N1", end, "ab");
+    let broken = "framing error in the character at 200 us";
+    expect(&check, &until(end, &[("a", &wave)]), Fail, broken);
+
+    // At half the bit rate the start bit of the letter a is over before its middle, which is
+    // exactly at the edge.
+    let (wave, end) = line(&frames("ab\n", 8, None));
+    let r = until(end, &[("a", &wave)]);
+    let slow = text_check(50_000, "8N1", end, "ab");
+    let short = "the start bit is too short in the character at 100 us";
+    expect(&slow, &r, Fail, short);
+    assert_eq!(
+        outcome(&text_check(200_000, "8N1", end, "ab"), &r).verdict,
+        Fail
+    );
+
+    // The text is complete before the doubt, but no later character could be read.
+    let check = text_check(100_000, "8N1", end, "ab");
+    for (level, name) in [("X", "unknown"), ("Z", "high-z"), ("!", "contention")] {
+        let r = until(end, &[("a", &format!("{wave} 450{level} 460H"))]);
+        let seen = format!("1 of 1 expected lines among 1, but the level is {name} at 450 us");
+        expect(&check, &r, Inconclusive, &seen);
+    }
+    // An unknown bit inside a frame, and a run that ends inside one.
+    let r = until(end, &[("a", &wave.replace("H 200L", "H 195X 200L"))]);
+    assert_eq!(outcome(&check, &r).verdict, Inconclusive);
+    let r = until(250, &[("a", &wave)]);
+    assert_eq!(outcome(&check, &r).verdict, Inconclusive);
+    // An error before the doubt was seen for certain. One after it may be a wrong start.
+    let (wave, end) = line(&bad);
+    let check = text_check(100_000, "8N1", end, "ab");
+    let r = until(end, &[("a", &format!("{wave} 450X"))]);
+    expect(&check, &r, Fail, broken);
+    let r = until(end, &[("a", &wave.replacen('H', "H 50X 60H", 1))]);
+    assert_eq!(outcome(&check, &r).verdict, Inconclusive);
+
+    // A character that the interval cuts off is no error, but its line did not come.
+    let (wave, end) = line(&frames("a\nb", 8, None));
+    let r = until(end, &[("a", &wave)]);
+    let cut = text_check(100_000, "8N1", 350, "a");
+    expect(&cut, &r, Pass, "1 of 1 expected lines among 1");
+    let whole = text_check(100_000, "8N1", end, "a, b");
+    assert_eq!(outcome(&whole, &r).verdict, Fail);
+}

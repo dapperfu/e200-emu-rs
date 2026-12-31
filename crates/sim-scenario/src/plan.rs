@@ -1,6 +1,7 @@
 //! Validation of a scenario and its translation into simulator calls.
 
 use crate::format::*;
+use crate::uart::Pattern;
 use crate::units::{Time, Volts};
 use serde::Deserialize;
 use serde_saphyr::Spanned;
@@ -952,6 +953,21 @@ impl<'a> Planner<'a> {
                 }
             }
             Check::CanFrames(c) => self.can_frames(c, path),
+            Check::UartText(c) => {
+                self.observed(&mut c.signal);
+                self.interval(&c.between);
+                self.above_zero(c.baud.into());
+                let usual = UartFormat::N8;
+                c.format = Some(self.choose(&format!("{path}.format"), c.format, usual));
+                if c.lines.is_empty() {
+                    self.fail("give at least one line");
+                }
+                for line in &c.lines {
+                    if let Err(why) = line.parse::<Pattern>() {
+                        self.fail(format!("the line `{line}`: {why}"));
+                    }
+                }
+            }
         }
     }
 

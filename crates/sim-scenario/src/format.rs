@@ -257,6 +257,7 @@ tagged! {
         "response" => Response(Response),
         "never_together" => NeverTogether(NeverTogether),
         "can_frames" => CanFrames(CanFrames),
+        "uart_text" => UartText(UartText),
         "resets" => Resets(Resets),
     }
 }
@@ -687,4 +688,35 @@ pub struct CanFrames {
     pub count: Option<Count>,
     pub period: Option<Time>,
     pub tolerance: Option<Tolerance<Time>>,
+}
+
+/// Data bits, parity and stop bits of a UART frame, named as usual.
+///
+/// A second stop bit needs no format of its own, because a receiver reads it as an idle line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum UartFormat {
+    #[serde(rename = "8N1")]
+    N8,
+    #[serde(rename = "8E1")]
+    E8,
+    #[serde(rename = "8O1")]
+    O8,
+    #[serde(rename = "7E1")]
+    E7,
+    #[serde(rename = "7O1")]
+    O7,
+}
+
+/// Purpose: Text that a UART sends on a pin.
+/// Reference: Req: SCN-009, SCN-011, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UartText {
+    pub signal: String,
+    pub between: Interval,
+    /// Bits per second.
+    pub baud: u32,
+    pub format: Option<UartFormat>,
+    /// Patterns for whole lines, in the order in which they come.
+    pub lines: Vec<String>,
 }

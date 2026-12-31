@@ -1,0 +1,30 @@
+# Points that the manuals leave open and that no hardware has decided. The capability manifest
+# lists them next to the feature they concern, so an unverified choice stays visible.
+
+[[question]]
+profile = "e200z7260n3"
+feature = "MSR[SPE] and the EFPU vector instructions"
+choice = "e200-core ignores the bit."
+question = "Three statements conflict. One takes the unavailable interrupt while the bit is 0. One lets the bit enable every SPE instruction. One calls the instructions illegal whatever the bit is, in a table for the other core of the device."
+reference = "S32R274RM Rev. 5, 21.3.5, 21.3.8.3.1 and table 16-15"
+
+[[question]]
+profile = "e200z7260n3"
+feature = "efscfd"
+choice = "e200-core takes a program interrupt."
+question = "The manual of the device does not name the instruction. The manual of the e200z760n3 calls it optional and not implemented there."
+reference = "S32R274RM Rev. 5, chapter 21; e200z760RM Rev. 2, table of EFPU instructions"
+
+[[question]]
+profile = "e200z4251n3"
+feature = "MSR[SPV], MSR[FP], MSR[FE0] and MSR[FE1]"
+choice = "e200-core stores the bits."
+question = "The text says that the bits are ignored, but cleared on exceptions. It does not say whether they read back."
+reference = "MPC5744PRM Rev. 6, table 15-26"
+
+[[question]]
+profile = "e200z4251n3"
+feature = "Sign of an exact zero sum when rounding to minus infinity"
+choice = "e200-core gives -0, as IEEE 754 does."
+question = "The sign is stated for an underflow only."
+reference = "e200z4RM Rev. 0, efsadd and efssub"

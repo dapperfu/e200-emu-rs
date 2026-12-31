@@ -245,6 +245,15 @@ fn references_and_ranges_are_checked() {
         "edge_count: {signal: dut.PA0, between: [1ms, 2ms], edge: any, count: {min: 2, max: 1}}",
         "max is below min",
     );
+    let text = |what: &str| format!("uart_text: {{signal: dut.PA0, between: [1ms, 2ms], {what}}}");
+    assertion(&text("baud: 0, lines: [a]"), "above zero");
+    assertion(&text("baud: 9600, lines: []"), "at least one line");
+    assertion(&text("baud: 9600, lines: ['a[23']"), "a `[` has no `]`");
+    assertion(&text("baud: 9600, lines: ['a[]']"), "allows no character");
+    assertion(
+        &text(r#"baud: 9600, lines: ["a\n"]"#),
+        "no control characters",
+    );
 
     refused(
         "nets: {a: {connect: [dut.PA0]}, b: {connect: [dut.PA0]}}\n",

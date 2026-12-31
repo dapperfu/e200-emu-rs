@@ -1,0 +1,477 @@
+# Differences between e200-core and QEMU 11.2.50 (git20261228.917dceb0f7), judged against the
+# manuals. `items` gives the bits an entry may explain. A case with a bit that no matching entry
+# explains fails the check. See docs/verification.md.
+#
+# The verdicts were reviewed only in part, and none was checked on hardware. `passage` says in
+# other words what the cited text states. `qemu-missing` is not evidence for our result.
+
+[[difference]]
+forms = ["*"]
+when = ["ours-program"]
+items = { srr1 = 0x000E_0000 }
+verdict = "qemu-wrong"
+note = "QEMU sets the cause bits of older PowerPC cores in SRR1."
+passage = "A program interrupt sets SRR1 to the MSR at the time of the interrupt. The cause is in ESR."
+reference = "MPC5744PRM Rev. 6, table 15-35; e200z0CORERM Rev. 0, table 5-14; e200z760RM Rev. 2, table 7-19"
+
+[[difference]]
+forms = ["booke.divw*"]
+when = ["divisor=0"]
+items = { gpr = 0xFFFF_FFFF, cr = 0xE000_0000 }
+verdict = "undefined"
+note = "Result of division by zero."
+passage = "The contents of rD, and of CR0[LT,GT,EQ] in a record form, are undefined for a zero divisor and for the most negative number divided by -1."
+reference = "EREF 2.0 Rev. 0, divw and divwu"
+
+[[difference]]
+forms = ["booke.divw*"]
+when = ["quotient-overflow"]
+items = { gpr = 0xFFFF_FFFF, cr = 0xE000_0000 }
+verdict = "undefined"
+note = "Result of 0x80000000 / -1."
+passage = "The contents of rD, and of CR0[LT,GT,EQ] in a record form, are undefined for a zero divisor and for the most negative number divided by -1."
+reference = "EREF 2.0 Rev. 0, divw and divwu"
+
+[[difference]]
+forms = ["*u", "*ux"]
+when = ["ra=0", "ours-completes", "qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU takes a program interrupt for an update form with rA = 0. Our core completes it."
+passage = "The architecture calls the form invalid. The e200 core updates rA, here r0, for any load or store with update."
+reference = "e200z4RM Rev. 0, 3.17.1"
+
+[[difference]]
+forms = ["*u", "*ux"]
+when = ["ra=rd", "ours-completes", "qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU takes a program interrupt for a load with update and rA = rD. Our core completes it."
+passage = "The architecture calls the form invalid. The e200 core performs it and the register gets the loaded data."
+reference = "e200z4RM Rev. 0, 3.17.1"
+
+[[difference]]
+forms = ["booke.mbar"]
+when = ["ours-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU completes mbar with MO above 2."
+passage = "MO values other than 0, 1 and 2 are treated as an illegal instruction."
+reference = "e200z4RM Rev. 0, 3.6"
+
+[[difference]]
+forms = ["booke.mtmsr"]
+items = { msr = 0x0000_1000 }
+verdict = "qemu-wrong"
+note = "QEMU keeps MSR[ME] set when the source clears it."
+passage = "The low word of rS replaces the MSR. Only guest state protects ME, and these cores have none."
+reference = "EREF 2.0 Rev. 0, mtmsr"
+
+[[difference]]
+forms = ["booke.mtmsr"]
+items = { msr = 0x0404_0006 }
+verdict = "qemu-missing"
+note = "QEMU does not hold UCLE, WE, PMM and RI on some cores."
+passage = "The bits are described as implemented. WE is writable but ignored on the e200z4, and UCLE is implemented but ignored on the e200z0."
+reference = "MPC5744PRM Rev. 6, table 15-26; e200z0CORERM Rev. 0, table 2-1"
+
+[[difference]]
+forms = ["booke.mtmsr"]
+items = { msr = 0x0200_2900 }
+verdict = "unresolved"
+note = "Our core stores SPV, FP, FE0 and FE1. QEMU does not on some cores."
+passage = "The bits are ignored, but cleared on exceptions. The text does not say whether they read back."
+reference = "MPC5744PRM Rev. 6, table 15-26"
+
+[[difference]]
+forms = ["booke.stbcx.", "booke.sthcx.", "booke.stwcx."]
+when = ["ours-completes"]
+items = { cr = 0x2000_0000, memory = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU stores only when the address equals that of the reservation."
+passage = "The e200 core does not compare the address with the reserved one. A held reservation is enough."
+reference = "e200z4RM Rev. 0, 3.6"
+
+[[difference]]
+forms = ["booke.stbcx.", "booke.sthcx.", "booke.stwcx."]
+when = ["ours-aligns"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "Our core takes the alignment interrupt. QEMU completes without a store."
+passage = "A store-conditional operand that is not aligned to its size gives the alignment interrupt."
+reference = "MPC5744PRM Rev. 6, 15.8.5.6; e200z0CORERM Rev. 0, 5.7.6"
+
+[[difference]]
+forms = ["vle16.se_sc", "vle32.e_sc", "booke.sc"]
+items = { esr = 0xFFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU keeps the old ESR at a system call."
+passage = "A system call interrupt sets ESR to VLEMI and clears all other bits."
+reference = "MPC5744PRM Rev. 6, table 15-37; e200z0CORERM Rev. 0, table 5-15"
+
+[[difference]]
+forms = ["booke.lmw", "booke.stmw", "vle32.e_lmw", "vle32.e_stmw"]
+when = ["ours-aligns"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF, lost = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU transfers the data of a misaligned multiple, or ends when that leaves the RAM."
+passage = "An lmw or stmw operand that is not aligned to a word gives the alignment interrupt."
+reference = "MPC5744PRM Rev. 6, 15.8.5.6; e200z0CORERM Rev. 0, 5.7.6"
+
+[[difference]]
+forms = ["vle32.e_lmv*", "vle32.e_stmv*"]
+when = ["ours-aligns"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF, lost = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "undefined"
+note = "QEMU transfers the data of a misaligned volatile multiple, or ends when that leaves the RAM. Our core takes the alignment interrupt."
+passage = "An address that is not a multiple of 4 either gives an alignment interrupt or makes the results boundedly undefined."
+reference = "EB696"
+
+[[difference]]
+forms = ["vle32.e_lmvsprw"]
+items = { xer = 0x1FFF_FF80 }
+verdict = "qemu-wrong"
+note = "QEMU keeps the reserved XER bits."
+passage = "Bits 3 to 24 of XER are not implemented, read as zero and ignore writes."
+reference = "e200z4RM Rev. 0, table 2-5"
+
+[[difference]]
+forms = ["efpu.*"]
+items = { spefscr = 0xFFFF_FFFF }
+verdict = "qemu-missing"
+note = "QEMU never changes a status bit of SPEFSCR, and on e200z4251n3 it also ignores mtspr to it."
+passage = "Status bits report the outcome of each operation, and the register is written with mtspr."
+reference = "e200z4RM Rev. 0, 6.2.1 and table 6-1"
+
+[[difference]]
+forms = ["efpu.*"]
+when = ["ours-floating"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-missing"
+note = "Our core takes the data or round interrupt for an enabled exception. QEMU never takes one."
+passage = "An enabled invalid, range, division or inexact exception is taken as an interrupt."
+reference = "e200z4RM Rev. 0, table 6-1 and the exception text of each instruction"
+
+[[difference]]
+forms = ["efpu.*"]
+when = ["rounding-mode", "one-ulp", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-missing"
+note = "QEMU rounds to nearest whatever the rounding mode is. The results differ in the last place."
+passage = "SPEFSCR[FRMC] selects nearest, zero, plus infinity or minus infinity."
+reference = "e200z4RM Rev. 0, table 6-1"
+
+[[difference]]
+forms = ["efpu.*"]
+when = ["special-operand", "default-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives IEEE 754 results for NaN, infinity and denormal operands."
+passage = "The tables of results list a largest number, a zero or one operand for each combination with NaN, infinity or a denormal number."
+reference = "e200z4RM Rev. 0, tables 6-3 to 6-12; e200z760RM Rev. 2, tables 5-2 to 5-12"
+
+[[difference]]
+forms = ["efpu.*"]
+when = ["range-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives infinity or a denormal number. Our core gives the largest number or zero, with the same sign."
+passage = "An overflow stores pmax or nmax, and an underflow stores +0 or -0."
+reference = "e200z4RM Rev. 0, efsadd, efsmul, efsdiv and efsmadd"
+
+[[difference]]
+forms = ["efpu.efsadd", "efpu.efssub", "efpu.efsmadd", "efpu.efsmsub", "efpu.efsnmadd", "efpu.efsnmsub", "efpu.evfsadd", "efpu.evfssub"]
+when = ["denormal-operand", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU computes with the value of a denormal operand."
+passage = "A denormal operand counts as a zero with its sign."
+reference = "e200z4RM Rev. 0, efsmadd and tables 6-3 and 6-4"
+
+[[difference]]
+forms = ["efpu.efsdiv", "efpu.evfsdiv"]
+when = ["zero-divisor", "default-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives infinity for a division by zero."
+passage = "A zero divisor gives pmax or nmax by the signs of the operands."
+reference = "e200z4RM Rev. 0, efsdiv; e200z760RM Rev. 2, evfsdiv"
+
+[[difference]]
+forms = ["efpu.efscmp*", "efpu.efstst*"]
+when = ["special-operand", "ours-completes"]
+items = { cr = 0x4444_4444 }
+verdict = "qemu-wrong"
+note = "QEMU orders NaN, infinity or denormal operands otherwise. The bit is the second one of crfD."
+passage = "The comparison treats NaN, infinity and denormal operands as normalized numbers and uses their exponent and fraction directly."
+reference = "e200z4RM Rev. 0, efscmpgt and efststgt"
+
+[[difference]]
+forms = ["efpu.efscmp*", "efpu.efstst*"]
+when = ["ours-completes"]
+items = { cr = 0xBBBB_BBBB }
+verdict = "undefined"
+note = "The other three bits of crfD."
+passage = "The first, third and fourth bit of crfD are undefined."
+reference = "e200z4RM Rev. 0, efscmpgt and efststgt"
+
+[[difference]]
+forms = ["efpu.evfscmp*", "efpu.evfstst*"]
+when = ["or-and-first", "ours-completes"]
+items = { cr = 0xFFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU puts the OR and the AND into the first two bits and leaves the last two at zero."
+passage = "The field is the result of the high element, that of the low element, their OR and their AND. All four are defined."
+reference = "e200z760RM Rev. 2, evfscmpgt and evfststgt"
+
+[[difference]]
+forms = ["efpu.evfscmp*", "efpu.evfstst*"]
+when = ["special-operand", "ours-completes"]
+items = { cr = 0xFFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU orders NaN, infinity or denormal elements otherwise."
+passage = "The comparison treats such elements as normalized numbers and uses their exponent and fraction directly."
+reference = "e200z760RM Rev. 2, evfscmpgt and evfststgt"
+
+[[difference]]
+forms = ["efpu.efscfsf", "efpu.efsctsf", "efpu.evfscfsf", "efpu.evfsctsf"]
+when = ["factor-two", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "The result of QEMU is wrong by a factor of 2, or saturated for that reason."
+passage = "A number with exponent below 127, so below 1, converts without saturation, and -1.0 gives 0x80000000. A signed fraction therefore has 31 bits after the point."
+reference = "e200z4RM Rev. 0, efsctsf; e200z760RM Rev. 2, evfsctsf"
+
+[[difference]]
+forms = ["booke.l*", "booke.st*"]
+when = ["reserved-bits", "ours-completes", "qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU takes a program interrupt when bit 31 is set."
+passage = "The e200 core ignores the reserved bit 31 of X-form integer loads and stores."
+reference = "e200z4RM Rev. 0, 3.17.4"
+
+[[difference]]
+forms = ["efpu.evf*"]
+profiles = ["e200z7260n3", "e200z760n3"]
+when = ["qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-missing"
+note = "QEMU takes a program interrupt for the vector forms that EFPU2 added."
+passage = "The forms are part of the instruction set of the unit."
+reference = "e200z760RM Rev. 2, chapter 5"
+
+[[difference]]
+forms = ["spe.*"]
+profiles = ["e200z760n3"]
+when = ["qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-missing"
+note = "QEMU takes a program interrupt for evdivw[su] and for multiplies with the accumulator or a high half."
+passage = "The forms are part of the SPE instruction set."
+reference = "SPEPEM Rev. 0, chapter 5"
+
+[[difference]]
+forms = ["efpu.efscfd"]
+profiles = ["e200z7260n3"]
+when = ["ours-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "unresolved"
+note = "Our core takes a program interrupt on e200z7260n3. QEMU runs the instruction."
+passage = "The e200z760n3 manual lists the form as optional and not implemented. The S32R274 manual does not name it, so nothing decides it for e200z7260n3."
+reference = "e200z760RM Rev. 2, table of EFPU instructions; S32R274RM Rev. 5, chapter 21"
+
+[[difference]]
+forms = ["*"]
+profiles = ["e200z0"]
+when = ["ours-interrupts"]
+items = { pc = 0x2000 }
+verdict = "qemu-wrong"
+note = "QEMU uses 16 bits of IVPR."
+passage = "The vector base has 20 bits, so a table can start at any multiple of 4 KB."
+reference = "e200z0CORERM Rev. 0, 5.5"
+
+[[difference]]
+forms = ["booke.lsw*", "booke.stsw*", "booke.mfapidi", "booke.mfdcrx", "booke.mtdcrx"]
+profiles = ["e200z0", "e200z760n3"]
+when = ["ours-program"]
+items = { esr = 0x0804_0000 }
+verdict = "qemu-wrong"
+note = "QEMU reports an illegal instruction in ESR."
+passage = "The string, APID and indexed DCR forms are unimplemented operations, which set ESR[PUO]."
+reference = "e200z0CORERM Rev. 0, table 3-1 and table 5-14; e200z760RM Rev. 2, 7.6.7"
+
+[[difference]]
+forms = ["booke.f*", "booke.lf*", "booke.stf*", "booke.mcrfs*", "booke.mffs*", "booke.mtfs*"]
+profiles = ["e200z760n3"]
+when = ["ours-interrupts", "qemu-program"]
+items = { esr = 0x0804_0000, pc = 0x10, srr1 = 0x000E_0000 }
+verdict = "qemu-wrong"
+note = "QEMU reports an illegal instruction."
+passage = "A floating-point instruction takes the floating-point unavailable interrupt while MSR[FP] is 0."
+reference = "e200z760RM Rev. 2, 7.6.8"
+
+[[difference]]
+forms = ["efpu.efd*"]
+profiles = ["e200z760n3"]
+when = ["ours-interrupts"]
+items = { esr = 0x0804_0080, pc = 0x160, srr1 = 0x000E_0000 }
+verdict = "qemu-wrong"
+note = "QEMU reports an illegal instruction."
+passage = "A double-precision form is an unimplemented instruction while MSR[SPE] is 1, and gives the unavailable interrupt while it is 0."
+reference = "e200z760RM Rev. 2, note of table 5-15"
+
+[[difference]]
+forms = ["vle16.se_rfdi", "booke.rfdi"]
+when = ["ours-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU runs the instruction or reports a privileged one."
+passage = "The instruction is illegal while HID0[DAPUEN] is 0."
+reference = "e200z0CORERM Rev. 0, 3.7.2; e200z760RM Rev. 2, debug instructions"
+
+[[difference]]
+forms = ["booke.lwarx", "booke.lharx"]
+when = ["ours-aligns"]
+items = { esr = 0xFFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU keeps old ESR bits at an alignment interrupt."
+passage = "The interrupt sets ST, SPV and VLEMI as they apply and clears all other bits."
+reference = "MPC5744PRM Rev. 6, table 15-34; e200z0CORERM Rev. 0, table 5-13"
+
+[[difference]]
+forms = ["booke.bcctr", "booke.bcctrl"]
+when = ["ctr-decrement", "ours-completes", "qemu-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU takes a program interrupt for bcctr with CTR decrement."
+passage = "The architecture calls the form invalid. The e200 core decrements CTR and branches to its value from before."
+reference = "e200z4RM Rev. 0, 3.17.3"
+
+[[difference]]
+forms = ["booke.bcctr*", "booke.bclr*", "booke.rf*"]
+when = ["ours-high-pc"]
+items = { pc = 0x2 }
+verdict = "qemu-wrong"
+note = "QEMU clears bit 62 of the target."
+passage = "A branch to a register value with bit 62 set, in a page without VLE, causes an instruction storage interrupt with ESR[MIF]. The bit is therefore kept."
+reference = "e200z760RM Rev. 2, 2.4.6.2"
+
+[[difference]]
+forms = ["efpu.evfssqrt"]
+when = ["ours-unavailable"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU runs the instruction while MSR[SPE] is 0."
+passage = "An SPE instruction other than brinc takes the unavailable interrupt while MSR[SPE] is 0."
+reference = "e200z760RM Rev. 2, 6.2.10.1"
+
+[[difference]]
+forms = ["efpu.evfssqrt"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU leaves rD as it was."
+passage = "The roots of both elements go into rD, and a negative element gives -0."
+reference = "e200z760RM Rev. 2, evfssqrt"
+
+[[difference]]
+forms = ["efpu.evfsctsi", "efpu.evfsctsiz"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_0000_0000 }
+verdict = "qemu-wrong"
+note = "QEMU gives -1 in the upper element where the lower one is negative."
+passage = "Each element of rB converts into the same element of rD."
+reference = "e200z760RM Rev. 2, evfsctsi"
+
+[[difference]]
+forms = ["efpu.evfscfh", "efpu.evfscth"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU converts an integer instead of a half-precision number, and gives 0 for a small negative number."
+passage = "The low half of each element is the half-precision number, and a number below the range gives a zero with its sign."
+reference = "e200z760RM Rev. 2, evfscfh and evfscth"
+
+[[difference]]
+forms = ["spe.evl*", "spe.evst*"]
+profiles = ["e200z760n3"]
+when = ["ours-aligns"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF, lost = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU transfers the data."
+passage = "These loads and stores take the alignment exception when the address is not aligned to 32 bits."
+reference = "e200z760RM Rev. 2, 6.2.10.2"
+
+[[difference]]
+forms = ["spe.evldh", "spe.evldhx", "spe.evlwhsplat", "spe.evlwhsplatx"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU puts other halfwords into rD."
+passage = "evldh copies the eight bytes in order. evlwhsplat puts the first halfword twice into the high element and the second twice into the low one."
+reference = "SPEPEM Rev. 0, evldh and evlwhsplat"
+
+[[difference]]
+forms = ["spe.evrndw"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU does not round each word."
+passage = "Each word plus 0x8000, with its low half cleared."
+reference = "SPEPEM Rev. 0, evrndw"
+
+[[difference]]
+forms = ["spe.evsrws"]
+when = ["ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives 0 for a large shift of a negative word."
+passage = "A shift of 32 to 63 gives 32 sign bits."
+reference = "SPEPEM Rev. 0, evsrws"
+
+[[difference]]
+forms = ["vle16.se_btsti"]
+when = ["ours-completes"]
+items = { cr = 0xC000_0000 }
+verdict = "qemu-wrong"
+note = "QEMU gives LT for bit 0."
+passage = "A set bit gives GT, a clear bit gives EQ, and LT is always cleared."
+reference = "VLEPEM Rev. 0, se_btsti"
+
+[[difference]]
+forms = ["efpu.efscfd"]
+profiles = ["e200z760n3"]
+when = ["ours-program"]
+items = { "*" = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU runs the instruction. Our core takes a program interrupt."
+passage = "The form is listed as optional and not implemented, and the double-precision forms are unimplemented instructions."
+reference = "e200z760RM Rev. 2, table of EFPU instructions and note of table 5-15"
+
+[[difference]]
+forms = ["efpu.efsadd", "efpu.efssub", "efpu.efsmadd", "efpu.efsmsub", "efpu.evfsadd", "efpu.evfssub"]
+when = ["zero-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives a denormal number or the other zero for an underflow."
+passage = "An underflow stores +0, or -0 when rounding to minus infinity, whatever the sign of the exact result."
+reference = "e200z4RM Rev. 0, efsmadd and efssub; e200z760RM Rev. 2, evfsadd and evfssub"
+
+[[difference]]
+forms = ["efpu.efsnmadd", "efpu.efsnmsub"]
+when = ["zero-result", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "qemu-wrong"
+note = "QEMU gives a denormal number or the other zero for an underflow."
+passage = "An underflow stores -0, or +0 when rounding to minus infinity, whatever the sign of the exact result."
+reference = "e200z4RM Rev. 0, efsnmadd and efsnmsub"
+
+[[difference]]
+forms = ["efpu.efsadd", "efpu.efssub", "efpu.efsmadd", "efpu.efsmsub", "efpu.evfsadd", "efpu.evfssub"]
+when = ["rounding-mode", "exact-zero", "ours-completes"]
+items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
+verdict = "unresolved"
+note = "An exact zero sum has a minus sign on our core when rounding to minus infinity, as in IEEE 754. QEMU gives +0."
+passage = "The sign for the rounding mode is stated for an underflow only. The sign of an exact zero sum is not stated."
+reference = "e200z4RM Rev. 0, efssub and tables 6-3 to 6-12"

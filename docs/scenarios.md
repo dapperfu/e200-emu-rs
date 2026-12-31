@@ -120,6 +120,7 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `response` | See below |
 | `never_together` | No two of `signals` have `level` at the same time |
 | `can_frames` | The frames with this `id`, `data` and length match `count` (default at least 1) and `period` |
+| `uart_text` | A UART sends the `lines` on the pin. See below |
 | `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
 
 The report lists all resets under `resets`, whether checked or not.
@@ -145,6 +146,23 @@ A signal that stops must not pass because of its earlier cycles:
 - `edge: falling` wants an edge instead. The edge that starts the check does not count as its own response.
 - `not_before` sets the earliest allowed response.
 - `stays_until` wants the level from the deadline up to that time. Use it for a shutdown, because a PWM signal is low in every cycle anyway.
+
+### UART text
+
+`uart_text` reads a pin as a UART receiver does. `baud` is the bit rate in bits per second. `format` is `8N1` (the default), `8E1`, `8O1`, `7E1` or `7O1`. A falling edge begins a character, and every bit is read in its middle, so a wrong bit rate or format garbles the text or gives an error.
+
+```yaml
+- {id: text, uart_text: {signal: dut.PD9, between: [0ms, 200ms], baud: 19200, lines: ["pot=184[23]", "sw=?"]}}
+```
+
+`lines` are patterns for whole lines. `?` is any one character, `[23]` is one of the characters in the brackets, and everything else is literal. To ask for `?` or `[` itself, write `[?]` or `[[]`.
+
+- The lines must come in this order. Other lines may come between them.
+- A line counts only with its line feed. A carriage return before it is not compared.
+- A low stop bit, a wrong parity bit or a start bit shorter than half a bit is a Fail, whatever the text is.
+- A character that the end of the interval cuts off is not read.
+- The line must be idle at the start of the interval. Otherwise the receiver may begin in the middle of a character.
+- Nothing is read after a level that is neither low nor high, and the check is then Inconclusive or, after an earlier error, a Fail. A transmit pin is High-Z until the firmware configures it. Add a `pull` component to keep the line idle, as a receiver with a pull-up does.
 
 ### CAN
 

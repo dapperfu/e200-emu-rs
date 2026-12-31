@@ -9,8 +9,14 @@
 #   After that it is -1.0 (0xbf800000) and blue is off.
 # - squareAmplitude = 3.0 (0x40400000) makes the low level -3.0 (0xc0400000).
 # - squareDutyCycle = 100 (0x42c80000) makes the level high for the whole period, so blue comes on.
-# - The scheduler starts 30 to 50 ms after reset. Before it, main() waits 30 ms for the ADC calibration:
-#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz (see heartbeat-can.yaml).
+# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
+#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
+#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
+#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
+#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
+# - Checks that depend on this start: daq-high, daq-low,
+#   daq-low-calibrated and daq-high-calibrated.
+#   The commands from 70 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.

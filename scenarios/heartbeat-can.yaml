@@ -7,9 +7,15 @@
 #   down from 255 every 500 ms, 0x102 up from 0 every 100 ms and 0x103 down from 65535 every 50 ms.
 #   The first two have one byte, the others two in little-endian order. All four are due at tick 0.
 # - Frame k of a message has the value start +- k and is due k periods after the start of the
-#   scheduler. That comes 30 to 50 ms after reset, because main() waits for the ADC calibration:
-#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz are 30 ms (MPC5744P RM Rev. 6, 36.4.41 for
-#   the register. The number of steps is the one that crates/sim-peripherals/src/motor/adc.rs explains).
+#   scheduler.
+# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
+#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
+#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
+#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
+#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
+# - Checks that depend on this start: every check with a time in
+#   its id, the *-count checks and the breath-* checks.
+#   The periods, the carrier and red and blue do not depend on it.
 # - Tolerance of a period: frames that are due together leave by priority. At 500 kbit/s a standard
 #   frame of one byte has at most 65 bits with stuffing and one of two bytes 75, so 0x103 can wait for
 #   130 + 130 + 150 = 410 us. 500 us leave 90 us for the task.

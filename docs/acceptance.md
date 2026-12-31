@@ -20,17 +20,17 @@ target/release/e200-sim test scenarios/fault-manager.yaml --capture fault.vcd
 
 The builds of `build.sh` go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
 
-Scenarios cannot check UART text. `tools/firmware/uart_text.py` decodes it from the VCD file:
+The control loop needs a plant that reacts to the firmware. A scenario file has only stimuli that are fixed before the run, so a program drives the simulator over the SIL protocol instead:
 
 ```
-python3 tools/firmware/uart_text.py fault.vcd PD9 19200 'sw1=0 sw2=0 .* state=limp .*'
+python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/elf/pwm-adc-loop.elf
 ```
 
 ## Results
 
 | Program | Scenario | Checks passed | What they cover |
 | --- | --- | --- | --- |
-| Hello_World | `hello-world` | 1 of 3, **inconclusive** | Red LED. The clock output is not driven, see Findings |
+| Hello_World | `hello-world` | 3 of 3 | Red LED, clock output |
 | RGB_LED_Blink | `rgb-led-blink` | 11 of 11 | Three PIT rates on three LEDs |
 | Hello_World_PLL_Interrupt | `hello-world-pll-interrupt` | 9 of 9 | Three PIT interrupts, software interrupt |
 | Hello_World_FreeRTOS | `hello-world-freertos` | 12 of 12 | Three tasks with their own delays |
@@ -39,27 +39,49 @@ python3 tools/firmware/uart_text.py fault.vcd PD9 19200 'sw1=0 sw2=0 .* state=li
 | Buttons_Pot_CAN | `buttons-pot-can` | 15 of 15 | Buttons, dimmed LED, CAN |
 | Buttons_Pot_CAN | `buttons-pot-can-xcp` | 8 of 8 | XCP polling, a DAQ list that follows a button |
 | Turn_Signal | `turn-signal` | 18 of 18 | Lane change, held signal, hazard lights |
-| Turn_Signal | `turn-signal-bus` | 11 of 11, and UART | Status message, reaction time, a button pressed over XCP |
-| Fault_Manager | `fault-manager` | 37 of 37, and UART | Pending, limp home, healing, stored, cleared, low fault |
-| FreeRTOS_XCP | `freertos-xcp` | 20 of 20, and UART | Counter and ADC tasks, XCP |
+| Turn_Signal | `turn-signal-bus` | 12 of 12 | Status message, UART text, reaction time, a button pressed over XCP |
+| Fault_Manager | `fault-manager` | 38 of 38 | UART text, pending, limp home, healing, stored, cleared, low fault |
+| FreeRTOS_XCP | `freertos-xcp` | 21 of 21 | UART text, counter and ADC tasks, XCP |
 | LED_Blink_XCP | `led-blink-xcp` | 29 of 29 | Rates, calibration, write protection, DAQ list |
 | ECM1 | `ecm1` | 23 of 23 | Sine on LED and DAQ, calibration |
 | ECM2 | `ecm2` | 26 of 26 | Square wave on LED and DAQ, calibration |
 | pwm-fault (our own) | `pwm-fault-shutdown` | 5 of 5 | 1 kHz, 40 %, off within 100 us |
 | pwm-fault (our own) | `pwm-fault-during-pulse` | 3 of 3 | A pulse is cut within 1 us, and the output stays off |
+| pwm-fault-clearing (our own) | `pwm-fault-clearing` | 29 of 29 | Fault filter, automatic clearing, manual clearing in safe mode, restart at a full cycle |
+| pwm-adc-loop (our own) | `pwm-adc-trigger` | 10 of 10 | Trigger and conversion time, duty cycle for five voltages |
+| pwm-adc-loop (our own) | `pwm_adc_loop.py` | 6 of 6 | Sampling point, closed loop with a plant |
 | hello (MPC5748G) | `mpc5748g-hello` | 7 of 7 | One LED for each core, clock output, two watchdog resets |
 | hello_pll (MPC5748G) | `mpc5748g-hello-pll` | 5 of 5 | The same LEDs, 160 MHz from the PLL, no reset |
 | sema4 (MPC5748G) | `mpc5748g-sema4` | 8 of 8 | Two cores that share a gate, no reset |
 
 `hello` is reset every 20 ms. It neither services nor disables SWT_0, which runs after reset with that time-out (MPC5748G RM Rev. 7.1, 52.1.1). The programs were built from DEVKIT-MPC5748G-Examples 31437b2e.
 
-Without the fault stimulus, `pwm-fault-shutdown` fails its two shutdown checks, as it should.
+Without the fault stimulus, `pwm-fault-shutdown` fails its two shutdown checks, as it should. `pwm-fault-clearing` fails when the program leaves out automatic clearing, the filter or the full-cycle restart.
 
 `turn-signal` allows 9 to 25 ms for a reaction. The source gives 9 to 20 ms: ten samples of 1 ms, then at most one period of 10 ms. `turn-signal-bus` checks 9 to 21 ms, with 1 ms for the tasks.
 
+## Closed loop
+
+FlexPWM_0 drives a filter of 2 ms, CTU_0 triggers ADC_0 25 us after the start of each PWM cycle, and the CPU sets the next duty cycle in proportion to the error. The script holds the plant and, apart from it, a model of the whole loop that follows from the manual and the source: sampling 422 counts after the PWM edge, the code, and the new duty in the next cycle.
+
+- All 240 cycles have the on time of that model within 3 counts of 62.5 ns. The largest difference seen is 1. The run starts from a discharged filter, and the gain of the plant drops to 0.6 in cycle 120.
+- The steady state is at code 2048 before the drop and 1723 after it. Without feedback it would be about 1229.
+- A step of the input 20 counts after the trigger is sampled, and one 24 counts after it is not. The loop itself is not sensitive enough to show such a small shift.
+
+The manual does not give the clocks that the CTU needs from the reload to the trigger. The scenario allows up to 4.
+
+## Time of the ADC calibration
+
+Several programs wait for the calibration of ADC_1 before anything else, so checks at an absolute time after reset depend on it. The manual supports the 12 steps of the ADC model, but does not state them for the calibration itself:
+
+- Calibration and self-test run the same set of test conversions (36.5.10), and the capacitive self-test has 12 steps (36.5.10.2).
+- 12 steps of 512 samples with 22 + 56 clocks are 479232 clocks, 11.98 ms at 40 MHz. The manual gives about 12 ms for these settings (36.5.10.1). At the 16 MHz of the examples it is 30 ms.
+
+The windows of HeartBeatCAN, LED_Blink_XCP, FreeRTOS_XCP, ECM1 and ECM2 allow a start of the scheduler from 30 to 50 ms. The header of each scenario lists the checks that depend on it. Fault_Manager, Turn_Signal, Buttons_Pot_CAN and pwm-adc-loop only need the calibration to end in time. Periods, pulse widths, response times and the content of messages do not depend on it. The real time has not been measured.
+
 ## Artifacts
 
-Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with clang 24.0.0git (e757016a91a7). `pwm-fault` is built from this repository with the same compiler.
+Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with clang 24.0.0git (e757016a91a7). The last three are built from this repository with the same compiler.
 
 | Program | `image_sha256` |
 | --- | --- |
@@ -69,16 +91,16 @@ Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with
 | HeartBeatCAN | b32c54d702dec84ef6271c6be7e72e78667d9bca0a8ad06fb1a2e4b1fa3e4fb6 |
 | RGB_LED_Blink | 184d865063ff2ce0f88d0709a60398c4c6c48cab8b7c634564fc0ced379d5a7f |
 | pwm-fault | 89f7b5158bee0a9f44bffeb2a0a839b2ad2d981cb1ab95b91911ea60c3b02356 |
+| pwm-fault-clearing | e8a20a00d00c0c8e1c40930ab2a4d26b3fdf0e02a10bfd04ad331ff708d83993 |
+| pwm-adc-loop | ef8ed6ecf880c8570124a0afb12738547a80402bfe62cea39ed652dbf62b06b8 |
 
 The tracked ELFs are used unchanged. Their scenarios pin the SHA-256 of the file.
 
 ## Repeatability
 
-Ten scenarios were run twice: `fault-manager`, `freertos-xcp`, `heartbeat-can`, `ecm1`, `ecm2`, `led-blink-xcp`, `pwm-fault-shutdown`, `pwm-fault-during-pulse`, `buttons-pot-can-xcp` and `hello-world`. The JSON reports and VCD files of both runs were equal byte for byte. The other scenarios were not run twice.
+All scenarios except `turn-signal`, which takes minutes, were run twice, and so was `pwm_adc_loop.py`. The JSON reports, the VCD files and the output of the script were equal byte for byte.
 
 ## Findings
-
-**Clock output (simulator).** Hello_World selects CLK_OUT on PB6, and nothing drives the pin. The debugger shows that the firmware wrote the registers correctly. The scenario stays inconclusive until this is fixed.
 
 **Tick jump (firmware of ECM1).** `vPortSuppressTicksAndSleep()` in `port.c` checks TFLG and then restarts the PIT with `prvPitRestart()`. If the tick expires in between, the restart does not clear TFLG. The stale flag raises the tick interrupt, its handler sets `ulTicklessExpired`, and the code credits the whole idle time although it has not passed. It does not matter whether the interrupt comes before `wait` or ends it.
 
@@ -95,7 +117,7 @@ Ten scenarios were run twice: `fault-manager`, `freertos-xcp`, `heartbeat-can`, 
 
 | ID | State |
 | --- | --- |
-| ACC-001 | Evidence from Hello_World_PLL_Interrupt, and from RGB_LED_Blink with direct entry. Hello_World is open |
+| ACC-001 | Evidence from Hello_World_PLL_Interrupt, from Hello_World, and from RGB_LED_Blink with direct entry |
 | ACC-002 | Evidence from Blink5 |
 | ACC-003 | Evidence from Hello_World_FreeRTOS |
 | ACC-004 | Evidence from HeartBeatCAN on the simulated network |
@@ -104,9 +126,9 @@ Ten scenarios were run twice: `fault-manager`, `freertos-xcp`, `heartbeat-can`, 
 | ACC-007 | Evidence from FreeRTOS_XCP. ECM1 and ECM2, also FreeRTOS with XCP, add to it |
 | ACC-008 | Evidence from Fault_Manager |
 | ACC-009 | **Open.** No Simulink-generated ELF is available |
-| ACC-010 | **Open.** No program with a loop from FlexPWM to the ADC was run |
+| ACC-010 | Evidence from our own program pwm-adc-loop, with the plant in the Python client |
 | ACC-011 | **Open.** Nothing was compared with hardware |
-| ACC-012 | **Partial.** Reports hold the hash, scenario, fidelity and tolerances, but not the board revision |
+| ACC-012 | Evidence from the reports, which hold the hash, device and board revision, scenario, fidelity and tolerances |
 | FW-001 | Evidence from the tracked ELFs, which run unmodified |
 | FW-004, FW-005 | Both start modes are used. Their own requirements were not tested further here |
 
@@ -119,4 +141,5 @@ Ten scenarios were run twice: `fault-manager`, `freertos-xcp`, `heartbeat-can`, 
 - Fault_Manager: its XCP server.
 - FreeRTOS_XCP: DAQ lists.
 - ECM1 and ECM2: calibration of the frequency.
-- pwm-fault: the fault filter, automatic clearing, a restart after clearing, and the other outputs.
+- pwm-fault and pwm-fault-clearing: manual clearing without safe mode, glitch stretching, fault inputs 2 and 3, and the B and X outputs.
+- pwm-adc-loop: more than one trigger or command in a cycle, both ADCs at once, and errors of the CTU.

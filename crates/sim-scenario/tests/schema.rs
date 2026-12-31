@@ -97,6 +97,8 @@ fn every_type_has_the_same_fields_in_the_schema() {
         TriggerEdge,
         NeverTogether,
         CanFrames,
+        UartFormat,
+        UartText,
     );
     let schema = schema();
     let defs = schema["$defs"].as_object().unwrap();
