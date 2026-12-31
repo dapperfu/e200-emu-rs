@@ -228,7 +228,11 @@ impl RegisterBlock {
         };
         add("AIPS_PACR", 0x100, &pacr);
         add("AIPS_OPACR", 0x140, &opacr);
-        Self::words(regs, Rule::None, "Access rights are not enforced")
+        Self::words(
+            regs,
+            Rule::None,
+            "Access rights are not enforced. Register accesses take no extra time: the manuals give no usable number (docs/timing.md)",
+        )
     }
     /// Crossbar switch, P chapter 17. The manual refers to a chip-specific CRS reset value but
     /// does not give it.
@@ -253,7 +257,7 @@ impl RegisterBlock {
         )
     }
     fn crossbar(regs: Vec<Reg>, masters: u32) -> Self {
-        let note = "Arbitration has no effect; locks and priority checks are modeled";
+        let note = "Arbitration, parking and waiting for another master take no time (docs/timing.md); locks and priority checks are modeled";
         Self::words(regs, Rule::Crossbar { masters }, note)
     }
     /// Power control unit, P chapter 58.
