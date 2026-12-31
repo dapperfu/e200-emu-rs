@@ -6,3 +6,4 @@ mod regs;
 
 pub mod can;
 pub mod flexcan;
+pub mod linflexd;
