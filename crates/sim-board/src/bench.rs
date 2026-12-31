@@ -467,9 +467,13 @@ impl Bench {
         };
         let name = self.pad_name(i, pad);
         let sss = config.source;
-        let text = format!("the output function {function} (SSS {sss}) has no model");
+        let mut text = format!("the output function {function} (SSS {sss}) has no model");
+        if function.starts_with("ENET") {
+            text += ". Ethernet is modeled as whole frames, without signals at the pins";
+        }
         if self.config.strict {
-            let message = self.explain(i, &format!("{name}: {text}"));
+            let hint = "Without strict mode (--no-strict) the run goes on but does not qualify";
+            let message = self.explain(i, &format!("{name}: {text}. {hint}"));
             self.broken
                 .get_or_insert(StopReason::Unsupported { message });
         } else {
@@ -1200,6 +1204,20 @@ impl SimControl for Bench {
                         .into(),
                 ));
             }
+            let mut assumed = |feature: &str, note: &str| {
+                let feature = format!("{}.{feature}", u.name);
+                d.capabilities
+                    .push((feature, "partial".into(), note.into()));
+            };
+            assumed(
+                "pad levels",
+                "assumed for the MPC5744P: the input thresholds of the MPC5748G at 3.3 V (Data \
+                 Sheet Rev. 6, Table 15), because the references hold no MPC5744P data sheet",
+            );
+            assumed(
+                "pad functions from reset",
+                "a function without a model that a pad has from reset does not stop a strict run",
+            );
             for c in u.mcu.sys.capabilities() {
                 let status = match c.status {
                     CapabilityStatus::Modeled => "modeled",
