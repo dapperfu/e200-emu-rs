@@ -25,6 +25,7 @@ pub fn device(name: &str, board: &str) -> DeviceConfig {
         package: None,
         board: Some(board.into()),
         jumpers: vec![],
+        watchdog: true,
     }
 }
 

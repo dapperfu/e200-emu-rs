@@ -9,6 +9,7 @@ devices:
     package: MPC5744P-LQFP144
     board: DEVKIT-MPC5744P-rev-E1
     jumpers: {J174: [3-5, 4-6]}
+    watchdog: false
     firmware:
       path: dut.elf
       sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
@@ -68,3 +69,4 @@ assertions:
   - {id: A12, response: {after: {edge: {signal: link, edge: rising, between: [5ms, 6ms]}}, within: 1ms, signal: bus, edge: rising}}
   - {id: A13, never_together: {signals: [link, bus], level: high, between: [5ms, 6ms]}}
   - {id: A14, can_frames: {network: dut.CAN0, id: 0x120, extended: false, data: "0102", mask: "ff00", between: [5ms, 50ms], count: 4, period: 10ms, tolerance: 5%}}
+  - {id: A15, resets: {device: dut, cause: SWT_0, count: 0}}

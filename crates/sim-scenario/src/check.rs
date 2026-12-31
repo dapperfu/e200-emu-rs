@@ -9,7 +9,7 @@ use crate::format::*;
 use crate::report::{EvidenceItem, Verdict};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
-use sim_mcu::control::CanFrame;
+use sim_mcu::control::{CanFrame, ResetCount};
 use sim_trace::{EdgeKind, Level, Run, Span, State, Trace, Wave, hex};
 use std::collections::BTreeMap;
 
@@ -19,6 +19,9 @@ pub struct Record {
     pub trace: Trace,
     pub frames: BTreeMap<String, Vec<CanFrame>>,
     pub end: SimTime,
+    pub resets: Vec<ResetCount>,
+    /// The run reached its duration.
+    pub complete: bool,
 }
 
 pub struct Outcome {
@@ -50,6 +53,31 @@ fn span(i: &Interval) -> Span {
 }
 fn high(d: Digital) -> bool {
     d == Digital::High
+}
+
+fn resets(record: &Record, c: &Resets) -> Found {
+    let wanted = |r: &&ResetCount| {
+        r.device == c.device && c.cause.as_ref().is_none_or(|t| r.cause.contains(t))
+    };
+    let found: Vec<_> = record.resets.iter().filter(wanted).collect();
+    let total: u64 = found.iter().map(|r| r.count).sum();
+    let list = found.iter().map(|r| {
+        let first = time(r.first.0);
+        format!("{} {} by {}, first at {first}", r.count, r.kind, r.cause)
+    });
+    let text = match total {
+        0 => "no reset".into(),
+        _ => list.collect::<Vec<_>>().join("; "),
+    };
+    if c.count.max.is_some_and(|max| total > max) {
+        fail(text)
+    } else if !record.complete {
+        unsure(text)
+    } else if total < c.count.min {
+        fail(text)
+    } else {
+        pass(text)
+    }
 }
 
 /// How an observed state compares with the wanted one.
@@ -208,6 +236,12 @@ pub fn evaluate(check: &Check, record: &Record) -> Outcome {
                 c.count, c.edge, c.signal, c.between
             );
             (text, e.count(&c.signal, &c.between, c.edge, c.count))
+        }
+        Check::Resets(c) => {
+            let of = c.cause.as_ref().map(|t| format!(" by {t}"));
+            let of = of.unwrap_or_default();
+            let text = format!("{} resets of {}{of}", c.count, c.device);
+            (text, resets(record, c))
         }
         Check::NoEdge(c) => {
             let kind = c.edge.unwrap_or(EdgeKind::Any);

@@ -29,8 +29,8 @@ use sim_pads::{
     BankId, DriveReason, DriverMode, Fabric, FabricUpdate, InputSelect, PadConfig, PadEvent, PadId,
     PadKind, Pull, Selector, SignalId,
 };
-use sim_peripherals::CapabilityStatus;
 use sim_peripherals::comms::can::{self, CanRequest};
+use sim_peripherals::{CapabilityStatus, ResetKind};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::{Debug, Display};
 
@@ -84,6 +84,7 @@ pub(crate) struct World {
     next_trace: u64,
     /// SHA-256 of the program of each device.
     loaded: Vec<Option<[u8; 32]>>,
+    resets: Vec<ResetCount>,
     /// Whether each reset pin is low.
     held: Vec<bool>,
     /// A debugger changed the guest.
@@ -194,6 +195,7 @@ impl Bench {
                 trace: VecDeque::new(),
                 next_trace: 0,
                 loaded: vec![],
+                resets: vec![],
                 held: vec![],
                 dirty: false,
                 hits: vec![],
@@ -414,6 +416,7 @@ impl Bench {
                 }
                 None => return,
             },
+            Outgoing::Reset { kind, cause } => return self.count_reset(now, i, kind, cause),
             Outgoing::SafeMode(on) => fabric.set_safe_mode(now, bank, on),
             Outgoing::Can { slot, bytes } => {
                 let mut nets = self.world.networks.iter_mut();
@@ -480,6 +483,31 @@ impl Bench {
             self.world.dirty = true;
             self.note(now, name, text);
         }
+    }
+
+    fn count_reset(&mut self, now: SimTime, i: usize, kind: ResetKind, cause: String) {
+        let kind = match kind {
+            ResetKind::Functional => "functional",
+            ResetKind::Destructive => "destructive",
+            ResetKind::PowerOn => "power-on",
+        };
+        let device = self.units[i].name.clone();
+        self.note(now, device.clone(), format!("{kind} reset: {cause}"));
+        let resets = &mut self.world.resets;
+        let same = |r: &&mut ResetCount| r.device == device && r.kind == kind && r.cause == cause;
+        if let Some(r) = resets.iter_mut().find(same) {
+            r.count += 1;
+            r.last = now;
+            return;
+        }
+        resets.push(ResetCount {
+            device,
+            kind: kind.into(),
+            cause,
+            count: 1,
+            first: now,
+            last: now,
+        });
     }
 
     /// Finds the clocks whose edges something can notice.
@@ -1252,12 +1280,17 @@ impl SimControl for Bench {
         !self.world.dirty && !self.units.iter().any(|u| u.mcu.sys.st.guessed)
     }
 
+    fn resets(&self) -> &[ResetCount] {
+        &self.world.resets
+    }
+
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()> {
         let i = self.device(device)?;
         let now = self.world.now;
         self.units[i].mcu.load(now, image, boot).map_err(invalid)?;
         self.leave_networks(i);
         self.world.loaded[i] = Some(image.sha256);
+        self.world.resets.retain(|r| r.device != device);
         self.started();
         self.present(i);
         Ok(())
@@ -1277,6 +1310,8 @@ impl SimControl for Bench {
         self.started();
         for i in list {
             self.units[i].mcu.reset(self.world.now).map_err(invalid)?;
+            let cause = "request from outside".into();
+            self.count_reset(self.world.now, i, ResetKind::PowerOn, cause);
             self.leave_networks(i);
             self.present(i);
         }

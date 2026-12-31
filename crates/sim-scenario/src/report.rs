@@ -105,6 +105,30 @@ pub struct Contention {
     pub time_ps: String,
 }
 
+/// Resets of one kind and cause. A pin shows a reset as a glitch only.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Resets {
+    pub device: String,
+    pub kind: String,
+    pub cause: String,
+    pub count: String,
+    pub first_ps: String,
+    pub last_ps: String,
+}
+
+impl From<&sim_mcu::control::ResetCount> for Resets {
+    fn from(r: &sim_mcu::control::ResetCount) -> Self {
+        Resets {
+            device: r.device.clone(),
+            kind: r.kind.clone(),
+            cause: r.cause.clone(),
+            count: r.count.to_string(),
+            first_ps: r.first.0.to_string(),
+            last_ps: r.last.0.to_string(),
+        }
+    }
+}
+
 /// The result of one scenario.
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
@@ -117,6 +141,7 @@ pub struct Report {
     pub contention: Vec<Contention>,
     /// Changes that the simulator dropped before the runner read them.
     pub lost_edges: String,
+    pub resets: Vec<Resets>,
     /// Absent when the scenario was refused.
     pub evidence: Option<Evidence>,
     /// The recorded signals, for [`Report::to_vcd`] and the exports of `sim-trace`.
@@ -148,6 +173,7 @@ impl Report {
                 reason,
                 end_time_ps: "0".into(),
             },
+            resets: vec![],
             assertions: assertions.map(not_run).collect(),
             contention: vec![],
             lost_edges: "0".into(),

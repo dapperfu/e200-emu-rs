@@ -168,6 +168,10 @@ fn reason(r: &Report) -> String {
 
 fn summary(out: &mut String, r: &Report) {
     let _ = writeln!(out, "{}: {}", r.name, r.verdict);
+    for r in &r.resets {
+        let text = format!("{} {} resets: {}", r.device, r.kind, r.count);
+        let _ = writeln!(out, "  {text}, first at {} ps, by {}", r.first_ps, r.cause);
+    }
     if r.completion.verdict != Verdict::Pass || r.verdict != Verdict::Pass {
         let _ = writeln!(
             out,

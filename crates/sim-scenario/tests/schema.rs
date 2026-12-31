@@ -84,6 +84,7 @@ fn every_type_has_the_same_fields_in_the_schema() {
         LevelThroughout,
         EdgeKind,
         EdgeCount,
+        Resets,
         EdgeOf,
         EdgeOrder,
         NoEdge,

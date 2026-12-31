@@ -17,7 +17,7 @@ use crate::control::{BootMode, Fidelity, Image};
 use crate::definition::Device;
 use crate::factory::{self, Surroundings};
 use crate::layout::slot;
-use crate::system::{CoreOp, State, System};
+use crate::system::{CoreOp, Outgoing, State, System};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_core::{
     Autovector, Core, CoreConfig, Interrupt, InterruptAck, RunState, StepResult, StopReason, Taken,
@@ -369,7 +369,8 @@ impl Mcu {
                 self.wake(n, now);
             }
         }
-        if let Some((kind, _)) = self.sys.st.reset.take() {
+        if let Some((kind, cause)) = self.sys.st.reset.take() {
+            self.sys.outbox.push(Outgoing::Reset { kind, cause });
             match Self::plan(&self.sys, self.mode, self.entry) {
                 Ok(info) => self.restart(now, kind, info),
                 Err(e) => self.sys.fail(e),

@@ -30,6 +30,11 @@ pub const TARGET: &[Opt] = &[
         "NAME=PINS",
         "Joined pins of a board jumper, as in J19=2-3. No pins: open.",
     ),
+    opt(
+        "watchdog",
+        "on|off",
+        "SWT_0 after a reset: on (default), or off as on a chip whose DCF record turns it off.",
+    ),
 ];
 
 pub const SETTINGS: &[Opt] = &[
@@ -179,6 +184,15 @@ pub fn target(args: &Args) -> Result<Selection> {
             )));
         }
     }
+    let watchdog = match args.get("watchdog") {
+        None => {
+            defaults.push(("watchdog", "on".into()));
+            true
+        }
+        Some("on") => true,
+        Some("off") => false,
+        Some(other) => return Err(wrong("watchdog", other, "on or off")),
+    };
     let mut jumpers: Vec<(String, Vec<String>)> = vec![];
     for text in args.all("jumper") {
         let bad = |why: &str| wrong("jumper", text, why);
@@ -208,6 +222,7 @@ pub fn target(args: &Args) -> Result<Selection> {
                 package,
                 board: board.as_ref().map(board_name),
                 jumpers,
+                watchdog,
             },
             &mut defaults,
         )?,

@@ -25,5 +25,6 @@
     }
   ],
   "contention": [],
-  "lost_edges": "0"
+  "lost_edges": "0",
+  "resets": []
 }

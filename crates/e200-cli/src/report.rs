@@ -71,6 +71,14 @@ impl Run<'_> {
 
     fn lines(&self, sim: &dyn SimControl, outcome: &str, reason: &str) -> String {
         let mut out = format!("{outcome}: {reason}\ntime {} ps\n", sim.now().0);
+        for r in sim.resets() {
+            let (n, first) = (r.count, r.first.0);
+            let _ = writeln!(
+                out,
+                "{} {} resets: {n}, first at {first} ps, by {}",
+                r.device, r.kind, r.cause
+            );
+        }
         for (core, profile) in sim.describe().cores {
             let _ = write!(out, "{}.{} {profile}", core.device, core.core);
             if let Ok(n) = sim.retired(&core) {
@@ -187,6 +195,7 @@ impl Run<'_> {
             "defaults": self.defaults.iter().map(default).collect::<Vec<_>>(),
             "debugger": self.debugger,
             "qualifying": sim.qualifying(),
+            "resets": sim.resets().iter().map(wire::ResetCount::from).collect::<Vec<_>>(),
             "live_interfaces": self.live,
             "reproducible": self.live.is_empty() && sim.qualifying(),
             "limitations": self.limits(sim),

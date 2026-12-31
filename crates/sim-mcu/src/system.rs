@@ -49,6 +49,11 @@ pub enum Outgoing {
         invert: bool,
     },
     SafeMode(bool),
+    /// The device was reset by one of its own sources.
+    Reset {
+        kind: ResetKind,
+        cause: String,
+    },
     /// A message to the CAN bus of a controller.
     Can {
         slot: usize,
@@ -1148,6 +1153,12 @@ impl System {
                 note: (*why).to_owned(),
             });
         }
+        let records = factory::records(&self.device).iter();
+        out.extend(records.map(|(name, what)| Capability {
+            feature: format!("DCF record {name}: {what}"),
+            status: CapabilityStatus::Unsupported,
+            note: "the device starts as without this record".into(),
+        }));
         // The faults have their own list.
         let other = |what: &&String| !what.contains(" to FCCU.NCF");
         out.extend(
