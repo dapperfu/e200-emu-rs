@@ -1,0 +1,302 @@
+# DEVKIT-MPC5748G B. Format: docs/definitions.md.
+schema = 1
+name = "DEVKIT-MPC5748G"
+revision = "B"
+device = "MPC5748G"
+package = "MPC5748G-LQFP176"
+missing = [
+  "The strap resistors of the Ethernet PHY address were not resolved, so no MDIO address is given.",
+  "The board has eight single LEDs and no RGB LED.",
+]
+
+[source]
+connector = "DEVKIT-MPC5748G schematic SCH-29030 Rev B"
+component = "DEVKIT-MPC5748G schematic SCH-29030 Rev B"
+
+[[jumper]]
+name = "J11"
+default = ["1-2"]
+note = "Board supply from the 12 V input."
+
+[[connector]]
+name = "J2"
+[connector.pin]
+1 = { pad = "PA6" }
+2 = { pad = "PE6" }
+3 = { pad = "PA5" }
+4 = { pad = "PE7" }
+5 = { pad = "PB10" }
+6 = { pad = "PE8" }
+7 = { pad = "PB11" }
+8 = { pad = "PE9" }
+9 = { pad = "PB12" }
+10 = { pad = "PE10" }
+11 = { pad = "PB13" }
+12 = { pad = "PE11" }
+13 = { pad = "PB14" }
+14 = { pad = "PF15" }
+15 = { pad = "PB15" }
+16 = { pad = "PE13" }
+
+[[connector]]
+name = "J3"
+[connector.pin]
+1 = { pad = "PA1" }
+2 = { pad = "PA12" }
+3 = { pad = "PA2" }
+4 = { pad = "PA13" }
+5 = { pad = "PF3" }
+6 = { pad = "PA14" }
+7 = { pad = "PF0" }
+8 = { pad = "PA15" }
+9 = { pad = "PF1" }
+10 = { pad = "PI6" }
+11 = { pad = "PF2" }
+12 = { pad = "PI7" }
+13 = { ground = "GND" }
+14 = { pad = "PG6" }
+15 = { unconnected = "N/C" }
+16 = { pad = "PG7" }
+17 = { pad = "PI0" }
+18 = { pad = "PG8" }
+19 = { pad = "PI1" }
+20 = { pad = "PG9" }
+
+[[connector]]
+name = "J4"
+[connector.pin]
+1 = { pad = "PG2" }
+2 = { pad = "PG4" }
+3 = { pad = "PG3" }
+4 = { pad = "PG5" }
+5 = { pad = "PH4" }
+6 = { pad = "PC10" }
+7 = { pad = "PH3" }
+8 = { pad = "PC11" }
+9 = { pad = "PI3" }
+10 = { supply = "PER_HVA" }
+11 = { pad = "PI2" }
+12 = { ground = "GND" }
+13 = { pad = "PC7" }
+14 = { pad = "PE1" }
+15 = { pad = "PC6" }
+16 = { pad = "PE0" }
+17 = { pad = "PF13" }
+18 = { pad = "PE4" }
+19 = { pad = "PF12" }
+20 = { pad = "PE5" }
+
+[[connector]]
+name = "J12"
+[connector.pin]
+1 = { pad = "PD15" }
+2 = { pad = "PD12" }
+3 = { pad = "PD14" }
+4 = { pad = "PD10" }
+5 = { pad = "PD13" }
+6 = { pad = "PD9" }
+7 = { pad = "PH8" }
+8 = { pad = "PD8" }
+9 = { pad = "PH7" }
+10 = { supply = "PER_HVA" }
+11 = { pad = "PH6" }
+12 = { ground = "GND" }
+13 = { pad = "PJ3" }
+14 = { pad = "PD7" }
+15 = { pad = "PJ2" }
+16 = { pad = "PD6" }
+17 = { pad = "PJ1" }
+18 = { pad = "PD5" }
+19 = { pad = "PJ0" }
+20 = { pad = "PD4" }
+
+[[connector]]
+name = "J13"
+[connector.pin]
+1 = { supply = "12V_IN" }
+2 = { pad = "PF11" }
+3 = { supply = "PER_HVA" }
+4 = { pad = "PF10" }
+5 = { dedicated = "RESET" }
+6 = { pad = "PF6" }
+7 = { supply = "3V3_SR" }
+8 = { pad = "PF4" }
+9 = { supply = "5V0_SR" }
+10 = { pad = "PF5" }
+11 = { ground = "GND" }
+12 = { pad = "PF7" }
+13 = { ground = "GND" }
+14 = { pad = "PF8" }
+15 = { supply = "12V" }
+16 = { pad = "PF9" }
+
+[[connector]]
+name = "J14"
+[connector.pin]
+1 = { pad = "PG13" }
+2 = { pad = "PB4" }
+3 = { pad = "PG12" }
+4 = { pad = "PB5" }
+5 = { pad = "PI8" }
+6 = { pad = "PB6" }
+7 = { pad = "PI11" }
+8 = { pad = "PB7" }
+9 = { pad = "PI12" }
+10 = { pad = "PD0" }
+11 = { pad = "PI13" }
+12 = { pad = "PD1" }
+13 = { pad = "PI14" }
+14 = { pad = "PD2" }
+15 = { pad = "PI15" }
+16 = { pad = "PD3" }
+
+[[connector]]
+name = "P3"
+note = "LIN bus. The bus signals are not MCU signals."
+[connector.pin]
+1 = { ground = "GND" }
+2 = { ground = "GND" }
+3 = { supply = "VSUP" }
+4 = { unconnected = "LIN" }
+
+[[connector]]
+name = "P5"
+note = "CAN bus. The bus signals are not MCU signals."
+[connector.pin]
+1 = { unconnected = "CANH" }
+2 = { unconnected = "CANL" }
+3 = { unconnected = "N/C" }
+4 = { ground = "GND" }
+
+[[led]]
+name = "DS4"
+designator = "DS4"
+pad = "PA10"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS5"
+designator = "DS5"
+pad = "PA7"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS6"
+designator = "DS6"
+pad = "PH13"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS7"
+designator = "DS7"
+pad = "PC4"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS8"
+designator = "DS8"
+pad = "PH5"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS9"
+designator = "DS9"
+pad = "PJ4"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS10"
+designator = "DS10"
+pad = "PA0"
+color = "orange"
+active = "low"
+
+[[led]]
+name = "DS11"
+designator = "DS11"
+pad = "PA4"
+color = "orange"
+active = "low"
+
+[[switch]]
+name = "SW2"
+pad = "PE12"
+active = "high"
+pull = "down"
+pull_ohms = 10000
+
+[[switch]]
+name = "SW4"
+pad = "PA3"
+active = "high"
+pull = "down"
+pull_ohms = 10000
+
+[[potentiometer]]
+name = "RV1"
+pad = "PB4"
+module = "ADC_1"
+channel = 9
+ohms = 5000
+low_mv = 0
+high_mv = 3300
+
+[[crystal]]
+name = "Y5"
+hz = 40000000
+clock = "FXOSC"
+
+[[crystal]]
+name = "Y4"
+hz = 32768
+clock = "SXOSC"
+
+[[can]]
+name = "CAN0"
+part = "MC33901WEF"
+module = "CAN_0"
+tx = "PB0"
+rx = "PB1"
+connector = "P5"
+note = "R128 is not fitted, so the board does not terminate the bus."
+
+[[lin]]
+name = "LIN0"
+part = "MC33662BLEF"
+module = "LINFLEXD_0"
+tx = "PB2"
+rx = "PB3"
+connector = "P3"
+
+[[uart]]
+name = "OPENSDA"
+part = "OpenSDA virtual serial port"
+module = "LINFLEXD_2"
+tx = "PC8"
+rx = "PC9"
+
+[[part]]
+name = "ENET_PHY"
+part = "KSZ8081RNACA"
+module = "ENET_0"
+pin = { TXD0 = "PH1", TXD1 = "PH0", TXEN = "PH2", RXD0 = "PA9", RXD1 = "PA8", RXER = "PA11", CRS_DV = "PF15", MDC = "PG0", MDIO = "PF14", REF_CLK = "PG1" }
+note = "RMII with a 25 MHz crystal. The PHY drives REF_CLK. The board reset output resets it."
+
+[[part]]
+name = "FLEXRAY_A"
+part = "FlexRay transceiver"
+module = "FLEXRAY_0"
+pin = { TXD = "PC5", TXEN = "PE2", RXD = "PE3" }
+
+[[part]]
+name = "USB_PHY"
+part = "ULPI PHY"
+module = "USB_1"
+pin = { D0 = "PG14", D1 = "PG15", D2 = "PE14", D3 = "PE15", D4 = "PG10", D5 = "PG11", D6 = "PH11", D7 = "PH12", STP = "PI4", NXT = "PI5", DIR = "PC3", CLK = "PC2" }
+note = "PI7 resets the PHY."
