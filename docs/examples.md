@@ -335,7 +335,7 @@ To do the same for your program:
 3. Send each command after the answer to the previous one is due. Check the answer by its bytes.
 4. Compare the addresses after each build. They move.
 
-Other tools can join the simulated bus through SocketCAN, with `--can dut.CAN0=vcan0`. Such a run cannot be repeated exactly, see [cli.md](cli.md#network-and-can).
+Other tools can join the simulated bus through SocketCAN, with `--can dut.CAN0=vcan0`, or all buses with [`--can-host`](cli.md#every-can-bus-of-a-chip). The run then keeps to real time. Such a run cannot be repeated exactly, see [cli.md](cli.md#network-and-can).
 
 ## 6. Debug through the GDB protocol
 
