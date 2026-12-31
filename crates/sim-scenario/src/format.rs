@@ -444,6 +444,9 @@ pub struct CanStimulus {
     pub id: u32,
     pub extended: Option<bool>,
     pub fd: Option<bool>,
+    /// Bit rate switch and error state indicator of a CAN FD frame.
+    pub brs: Option<bool>,
+    pub esi: Option<bool>,
     pub remote: Option<bool>,
     #[serde(default)]
     pub data: HexBytes,
@@ -697,6 +700,10 @@ pub struct CanFrames {
     pub network: String,
     pub id: u32,
     pub extended: Option<bool>,
+    /// Format and flags of CAN FD. Not compared unless given.
+    pub fd: Option<bool>,
+    pub brs: Option<bool>,
+    pub esi: Option<bool>,
     pub data: Option<HexBytes>,
     /// Bits of `data` that are compared. All of them without a mask.
     pub mask: Option<HexBytes>,

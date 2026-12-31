@@ -186,6 +186,12 @@ fn references_and_ranges_are_checked() {
         "at: 1ms, can: {network: dut.CAN0, id: 1, fd: true, data: 00 01 02 03 04 05 06 07 08}",
         "a CAN FD frame cannot carry 9 bytes",
     );
+    for flag in ["brs", "esi"] {
+        stimulus(
+            &format!("at: 1ms, can: {{network: dut.CAN0, id: 1, {flag}: true}}"),
+            "brs and esi exist only in CAN FD frames",
+        );
+    }
     stimulus(
         "at: 1ms, can: {network: dut.CAN0, id: 1, remote: true, data: 00}",
         "has no data",
@@ -425,6 +431,8 @@ fn faults_and_frames() {
                     extended: false,
                     remote: false,
                     fd: false,
+                    brs: false,
+                    esi: false,
                     data: vec![0xAB, 0xCD],
                     source: "external".into(),
                 },

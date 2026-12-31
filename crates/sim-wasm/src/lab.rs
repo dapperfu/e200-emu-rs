@@ -743,6 +743,8 @@ impl Lab {
                     "extended": f.extended,
                     "remote": f.remote,
                     "fd": f.fd,
+                    "brs": f.brs,
+                    "esi": f.esi,
                     "data": f.data,
                     "source": f.source,
                 })
@@ -778,6 +780,8 @@ impl Lab {
                 extended,
                 remote,
                 fd: false,
+                brs: false,
+                esi: false,
                 data: data.to_vec(),
                 source: "external".into(),
             },

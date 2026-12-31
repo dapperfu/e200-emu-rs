@@ -263,7 +263,12 @@ mod linux {
             StandardId::new(u16::try_from(f.id).ok()?)?.into()
         };
         Some(match (f.fd, f.remote) {
-            (true, _) => CanFdFrame::new(id, &f.data)?.into(),
+            (true, _) => {
+                let mut frame = CanFdFrame::new(id, &f.data)?;
+                frame.set_brs(f.brs);
+                frame.set_esi(f.esi);
+                frame.into()
+            }
             (_, true) => CanRemoteFrame::new_remote(id, f.data.len())?.into(),
             _ => CanDataFrame::new(id, &f.data)?.into(),
         })
@@ -271,6 +276,10 @@ mod linux {
 
     /// `None` for an error frame, which is not a frame on the bus.
     fn from_host(f: CanAnyFrame) -> Option<CanFrame> {
+        let (brs, esi) = match &f {
+            CanAnyFrame::Fd(d) => (d.is_brs(), d.is_esi()),
+            _ => (false, false),
+        };
         let (fd, remote, data) = match &f {
             CanAnyFrame::Normal(d) => (false, false, d.data().to_vec()),
             CanAnyFrame::Remote(r) => (false, true, vec![0; r.dlc()]),
@@ -287,6 +296,8 @@ mod linux {
             extended,
             remote,
             fd,
+            brs,
+            esi,
             data,
             source: String::new(),
         })
@@ -326,6 +337,8 @@ mod linux {
                 extended,
                 remote,
                 fd,
+                brs: false,
+                esi: false,
                 data: if remote {
                     vec![0; n]
                 } else {
@@ -341,6 +354,14 @@ mod linux {
                 frame(0x12, true, false, true, 64),
                 frame(1, false, false, true, 12),
             ] {
+                assert_eq!(from_host(to_host(&f).unwrap()), Some(f));
+            }
+            for (brs, esi) in [(true, false), (false, true), (true, true)] {
+                let f = CanFrame {
+                    brs,
+                    esi,
+                    ..frame(1, false, false, true, 12)
+                };
                 assert_eq!(from_host(to_host(&f).unwrap()), Some(f));
             }
             assert_eq!(

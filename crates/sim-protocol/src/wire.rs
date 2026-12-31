@@ -569,6 +569,12 @@ wire! {
         pub remote: bool,
         #[serde(default, skip_serializing_if = "is_false")]
         pub fd: bool,
+        /// Bit rate switch. Only with `fd`.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub brs: bool,
+        /// Error state indicator: the sender is error-passive. Only with `fd`.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub esi: bool,
         pub data: Hex,
         /// `<device>.<controller>` or `external`.
         pub source: String,
@@ -608,15 +614,19 @@ impl CanFrame {
                 "a remote frame is a classic frame and its data is all zeros",
             ));
         }
-        Ok(c::CanFrame {
+        let frame = c::CanFrame {
             time: self.time.time(),
             id: self.id,
             extended: self.extended,
             remote: self.remote,
             fd: self.fd,
+            brs: self.brs,
+            esi: self.esi,
             data: self.data.0,
             source: self.source,
-        })
+        };
+        frame.check_flags().map_err(Failure::params)?;
+        Ok(frame)
     }
 }
 impl From<c::CanFrame> for CanFrame {
@@ -627,6 +637,8 @@ impl From<c::CanFrame> for CanFrame {
             extended: f.extended,
             remote: f.remote,
             fd: f.fd,
+            brs: f.brs,
+            esi: f.esi,
             data: Hex(f.data),
             source: f.source,
         }

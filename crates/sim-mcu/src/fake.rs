@@ -470,6 +470,9 @@ impl SimControl for FakeSim {
                 name: network.into(),
             });
         }
+        frame
+            .check_flags()
+            .map_err(|message| ControlError::Invalid { message })?;
         let at = frame.time.max(self.now());
         self.queue(
             Some(at),

@@ -13,8 +13,8 @@ pub type Member = (usize, usize);
 /// single ECU would repeat its first frame for ever.
 /// Constraints: No pin carries these frames, see [`CanBus`]. A frame from outside keeps the
 /// source name it was sent with. The outside node uses the bit rates of the controller that
-/// joined last, and reads CAN FD as soon as one controller does. Its CAN FD frames do not switch
-/// the bit rate, because the record of a front end cannot ask for it.
+/// joined last, and reads CAN FD as soon as one controller does. It is error-passive while it
+/// sends a frame that says so.
 /// Reference: Req: BOARD-007, BOARD-011, BOARD-014, BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Network {
@@ -87,12 +87,12 @@ impl Network {
     }
 
     /// Format of a CAN FD frame from outside. `None` while no controller has CAN FD on.
-    pub fn fd_format(&self) -> Option<CanFormat> {
+    pub fn fd_format(&self, brs: bool, esi: bool) -> Option<CanFormat> {
         let fd = self.links.iter().flatten().find_map(|l| l.fd)?;
         Some(CanFormat::Fd {
             iso: fd.iso,
-            brs: false,
-            esi: false,
+            brs,
+            esi,
         })
     }
 
@@ -106,7 +106,7 @@ impl Network {
         {
             let request = CanRequest::Transmit {
                 frame: *frame,
-                error_passive: false,
+                error_passive: matches!(frame.format, CanFormat::Fd { esi: true, .. }),
             };
             self.bus.request(now, self.members.len(), request);
             self.offered = true;
@@ -138,12 +138,18 @@ impl Network {
                 Some(m) => name(*m),
                 None => self.sending.front().map_or(String::new(), |s| s.1.clone()),
             };
+            let (brs, esi) = match o.frame.format {
+                CanFormat::Fd { brs, esi, .. } => (brs, esi),
+                CanFormat::Classic => (false, false),
+            };
             self.frames.push_back(CanFrame {
                 time: o.end,
                 id: o.frame.id,
                 extended: o.frame.extended,
                 remote: o.frame.remote,
                 fd: o.frame.is_fd(),
+                brs,
+                esi,
                 data: o.frame.data[..o.frame.data_len()].to_vec(),
                 source,
             });
@@ -170,12 +176,12 @@ impl Network {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use sim_kernel::Rate;
     use sim_peripherals::comms::can::{BitCycles, FdLink, FdTiming};
 
-    fn attach(fd: Option<bool>) -> CanRequest {
+    pub(crate) fn attach(fd: Option<bool>) -> CanRequest {
         // 40 MHz, 500 kbit/s and 2 Mbit/s.
         let [nominal, data] = [(80, 64), (20, 16)].map(|(bit, sample)| BitCycles { bit, sample });
         let clock = Rate::hz(40_000_000).unwrap();
@@ -207,7 +213,7 @@ mod tests {
     fn can_fd_frames_reach_the_record() {
         let mut n = Network::new("CAN_1".into(), vec![(0, 0)]);
         n.request(SimTime::ZERO, 0, attach(None));
-        assert_eq!(n.fd_format(), None);
+        assert_eq!(n.fd_format(false, false), None);
         n.request(SimTime::ZERO, 0, attach(Some(true)));
         let format = CanFormat::Fd {
             iso: true,
@@ -222,16 +228,19 @@ mod tests {
         n.request(SimTime::ZERO, 0, request);
         run(&mut n);
         // And one from outside.
-        let format = n.fd_format().unwrap();
+        let format = n.fd_format(false, true).unwrap();
         let frame = can::CanFrame::with_format(1, false, format, &[7; 12]).unwrap();
         n.send(SimTime::from_ps(1_000_000_000), frame, "external".into());
         run(&mut n);
         let seen: Vec<_> = n
             .frames
             .iter()
-            .map(|f| (f.id, f.fd, f.data.len()))
+            .map(|f| (f.id, f.fd, f.brs, f.esi, f.data.len()))
             .collect();
-        assert_eq!(seen, [(0x555, true, 64), (1, true, 12)]);
+        assert_eq!(
+            seen,
+            [(0x555, true, true, false, 64), (1, true, false, true, 12)]
+        );
         // 64 bytes with the rate switch: see the test of the controller for the sum.
         assert_eq!(n.frames[0].time, SimTime::from_ps(327_000_000));
     }

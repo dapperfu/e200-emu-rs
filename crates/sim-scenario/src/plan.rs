@@ -814,6 +814,11 @@ impl<'a> Planner<'a> {
     fn can(&mut self, at: Time, c: &CanStimulus, path: &str) {
         let extended = self.choose(&format!("{path}.extended"), c.extended, false);
         let fd = self.choose(&format!("{path}.fd"), c.fd, false);
+        // Recorded only when given, so that the report of a classic frame stays as it was.
+        let mut flag = |name: &str, value: Option<bool>| {
+            value.is_some_and(|v| self.choose(&format!("{path}.{name}"), Some(v), false))
+        };
+        let (brs, esi) = (flag("brs", c.brs), flag("esi", c.esi));
         let remote = self.choose(&format!("{path}.remote"), c.remote, false);
         self.identifier(c.id, extended);
         let n = c.data.0.len();
@@ -828,16 +833,23 @@ impl<'a> Planner<'a> {
         if remote && (fd || n > 0) {
             self.fail("a remote frame has no data and does not exist in CAN FD");
         }
+        let frame = CanFrame {
+            time: SimTime::ZERO,
+            id: c.id,
+            extended,
+            remote,
+            fd,
+            brs,
+            esi,
+            data: c.data.0.clone(),
+            source: "external".into(),
+        };
+        if let Err(e) = frame.check_flags() {
+            self.fail(e);
+        }
         for start in self.starts(at, c.repeat.as_ref().map(|r| (r.period, r.count))) {
-            let frame = CanFrame {
-                time: SimTime(start),
-                id: c.id,
-                extended,
-                remote,
-                fd,
-                data: c.data.0.clone(),
-                source: "external".into(),
-            };
+            let mut frame = frame.clone();
+            frame.time = SimTime(start);
             let network = c.network.clone();
             self.act(start, Action::Can { network, frame });
         }
@@ -1099,6 +1111,9 @@ impl<'a> Planner<'a> {
         let extended = self.choose(&format!("{path}.extended"), c.extended, false);
         c.extended = Some(extended);
         self.identifier(c.id, extended);
+        if c.fd == Some(false) && (c.brs == Some(true) || c.esi == Some(true)) {
+            self.fail("brs and esi exist only in CAN FD frames");
+        }
         match (&c.mask, &c.data) {
             (Some(_), None) => self.fail("a mask needs data"),
             (Some(m), Some(d)) if m.0.len() != d.0.len() => {

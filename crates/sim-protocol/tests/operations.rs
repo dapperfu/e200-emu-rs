@@ -581,7 +581,7 @@ fn can_frames_go_in_and_out() {
     let fd = "00".repeat(64);
     c.ok(
         "CAN_SEND",
-        json!({"network": "dut.CAN0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "data": fd, "at": (BIG + 1).to_string()}),
+        json!({"network": "dut.CAN0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "brs": true, "data": fd, "at": (BIG + 1).to_string()}),
     );
     c.ok("RUN_UNTIL", json!({"until": (BIG + 2).to_string()}));
     let r = c.ok(
@@ -597,6 +597,9 @@ fn can_frames_go_in_and_out() {
         json!({"network": "dut.CAN0", "cursor": r["next"]}),
     );
     assert_eq!(r["frames"][0]["extended"], true);
+    // A flag that is not set is left out.
+    assert_eq!(r["frames"][0]["brs"], true);
+    assert!(r["frames"][0].get("esi").is_none());
     assert_eq!(r["next"], "2");
     let send = |id: u32, x: Value| {
         let mut p = json!({"network": "dut.CAN0", "id": id, "data": ""});
@@ -613,6 +616,8 @@ fn can_frames_go_in_and_out() {
         send(1, json!({"data": "0"})),
         send(1, json!({"data": "zz"})),
         send(1, json!({"remote": true, "fd": true})),
+        send(1, json!({"brs": true})),
+        send(1, json!({"esi": true})),
         send(1, json!({"remote": true, "data": "01"})),
     ] {
         c.fails("CAN_SEND", bad, "invalid_params");

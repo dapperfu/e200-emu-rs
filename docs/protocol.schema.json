@@ -44,8 +44,16 @@
       "additionalProperties": false,
       "description": "A CAN frame. The data of a remote frame is that many zero bytes, for its length code.",
       "properties": {
+        "brs": {
+          "description": "Bit rate switch. Only with `fd`.",
+          "type": "boolean"
+        },
         "data": {
           "$ref": "#/$defs/Hex"
+        },
+        "esi": {
+          "description": "Error state indicator: the sender is error-passive. Only with `fd`.",
+          "type": "boolean"
         },
         "extended": {
           "type": "boolean"
@@ -140,8 +148,18 @@
             }
           ]
         },
+        "brs": {
+          "default": false,
+          "description": "Bit rate switch. Only with `fd`.",
+          "type": "boolean"
+        },
         "data": {
           "$ref": "#/$defs/Hex"
+        },
+        "esi": {
+          "default": false,
+          "description": "Error state indicator: the sender is error-passive. Only with `fd`.",
+          "type": "boolean"
         },
         "extended": {
           "default": false,

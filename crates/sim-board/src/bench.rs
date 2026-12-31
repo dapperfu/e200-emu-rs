@@ -1546,11 +1546,12 @@ impl SimControl for Bench {
 
     fn can_send(&mut self, network: &str, frame: CanFrame) -> Control<()> {
         let n = self.network(network)?;
+        frame.check_flags().map_err(invalid)?;
         let format = if !frame.fd {
             can::CanFormat::Classic
         } else if frame.remote {
             return Err(invalid("CAN FD has no remote frames"));
-        } else if let Some(format) = self.world.networks[n].fd_format() {
+        } else if let Some(format) = self.world.networks[n].fd_format(frame.brs, frame.esi) {
             format
         } else {
             return Err(ControlError::Unsupported {
@@ -1743,5 +1744,102 @@ impl SimControl for Bench {
                 .retain(|w| w.addr != address || (w.load, w.store) != s);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::tests::attach;
+
+    /// Purpose: CAN FD frames from outside keep their flags, and BRS shortens the data phase.
+    /// Rationale: The controller is put on the bus directly, because the subject is the way of a
+    /// frame through the bench.
+    /// Reference: Req: BOARD-011, BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Verifies BOARD-011.
+    #[test]
+    fn can_fd_frames_from_outside() {
+        let device = DeviceConfig {
+            name: "dut".into(),
+            device: "MPC5748G".into(),
+            revision: String::new(),
+            package: None,
+            board: Some("DEVKIT-MPC5748G-rev-D".into()),
+            jumpers: vec![],
+            watchdog: false,
+            crystals: vec![],
+            environment: vec![],
+        };
+        let config = SimConfig {
+            devices: vec![device],
+            fidelity: Fidelity::Functional,
+            strict: true,
+            allow_unmodeled: vec![],
+            limits: Limits::default(),
+        };
+        let mut b = Bench::new(config).unwrap();
+        let entry = 0x0100_0000;
+        let segments = vec![Segment {
+            address: entry,
+            // se_b .
+            data: vec![0xE8, 0x00, 0xE8, 0x00],
+            zero_fill: 0,
+        }];
+        let sha256 = [0; 32];
+        let image = Image {
+            entry,
+            segments,
+            sha256,
+        };
+        b.load("dut", &image, BootMode::Entry).unwrap();
+        let us = |n: u64| SimTime(n * 1_000_000);
+        let frame = |at: u64, fd, brs, esi| CanFrame {
+            time: us(at),
+            id: 0x555,
+            extended: false,
+            remote: false,
+            fd,
+            brs,
+            esi,
+            data: vec![0x55; 64],
+            source: "external".into(),
+        };
+        let full = frame(1000, true, false, false);
+        let early = b.can_send("dut.CAN0", full.clone());
+        assert!(matches!(early, Err(ControlError::Unsupported { .. })));
+        for (brs, esi) in [(true, false), (false, true)] {
+            let classic = CanFrame {
+                data: vec![],
+                ..frame(0, false, brs, esi)
+            };
+            let message = "brs and esi exist only in CAN FD frames, so they need fd".into();
+            let refused = Err(ControlError::Invalid { message });
+            assert_eq!(b.can_send("dut.CAN0", classic), refused);
+        }
+        let n = b.network("dut.CAN0").unwrap();
+        b.world.networks[n].request(SimTime::ZERO, 0, attach(Some(true)));
+        let fast = frame(3000, true, true, false);
+        let passive = frame(5000, true, true, true);
+        for f in [&full, &fast, &passive] {
+            b.can_send("dut.CAN0", f.clone()).unwrap();
+        }
+        b.run_until(us(7000)).unwrap();
+        let got = b.can_frames("dut.CAN0", 0, 9).unwrap().frames;
+        // 500 kbit/s and 2 Mbit/s. With the switch the frame takes 327 us, as in the test of the
+        // network. ESI replaces a dominant bit, which moves no stuff bit in this frame.
+        let ends: Vec<_> = got.iter().map(|f| f.time).collect();
+        assert_eq!(ends[1], us(3327));
+        assert!(ends[0] > us(2000), "{ends:?}");
+        for (sent, got) in [full, fast, passive].iter().zip(&got) {
+            let time = got.time;
+            assert_eq!(
+                *got,
+                CanFrame {
+                    time,
+                    ..sent.clone()
+                }
+            );
+        }
+        assert_eq!(got.len(), 3);
     }
 }

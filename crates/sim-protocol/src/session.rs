@@ -472,6 +472,8 @@ impl Session {
                     extended: p.extended,
                     remote: p.remote,
                     fd: p.fd,
+                    brs: p.brs,
+                    esi: p.esi,
                     data: p.data,
                     source: "external".into(),
                 };

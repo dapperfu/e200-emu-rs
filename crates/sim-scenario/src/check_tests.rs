@@ -593,6 +593,8 @@ fn frame(us: u64, id: u32, data: &[u8]) -> CanFrame {
         extended: false,
         remote: false,
         fd: false,
+        brs: false,
+        esi: false,
         data: data.to_vec(),
         source: "dut.CAN_0".into(),
     }
@@ -641,6 +643,21 @@ fn can_frames() {
     let ended = "4 frames, 0 more with other data, but the run ended at 45 us";
     expect(&check("[0us, 50us]", ", count: 4"), &r, Inconclusive, ended);
     expect(&check("[0us, 50us]", ", count: 3"), &r, Fail, all);
+    let mut fd = frame(1, 0x130, &[7]);
+    (fd.fd, fd.brs) = (true, true);
+    r.frames.insert("dut.CAN0".into(), vec![fd]);
+    let flags = |rest: &str| {
+        format!("can_frames: {{network: dut.CAN0, id: 0x130, between: [0us, 9us], {rest}}}")
+    };
+    let one = "1 frames, 0 more with other data or flags";
+    let none = "0 frames, 1 more with other data or flags";
+    expect(&flags("fd: true, brs: true, esi: false"), &r, Pass, one);
+    for wrong in ["fd: false", "brs: false", "esi: true"] {
+        expect(&flags(wrong), &r, Fail, none);
+    }
+    let o = outcome(&flags("brs: true"), &r);
+    assert_eq!(o.evidence[0].value, "130##107");
+    assert!(o.expected.contains("and brs true"), "{}", o.expected);
     let other = "can_frames: {network: can1, id: 1, between: [0us, 1us]}";
     expect(other, &r, Inconclusive, "the network was not observed");
 }

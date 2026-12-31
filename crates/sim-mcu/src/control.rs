@@ -322,10 +322,25 @@ pub struct CanFrame {
     pub extended: bool,
     pub remote: bool,
     pub fd: bool,
+    /// Bit rate switch of a CAN FD frame.
+    pub brs: bool,
+    /// Error state indicator of a CAN FD frame: the sender is error-passive.
+    pub esi: bool,
     pub data: Vec<u8>,
     /// Sender: `<device>.<controller>`. A frame from outside keeps the name it was sent with,
     /// which starts with `external`.
     pub source: String,
+}
+
+impl CanFrame {
+    /// Purpose: Refuse the flags of CAN FD on a classic frame, which has no bits for them.
+    /// Reference: Req: BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn check_flags(&self) -> Result<(), String> {
+        if !self.fd && (self.brs || self.esi) {
+            return Err("brs and esi exist only in CAN FD frames, so they need fd".into());
+        }
+        Ok(())
+    }
 }
 
 /// A recorded event for instruction and peripheral tracing (SCN-019).

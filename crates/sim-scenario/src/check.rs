@@ -830,6 +830,11 @@ impl<'a> Eval<'a> {
         if let Some(m) = &c.mask {
             text += &format!(" under mask {}", hex(&m.0));
         }
+        for (name, flag) in [("fd", c.fd), ("brs", c.brs), ("esi", c.esi)] {
+            if let Some(on) = flag {
+                text += &format!(" and {name} {on}");
+            }
+        }
         text += &format!(" on {} in {}", c.network, c.between);
         if let (Some(p), Some(t)) = (c.period, c.tolerance) {
             text += &format!(", each {p} ± {t} after the one before");
@@ -850,9 +855,11 @@ impl<'a> Eval<'a> {
                 && f.extended == c.extended.unwrap_or(false)
         };
         let fits = |f: &&CanFrame| {
-            c.data
-                .as_ref()
-                .is_none_or(|d| masked(f, &d.0, c.mask.as_ref()))
+            let flags = [(c.fd, f.fd), (c.brs, f.brs), (c.esi, f.esi)];
+            flags.iter().all(|(want, is)| want.is_none_or(|w| w == *is))
+                && c.data
+                    .as_ref()
+                    .is_none_or(|d| masked(f, &d.0, c.mask.as_ref()))
         };
         let with_id: Vec<_> = all.iter().filter(same_id).collect();
         let found: Vec<_> = with_id.iter().copied().filter(fits).collect();
@@ -862,7 +869,8 @@ impl<'a> Eval<'a> {
         self.evidence.extend(items);
         let n = found.len() as u64;
         let others = with_id.len() as u64 - n;
-        let seen = format!("{n} frames, {others} more with other data");
+        let flags = c.fd.or(c.brs).or(c.esi).map_or("", |_| " or flags");
+        let seen = format!("{n} frames, {others} more with other data{flags}");
         if count.max.is_some_and(|max| n > max) {
             return fail(seen);
         }
