@@ -1,0 +1,27 @@
+# Coverage-guided fuzzing. It is its own workspace, because it needs a nightly toolchain.
+# See docs/verification.md.
+[package]
+name = "e200-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../LICENSE"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+e200-verify = { path = "../crates/e200-verify" }
+
+[[bin]]
+name = "any"
+path = "fuzz_targets/any.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1
+
+[workspace]

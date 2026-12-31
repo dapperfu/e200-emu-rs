@@ -1,0 +1,23 @@
+# WebAssembly build of the workloads that `e200-verify equivalence` runs natively too.
+# It is its own workspace, because the export below needs one lint exception.
+[package]
+name = "wasm-guest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+e200-verify = { path = "../../crates/e200-verify" }
+
+[workspace]
+
+[profile.release]
+opt-level = 2
+panic = "abort"

@@ -1,0 +1,24 @@
+# Commits whose `Requirements:` line is wrong. History is not rewritten, so the trace tool uses
+# the list given here instead. Add an entry only for a line that names the wrong requirements.
+
+[[commit]]
+id = "f3ca7f549f3de66afc544fe5f34d7b821c9cffd9"
+reason = "The ids were written without hyphens."
+requirements = [
+  "MODE-001", "ARCH-001", "ISA-001", "CPU-001", "MEM-001", "TIME-001", "PAD-001",
+  "MCU-001", "BOARD-001", "FW-001", "SCN-001", "SNAP-001", "WEB-001", "IFID-001",
+  "SIL-001", "API-001", "CLI-001", "DBG-001", "NET-001", "FILE-001", "INT-001",
+  "DATA-001", "CFG-001", "SAFE-001", "SEC-001", "ENV-001", "HW-001", "RES-001",
+  "SW-001", "COMM-001", "QUAL-001", "IMPL-001", "USER-001", "TRAIN-001", "LOG-001",
+  "ACC-001", "VFY-001", "PKG-001", "PREC-001",
+]
+
+[[commit]]
+id = "a419af2bd2db417152122d2bc3861a45ccafbdfe"
+reason = "MCU-015 was cited by mistake. The commit concerns MCU-014, which it also lists."
+requirements = ["MCU-014", "TIME-015", "TIME-016"]
+
+[[commit]]
+id = "735898ca580aac918bb8794c4fd9a2adb91434b8"
+reason = "MCU-015 was cited instead of MCU-014."
+requirements = ["MCU-014", "TIME-015"]
