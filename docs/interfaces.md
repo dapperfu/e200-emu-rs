@@ -33,8 +33,9 @@ Peripheral outputs reach a net only through the pad multiplexer and pad cell. Ne
 These rules hold for every `SimControl`.
 
 - One run and the same run cut into parts give the same state, the same snapshot and the same ordered events.
-- `run_until`, `run_instructions` and `step` leave the state `Paused`. A breakpoint or watchpoint leaves it `Halted`. All of these can run on. Unsupported behavior or a fault of the simulator leaves it `Error`, which ends with `load`, `reset` or `restore`.
-- A run ends with `TimeReached` at the configured time limit, also when the caller asked for a later time. It ends with `InstructionLimit` when all cores together have retired the configured number of instructions.
+- [States](#states) says when a run is possible and how it ends.
+- `TimeReached` and `InstructionLimit` mean that the caller got what was asked for. `ResourceLimit` means that a limit of the configuration came first, and its message names the limit.
+- `observe` gives `led` for an endpoint that names an LED of the board, such as `dut.LED_RED`: `On`, `Off`, or `Unknown` for an unknown or analog level and in contention. An LED without a driver is off.
 - `run_instructions` for a core that waits returns `TimeReached` at `until`. `step` gives such a core one second of virtual time.
 - A breakpoint stops before the instruction. The next run starts with that instruction and does not stop there again.
 - Breakpoints survive a reset, a `load` and a `restore`. They are not part of a snapshot.
@@ -50,6 +51,28 @@ These rules hold for every `SimControl`.
 - A clock output changes at its pin only while something can notice it: a capture, an input buffer, another endpoint or a fault. `observe` after a run gives the right level in every case.
 - A CAN frame from outside keeps the `source` it was sent with. Names of outside sources start with `external`.
 - CAN networks are named `<device>.<name>`, with the name from the board definition, such as `dut.CAN0`, or that of the controller when the board does not connect it.
+
+## States
+
+| From | Call or event | To |
+|---|---|---|
+| any | `load` | `Ready` when every device has firmware, otherwise `Unconfigured` |
+| any | `restore` | the state in the snapshot |
+| any but `Unconfigured` | `reset` | `Ready` |
+| `Ready`, `Paused`, `Halted` | `run_until`, `run_instructions`, `step` | `Running` during the call |
+| `Running` | the requested time or count is reached, or a pause | `Paused` |
+| `Running` | breakpoint or watchpoint | `Halted` |
+| `Running` | `limits.time` or `limits.instructions` is used up and the run asked for more | `Completed` |
+| `Running` | unsupported behavior, a fault of the simulator, or an event that finds no place in the queue | `Error` |
+
+Any other call to run or reset is `ControlError::State` and changes nothing. Virtual time and instruction counts go on over a reset and a `load`, so after `Completed` the next run completes at once. An earlier snapshot goes back before the limit.
+
+| Limit | When it is reached |
+|---|---|
+| `time`, `instructions` | The run ends in `Completed` |
+| `queued_events` | An event of the simulation that finds no place ends the run in `Error`, because it is lost. A stimulus that finds no place is refused |
+| `captured_edges` | The oldest edges or CAN frames go, and `lost` counts them. The run goes on |
+| `guest_memory` | The configuration is refused |
 
 ## Errors
 
