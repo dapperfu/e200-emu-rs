@@ -1,0 +1,18 @@
+[package]
+name = "e200-debug"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "ELF and DWARF loading, disassembly and GDB remote protocol"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+e200-isa.workspace = true
+e200-core.workspace = true
+e200-memory.workspace = true

@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license-file = "LICENSE"
+repository = "https://github.com/dapperfu/e200-rs"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[workspace.dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "alloc", "std"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+toml = "0.9"
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+e200-memory = { path = "crates/e200-memory" }
+e200-isa = { path = "crates/e200-isa" }
+e200-core = { path = "crates/e200-core" }
+e200-debug = { path = "crates/e200-debug" }
+sim-kernel = { path = "crates/sim-kernel" }
+sim-clock = { path = "crates/sim-clock" }
+sim-nets = { path = "crates/sim-nets" }
+sim-pads = { path = "crates/sim-pads" }
+sim-peripherals = { path = "crates/sim-peripherals" }
+sim-mcu = { path = "crates/sim-mcu" }
+sim-board = { path = "crates/sim-board" }
+sim-trace = { path = "crates/sim-trace" }
+sim-scenario = { path = "crates/sim-scenario" }
+sim-protocol = { path = "crates/sim-protocol" }
+sim-native = { path = "crates/sim-native" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+debug = 1

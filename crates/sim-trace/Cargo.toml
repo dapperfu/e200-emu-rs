@@ -1,0 +1,17 @@
+[package]
+name = "sim-trace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Signal capture, VCD and event tracing"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+sim-kernel.workspace = true
+sim-nets.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "sim-peripherals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Reusable MCU peripheral models"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
+e200-memory.workspace = true
+sim-kernel.workspace = true
+sim-nets.workspace = true

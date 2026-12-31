@@ -1,0 +1,15 @@
+[package]
+name = "e200-memory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Guest memory, bus transaction types and protection for e200 cores"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true

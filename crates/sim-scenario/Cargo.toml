@@ -1,0 +1,20 @@
+[package]
+name = "sim-scenario"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Declarative SIL scenarios and assertions"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+sim-kernel.workspace = true
+sim-nets.workspace = true
+sim-trace.workspace = true
+sim-mcu.workspace = true
+sim-board.workspace = true

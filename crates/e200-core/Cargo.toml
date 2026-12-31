@@ -1,0 +1,17 @@
+[package]
+name = "e200-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "e200 core state machine: exceptions, SPRs, privilege and execution"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+e200-isa.workspace = true
+e200-memory.workspace = true

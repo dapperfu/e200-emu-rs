@@ -1,0 +1,17 @@
+# 16-bit VLE forms. Bit numbers in `fields` follow the manual: bit 0 is the most significant.
+# A field is name=ranges:kind[<<shift][+bias]. Kinds: u, s, r4 (r0-r7, r24-r31), ar4 (r8-r23).
+
+[[insn]]
+id = "vle16.se_add"
+mnemonic = "se_add"
+width = 16
+modes = ["vle"]
+mask = 0xFF00
+value = 0x0400
+fields = ["rx=12..15:r4", "ry=8..11:r4"]
+syntax = "{rx}, {ry}"
+requires = ["vle"]
+handler = "integer::se_add"
+timing = "alu"
+requirement = "ISA-023"
+reference = "VLEPEM Rev. 0, se_add"
