@@ -110,6 +110,7 @@ fn listing_shows_symbols_source_and_breakpoints() {
     );
     assert!(rows[2]["text"].as_str().unwrap().contains("100000c"));
     assert_eq!(rows[3]["text"], "(no memory at 0x01000018)");
+    assert_eq!(rows.len(), 4, "the listing ends where memory ends");
     let s = lab.source(0).unwrap();
     assert_eq!(
         (&s["file"], &s["line"], &s["symbol"]),
@@ -120,7 +121,7 @@ fn listing_shows_symbols_source_and_breakpoints() {
 #[test]
 fn a_listing_ends_at_the_top_of_memory() {
     let v = demo().disassembly(0, Some(0xFFFF_FFFC), 100).unwrap();
-    assert_eq!(v["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(v["rows"].as_array().unwrap().len(), 1);
     assert_eq!(
         demo()
             .memory(0, 0xFFFF_FFF0, 64)

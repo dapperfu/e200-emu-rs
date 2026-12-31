@@ -449,6 +449,7 @@ impl Lab {
         let mut pc_row = 0;
         while rows.len() < count.saturating_add(pc_row) {
             let (size, bytes, text) = self.instruction(&core, &decoder, vle, at);
+            let bytes_missing = bytes.is_empty();
             let line = self.line(at);
             rows.push(json!({
                 "address": at,
@@ -463,10 +464,11 @@ impl Lab {
             if address.is_none() && at < pc {
                 pc_row = rows.len();
             }
-            let Some(next) = at.checked_add(size) else {
-                break;
-            };
-            at = next;
+            // Nothing can be said about what follows an address that cannot be read.
+            match at.checked_add(size) {
+                Some(next) if !bytes_missing => at = next,
+                _ => break,
+            }
         }
         let first = pc_row.saturating_sub(count / 3);
         rows.drain(..first);
