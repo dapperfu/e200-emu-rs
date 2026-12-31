@@ -1,0 +1,45 @@
+# Lockstep: a wrong bit in core 0 differs from the checker core, the FCCU resets the device, and the program
+# stays in its safe state. The program is firmware/acceptance/lockstep-reaction. A second device runs the
+# same program without a fault.
+#
+# Expected values. "RM" is the MPC5744P RM Rev. 6, "Addendum" its Addendum Rev. 2.
+# - The fault inverts bit 0 of the data of the next store of core 0. The loop stores its counter in each
+#   round of 100, a few instructions apart, and the checker follows 2 cycles later. 10 us are 160 clocks of
+#   16 MHz, so the mismatch must be found within that time.
+# - The store goes to the stack or to a pin of the SIUL2, not to the data memory of the core, so the fault is
+#   NCF[11] (Addendum, Table 2-22). The program gives it a short functional reset.
+# - A functional reset leaves NCF_S as it is, so the program finds the cause and sets PA6. The way there is
+#   the filling of the stack, 117 us in pwm-fault-clearing.yaml. 1 ms is ample.
+# - From then on PA5 does not toggle and nothing resets the device again.
+# - One toggle takes 100 rounds of a loop with 4 to 12 instructions, 25 to 75 us at 16 MHz and one instruction
+#   in each clock. So 4 ms have 53 to 160 edges.
+schema: 1
+name: lockstep_fault_reaction
+description: A wrong bit in core 0 makes the lockstep comparison fail, and the firmware enters its safe state.
+
+devices:
+  dut: &board
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    lockstep: on
+    firmware: {path: target/firmware/elf/lockstep-reaction.elf}
+  twin: *board
+
+duration: 20ms
+timing: functional
+strict: true
+
+stimuli:
+  - {id: upset, at: 5ms, fault: {core: {device: dut, core: main, target: write_data, mask: 1}}}
+
+assertions:
+  - {id: runs-before, requirements: [MCU-034], edge_count: {signal: dut.J1-6, between: [1ms, 5ms], edge: any, count: {min: 53, max: 160}}}
+  - {id: found, requirements: [MCU-034, SCN-023, SAFE-012], core_fault: {fault: upset, outcome: detected, within: 10us}}
+  - {id: safe-state, requirements: [MCU-035], response: {after: {stimulus: upset}, within: 1ms, signal: dut.J1-8, becomes: high, stays_until: 20ms}}
+  - {id: stops, requirements: [MCU-035], no_edge: {signal: dut.J1-6, between: [6ms, 20ms]}}
+  - {id: one-reset, requirements: [MCU-035], resets: {device: dut, cause: FCCU, count: 1}}
+  - {id: twin-runs, requirements: [MCU-034], edge_count: {signal: twin.J1-6, between: [16ms, 20ms], edge: any, count: {min: 53, max: 160}}}
+  - {id: twin-is-not-safe, requirements: [MCU-034], no_edge: {signal: twin.J1-8, between: [1ms, 20ms]}}
+  - {id: twin-no-reset, requirements: [MCU-034], resets: {device: twin, count: 0}}
