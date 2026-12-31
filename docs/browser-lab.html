@@ -41,7 +41,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 <h2 id="use">Use</h2>
 <ol>
 <li>Select a board or a bare package, the fidelity, strict mode and the watchdog, then <strong>Create</strong>. Strict mode is off at first, unlike on the command line. <strong>SWT_0 runs after reset</strong> is on. Turn it off for a chip whose DCF record disables the watchdog.</li>
-<li><strong>Load ELF</strong>, or drop the file on the page. Loading creates the simulation if there is none.</li>
+<li><strong>Select files...</strong> and take the ELF file, with other files such as A2L and DBC if you like, or drop them on the page. The ELF file is loaded as the program, which creates the simulation if there is none. A2L and DBC files are kept and listed, but no view reads them yet.</li>
+<li><strong>Select Folder...</strong> and take the build folder, so that the source view has the sources. This step is optional.</li>
 <li><strong>Run</strong>, <strong>Pause</strong>, <strong>Step</strong>, <strong>Reset</strong>, or <strong>Run for duration</strong> with a time such as <code>1.5 us</code>.</li>
 </ol>
 <div class="scroll"><table>
@@ -63,13 +64,15 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 <p>Pin states are <code>0 low</code>, <code>1 high</code>, <code>Z open</code>, <code>X unknown</code>, a voltage, or <code>CONFLICT</code> when drivers disagree. Endpoint names omit the device prefix <code>dut.</code> where that is clear.</p>
 <p><strong>Resets</strong> in the status line lists the resets since the program was loaded, with their number and cause. A reset does not stop a run.</p>
 <p><strong>Pace</strong> limits a run to real time or a fraction of it. It changes only how long you wait, not the result.</p>
-<p>Source text is not in an ELF file. The source view names the file and asks you to add it.</p>
+<p>Source text is not in an ELF file. The source view takes it from the build folder. It compares the path in the debug information with the paths in the folder from the end, so the folder may come from another computer. If several files fit equally well, the page says so and shows none. <strong>Add source files</strong> then decides. If the sources are outside the build folder, select the folder above both.</p>
+<p>Some browsers ask whether to upload the files of the folder. That is their wording for giving a page access. The files stay on your computer, see <a href="#privacy">Privacy</a>.</p>
+<p>The folder serves only this page. LLDB runs outside the browser and finds the sources itself, see <a href="debugging.html">Debugging firmware</a>.</p>
 <h3 id="evidence">Evidence</h3>
 <p>The Evidence field says whether a run can count. A register or memory write by the debugger makes it not qualifying, so the page asks before each one. The use of a part without a model does the same. The field names the reason. In strict mode the page refuses such writes. The scripted demo never qualifies.</p>
 <h3 id="when-the-simulation-stops-with-unsupported-behavior">When the simulation stops with &quot;unsupported behavior&quot;</h3>
 <p>The firmware used something that is not modeled. The simulator stops rather than guess. The message names it.</p>
 <h2 id="privacy">Privacy</h2>
-<p>Firmware, traces and scenarios stay in the browser. The page has no upload function and loads nothing from another host. Its content policy allows connections only to the server it came from. That policy does not cover the worker, which takes its policy from server headers, so tests check that no script uses a network interface.</p>
+<p>Firmware, sources, traces and scenarios stay in the browser. The page has no upload function and loads nothing from another host. Its content policy allows connections only to the server it came from. That policy does not cover the worker, which takes its policy from server headers, so tests check that no script uses a network interface.</p>
 <h2 id="structure">Structure</h2>
 <div class="scroll"><table>
 <thead>
@@ -82,6 +85,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 <tr><th scope="row"><code>crates/sim-wasm/src/demo.rs</code></th><td>The scripted demo</td></tr>
 <tr><th scope="row"><code>web/js/worker.js</code></th><td>Runs the session in parts of about 8 ms, so that it can answer between them</td></tr>
 <tr><th scope="row"><code>web/js/client.js</code></th><td>Calls into the worker</td></tr>
+<tr><th scope="row"><code>web/js/files.js</code></th><td>The selected folder and files, and the search for a source file</td></tr>
 <tr><th scope="row"><code>web/js/wave.js</code>, <code>format.js</code></th><td>Waveform data and text formats, without a page</td></tr>
 <tr><th scope="row"><code>web/js/*.js</code></th><td>The views</td></tr>
 </tbody>
@@ -98,7 +102,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 <pre><code class="language-sh">cargo test -p sim-wasm
 node --test web/test/*.mjs
 </code></pre>
-<p>The first runs the session natively and checks that the page has no outside address, no network call and no reference to a missing element. The second tests the time formats, the measurements and the WebAssembly package. It needs Node.js 22 or later.</p>
+<p>The first runs the session natively and checks that the page has no outside address, no network call and no reference to a missing element. The second tests the time formats, the measurements, the search for source files and the WebAssembly package. It needs Node.js 22 or later.</p>
 </main>
 <footer>
 <p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
