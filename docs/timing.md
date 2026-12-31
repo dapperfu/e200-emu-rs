@@ -52,3 +52,7 @@ FT_DIS is 0 after a reset (P 30.2.1). At 160 MHz the MPC5748G needs FT_DIS = 1 (
 **DMA.** Its clock is slower than that of SRAM on both devices, by half at full speed. How one wait state of the memory appears in clocks of the DMA is not stated.
 
 **Caches.** Hits need no bus access. The core models have no cache, so each access goes to memory. This makes a program slower than on the chip, while the missing times above make it faster.
+
+## Simplified although the manuals say more
+
+**Flash buffers.** Each port of the flash controller has a mini-cache of two ways with four buffers of 256 bits, a least-recently-used replacement, and prefetch that PFCR1 controls (P 31.5.4; G 73.6). The simulator keeps one line for instructions and one for data, and all masters share them. It ignores the settings of buffers and prefetch. On the MPC5748G the cores therefore replace each other's line: in the start-up of `hello`, each core pays 6 wait states in each round of the loop that fills SRAM, which takes 28 clocks instead of 22.
