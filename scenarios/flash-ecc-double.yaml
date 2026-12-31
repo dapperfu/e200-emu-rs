@@ -1,0 +1,67 @@
+# FLASH_ECC_Error_Injection, key '1': two or more wrong bits in the flash end in a machine check.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source. The error to
+# make is chosen by the character that the program receives, so one ELF serves both scenarios.
+#
+# Expected values, written before the first run ("RM" is the MPC5744P Reference Manual Rev. 6):
+# - The program erases block L7, programs 0x00450000_00000000 at 0x011C0000 and programs
+#   0x00580000_00000000 over it. The data becomes 0x00400000_00000000 and the check bits 0xF1 & 0x83 =
+#   0x81 (RM 32.4.1.2, Table 30-1 and 31.5.9.1.1). The syndrome 0xF4 is no column, so it is not corrected.
+# - The read ends with a bus error and a machine check. Machine_check_handler() prints the address
+#   that the MEMU holds, erases L7 and counts one pass.
+# - src/Vector.c branches from IVOR1 to that C function directly, although custom_handlers.S says that
+#   it needs IVOR1_Handler, which saves the registers and ends with se_rfmci. The function ends with
+#   se_blr instead. In this ELF it returns to main() with the stack frame of
+#   Generate_noncorrectable_FLASH_ECC_error(), 32 bytes too low. main() then prints its last message
+#   from the wrong address, so the text "End of MPC5744P ECC error test." cannot appear. The bytes there
+#   are the end of a stored return address, 0x38 0x58 ("8X"), and then zeros.
+# - MSR[EE] stays 0 for the same reason, so the alarm interrupt of NCF[22] is never taken. The FCCU
+#   ends in FAULT after 4.096 ms. No reset reaction is configured.
+# - Text from src/main.c on PD9 in 19200 baud 8N1. Erasing 256 KB takes 0.884 s in the simulator
+#   (typical value) and is done twice.
+schema: 1
+name: flash_ecc_double
+description: An uncorrectable flash ECC error ends in a machine check that names the address.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/FLASH_ECC_Error_Injection_MPC5744P.elf
+
+# The pull-ups stand for the idle lines of a terminal: PD9 sends, PD12 receives.
+components:
+  terminal_rx: {pull: {signal: dut.PD9, to: high}}
+  terminal_tx: {pull: {signal: dut.PD12, to: high}}
+
+duration: 2500ms
+timing: functional
+strict: true
+
+stimuli:
+  # Character '1' (0x31) in 19200 baud 8N1, least significant bit first.
+  - id: key
+    at: 150ms
+    waveform:
+      signal: dut.PD12
+      points: [{after: 0ns, value: low}, {after: 52083ns, value: high}, {after: 104167ns, value: low}, {after: 260417ns, value: high}, {after: 364583ns, value: low}, {after: 468750ns, value: high}]
+
+assertions:
+  - id: text
+    requirements: [MEM-012, FW-001]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 2500ms]
+      baud: 19200
+      lines:
+        - "ECC error injection example"
+        - "\rPress '1' to generate noncorrectable error or '2' to generate 1-bit error."
+        - "\rFLASH ECC error found"
+        - "It is non-correctable error at address 0x011C0000"
+        - "\rL7 flash block erased (0x011C0000 - 0x011FFFFF) "
+  - {id: silent-while-erasing, requirements: [MEM-012], no_edge: {signal: dut.PD9, between: [160ms, 1034ms]}}
+  - {id: reported-once, requirements: [MEM-012], no_edge: {signal: dut.PD9, between: [2050ms, 2500ms]}}
+  - {id: no-reset, requirements: [MCU-031], resets: {device: dut, count: 0}}
