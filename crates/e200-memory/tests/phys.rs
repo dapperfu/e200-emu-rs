@@ -1,4 +1,4 @@
-use e200_memory::{BusErrorKind, Memory, MemoryError, MemoryKind, ResetKind, Width};
+use e200_memory::{BusErrorKind, Ecc, Memory, MemoryError, MemoryKind, ResetKind, Width};
 
 fn sram(ecc: bool) -> Memory {
     let kind = MemoryKind::Sram {
@@ -93,4 +93,62 @@ fn flash_programs_zeros_and_erases_ones() {
     f.erase(0, 0x1000).unwrap();
     assert_eq!(f.read(0, Width::Byte), Ok(0xFF));
     assert_eq!(sram(false).erase(0, 8), Err(MemoryError::WrongKind));
+}
+
+/// Verifies MEM-012. MPC5744PRM Rev. 6, 7.12.2 and 30.5.1.1.
+#[test]
+fn faulty_cells_of_sram() {
+    let mut m = sram(true);
+    let a = 0x4000_0100;
+    m.write(a, Width::Double, 0x1122_3344_5566_7788).unwrap();
+    m.write(a + 8, Width::Double, 0).unwrap();
+    // One wrong bit: every read gives good data and leaves the cell as it is.
+    m.upset(a + 5, false).unwrap();
+    for _ in 0..2 {
+        assert_eq!(m.read(a, Width::Word), Ok(0x1122_3344));
+        assert_eq!(m.ecc(a, Width::Word), Ecc::Corrected);
+    }
+    assert!(m.is_upset(a + 7, Width::Byte) && !m.is_upset(a + 8, Width::Byte));
+    assert!(m.is_upset(a + 6, Width::Word), "spans both doublewords");
+    // A partial write reads, corrects and writes the doubleword back.
+    m.write(a, Width::Byte, 0xAA).unwrap();
+    assert_eq!(m.ecc(a, Width::Double), Ecc::Clean);
+    assert_eq!(m.read(a, Width::Double), Ok(0xAA22_3344_5566_7788));
+    // Two wrong bits: no data, no partial write, and a full write repairs it.
+    m.upset(a, true).unwrap();
+    assert_eq!(m.read(a + 4, Width::Half), Err(BusErrorKind::DataError));
+    assert_eq!(m.write(a, Width::Word, 0), Err(BusErrorKind::DataError));
+    assert_eq!(m.peek(a, Width::Double), Some(0xAA22_3344_5566_7788));
+    m.write(a, Width::Double, 9).unwrap();
+    assert_eq!(m.read(a, Width::Double), Ok(9));
+    // Lost contents take the fault with them, and count as uncorrectable themselves.
+    m.upset(a, false).unwrap();
+    m.reset(ResetKind::Functional);
+    assert_eq!(m.ecc(a, Width::Word), Ecc::Corrected);
+    m.reset(ResetKind::PowerOn);
+    assert_eq!(m.ecc(a, Width::Word), Ecc::Uncorrectable);
+    m.write(a, Width::Double, 1).unwrap();
+    assert_eq!(m.ecc(a, Width::Word), Ecc::Clean);
+    assert_eq!(m.upset(0, false), Err(MemoryError::OutOfRange));
+    assert_eq!(
+        sram(false).upset(0x4000_0000, false),
+        Err(MemoryError::WrongKind)
+    );
+}
+
+/// Verifies MEM-012, MEM-011.
+#[test]
+fn faulty_cells_of_flash_stay_until_an_erase() {
+    let mut f = Memory::new(MemoryKind::Flash, 0, 0x1000).unwrap();
+    f.load(0, &[1, 2, 3, 4]).unwrap();
+    f.upset(0, true).unwrap();
+    f.upset(8, false).unwrap();
+    f.reset(ResetKind::PowerOn);
+    f.program(0, &[0]).unwrap();
+    assert_eq!(f.read(0, Width::Word), Err(BusErrorKind::DataError));
+    assert_eq!(f.read(8, Width::Word), Ok(0xFFFF_FFFF));
+    assert_eq!(f.ecc(8, Width::Word), Ecc::Corrected);
+    f.erase(0, 0x1000).unwrap();
+    assert_eq!(f.read(0, Width::Word), Ok(0xFFFF_FFFF));
+    assert!(!f.is_upset(8, Width::Word));
 }
