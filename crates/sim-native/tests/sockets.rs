@@ -455,3 +455,24 @@ fn a_byte_stub_is_served() {
     client.join().unwrap();
     assert_eq!(stub.lost, 1);
 }
+
+#[test]
+fn an_oversized_websocket_message_closes_with_code_1009() {
+    let options = || Options {
+        max_line: 1000,
+        ..Options::default()
+    };
+    let (server, at) = Running::start(options, |s| {
+        s.websocket("127.0.0.1:0", Exposure::Loopback, vec![])
+            .unwrap()
+    });
+    let s = TcpStream::connect(at).unwrap();
+    s.set_read_timeout(Some(LIMIT)).unwrap();
+    let mut ws = tungstenite::client(format!("ws://{at}/"), s).unwrap().0;
+    ws.send("x".repeat(1001).into()).unwrap();
+    let Ok(tungstenite::Message::Close(Some(c))) = ws.read() else {
+        panic!("no close frame");
+    };
+    assert_eq!(u16::from(c.code), 1009);
+    server.end();
+}
