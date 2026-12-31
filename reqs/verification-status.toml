@@ -21,7 +21,7 @@ reason = "Short random runs of nine targets. No long coverage-guided run was mad
 
 [requirement.QUAL-013]
 coverage = "partial"
-reason = "Four profiles against one QEMU version. LSP does not run in it, and the verdicts were reviewed only in part."
+reason = "Four profiles against one QEMU version, single instructions only. LSP does not run in it, and the verdicts were reviewed only in part."
 
 [requirement.QUAL-016]
 coverage = "partial"
@@ -389,8 +389,80 @@ reason = "The hash of the firmware in each scenario is checked. That the record 
 
 [requirement.SNAP-005]
 coverage = "partial"
-reason = "Damaged snapshots are refused. No test notices that the stored types changed while the format version stayed the same."
+reason = "Damaged snapshots and those of another version are refused. A test compares the declared layout of the stored types with a record. It does not see a new length of a list that the program sets at run time, or a new meaning of an unchanged field. No old snapshot is read by a newer format."
 
 [requirement.SAFE-001]
 coverage = "partial"
 reason = "Strict mode refuses a write to a register and to memory of a running device. That no other stimulus operation can change the guest is not tested."
+
+[requirement.TIME-020]
+coverage = "partial"
+reason = "The ordered events of 65 ms of Blink5 on one device were equal in the interpreter wasmi. Runs with several devices, CAN or stimuli were not compared."
+
+[requirement.ENV-002]
+coverage = "partial"
+reason = "The portable crates run as WebAssembly in the interpreter wasmi. No recorded run used a browser."
+
+[requirement.ACC-001]
+coverage = "partial"
+reason = "Pin times of two examples follow from their source. RGB_LED_Blink has no boot header and starts at its entry point. Nothing was compared with a board."
+
+[requirement.ACC-003]
+coverage = "partial"
+reason = "The LED times of three tasks with their own delays are checked. The context switches show only through these outputs."
+
+[requirement.ACC-004]
+coverage = "partial"
+reason = "Four counters and their periods are checked on the simulated network. No physical CAN adapter was used."
+
+[requirement.ACC-006]
+coverage = "partial"
+reason = "Rates, calibration, write protection and one DAQ list are checked with fixed commands from the scenario. No XCP master program was used."
+
+[requirement.ACC-007]
+coverage = "partial"
+reason = "The counter and ADC tasks and XCP commands are checked over 1.25 s in three programs. An overload of the tasks is not tested."
+
+[requirement.ACC-008]
+coverage = "partial"
+reason = "The reactions to the faults of the scenario are checked at pins, CAN and UART. The program detects these faults itself, so the FCCU is not part of it."
+
+[requirement.ACC-010]
+coverage = "partial"
+reason = "Our own program with a plant model in a Python client. The plant is a first-order filter with one change of gain, and its accuracy against hardware is unknown."
+
+[requirement.BOARD-010]
+coverage = "partial"
+reason = "The plant runs as an external client of the protocol. The simulator itself has no plant model."
+
+[requirement.MEM-009]
+coverage = "partial"
+reason = "Order, width and number of accesses are checked on the bus of one core, for D-form loads and stores and for load and store multiple. Accesses that cross a boundary, and the order between cores and DMA, are not part of it."
+
+[requirement.TIME-004]
+coverage = "partial"
+reason = "The scheduler orders all seven kinds of activity at one time. That each model uses the right phase shows only in the tests of whole devices."
+
+[requirement.TIME-016]
+coverage = "partial"
+reason = "The decrementer and time base of the e200z446n3 run on while the core waits. For the timers of the devices no test compares a waiting core with a busy one."
+
+[requirement.DATA-005]
+coverage = "partial"
+reason = "The limits of time and clock arithmetic are tested. No test runs a device up to the limit."
+
+[requirement.ISA-018]
+coverage = "partial"
+reason = "Widths, instruction sets, protection, caches and six optional registers follow the tables of the manuals. The exceptions of each profile are not compared, and features that the profiles call provisional have no source."
+
+[requirement.MCU-006]
+coverage = "partial"
+reason = "The three cores of the MPC5748G start and run programs from the examples. No recorded comparison with a board exists."
+
+[requirement.MCU-013]
+coverage = "partial"
+reason = "Mode changes, PLL frequencies, gates and refused requests are tested on the model. STANDBY0 and progressive clock switching are not supported."
+
+[requirement.TIME-014]
+coverage = "partial"
+reason = "The change from the internal oscillator to the PLL is checked through periods at pins. The lock time is that of the model and was not measured."
