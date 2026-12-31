@@ -42,6 +42,15 @@ fn native_and_wasm_records_are_equal() {
     let mut guest = equivalence::Guest::new(&module).expect("guest");
     let (bytes, wrong) = equivalence::compare(&mut guest, 3, 100).expect("comparison");
     assert!(bytes > 0 && wrong.is_empty(), "{wrong:#?}");
+    // Only the start of Blink5, because the interpreter is slow in a debug build.
+    // `e200-verify equivalence` continues to the first pin change.
+    let Some(elf) = equivalence::blink5(&repo::root()) else {
+        println!("not run: Blink5 is missing, set E200_FIRMWARE");
+        return;
+    };
+    let (record, found) = equivalence::compare_bench(&mut guest, &elf, 500).expect("bench");
+    assert_eq!(found, None);
+    assert!(record.contains("TraceEvent {"), "no register access");
     // Another seed on one side must show up, so equal records are not an accident.
     let native = workload::run(0, 4, 20).expect("run");
     assert_ne!(guest.run(0, 5, 20).expect("run"), native.as_bytes());

@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod audit;
+pub mod bench;
 #[cfg(unix)]
 pub mod differential;
 #[cfg(not(target_arch = "wasm32"))]

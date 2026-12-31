@@ -4,7 +4,7 @@
 //! Rationale: No WebAssembly runtime has to be installed, because `wasmi` interprets the module.
 //! Reference: Req: QPV-002, QUAL-004, VFY-009, plans/20261230_215228_e200-sim-parallel-build.md
 
-use crate::{Result, repo, workload};
+use crate::{Result, bench, repo, workload};
 use std::path::{Path, PathBuf};
 use wasmi::{Engine, Instance, Linker, Module, Store, TypedFunc};
 
@@ -54,6 +54,27 @@ impl Guest {
 
     pub fn run(&mut self, case: u32, seed: u32, steps: u32) -> Result<Vec<u8>> {
         let packed = self.run.call(&mut self.store, (case, seed, steps))?;
+        self.record(packed)
+    }
+
+    /// Runs a firmware file on the simulated board, as `bench::run` does.
+    pub fn bench(&mut self, elf: &[u8], micros: u32) -> Result<Vec<u8>> {
+        let alloc = self
+            .instance
+            .get_typed_func::<u32, u32>(&self.store, "alloc")?;
+        let at = alloc.call(&mut self.store, elf.len() as u32)?;
+        let memory = self.instance.get_memory(&self.store, "memory");
+        memory
+            .ok_or("the guest has no memory")?
+            .write(&mut self.store, at as usize, elf)?;
+        let bench = self
+            .instance
+            .get_typed_func::<u32, u64>(&self.store, "bench")?;
+        let packed = bench.call(&mut self.store, micros)?;
+        self.record(packed)
+    }
+
+    fn record(&self, packed: u64) -> Result<Vec<u8>> {
         let memory = self.instance.get_memory(&self.store, "memory");
         let data = memory.ok_or("the guest has no memory")?.data(&self.store);
         let start = (packed >> 32) as usize;
@@ -75,6 +96,24 @@ pub fn first_difference(native: &str, wasm: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Compares a run of a firmware file. Returns the native record and the first difference.
+pub fn compare_bench(
+    guest: &mut Guest,
+    elf: &[u8],
+    micros: u32,
+) -> Result<(String, Option<String>)> {
+    let native = bench::run(elf, micros)?;
+    let wasm = guest.bench(elf, micros)?;
+    let found = first_difference(&native, &String::from_utf8_lossy(&wasm));
+    Ok((native, found))
+}
+
+/// The Blink5 file below E200_FIRMWARE or the submodule, if it is there.
+pub fn blink5(root: &Path) -> Option<Vec<u8>> {
+    let dir = std::env::var_os("E200_FIRMWARE").map_or(root.join("firmware"), PathBuf::from);
+    std::fs::read(dir.join(bench::BLINK5)).ok()
 }
 
 /// Compares every case. Returns the number of compared bytes and the differences.

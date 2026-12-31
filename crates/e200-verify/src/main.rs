@@ -12,7 +12,7 @@ usage: e200-verify <command>
   trace                           check requirement links and write the matrix
   differential [--cases N] [--seed N] [--profile NAME] [--form ID-PREFIX]
                                   compare single instructions with the QEMU binary
-  equivalence [--steps N] [--seed N]
+  equivalence [--steps N] [--seed N] [--micros N]
                                   compare the native and the WebAssembly build
   audit [--write]                 check the dependency list, or update it
 
@@ -154,12 +154,28 @@ fn equivalence(root: &Path, args: &[String]) -> Result<()> {
     let (steps, seed) = (number(args, "--steps", 5000)?, number(args, "--seed", 1)?);
     let module = std::fs::read(equivalence::build(root)?)?;
     let mut guest = equivalence::Guest::new(&module)?;
-    let (bytes, wrong) = equivalence::compare(&mut guest, seed as u32, steps as u32)?;
+    let (bytes, mut wrong) = equivalence::compare(&mut guest, seed as u32, steps as u32)?;
     println!(
         "{} cases of {steps} steps, {bytes} bytes of records compared, {} different",
         workload::cases(),
         wrong.len()
     );
+    match equivalence::blink5(root) {
+        None => println!("Blink5: not run, the file is missing"),
+        Some(elf) => {
+            // Blink5 sets up its pins at 16.2 ms and changes the first at 62.0 ms.
+            let micros = number(args, "--micros", 65_000)? as u32;
+            let (record, found) = equivalence::compare_bench(&mut guest, &elf, micros)?;
+            println!(
+                "Blink5 for {micros} us, {} bytes, {} edges, {} different",
+                record.len(),
+                record.matches("Edge {").count(),
+                usize::from(found.is_some())
+            );
+            save(&out_dir(root)?.join("blink5.txt"), &record)?;
+            wrong.extend(found.map(|f| format!("Blink5: {f}")));
+        }
+    }
     verdict("equivalence", &wrong)
 }
 
