@@ -23,6 +23,7 @@ Peripheral outputs reach a net only through the pad multiplexer and pad cell. Ne
 - A model computes counter values from elapsed time when it is read, and schedules only the events it needs.
 - An advance to time `t` includes events at exactly `t`.
 - `Phase` orders events that share a timestamp.
+- `Peripheral::clock_changed` carries a rate and no epoch. A model takes the call time as its epoch, so its edges can differ from the clock tree by less than one period. The offset is deterministic. The device also calls it when a clock is rephased at the same rate.
 
 ## Errors
 

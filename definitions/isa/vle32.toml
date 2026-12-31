@@ -1,0 +1,101 @@
+# 32-bit VLE-only forms. Forms shared with Book E are in booke.toml.
+#
+# Bit numbers in `fields` follow the manual: bit 0 is the most significant.
+# A field is name=ranges:kind[<<shift][+bias], or name=#value for an operand the form fixes.
+# Kinds: u, s, r4 (r0-r7, r24-r31), ar4 (r8-r23), sci8 (F, SCL and UI8 joined).
+# Fields are listed in the order the handler reads them. `suffixes` are mnemonic endings and
+# the bit that each one sets; every combination is a form of its own.
+# `mask` covers reserved bits that must be zero. `reserved` holds those that hardware ignores.
+# Missing keys come from `defaults`.
+defaults = { width = 32, modes = ["vle"], requires = ["vle"], timing = "alu", requirement = "ISA-024", reference = "VLEPEM Rev. 0, chapter 3 and Table B-3" }
+
+insn = [
+  # D8 format: loads and stores with update, multiples
+  { id = "vle32.e_lbzu", mask = 0xFC00FF00, value = 0x18000000, fields = ["rd=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lbz", timing = "load" },
+  { id = "vle32.e_lhzu", mask = 0xFC00FF00, value = 0x18000100, fields = ["rd=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lhz", timing = "load" },
+  { id = "vle32.e_lwzu", mask = 0xFC00FF00, value = 0x18000200, fields = ["rd=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lwz", timing = "load" },
+  { id = "vle32.e_lhau", mask = 0xFC00FF00, value = 0x18000300, fields = ["rd=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lha", timing = "load" },
+  { id = "vle32.e_stbu", mask = 0xFC00FF00, value = 0x18000400, fields = ["rs=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::stb", timing = "store" },
+  { id = "vle32.e_sthu", mask = 0xFC00FF00, value = 0x18000500, fields = ["rs=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::sth", timing = "store" },
+  { id = "vle32.e_stwu", mask = 0xFC00FF00, value = 0x18000600, fields = ["rs=6..10:u", "ra=11..15:u", "disp=24..31:s", "update=#1"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::stw", timing = "store" },
+  { id = "vle32.e_lmw", mask = 0xFC00FF00, value = 0x18000800, fields = ["rd=6..10:u", "ra=11..15:u", "disp=24..31:s"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lmw", timing = "multiple" },
+  { id = "vle32.e_stmw", mask = 0xFC00FF00, value = 0x18000900, fields = ["rs=6..10:u", "ra=11..15:u", "disp=24..31:s"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::stmw", timing = "multiple" },
+
+  # Volatile context multiples. EB696 spells the loads e_ldm..., the core manuals e_lm...
+  { id = "vle32.e_lmvgprw", mask = 0xFFE0FF00, value = 0x18001000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_gpr", requires = ["vle", "volatile_context"], timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15" },
+  { id = "vle32.e_stmvgprw", mask = 0xFFE0FF00, value = 0x18001100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_gpr", requires = ["vle", "volatile_context"], timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15" },
+  { id = "vle32.e_lmvsprw", mask = 0xFFE0FF00, value = 0x18201000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_spr", requires = ["vle", "volatile_context"], timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15" },
+  { id = "vle32.e_stmvsprw", mask = 0xFFE0FF00, value = 0x18201100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_spr", requires = ["vle", "volatile_context"], timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15" },
+  { id = "vle32.e_lmvsrrw", mask = 0xFFE0FF00, value = 0x18801000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_srr", requires = ["vle", "volatile_context"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_stmvsrrw", mask = 0xFFE0FF00, value = 0x18801100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_srr", requires = ["vle", "volatile_context"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_lmvcsrrw", mask = 0xFFE0FF00, value = 0x18A01000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_csrr", requires = ["vle", "volatile_context"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_stmvcsrrw", mask = 0xFFE0FF00, value = 0x18A01100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_csrr", requires = ["vle", "volatile_context"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_lmvdsrrw", mask = 0xFFE0FF00, value = 0x18C01000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_dsrr", requires = ["vle", "volatile_context", "debug_apu"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_stmvdsrrw", mask = 0xFFE0FF00, value = 0x18C01100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_dsrr", requires = ["vle", "volatile_context", "debug_apu"], privileged = true, timing = "multiple", reference = "EB696 Rev. 0, Table 2; e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_lmvmcsrrw", mask = 0xFFE0FF00, value = 0x18E01000, fields = ["store=#0", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_mcsrr", requires = ["vle", "volatile_context", "machine_check_apu"], privileged = true, timing = "multiple", reference = "e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+  { id = "vle32.e_stmvmcsrrw", mask = 0xFFE0FF00, value = 0x18E01100, fields = ["store=#1", "ra=11..15:u", "disp=24..31:s"], syntax = "{disp}({ra:0})", handler = "memory::volatile_mcsrr", requires = ["vle", "volatile_context", "machine_check_apu"], privileged = true, timing = "multiple", reference = "e200z4RM Rev. 0, section 3.15", constraints = "The manuals do not state the privilege. Privileged here because the registers are supervisor SPRs." },
+
+  # SCI8 format
+  { id = "vle32.e_addi", mask = 0xFC00F000, value = 0x18008000, suffixes = [".=0x800"], fields = ["rd=6..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{rd}, {ra}, {imm:x}", handler = "integer::add_imm" },
+  { id = "vle32.e_addic", mask = 0xFC00F000, value = 0x18009000, suffixes = [".=0x800"], fields = ["rd=6..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{rd}, {ra}, {imm:x}", handler = "integer::addic" },
+  { id = "vle32.e_subfic", mask = 0xFC00F000, value = 0x1800B000, suffixes = [".=0x800"], fields = ["rd=6..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{rd}, {ra}, {imm:x}", handler = "integer::subfic" },
+  { id = "vle32.e_mulli", mask = 0xFC00F800, value = 0x1800A000, fields = ["rd=6..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8"], syntax = "{rd}, {ra}, {imm:x}", handler = "integer::mulli", timing = "mul" },
+  { id = "vle32.e_andi", mask = 0xFC00F000, value = 0x1800C000, suffixes = [".=0x800"], fields = ["ra=11..15:u", "rs=6..10:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{ra}, {rs}, {imm:x}", handler = "logic::andi" },
+  { id = "vle32.e_ori", mask = 0xFC00F000, value = 0x1800D000, suffixes = [".=0x800"], fields = ["ra=11..15:u", "rs=6..10:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{ra}, {rs}, {imm:x}", handler = "logic::ori" },
+  { id = "vle32.e_xori", mask = 0xFC00F000, value = 0x1800E000, suffixes = [".=0x800"], fields = ["ra=11..15:u", "rs=6..10:u", "imm=21|22..23|24..31:sci8", "record=20:u"], syntax = "{ra}, {rs}, {imm:x}", handler = "logic::xori" },
+  { id = "vle32.e_cmpi", mask = 0xFF80F800, value = 0x1800A800, fields = ["bf=9..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8"], syntax = "{bf:cr}, {ra}, {imm:x}", handler = "integer::cmpi" },
+  { id = "vle32.e_cmpli", mask = 0xFF80F800, value = 0x1880A800, fields = ["bf=9..10:u", "ra=11..15:u", "imm=21|22..23|24..31:sci8"], syntax = "{bf:cr}, {ra}, {imm:x}", handler = "integer::cmpli" },
+
+  # D format
+  { id = "vle32.e_add16i", mask = 0xFC000000, value = 0x1C000000, fields = ["rd=6..10:u", "ra=11..15:u", "imm=16..31:s", "record=#0"], syntax = "{rd}, {ra}, {imm}", handler = "integer::add_imm" },
+  { id = "vle32.e_lbz", mask = 0xFC000000, value = 0x30000000, fields = ["rd=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lbz", timing = "load" },
+  { id = "vle32.e_stb", mask = 0xFC000000, value = 0x34000000, fields = ["rs=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::stb", timing = "store" },
+  { id = "vle32.e_lha", mask = 0xFC000000, value = 0x38000000, fields = ["rd=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lha", timing = "load" },
+  { id = "vle32.e_lwz", mask = 0xFC000000, value = 0x50000000, fields = ["rd=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lwz", timing = "load" },
+  { id = "vle32.e_stw", mask = 0xFC000000, value = 0x54000000, fields = ["rs=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::stw", timing = "store" },
+  { id = "vle32.e_lhz", mask = 0xFC000000, value = 0x58000000, fields = ["rd=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rd}, {disp}({ra:0})", handler = "memory::lhz", timing = "load" },
+  { id = "vle32.e_sth", mask = 0xFC000000, value = 0x5C000000, fields = ["rs=6..10:u", "ra=11..15:u", "disp=16..31:s"], syntax = "{rs}, {disp}({ra:0})", handler = "memory::sth", timing = "store" },
+
+  # LI20, I16A and I16L formats
+  { id = "vle32.e_li", mask = 0xFC008000, value = 0x70000000, fields = ["rd=6..10:u", "imm=17..20|11..15|21..31:s"], syntax = "{rd}, {imm}", handler = "integer::li" },
+  { id = "vle32.e_add2i.", mask = 0xFC00F800, value = 0x70008800, fields = ["ra=11..15:u", "ra=11..15:u", "imm=6..10|21..31:s", "record=#1"], syntax = "{ra}, {imm}", handler = "integer::add_imm" },
+  { id = "vle32.e_add2is", mask = 0xFC00F800, value = 0x70009000, fields = ["ra=11..15:u", "ra=11..15:u", "imm=6..10|21..31:s<<16"], syntax = "{ra}, {imm:hi}", handler = "integer::add_imm" },
+  { id = "vle32.e_cmp16i", mask = 0xFC00F800, value = 0x70009800, fields = ["bf=#0", "ra=11..15:u", "imm=6..10|21..31:s"], syntax = "{ra}, {imm}", handler = "integer::cmpi" },
+  { id = "vle32.e_mull2i", mask = 0xFC00F800, value = 0x7000A000, fields = ["ra=11..15:u", "ra=11..15:u", "imm=6..10|21..31:s"], syntax = "{ra}, {imm}", handler = "integer::mulli", timing = "mul" },
+  { id = "vle32.e_cmpl16i", mask = 0xFC00F800, value = 0x7000A800, fields = ["bf=#0", "ra=11..15:u", "imm=6..10|21..31:u"], syntax = "{ra}, {imm}", handler = "integer::cmpli" },
+  { id = "vle32.e_cmph16i", mask = 0xFC00F800, value = 0x7000B000, fields = ["bf=#0", "ra=11..15:u", "imm=6..10|21..31:s"], syntax = "{ra}, {imm}", handler = "integer::cmphi" },
+  { id = "vle32.e_cmphl16i", mask = 0xFC00F800, value = 0x7000B800, fields = ["bf=#0", "ra=11..15:u", "imm=6..10|21..31:u"], syntax = "{ra}, {imm}", handler = "integer::cmphli" },
+  { id = "vle32.e_or2i", mask = 0xFC00F800, value = 0x7000C000, fields = ["rd=6..10:u", "rd=6..10:u", "imm=11..15|21..31:u"], syntax = "{rd}, {imm}", handler = "logic::ori" },
+  { id = "vle32.e_and2i.", mask = 0xFC00F800, value = 0x7000C800, fields = ["rd=6..10:u", "rd=6..10:u", "imm=11..15|21..31:u", "record=#1"], syntax = "{rd}, {imm}", handler = "logic::andi" },
+  { id = "vle32.e_or2is", mask = 0xFC00F800, value = 0x7000D000, fields = ["rd=6..10:u", "rd=6..10:u", "imm=11..15|21..31:u<<16"], syntax = "{rd}, {imm:hi}", handler = "logic::ori" },
+  { id = "vle32.e_lis", mask = 0xFC00F800, value = 0x7000E000, fields = ["rd=6..10:u", "imm=11..15|21..31:u<<16"], syntax = "{rd}, {imm:hi}", handler = "integer::li" },
+  { id = "vle32.e_and2is.", mask = 0xFC00F800, value = 0x7000E800, fields = ["rd=6..10:u", "rd=6..10:u", "imm=11..15|21..31:u<<16", "record=#1"], syntax = "{rd}, {imm:hi}", handler = "logic::andi" },
+
+  # M format
+  { id = "vle32.e_rlwimi", mask = 0xFC000001, value = 0x74000000, fields = ["ra=11..15:u", "rs=6..10:u", "sh=16..20:u", "mb=21..25:u", "me=26..30:u"], syntax = "{ra}, {rs}, {sh}, {mb}, {me}", handler = "logic::rlwimi" },
+  { id = "vle32.e_rlwinm", mask = 0xFC000001, value = 0x74000001, fields = ["ra=11..15:u", "rs=6..10:u", "sh=16..20:u", "mb=21..25:u", "me=26..30:u"], syntax = "{ra}, {rs}, {sh}, {mb}, {me}", handler = "logic::rlwinm" },
+
+  # BD24 and BD15 formats
+  { id = "vle32.e_b", mask = 0xFE000000, value = 0x78000000, suffixes = ["l=0x1"], fields = ["disp=7..30:s<<1", "absolute=#0", "link=31:u"], syntax = "{disp:pc}", handler = "control::b", timing = "branch" },
+  { id = "vle32.e_bc", mask = 0xFFC00000, value = 0x7A000000, suffixes = ["l=0x1"], fields = ["bo=10..11:u", "bi=12..15:u", "disp=16..30:s<<1", "link=31:u"], syntax = "{bo}, {bi}, {disp:pc}", handler = "control::bc_vle", timing = "branch" },
+
+  # X and XL formats
+  { id = "vle32.e_cmph", mask = 0xFC6007FF, value = 0x7C00001C, fields = ["bf=6..8:u", "ra=11..15:u", "rb=16..20:u"], syntax = "{bf:cr}, {ra}, {rb}", handler = "integer::cmph" },
+  { id = "vle32.e_cmphl", mask = 0xFC6007FF, value = 0x7C00005C, fields = ["bf=6..8:u", "ra=11..15:u", "rb=16..20:u"], syntax = "{bf:cr}, {ra}, {rb}", handler = "integer::cmphl" },
+  { id = "vle32.e_mcrf", mask = 0xFC63FFFF, value = 0x7C000020, fields = ["bf=6..8:u", "bfa=11..13:u"], syntax = "{bf:cr}, {bfa:cr}", handler = "control::mcrf", timing = "cr" },
+  { id = "vle32.e_crnor", mask = 0xFC0007FF, value = 0x7C000042, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crnor", timing = "cr" },
+  { id = "vle32.e_crandc", mask = 0xFC0007FF, value = 0x7C000102, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crandc", timing = "cr" },
+  { id = "vle32.e_crxor", mask = 0xFC0007FF, value = 0x7C000182, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crxor", timing = "cr" },
+  { id = "vle32.e_crnand", mask = 0xFC0007FF, value = 0x7C0001C2, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crnand", timing = "cr" },
+  { id = "vle32.e_crand", mask = 0xFC0007FF, value = 0x7C000202, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crand", timing = "cr" },
+  { id = "vle32.e_creqv", mask = 0xFC0007FF, value = 0x7C000242, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::creqv", timing = "cr" },
+  { id = "vle32.e_crorc", mask = 0xFC0007FF, value = 0x7C000342, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::crorc", timing = "cr" },
+  { id = "vle32.e_cror", mask = 0xFC0007FF, value = 0x7C000382, fields = ["bt=6..10:u", "ba=11..15:u", "bb=16..20:u"], syntax = "{bt}, {ba}, {bb}", handler = "control::cror", timing = "cr" },
+  { id = "vle32.e_slwi", mask = 0xFC0007FE, value = 0x7C000070, suffixes = [".=0x1"], fields = ["ra=11..15:u", "rs=6..10:u", "sh=16..20:u", "record=31:u"], syntax = "{ra}, {rs}, {sh}", handler = "logic::slwi" },
+  { id = "vle32.e_srwi", mask = 0xFC0007FE, value = 0x7C000470, suffixes = [".=0x1"], fields = ["ra=11..15:u", "rs=6..10:u", "sh=16..20:u", "record=31:u"], syntax = "{ra}, {rs}, {sh}", handler = "logic::srwi" },
+  { id = "vle32.e_rlw", mask = 0xFC0007FE, value = 0x7C000230, suffixes = [".=0x1"], fields = ["ra=11..15:u", "rs=6..10:u", "rb=16..20:u", "mb=#0", "me=#31", "record=31:u"], syntax = "{ra}, {rs}, {rb}", handler = "logic::rlwnm" },
+  { id = "vle32.e_rlwi", mask = 0xFC0007FE, value = 0x7C000270, suffixes = [".=0x1"], fields = ["ra=11..15:u", "rs=6..10:u", "sh=16..20:u", "mb=#0", "me=#31", "record=31:u"], syntax = "{ra}, {rs}, {sh}", handler = "logic::rlwinm" },
+  { id = "vle32.e_sc", mask = 0xFFFFF7FF, value = 0x7C000048, reserved = 0x00000800, handler = "control::sc", requires = ["vle", "mpu"], timing = "trap", reference = "Power ISA 2.07 B, Book VLE, chapter 4; MPC5744PRM Rev. 6, Table 15-5", constraints = "The encoding is from Power ISA. Only manuals of cores with an MPU list the instruction. Without the hypervisor category ELEV acts as 0." },
+  { id = "vle32.e_dnh", mask = 0xFC0007FF, value = 0x7C0000C2, fields = ["dui=6..10:u", "duis=11..20:u"], syntax = "{dui}, {duis}", handler = "control::illegal", requires = ["vle", "debug_apu"], timing = "trap", reference = "e200z4RM Rev. 0, section 3.11.1", constraints = "Halts only when an external debugger has set EDBCR0[DNH_EN]. Otherwise it is illegal." },
+  { id = "vle32.e_dni", mask = 0xFC0007FF, value = 0x7C0000C3, fields = ["dui=6..10:u", "dctl=11..20:u"], syntax = "{dui}, {dctl}", requires = ["vle", "mpu", "debug_apu"], timing = "trap", reference = "EREF 2.0 Rev. 0, Table B-4 (dni); MPC5744PRM Rev. 6, Table 15-5", constraints = "The device manual names e_dni without an encoding. The encoding is that of dni in EREF." },
+]

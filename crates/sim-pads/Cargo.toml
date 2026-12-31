@@ -15,3 +15,7 @@ workspace = true
 serde.workspace = true
 sim-kernel.workspace = true
 sim-nets.workspace = true
+
+[dev-dependencies]
+postcard.workspace = true
+proptest.workspace = true
