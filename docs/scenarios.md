@@ -72,7 +72,7 @@ A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `p
 | `pull` | `signal`, `to` | Weak level from time 0 |
 | `source` | `signal`, `voltage` | Voltage from time 0 |
 
-Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
+Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. A board potentiometer stands in the middle until its first `turn`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
 
 ## Stimuli
 
