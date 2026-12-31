@@ -72,6 +72,12 @@ pub(super) fn device(d: &Device, file: &str, pad_file: &str) -> Vec<DefinitionEr
     let modules = r.unique("peripheral", s.peripheral.iter().map(|p| p.name.as_str()));
     r.unique("memory", s.memory.iter().map(|m| m.name.as_str()));
     r.unique("dedicated", s.dedicated.iter().map(|p| p.name.as_str()));
+    r.unique("environment", s.environment.iter().map(|x| x.name.as_str()));
+    for x in &s.environment {
+        let [low, high] = x.range_uv;
+        let entry = format!("environment {}", x.name);
+        r.check(0 < low && low <= high, &entry, || "bad range".to_owned());
+    }
     let clocks = clock_tree(r, &s.clock, &modules);
     cores(r, s, &clocks);
     memories(r, s, &modules);
@@ -251,6 +257,11 @@ fn clock_tree<'a>(
                 &format!("clock {}", x.name),
                 || format!("unknown peripheral `{m}`"),
             );
+        }
+        if let Some([low, high]) = x.crystal_hz {
+            r.check(0 < low && low <= high, &format!("clock {}", x.name), || {
+                "bad crystal range".to_owned()
+            });
         }
     }
     for x in &t.pll {
