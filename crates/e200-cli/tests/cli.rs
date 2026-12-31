@@ -319,14 +319,18 @@ fn can_networks_have_the_names_of_the_device() {
     assert_eq!(r["reproducible"], false);
 }
 
-/// The server steps the real device for a client.
+/// The server steps the real device for a client, which also puts a fault into its checker core.
+/// Verifies SIL-029, SAFE-012, MCU-034.
 #[test]
 #[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
 fn a_client_runs_the_served_board() {
-    let mut child = command(&format!("serve {} --board devkit-mpc5744p --once", BLINK5))
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let mut child = command(&format!(
+        "serve {} --board devkit-mpc5744p --lockstep on --once",
+        BLINK5
+    ))
+    .stderr(Stdio::piped())
+    .spawn()
+    .unwrap();
     let mut first = String::new();
     let mut err = BufReader::new(child.stderr.take().unwrap());
     err.read_line(&mut first).unwrap();
@@ -350,6 +354,20 @@ fn a_client_runs_the_served_board() {
     let seen = ask("OBSERVE", r#"{"endpoints":["dut.PA4"]}"#);
     assert_eq!(seen["time"], "1000000000");
     assert_eq!(seen["observations"][0]["state"], "low");
+    let state = ask("READY", "{}");
+    assert_eq!(state["lockstep"][0]["mode"], "on");
+    assert!(state["lockstep"][0].get("mismatch").is_none(), "{state}");
+    let fault = r#"{"kind":"core","device":"dut","core":"checker","target":"address","mask":"64"}"#;
+    ask("FAULT", &format!(r#"{{"name":"f","fault":{fault}}}"#));
+    ask("RUN_UNTIL", r#"{"until":"1001000000"}"#);
+    let state = ask("READY", "{}");
+    let f = &state["core_faults"][0];
+    assert_eq!((&f["name"], &f["mode"]), (&"f".into(), &"flip".into()));
+    assert_eq!(f["outcome"]["kind"], "detected", "{state}");
+    assert_eq!(
+        f["outcome"]["cause"],
+        state["lockstep"][0]["mismatch"]["cause"]
+    );
     s.shutdown(std::net::Shutdown::Both).unwrap();
     assert!(child.wait().unwrap().success());
 }
