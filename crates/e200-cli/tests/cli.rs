@@ -172,8 +172,8 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
         ),
         ("test /no/such.yaml", "/no/such.yaml"),
         (
-            "test scenarios/pwm-fault-shutdown.yaml",
-            "firmware/pwm-fault.elf: No such file",
+            "test crates/e200-cli/tests/data/missing-firmware.yaml",
+            "no/such/program.elf: No such file",
         ),
         ("test a b --json", "one scenario"),
         ("serve ELF", "needs a target"),

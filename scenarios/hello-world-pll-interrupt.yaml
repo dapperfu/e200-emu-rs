@@ -1,0 +1,42 @@
+# Hello_World_PLL_Interrupt: three PIT interrupts and one software interrupt drive four LEDs.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values come from src/HelloWorldPLLInterrupt.c and src/pit.c:
+# - The channels load 40 000 000, 20 000 000 and 10 000 000. The load value is not reduced by one, so
+#   a period is one clock longer than the comment there says (MPC5744P RM Rev. 6, chapter 44: load =
+#   period / clock - 1). At 40 MHz: 1 000 000.025, 500 000.025 and 250 000.025 us.
+# - PIT0_isr() toggles red (PC11), PIT1_isr() green (PC12) and PIT2_isr() blue (PC13). All are set to
+#   off (high) first, so the first interrupt lights each.
+# - Every fourth PIT0 interrupt requests software interrupt 1, which toggles PA0: once, near 4 s.
+# - When interrupts coincide, one handler waits for another. A handler and its prologue are below 200
+#   instructions, so 3 us cover two of them at 160 MHz.
+schema: 1
+name: hello_world_pll_interrupt
+description: PIT interrupts toggle the LEDs and a software interrupt toggles PA0.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/Hello_World_PLL_Interrupt.elf
+
+duration: 4050ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: red-width, requirements: [ACC-001], pulse_width: {signal: dut.LED_RED, between: [10ms, 4050ms], level: low, equals: 1000000025ns, tolerance: 3us}}
+  - {id: red-period, requirements: [ACC-001], period: {signal: dut.LED_RED, between: [10ms, 4050ms], equals: 2000000050ns, tolerance: 3us}}
+  - {id: red-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_RED, between: [10ms, 4050ms], edge: any, count: 4}}
+  - {id: green-period, requirements: [ACC-001], period: {signal: dut.LED_GREEN, between: [10ms, 4050ms], equals: 1000000050ns, tolerance: 3us}}
+  - {id: green-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_GREEN, between: [10ms, 4050ms], edge: any, count: 8}}
+  - {id: blue-period, requirements: [ACC-001], period: {signal: dut.LED_BLUE, between: [10ms, 4050ms], equals: 500000050ns, tolerance: 3us}}
+  - {id: blue-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_BLUE, between: [10ms, 4050ms], edge: any, count: 16}}
+  - {id: software-interrupt-once, requirements: [ACC-001], edge_count: {signal: dut.PA0, between: [10ms, 4050ms], edge: any, count: 1}}
+  - id: software-interrupt-with-red
+    requirements: [ACC-001]
+    response: {after: {edge: {signal: dut.LED_RED, edge: rising, between: [3900ms, 4050ms]}}, within: 5us, signal: dut.PA0, edge: falling}

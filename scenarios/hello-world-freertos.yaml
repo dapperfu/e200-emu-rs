@@ -1,0 +1,49 @@
+# Hello_World_FreeRTOS: three tasks of one priority, each with an LED and a delay of its own.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values come from src/main.c. The defines count, not the comments beside them, which name
+# other frequencies:
+# - RED_DELAY_MS 2000, GREEN_DELAY_MS 1000, BLUE_DELAY_MS 4000. Each task toggles its LED and then
+#   delays that long. All start off (high), so each LED goes on when its task runs first.
+# - PA0, PA1 and PA2 carry the same levels as red, green and blue.
+# - The tick is PIT_0 with a load value of 40 MHz / 1000 - 1 (port.c), so exactly 1 ms. vTaskDelay()
+#   counts from the tick in which the task runs, so the levels last whole milliseconds. Only the order
+#   of tasks that wake in one tick can move an edge. 20 us are 3200 clocks for that.
+# - Three different periods at once need all three tasks to be switched in and out.
+schema: 1
+name: hello_world_freertos
+description: Three FreeRTOS tasks toggle their LEDs at their own rates.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/Hello_World_FreeRTOS.elf
+
+duration: 4100ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: started-red, requirements: [ACC-003], level_at: {signal: dut.LED_RED, at: 20ms, equals: low}}
+  - {id: started-green, requirements: [ACC-003], level_at: {signal: dut.LED_GREEN, at: 20ms, equals: low}}
+  - {id: started-blue, requirements: [ACC-003], level_at: {signal: dut.LED_BLUE, at: 20ms, equals: low}}
+  - {id: red-off, requirements: [ACC-003], pulse_width: {signal: dut.PA0, between: [20ms, 4100ms], level: high, equals: 2000ms, tolerance: 20us}}
+  - {id: red-edges, requirements: [ACC-003], edge_count: {signal: dut.LED_RED, between: [20ms, 4100ms], edge: any, count: 2}}
+  - {id: green-on, requirements: [ACC-003], pulse_width: {signal: dut.LED_GREEN, between: [20ms, 4100ms], level: low, equals: 1000ms, tolerance: 20us}}
+  - {id: green-off, requirements: [ACC-003], pulse_width: {signal: dut.LED_GREEN, between: [20ms, 4100ms], level: high, equals: 1000ms, tolerance: 20us}}
+  - {id: green-edges, requirements: [ACC-003], edge_count: {signal: dut.LED_GREEN, between: [20ms, 4100ms], edge: any, count: 4}}
+  - id: blue-after-red
+    requirements: [ACC-003]
+    response: {after: {edge: {signal: dut.LED_RED, edge: rising, between: [20ms, 2100ms]}}, not_before: 1999980us, within: 2000020us, signal: dut.LED_BLUE, edge: rising}
+  - {id: blue-edges, requirements: [ACC-003], edge_count: {signal: dut.LED_BLUE, between: [20ms, 4100ms], edge: any, count: 1}}
+  - id: probe-green
+    requirements: [ACC-003]
+    response: {after: {edge: {signal: dut.LED_GREEN, edge: rising, between: [20ms, 4100ms]}}, within: 1us, signal: dut.PA1, edge: rising}
+  - id: probe-blue
+    requirements: [ACC-003]
+    response: {after: {edge: {signal: dut.LED_BLUE, edge: rising, between: [20ms, 4100ms]}}, within: 1us, signal: dut.PA2, edge: rising}

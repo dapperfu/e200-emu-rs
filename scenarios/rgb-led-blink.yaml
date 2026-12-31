@@ -1,0 +1,44 @@
+# RGB_LED_Blink: a bare-metal blink. Three PIT channels, polled, without interrupts or RTOS.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values come from src/rgb_led_blink.ll:
+# - The PIT clock is 160 MHz / 4 = 40 MHz. The channels load 39 999 999, 19 999 999 and 9 999 999.
+#   A period is the load value + 1 clocks (MPC5744P RM Rev. 6, chapter 44), so exactly 1000, 500 and
+#   250 ms.
+# - The pins start at 0, so all LEDs are on (low) until the first flag.
+# - main() polls the three flags in turn. A round is well under 100 instructions, so an edge comes
+#   less than 1 us after its flag. The tolerance is 1 us.
+# - The three channels start within a few register writes of each other and of the first low level.
+# The ELF has no boot header: src/ has no flashrchw.c, the file that holds it in the other examples.
+# The boot ROM would not start it, so this scenario starts at the ELF entry point.
+schema: 1
+name: rgb_led_blink
+description: Red, green and blue change every 1000, 500 and 250 ms.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/RGB_LED_Blink.elf
+    boot: entry
+
+duration: 2100ms
+timing: instruction-timed
+strict: true
+
+assertions:
+  - {id: all-start-on-red, requirements: [ACC-001], level_throughout: {signal: dut.LED_RED, between: [10ms, 1000ms], equals: low}}
+  - {id: all-start-on-green, requirements: [ACC-001], level_throughout: {signal: dut.LED_GREEN, between: [10ms, 500ms], equals: low}}
+  - {id: all-start-on-blue, requirements: [ACC-001], level_throughout: {signal: dut.LED_BLUE, between: [10ms, 250ms], equals: low}}
+  - {id: red-pulse, requirements: [ACC-001], pulse_width: {signal: dut.LED_RED, between: [10ms, 2100ms], level: high, equals: 1000ms, tolerance: 1us}}
+  - {id: red-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_RED, between: [10ms, 2100ms], edge: any, count: 2}}
+  - {id: green-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_GREEN, between: [10ms, 2100ms], level: high, equals: 500ms, tolerance: 1us}}
+  - {id: green-period, requirements: [ACC-001], period: {signal: dut.LED_GREEN, between: [10ms, 2100ms], equals: 1000ms, tolerance: 1us}}
+  - {id: green-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_GREEN, between: [10ms, 2100ms], edge: any, count: 4}}
+  - {id: blue-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_BLUE, between: [10ms, 2100ms], level: high, equals: 250ms, tolerance: 1us}}
+  - {id: blue-period, requirements: [ACC-001], period: {signal: dut.LED_BLUE, between: [10ms, 2100ms], equals: 500ms, tolerance: 1us}}
+  - {id: blue-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_BLUE, between: [10ms, 2100ms], edge: any, count: 8}}
