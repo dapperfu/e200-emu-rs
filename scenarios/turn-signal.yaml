@@ -1,6 +1,6 @@
 # Turn_Signal: two buttons, the RGB LED as lamps, the potentiometer for the flash rate.
 #
-# STATUS: checked by the parser only. It has not run on a device model yet.
+# STATUS: passes with the tracked firmware on the bench (crates/sim-board/tests/scenarios.rs).
 #
 # Expected values come from examples/applications/Turn_Signal_MPC5744P/src/main.c and io.c:
 # - Green is on while no signal is on. SW1 is left (red), SW2 is right (blue). All LEDs are on
