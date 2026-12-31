@@ -1001,6 +1001,11 @@ impl Peripheral for Adc {
         self.finish(t, ctx);
     }
 
+    fn steady(&self, offset: u32, _: Width) -> bool {
+        // A conversion result loses its valid flag, and MSR shows a wait that ends without an event.
+        let word = offset & !3;
+        self.cdr_index(word).is_none() && (word != 4 || self.s.job.is_none())
+    }
     fn read(&mut self, offset: u32, width: Width, ctx: &mut Ctx) -> Result<u32, BusError> {
         let t = self.advance(ctx);
         let value = self.peek(offset, width);
