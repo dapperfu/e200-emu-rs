@@ -15,11 +15,18 @@
 #   which is selected by reset.
 # - PIT2 is the first to expire, after 250 ms at 40 MHz (F40, RM table 9-6). Core 0 has only dummy() for
 #   vector 228, an endless loop.
-# - So all LEDs stay off after initGPIO(), which is done within 20 ms.
+# - So all LEDs stay off after initGPIO() on core 0. The windows start at 20 ms:
+#   Core 0 fills its SRAM in 2048 rounds. The program never writes PFCR1, so a round takes 36 clocks of
+#   16 MHz, 7 wait states for each of its two doublewords of code included (docs/timing.md and
+#   mpc5748g-hello-pll): 4.61 ms. The FXOSC and the PLL need 0.61 ms more (RM 29.3.1, 25.7.2).
+#   All other code up to the end of initGPIO() runs once and has less than 900 instructions. With at
+#   most 18 clocks each that is 1.0 ms. The sum is 6.3 ms.
+# - PIT2 starts at the latest when core 2 has filled its SRAM: 4.61 ms + 2048 x 35 clocks of 8 MHz = 13.6 ms,
+#   and 1 ms for other code. PIT1 starts earlier and expires after 500 ms. So both have expired at 600 ms.
 # - Core 1 and 2 are reset by hw_init() on core 0 and set up the PIT while core 0 waits for the PLL. They
-#   come after the clock of the PIT only because each first clears its RAM with 2048 e_stmw of 32
-#   registers, 18 clocks each (2 + n / 2, e200z4 core manual). Functional timing takes one clock for it,
-#   and the run then stops at a PIT without a clock.
+#   come after the clock of the PIT only because each fills its RAM first: 2048 x 36 clocks on core 1, of
+#   which at most 0.7 ms x 16 MHz = 11 200 pass before the PLL runs. Functional timing takes 3 clocks for a
+#   round, and the run then stops at a PIT without a clock.
 # - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
 #   there is no reset although nothing services it.
 schema: 1
