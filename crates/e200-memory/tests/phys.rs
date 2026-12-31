@@ -121,6 +121,16 @@ fn faulty_cells_of_sram() {
     assert_eq!(m.peek(a, Width::Double), Some(0xAA22_3344_5566_7788));
     m.write(a, Width::Double, 9).unwrap();
     assert_eq!(m.read(a, Width::Double), Ok(9));
+    // Writing the data that is there already repairs the cells as well, and counts as a change.
+    assert_eq!(m.replace(a, Width::Double, 9), Ok(false));
+    for double in [false, true] {
+        m.upset(a, double).unwrap();
+        assert_eq!(m.replace(a, Width::Double, 9), Ok(true));
+        assert_eq!(m.ecc(a, Width::Double), Ecc::Clean);
+    }
+    m.upset(a, false).unwrap();
+    assert_eq!(m.replace(a + 7, Width::Byte, 9), Ok(true));
+    assert_eq!(m.ecc(a, Width::Double), Ecc::Clean);
     // Lost contents take the fault with them, and count as uncorrectable themselves.
     m.upset(a, false).unwrap();
     m.reset(ResetKind::Functional);
