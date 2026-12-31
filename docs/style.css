@@ -37,7 +37,7 @@ header nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
 header a { padding-block: 6px; color: var(--ink); text-decoration: none; }
 header a:hover { color: var(--blue); text-decoration: underline; }
 header .name { font-weight: 700; font-size: 1.15rem; color: var(--deep); }
-header [aria-current] { color: var(--deep); font-weight: 600; box-shadow: 0 2px 0 var(--orange); }
+header [aria-current] { color: var(--deep); font-weight: 600; border-bottom: 2px solid var(--orange); }
 main { padding-block: 40px 72px; }
 footer {
   padding-block: 24px 40px;
@@ -79,6 +79,7 @@ table { width: 100%; border-collapse: collapse; font-size: .96rem; }
 th, td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
 thead th { color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--rule); }
 tbody th { font-weight: 600; }
+th code, td code { overflow-wrap: normal; }
 .n { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* A limit or a warning that the reader must not miss */
@@ -127,6 +128,7 @@ tbody th { font-weight: 600; }
   .path li + li::before { content: "\2193"; left: 14px; top: -26px; }
   .bars dl { grid-template-columns: 1fr; gap: 2px; }
   .bars dt { margin-top: 10px; }
+  .bars dd.gap { margin-top: 0; }
 }
 
 @media print {

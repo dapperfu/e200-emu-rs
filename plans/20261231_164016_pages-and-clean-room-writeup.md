@@ -27,7 +27,7 @@ Second prompt: the docs/ folder should all be converted to html. Logically index
 - [x] Convert the 20 Markdown pages, each with the files that cite it
 - [x] Let the audit and the scenario test read HTML
 - [x] Add the reasons and the speed to the README
-- [ ] Check links and layout, also at the width of a phone
+- [x] Check links and layout, also at the width of a phone
 
 ## Questions
 
