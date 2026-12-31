@@ -46,6 +46,7 @@ These rules hold for every `SimControl`.
 - `describe` names every FCCU fault input that never reports, with the fault it stands for.
 - `resets` counts the resets after `load`, by device, kind and cause, with the first and last time. The trace notes each one. A pin shows a reset as a glitch only.
 - `DeviceConfig::watchdog` is true for a chip without a DCF record for SWT_0. `describe` lists the other DCF records, which have no effect.
+- `DeviceConfig::crystals` and `environment` replace the crystals and voltages of the board. The device definition gives the names and ranges. A value outside its range is `Invalid`, and nothing is built.
 - A clock output changes at its pin only while something can notice it: a capture, an input buffer, another endpoint or a fault. `observe` after a run gives the right level in every case.
 - A CAN frame from outside keeps the `source` it was sent with. Names of outside sources start with `external`.
 - CAN networks are named `<device>.<name>`, with the name from the board definition, such as `dut.CAN0`, or that of the controller when the board does not connect it.
