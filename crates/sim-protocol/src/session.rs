@@ -701,7 +701,7 @@ fn advance(
     // The count restarts if the guest resets its device in this slice.
     let retired = after.checked_sub(before).unwrap_or(after);
     let finished = match stop {
-        // Fewer instructions than asked: this is the configured limit of the simulation.
+        // Fewer instructions than asked: the run is over.
         StopReason::InstructionLimit if after >= before && retired < chunk => {
             return Ok(Some(stop));
         }
