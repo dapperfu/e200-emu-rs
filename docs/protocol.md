@@ -122,16 +122,16 @@ These are the defaults. `HELLO` and `LIMITS` report the actual values.
 
 ## Host CAN bridge
 
-`sim_native::can` can join a simulated CAN network to a Linux SocketCAN interface. It is off unless a program creates it, and it never creates or configures an interface.
+`sim_native::can` can join a simulated CAN network to a Linux SocketCAN interface, and with `sim_native::broker` to an interface of the vcan-gui broker, which also runs on Windows. It is off unless a program creates it, and it never creates or configures an interface.
 
-- Only `vcan` and `vxcan` interfaces are accepted by default. A physical interface needs `HostCan::PhysicalAllowed`, because frames then reach real hardware. A `vcan` interface can itself be routed to hardware by `cangw` or another program, which the bridge cannot see.
+- Only `vcan` and `vxcan` interfaces, and interfaces that the broker calls virtual, are accepted by default. A physical interface needs `HostCan::PhysicalAllowed`, because frames then reach real hardware. A `vcan` interface can itself be routed to hardware by `cangw` or another program, which the bridge cannot see.
 - A frame from the host enters the simulation 1 ns of virtual time after the slice in which it was read. This depends on the host, so **a run with a live bridge is not repeatable**. The program that attaches a bridge lists it in `Options::live_interfaces`, and `READY` then reports `reproducible: false`.
 - Admitted frames can be recorded, one JSON object per line. `replay` schedules a recording at the same virtual times, which makes the run repeatable without the interface. Do not restore snapshots while recording.
 - Frames that come from outside, also those from `CAN_SEND`, are not forwarded to the host.
 - The bridge counts frames that either side refused. The kernel can drop frames when its receive buffer is full, and the bridge cannot see that.
-- The flags `brs` (bit rate switch) and `esi` (error state indicator) of CAN FD frames are kept in both directions.
+- The flags `brs` (bit rate switch) and `esi` (error state indicator) of CAN FD frames are kept in both directions. The broker clears `esi` of frames that it sends.
 
-On other systems `SocketCan::open` fails with `Unsupported`.
+On systems other than Linux `SocketCan::open` fails with `Unsupported`.
 
 ## Clients
 
