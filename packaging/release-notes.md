@@ -9,4 +9,4 @@
 
 ## Limits
 
-Nothing has been compared with hardware, and times are not the times of the chip. See [open requirements](https://dapperfu.github.io/e200-emu-rs/open-requirements.html) and [tested environments](https://dapperfu.github.io/e200-emu-rs/tested-environments.html).
+Nothing has been compared with hardware, and times are not the times of the chip. See [what a result means](https://github.com/dapperfu/e200-emu-rs#what-a-result-means) and the [documentation](https://github.com/dapperfu/e200-emu-rs#where-to-go-next).
