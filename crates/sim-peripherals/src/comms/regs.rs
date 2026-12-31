@@ -118,6 +118,9 @@ impl Pace {
     pub fn after(&mut self, cycles: u64, token: Token, ctx: &mut Ctx) {
         self.at(self.tick(ctx).saturating_add(cycles), token, ctx);
     }
+    pub fn is_due(&self, ctx: &Ctx) -> bool {
+        self.due.is_some_and(|due| due <= self.tick(ctx))
+    }
     /// The step has happened.
     pub fn done(&mut self) {
         self.due = None;

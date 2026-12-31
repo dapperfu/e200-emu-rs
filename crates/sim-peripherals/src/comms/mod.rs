@@ -8,5 +8,7 @@ pub mod can;
 pub mod dmamux;
 pub mod dspi;
 pub mod edma;
+pub mod enet;
 pub mod flexcan;
+pub mod i2c;
 pub mod linflexd;
