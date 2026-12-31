@@ -434,3 +434,92 @@ fn sema4() {
     run(&mut b, ms(50));
     assert_eq!(b.resets(), []);
 }
+
+/// Runs an example with wires between its pins, and reads `length` bytes at `symbol` of core 0.
+fn result(
+    name: &str,
+    wires: &[&[&str]],
+    t: SimTime,
+    symbol: &str,
+    length: usize,
+) -> Option<Vec<u8>> {
+    let mut b = example(name)?;
+    for (i, pins) in wires.iter().enumerate() {
+        let pins: Vec<String> = pins.iter().map(|p| format!("dut.{p}")).collect();
+        b.connect(&format!("wire{i}"), &pins).unwrap();
+    }
+    run(&mut b, t);
+    assert!(b.resets().is_empty());
+    let path = format!(
+        "{}/../../target/firmware/mpc5748g/src/build/{name}/core0/flash/{name}.elf",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let elf = e200_debug::Firmware::parse(&std::fs::read(path).unwrap()).unwrap();
+    let at = elf.symbols().iter().find(|s| s.name == symbol).unwrap();
+    Some(b.read_memory(&core(0), at.address, length).unwrap())
+}
+
+/// Verifies ACC-012. The periods come from scenarios/mpc5748g-emios.yaml, in counts of 1 us.
+#[test]
+fn emios_measures_its_own_pwm() {
+    let wires: &[&[&str]] = &[&["PF6", "PH3", "PH4"]];
+    for (symbol, us) in [("period_in_usec", 200_u32), ("duty_in_usec", 19)] {
+        let Some(v) = result("emios", wires, ms(60), symbol, 4) else {
+            return;
+        };
+        assert_eq!(v, us.to_be_bytes(), "{symbol}");
+    }
+}
+
+/// Verifies ACC-012. The master sends 0x5678 and the slave 0x1234. The names are swapped in spi.c.
+#[test]
+fn spi_exchanges_two_words() {
+    let wires: &[&[&str]] = &[
+        &["PG2", "PI14"],
+        &["PG5", "PG12"],
+        &["PG4", "PF7"],
+        &["PG3", "PI15"],
+    ];
+    for (symbol, word) in [("RecDataMaster", 0x5678_u32), ("RecDataSlave", 0x1234)] {
+        let Some(v) = result("spi", wires, ms(25), symbol, 4) else {
+            return;
+        };
+        assert_eq!(v, word.to_be_bytes(), "{symbol}");
+    }
+}
+
+/// Verifies ACC-012. The thirteenth byte is 0 whether or not the last transfer happens.
+#[test]
+fn edma_copies_a_text() {
+    if let Some(v) = result("edma", &[], ms(40), "TCD0_Destination", 13) {
+        assert_eq!(v, b"Hello World\n\0");
+    }
+}
+
+/// Verifies ACC-012. smpu.c lets core 0 only read the last 4 KiB of the RAM. The first write comes
+/// before that, the second one after it: a machine check, whose handler skips the instruction.
+#[test]
+fn smpu_refuses_a_write() {
+    let Some(mut b) = example("smpu") else {
+        return;
+    };
+    run(&mut b, ms(30));
+    assert!(b.resets().is_empty());
+    let word = b.read_memory(&core(0), 0x400B_F000, 4).unwrap();
+    assert_eq!(word, [0xAA; 4]);
+}
+
+/// Verifies ACC-012. IFER0 of the SIUL2 gets 0x55555555 through the mirror area, which locks it,
+/// and GCR[HLB] locks the lock (RM 79.7). The three writes after that end in a machine check each.
+/// Without protection the value would be 0x66666666, and 0x11111111 if the unlocking failed.
+#[test]
+fn reg_protection_keeps_a_locked_value() {
+    let Some(mut b) = example("reg_protection") else {
+        return;
+    };
+    run(&mut b, ms(30));
+    assert!(b.resets().is_empty());
+    let read = |at, n| b.read_memory(&core(0), at, n).unwrap();
+    assert_eq!(read(0xFFFC_0038, 4), [0x55; 4]);
+    assert_eq!(read(0xFFFC_3FFC, 4)[0] >> 7, 1);
+}
