@@ -22,7 +22,7 @@ What the manuals state about the time of a memory or register access, and what t
 
 | Access | Time | Source | Instruction-timed mode |
 |---|---|---|---|
-| Flash read, line not buffered | PFCR1[RWSC] wait states | P 31.5.1; G 73.6.1 | Yes, with one buffered line for instructions and one for data |
+| Flash read, line not buffered | PFCR1[RWSC] + 1 wait states | P 31.5.8.1; G 73.6.10.1 | Yes, see [flash buffers](#flash-buffers) |
 | Flash read, line buffered | No wait state | P 31.5; G 10.3.1 | Yes |
 | SRAM read, PRCR1[FT_DIS] = 0 | 2 clocks, no wait state. On the MPC5744P 2 or 3, see below | P 30.3.1.2, Table 7-21; G 72.4.1.2 | Yes, with 2 clocks |
 | SRAM read, PRCR1[FT_DIS] = 1 | 1 wait state more | The same | Yes, for the Z4 cores. A fetch pays once for each doubleword |
@@ -53,6 +53,31 @@ FT_DIS is 0 after a reset (P 30.2.1). At 160 MHz the MPC5748G needs FT_DIS = 1 (
 
 **Caches.** Hits need no bus access. The core models have no cache, so each access goes to memory. This makes a program slower than on the chip, while the missing times above make it faster.
 
-## Simplified although the manuals say more
+## Flash buffers
 
-**Flash buffers.** Each port of the flash controller has a mini-cache of two ways with four buffers of 256 bits, a least-recently-used replacement, and prefetch that PFCR1 controls (P 31.5.4; G 73.6). The simulator keeps one line for instructions and one for data, and all masters share them. It ignores the settings of buffers and prefetch. On the MPC5748G the cores therefore replace each other's line: in the start-up of `hello`, each core pays 6 wait states in each round of the loop that fills SRAM, which takes 28 clocks instead of 22.
+Each port of the flash controller has eight buffers of 256 bits, in four sets of two ways (P 31.5.4, G 73.6.6). The MPC5744P has one port (P 31.2). On the MPC5748G, G Table 16-1 gives port 0 to the instructions of the Z4a and the data of the Z4b, port 1 to the data of the Z4a and the instructions of the Z4b, and port 2 to the Z2 and the DMA.
+
+| Rule | Source |
+|---|---|
+| A read from a buffer has no wait state | P 31.5, G 73.6 |
+| A read from the array takes 1 + RWSC clocks for the access and one more for the controller, so it has RWSC + 1 wait states | P 31.4.1 and 31.5.8.1, G 73.5.1 and 73.6.10.1 |
+| PFLIM = 0: no prefetch and no buffering | P 31.4.1, G 73.5.1 |
+| PFLIM = 1: a miss loads its line. PFLIM = 2 or 3: a hit also loads the next line, if it is missing | The same |
+| That needs BFEN, IPFEN or DPFEN for the kind of read, and MnPFE for the logical master | P 31.5.4 to 31.5.6, G 73.6.6 to 73.6.8 |
+| A new line replaces the one of its set that was used longest ago. A prefetched line counts as used after its first hit | P 31.5.4, G 73.6.6 |
+| WCFG = 2: way 0 for instructions, way 1 for data | P 31.5.7, G 73.6.9 |
+| BFEN = 0 clears the buffers of a port | P 31.4.1, G 73.5.1 |
+| An interlock write clears the buffers of the port that it uses | P 31.5.8.1, G 73.5 |
+
+**After a reset nothing is buffered**, because PFLIM is 0, although BFEN is 1. A program that never writes PFCR1 pays for each 64 bits of code. This follows the words "no prefetching or buffering is performed". The description of BFEN alone could be read as if hits were possible.
+
+The manuals leave these points open. The simulator takes the simplest reading:
+
+- A prefetched line is there at the next read. In fact its access begins one clock after the request and takes as long as any other. When the core reaches the line earlier, the simulator is too fast.
+- Address bits 27 and 28 select the set, so that eight lines in sequence fill all buffers.
+- A lookup searches both ways, also with WCFG = 2. The reserved values of WCFG do not split the ways.
+- Every reset clears the buffers. During a program or erase operation nothing is prefetched.
+- The second word of a doubleword costs nothing if the core fetched the first one just before.
+- Wait states count in clocks of the core. At full speed the Z2 has half the clock of the flash controller, and no manual says how a wait state appears there.
+- Overlapping accesses (APC), the arbitration between ports (ARBM) and its delays have no effect.
+- The buffers hold no data. The chip can return an outdated line after a program or erase operation when software does not clear the buffers of the other port. The simulator always returns the array, so it does not show this error.
