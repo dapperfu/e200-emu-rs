@@ -145,7 +145,7 @@ jobs:
           e200-spice "$BLINK5" --time 200ms | tee currents.txt
           # A red LED at 0 mA means that the circuit and the firmware are not connected.
           grep -E '^LED_RED .* [1-9][.0-9]* mA$' currents.txt
-          ls /usr/share/doc/e200-sim/{THIRD-PARTY-NOTICES.txt,RUST-LIBRARY-NOTICES.html}
+          ls /usr/share/doc/e200-sim/THIRD-PARTY-NOTICES.txt /usr/share/doc/e200-sim/RUST-LIBRARY-NOTICES.html
           apt-get remove -y e200-sim
           test ! -e /usr/bin/e200-sim
           test ! -e /usr/bin/e200-spice
