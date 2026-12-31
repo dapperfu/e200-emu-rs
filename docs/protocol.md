@@ -50,7 +50,9 @@ HELLO comes first. The client lists the versions it speaks, and the reply holds 
 
 The protocol cannot write guest memory or registers. That is left to the debugger, which strict mode restricts.
 
-**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. An endpoint that names an LED of the board also has `led`: `on`, `off` or `unknown`. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
+**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. An endpoint that names an LED of the board also has `led`: `on`, `off` or `unknown`. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless another one is given: `resistor` is a pull outside the chip, and `weak` is one as inside a pad. The stronger one decides.
+
+`resistor` was added within version 1. A client that does not know it still reads every message, because the server only reports the drive of a pad, which is `strong` or `weak`. A server from before that change answers `invalid_params`.
 
 **Unmodeled registers.** `allow_unmodeled` lists address ranges as `start` and `end`. Both addresses are part of the range.
 
