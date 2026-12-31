@@ -37,6 +37,9 @@ class Target:
             reply += part
         self.byte(), self.byte()
         self.link.sendall(b"+")
+        # "E16" is also a valid hexadecimal number, so an error must not pass as data.
+        if len(reply) == 3 and reply[:1] == b"E":
+            raise ValueError(f"the simulator refuses {text}: {reply.decode()}")
         return reply.decode()
 
 
