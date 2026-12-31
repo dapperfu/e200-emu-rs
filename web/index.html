@@ -26,7 +26,8 @@
         <option value="entry">ELF entry</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" id="strict"> Strict</label>
+    <label class="check"><input type="checkbox" id="strict"> Strict (off by default)</label>
+    <label class="check"><input type="checkbox" id="watchdog" checked> SWT_0 runs after reset</label>
     <button id="create">Create</button>
     <label class="file button">Load ELF<input type="file" id="elf"></label>
     <button type="button" id="demo">Scripted demo</button>
@@ -57,6 +58,7 @@
   <div><dt>Fidelity</dt><dd id="s-fidelity">-</dd></div>
   <div><dt>Strict mode</dt><dd id="s-strict">-</dd></div>
   <div><dt>Evidence</dt><dd id="s-evidence">-</dd></div>
+  <div class="wide"><dt>Resets</dt><dd id="s-resets">-</dd></div>
   <div><dt>Instructions</dt><dd id="s-retired">-</dd></div>
   <div><dt>Program</dt><dd id="s-program">None</dd></div>
 </dl>

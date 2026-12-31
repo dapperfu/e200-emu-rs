@@ -42,7 +42,7 @@ e200-sim run blink.elf --board DEVKIT-MPC5744P --time 100ms --json
 - **Target.** `--board` implies the device and the package. Without a board, use `--package` or `--device`. A board is named `DEVKIT-MPC5744P-rev-E1`. The revision can be left out when only one is defined.
 - **End.** `--time`, `--instructions` or both. The first one reached ends the run with status 0. Without `--time`, the run stops with status 3 after one second of virtual time, so that a sleeping core cannot run forever.
 - **Start.** `--boot header` finds the start as the boot ROM does and is the default. `--boot entry` uses the ELF entry point.
-- **Watchdog.** SWT_0 runs after a reset, as on a chip without a DCF record for it. `--watchdog off` stands for a chip whose record turns it off. The report names the setting, and lists every reset with its cause under `resets`.
+- **Watchdog.** SWT_0 runs after a reset, as on a chip without a DCF record for it. `--watchdog off` stands for a chip whose record turns it off. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2). The report names the setting, and lists every reset with its cause under `resets`.
 - **Crystals and voltages.** `--crystal XOSC=20MHz` replaces the crystal of the board, or adds one where there is no board. `--environment adc_reference=5V` does the same for a voltage around the device. [Scenarios](scenarios.md) lists the names and ranges. The report shows both under `configuration`.
 - **Idle loops.** When a round of a loop leaves the core, memory and devices as they were, `run`, `test` and `serve` skip the rounds up to the next event. Results, counts and times are the same as without. `--no-idle-skip` executes every round.
 - **Strict mode** is on unless `--no-strict` is given. It refuses debugger writes and stops on everything that is not modeled. `--allow-unmodeled FIRST-LAST` lets registers without a model read as zero and needs `--no-strict`. `LAST` belongs to the range.
@@ -110,8 +110,8 @@ The report of `run`, `gdb` and `core` has the format `e200-sim-run`:
 | `memory_cell_faults` | Memory cells that a test made faulty. Absent without such a fault. `run` has no option for one, a [scenario](scenarios.md) has |
 | `configuration`, `defaults` | The effective configuration, and the settings that were not given |
 | `machine` | Memory and clock of a bare core, otherwise null |
-| `qualifying` | False when a debugger changed the state, or the program used something without a model |
-| `reproducible` | False with a live interface or after a debugger write |
+| `qualifying` | False when a debugger or a client changed the state, or the program used something without a model. `limitations` names the reason |
+| `reproducible` | Whether the same command gives the same result again. False with a live interface or after a debugger write. A run with `--allow-unmodeled` can be repeated although it is no evidence |
 | `debugger`, `live_interfaces` | What took part from outside |
 | `limitations` | What the result does not show |
 | `capabilities` | What the device model covers, with the status `modeled`, `partial`, `unsupported` or `not-applicable`. Empty on a bare core |

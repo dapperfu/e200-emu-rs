@@ -334,7 +334,7 @@ impl Lab {
             },
             "strict": config.strict,
             "qualifying": self.sim.qualifying() && !self.demo,
-            "changed": !self.sim.qualifying(),
+            "flaws": self.sim.flaws().iter().map(ToString::to_string).collect::<Vec<_>>(),
             "resets": resets,
             "memoryCellFaults": cells,
             "pending": self.sim.pending_events(),

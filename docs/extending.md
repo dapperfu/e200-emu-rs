@@ -53,11 +53,11 @@ A new device is more than a file, because the models of its blocks need their pa
 1. Write `definitions/devices/<name>.toml` and `<name>-pads.toml`, and at least one file in `definitions/packages`.
 2. Add a function in `crates/sim-mcu/src/definition/builtin.rs` and export it in `mod.rs` beside it.
 3. Register the package in `crates/sim-board/src/definition/builtin.rs`, and the device in `Unit::new` in `crates/sim-board/src/assembly.rs` and in `devices()` in `crates/e200-cli/src/select.rs`.
-4. Give each block its parameters in `crates/sim-mcu/src/factory.rs`, and check `layout.rs` and `wiring.rs` beside it.
+4. Add the name to `known` in `crates/sim-mcu/src/factory.rs`. Until then the simulator refuses the device. Give each block its parameters in the same file, and check `layout.rs` and `wiring.rs` beside it.
 
-**Take care with step 4.** These files ask only whether the device is the MPC5744P. Every other device gets the parameters of the MPC5748G, without a message. Go through each such place before you trust a result.
+**Take care with step 4.** These files ask only whether the device is the MPC5744P. Once `known` accepts a name, every block that you missed gets the parameters of the MPC5748G, without a message. Go through each such place before you trust a result.
 
-Set `model = "unmodeled"` for a block that you have not checked, and make sure that the factory does not build it by its name.
+Set `model = "unmodeled"` for a block that you have not checked. The factory builds a block by its `model`, so it then has none. Add the device to the test `definitions_and_models_agree` in `factory.rs`.
 
 ## Tests
 

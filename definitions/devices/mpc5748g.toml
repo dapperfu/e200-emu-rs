@@ -732,7 +732,7 @@ clock = { bus = "S160" }
 
 [[peripheral]]
 name = "PCM"
-model = "unmodeled"
+model = "pcm"
 base = 0xFC028000
 size = 0x4000
 reset = "module"
@@ -1673,7 +1673,7 @@ irq = { irq = 701 }
 
 [[peripheral]]
 name = "STCU"
-model = "stcu"
+model = "unmodeled"
 base = 0xFFF44000
 size = 0x4000
 reset = "survives-short"
@@ -1764,7 +1764,7 @@ clock = { bus = "S40" }
 
 [[peripheral]]
 name = "PMCDIG"
-model = "unmodeled"
+model = "pmcdig"
 base = 0xFFFA0400
 size = 0x400
 reg_prot = true

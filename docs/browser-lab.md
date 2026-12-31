@@ -19,14 +19,14 @@ Then open `http://127.0.0.1:8080/`. A file URL does not work, because browsers d
 
 ## Use
 
-1. Select a board or a bare package, the fidelity and strict mode, then **Create**.
+1. Select a board or a bare package, the fidelity, strict mode and the watchdog, then **Create**. Strict mode is off at first, unlike on the command line. **SWT_0 runs after reset** is on. Turn it off for a chip whose DCF record disables the watchdog.
 2. **Load ELF**, or drop the file on the page. Loading creates the simulation if there is none.
 3. **Run**, **Pause**, **Step**, **Reset**, or **Run for duration** with a time such as `1.5 us`.
 
 | View | Content |
 |---|---|
 | Core | Registers, disassembly or source, breakpoints and watchpoints. Select a register to change it. |
-| Board | Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive or record it. |
+| Board | Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive or record it. A potentiometer starts in the middle, and the page shows its voltage in the simulation. |
 | Wiring | Connections between endpoints, and faults, also of memory cells |
 | CAN | Frames of one network, filter by identifier, send a frame |
 | Memory | Hexadecimal view and write |
@@ -37,13 +37,15 @@ Then open `http://127.0.0.1:8080/`. A file URL does not work, because browsers d
 
 Pin states are `0 low`, `1 high`, `Z open`, `X unknown`, a voltage, or `CONFLICT` when drivers disagree. Endpoint names omit the device prefix `dut.` where that is clear.
 
+**Resets** in the status line lists the resets since the program was loaded, with their number and cause. A reset does not stop a run.
+
 **Pace** limits a run to real time or a fraction of it. It changes only how long you wait, not the result.
 
 Source text is not in an ELF file. The source view names the file and asks you to add it.
 
 ### Evidence
 
-The Evidence field says whether a run can count. A register or memory write by the debugger makes it not qualifying, so the page asks before each one. In strict mode the page refuses such writes. The scripted demo never qualifies.
+The Evidence field says whether a run can count. A register or memory write by the debugger makes it not qualifying, so the page asks before each one. The use of a part without a model does the same. The field names the reason. In strict mode the page refuses such writes. The scripted demo never qualifies.
 
 ### When the simulation stops with "unsupported behavior"
 

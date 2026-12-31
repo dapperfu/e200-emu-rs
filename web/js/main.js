@@ -6,7 +6,7 @@ import { board } from "./board.js";
 import { Engine } from "./client.js";
 import { cpu } from "./cpu.js";
 import { $, el, onSubmit } from "./dom.js";
-import { MAX_TIME, formatTime, hex, parseTime } from "./format.js";
+import { MAX_TIME, formatTime, hex, parseTime, resetText } from "./format.js";
 import { can, exports, memory, scenario, scope, wiring } from "./panels.js";
 
 const REFRESH_MS = 150;
@@ -92,7 +92,7 @@ function showStatus() {
   if (!s) {
     set("s-time", "-");
     set("s-state", "No simulation");
-    for (const id of ["s-stop", "s-fidelity", "s-strict", "s-evidence", "s-retired"]) set(id, "-");
+    for (const id of ["s-stop", "s-fidelity", "s-strict", "s-evidence", "s-resets", "s-retired"]) set(id, "-");
     return;
   }
   set("s-time", formatTime(BigInt(s.time)));
@@ -101,10 +101,11 @@ function showStatus() {
   set("s-stop", ctx.running || !s.stop ? "-" : s.stop.message);
   set("s-fidelity", s.demo ? "None: scripted" : s.fidelity);
   set("s-strict", s.strict ? "On" : "Off");
-  set("s-evidence", s.demo ? "Not qualifying: scripted demo" : s.changed ? "Not qualifying: a debugger changed state" : s.qualifying ? "Qualifying" : "Not qualifying");
+  set("s-evidence", s.demo ? "Not qualifying: scripted demo" : s.flaws.length ? `Not qualifying: ${s.flaws.join(", ")}` : s.qualifying ? "Qualifying" : "Not qualifying");
   const cells = s.memoryCellFaults;
   if (cells.length) $("s-evidence").textContent += `, with ${cells.length} injected memory fault${cells.length > 1 ? "s" : ""}`;
   $("cell-faults").replaceChildren(...cells.map((f) => el("li", { textContent: `Injected at ${formatTime(BigInt(f.time))}: ${f.wrongBits} wrong bit${f.wrongBits > 1 ? "s" : ""} at ${hex(f.address)}. A write repairs it.` })));
+  set("s-resets", resetText(s.resets));
   set("s-retired", s.cores.map((c) => c.retired ?? "-").join(" / "));
   set("s-program", s.demo ? "None: scripted" : program ?? "None");
   $("s-program").title = s.sha256 ? `SHA-256 ${s.sha256}` : "";
@@ -121,12 +122,15 @@ async function refresh() {
     return;
   }
   refreshing = true;
-  do {
-    again = false;
-    if (!ctx.status) break;
-    for (const view of [waves, core, pins, bus, mem]) await view.refresh();
-  } while (again && !ctx.running);
-  refreshing = false;
+  try {
+    do {
+      again = false;
+      if (!ctx.status) break;
+      for (const view of [waves, core, pins, bus, mem]) await view.refresh();
+    } while (again && !ctx.running);
+  } finally {
+    refreshing = false;
+  }
 }
 let last = 0;
 engine.addEventListener("status", ({ detail }) => {
@@ -157,7 +161,7 @@ async function begin(method, argument) {
 }
 const create = () => {
   const option = $("target").selectedOptions[0];
-  return begin("create", { board: null, package: null, [option.dataset.kind]: option.value, fidelity: $("fidelity").value, strict: $("strict").checked });
+  return begin("create", { board: null, package: null, [option.dataset.kind]: option.value, fidelity: $("fidelity").value, strict: $("strict").checked, watchdog: $("watchdog").checked });
 };
 onSubmit("setup", create);
 $("demo").onclick = async () => {

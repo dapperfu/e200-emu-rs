@@ -1050,7 +1050,12 @@ impl Bench {
     fn instruction(&self, i: usize, n: usize, pc: u32) -> Option<Op> {
         let sys = &self.units[i].mcu.sys;
         let half = |a: u32| sys.look(a, Width::Half).map(|v| v as u32);
-        let word = half(pc)? << 16 | half(pc.wrapping_add(2)).unwrap_or(0);
+        let first = half(pc)?;
+        let word = if Decoder::vle_length(first as u16) == 2 {
+            first
+        } else {
+            first << 16 | half(pc.wrapping_add(2))?
+        };
         self.decoders[i].get(n)?.decode(word, pc).ok()
     }
 
@@ -1357,8 +1362,13 @@ impl SimControl for Bench {
         let devices = self.units.iter().map(|u| u.mcu.sys.st.events.len());
         self.world.events.len() + devices.sum::<usize>()
     }
-    fn qualifying(&self) -> bool {
-        !self.world.dirty && !self.units.iter().any(|u| u.mcu.sys.st.guessed)
+    fn flaws(&self) -> Vec<Flaw> {
+        let guessed = self.units.iter().any(|u| u.mcu.sys.st.guessed);
+        let flaws = [
+            (self.world.dirty, Flaw::GuestChanged),
+            (guessed, Flaw::NoModel),
+        ];
+        flaws.into_iter().filter(|f| f.0).map(|f| f.1).collect()
     }
 
     fn resets(&self) -> &[ResetCount] {

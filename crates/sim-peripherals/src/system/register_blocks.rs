@@ -512,6 +512,6 @@ impl Peripheral for RegisterBlock {
         self.st.written = 0;
     }
     fn capabilities(&self) -> Vec<Capability> {
-        vec![cap("register file", Partial, self.note)]
+        vec![cap("registers only", Partial, self.note)]
     }
 }
