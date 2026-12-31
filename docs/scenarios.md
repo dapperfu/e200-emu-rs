@@ -59,7 +59,9 @@ A signal is the name of a net in this file, or `<device>.<pin>`. A pin is a pad 
 | `capture` | Signals to record besides those of the assertions | none |
 | `assertions` | What must hold | none |
 
-A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
+A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
+
+`watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. A program that neither services nor disables it is then reset over and over.
 
 ### Components
 
@@ -118,6 +120,9 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `response` | See below |
 | `never_together` | No two of `signals` have `level` at the same time |
 | `can_frames` | The frames with this `id`, `data` and length match `count` (default at least 1) and `period` |
+| `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
+
+The report lists all resets under `resets`, whether checked or not.
 
 `equals` for a level is `low`, `high`, `high-z` or a voltage. Unknown cannot be expected.
 
