@@ -448,7 +448,7 @@ fn strict_mode_and_limits() {
 
 /// SENT has no model.
 ///
-/// Reference: Req: MCU-010, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-010, SAFE-003, plans/20261230_215228_e200-sim-parallel-build.md
 /// Verifies ARCH-009, MEM-014, MODE-001, MODE-005, QUAL-008, SAFE-003.
 #[test]
 fn unmodeled_register_stops_with_a_diagnostic() {
@@ -598,7 +598,7 @@ fn a_clock_output_reaches_its_pin() {
     assert!(sliced.snapshot().unwrap() == quiet.snapshot().unwrap());
 }
 
-/// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: SAFE-003, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
 /// Verifies IMPL-018, MCU-033, SAFE-003.
 #[test]
 fn an_output_function_without_a_model_is_noticed() {
@@ -679,7 +679,7 @@ fn a_starting_crystal_is_no_failure() {
     assert_eq!((gpr(30), gpr(29)), (0, 1));
 }
 
-/// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: SAFE-003, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
 #[test]
 fn capabilities_name_silent_faults_and_ethernet_pins() {
     let words = [
