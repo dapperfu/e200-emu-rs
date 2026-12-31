@@ -57,6 +57,7 @@ fn edges(b: &Bench<ETimer>, n: u16) -> Vec<(u64, Option<bool>)> {
         .collect()
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_map() {
     let mut b = bench();
@@ -77,6 +78,7 @@ fn reset_values_and_map() {
 }
 
 /// The settings of the eTimer example: divide by 128, count to 0x9896, interrupt on COMP1.
+/// Verifies MCU-010, MCU-023.
 #[test]
 fn periodic_interrupt() {
     let mut b = bench();
@@ -110,6 +112,7 @@ fn periodic_interrupt() {
 }
 
 /// Figure 39-8: COMP1 = 3 then 1, COMP2 = 2 then 4, counting from 0.
+/// Verifies MCU-009, MCU-023.
 #[test]
 fn variable_frequency_pwm_figure() {
     let mut b = bench();
@@ -142,6 +145,7 @@ fn variable_frequency_pwm_figure() {
 }
 
 /// 1 kHz with 40 percent duty: high for 40000 ticks of 100000, prescaler 2.
+/// Verifies MCU-023.
 #[test]
 fn pwm_1khz() {
     let mut b = bench();
@@ -167,6 +171,7 @@ fn pwm_1khz() {
     );
 }
 
+/// Verifies MCU-023.
 #[test]
 fn fixed_frequency_pwm_and_overflow() {
     let mut b = bench();
@@ -189,6 +194,7 @@ fn fixed_frequency_pwm_and_overflow() {
 }
 
 /// Figure 39-6: LOAD = 0 and COMP1 = 4 give four pulses.
+/// Verifies MCU-023.
 #[test]
 fn pulse_output() {
     let mut b = bench();
@@ -211,6 +217,7 @@ fn pulse_output() {
     assert!(b.try_write(CTRL1, Width::Half, COUNT).is_err());
 }
 
+/// Verifies MCU-023.
 #[test]
 fn counting_down_and_compare_direction() {
     let mut b = bench();
@@ -232,6 +239,7 @@ fn counting_down_and_compare_direction() {
     assert_eq!((b.r16(CNTR), b.r16(STS)), (9, 5));
 }
 
+/// Verifies MCU-023.
 #[test]
 fn edge_gated_and_signed_count() {
     let mut b = bench();
@@ -256,6 +264,7 @@ fn edge_gated_and_signed_count() {
 }
 
 /// Figure 39-3: phase A leads phase B while counting up.
+/// Verifies MCU-023.
 #[test]
 fn quadrature_counts_and_reverses() {
     let mut b = bench();
@@ -306,6 +315,7 @@ fn watchdog_detects_a_stalled_encoder() {
 }
 
 /// Figure 39-4 and the one-shot mode of Figure 39-5.
+/// Verifies MCU-023.
 #[test]
 fn triggered_count_and_one_shot() {
     let mut b = bench();
@@ -338,6 +348,7 @@ fn triggered_count_and_one_shot() {
 }
 
 /// The cascade and capture settings of the frequency measurement example.
+/// Verifies MCU-023.
 #[test]
 fn cascaded_capture_measures_a_long_pulse() {
     let mut b = bench();
@@ -371,6 +382,7 @@ fn cascaded_capture_measures_a_long_pulse() {
     assert_eq!(b.r16(ch(1, HOLD)), 5);
 }
 
+/// Verifies MCU-023.
 #[test]
 fn one_shot_capture_and_reload() {
     let mut b = bench();
@@ -397,6 +409,7 @@ fn one_shot_capture_and_reload() {
 }
 
 /// Latency `(FILT_CNT + 3) * FILT_PER + 2` = (2 + 3) * 4 + 2 = 22 clocks.
+/// Verifies MCU-023.
 #[test]
 fn input_filter() {
     let mut b = bench();
@@ -416,6 +429,7 @@ fn input_filter() {
     assert_eq!(b.r16(CTRL2), 1 << 13);
 }
 
+/// Verifies MCU-023.
 #[test]
 fn master_reinitializes_and_forces_other_channels() {
     let mut b = bench();
@@ -440,6 +454,7 @@ fn master_reinitializes_and_forces_other_channels() {
     assert_eq!(edges(&b, 4), [(0, Some(false)), (10, Some(true))]);
 }
 
+/// Verifies MCU-023.
 #[test]
 fn ripple_counts_one_clock_later() {
     let mut b = bench();
@@ -475,6 +490,7 @@ fn redundant_channels_must_agree() {
     assert_eq!(b.r16(STS), 0);
 }
 
+/// Verifies MCU-010.
 #[test]
 fn dma_requests_follow_dreq() {
     let mut b = bench();
@@ -527,6 +543,7 @@ fn debug_halt_and_stop_release() {
     assert_eq!(edges(&b, 0).last(), Some(&(105, None)));
 }
 
+/// Verifies MCU-033.
 #[test]
 fn reserved_encodings_are_refused() {
     let mut b = bench();
