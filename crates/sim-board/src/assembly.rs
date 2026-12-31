@@ -353,7 +353,7 @@ impl Unit {
                     silicon::Pull::None => s.active == Active::Low,
                 };
                 if let Some(m) = mscr(&s.pad) {
-                    self.parts.push((s.name.clone(), m, Drive::weak(up)));
+                    self.parts.push((s.name.clone(), m, Drive::resistor(up)));
                 }
             }
             for p in &b.file.potentiometer {
@@ -364,7 +364,7 @@ impl Unit {
                 };
                 let middle = Drive::Active {
                     level: Level::Analog((1000 * i64::from(p.low_mv) + top) / 2),
-                    strength: Strength::Weak,
+                    strength: Strength::Resistor,
                 };
                 if let Some(m) = mscr(&p.pad) {
                     self.parts.push((p.name.clone(), m, middle));

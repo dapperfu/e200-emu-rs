@@ -216,6 +216,7 @@ fn any_drive() -> impl Strategy<Value = Drive> {
         Just(Drive::Released),
         any::<bool>().prop_map(Drive::strong),
         any::<bool>().prop_map(Drive::weak),
+        any::<bool>().prop_map(Drive::resistor),
         (0..3i64).prop_map(Drive::analog),
         Just(Drive::Active {
             level: sim_nets::Level::Unknown,

@@ -187,6 +187,32 @@ fn driver_truth_table() {
     }
 }
 
+/// Verifies PAD-012 and PAD-013: output, then resistor on the board, then pull inside the pad.
+#[test]
+fn a_resistor_wins_against_the_pull_of_the_pad_and_loses_against_its_output() {
+    for (high, pull) in [(true, Pull::Down), (false, Pull::Up)] {
+        let mut r = Rig::plain();
+        let pulled = PadConfig {
+            pull_enable: true,
+            pull,
+            ..IN
+        };
+        r.cfg(0, pulled);
+        assert_eq!(r.level(), if high { Logic::Low } else { Logic::High });
+        r.ext(1, Drive::resistor(high));
+        assert_eq!(r.level(), if high { Logic::High } else { Logic::Low });
+        r.sig(2, GPIO, Drive::strong(!high));
+        r.cfg(
+            2,
+            PadConfig {
+                output_enable: true,
+                ..pulled
+            },
+        );
+        assert_eq!(r.level(), if high { Logic::Low } else { Logic::High });
+    }
+}
+
 /// Req: PAD-007, PAD-008, PAD-014, PAD-018, PAD-030
 /// Verifies PAD-022.
 #[test]

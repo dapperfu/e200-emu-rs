@@ -2967,8 +2967,10 @@
       ]
     },
     "Strength": {
+      "description": "`weak` is the pull inside a pad, `resistor` a pull outside the chip.",
       "enum": [
         "weak",
+        "resistor",
         "strong"
       ],
       "type": "string"

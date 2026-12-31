@@ -283,6 +283,11 @@ fn stimulus_reaches_the_endpoint() {
         lab.observe(std::slice::from_ref(&sw)).unwrap()[0]["logic"],
         "high"
     );
+    for (level, logic) in [("resistor-low", "low"), ("resistor-high", "high")] {
+        lab.drive(&sw, level).unwrap();
+        let o = lab.observe(std::slice::from_ref(&sw)).unwrap();
+        assert_eq!(o[0]["logic"], logic);
+    }
     lab.drive(&sw, "release").unwrap();
     assert_eq!(lab.observe(&[sw]).unwrap()[0]["logic"], "high-z");
     lab.drive("dut.RV1", "uv:1650000").unwrap();

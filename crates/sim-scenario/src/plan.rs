@@ -9,7 +9,7 @@ use sim_board::definition as boards;
 use sim_kernel::SimTime;
 use sim_mcu::control::{BootMode, CanFrame, DeviceConfig, FaultSpec, Fidelity, Limits, SimConfig};
 use sim_mcu::definition::{mpc5744p, mpc5748g};
-use sim_nets::{Drive, Level, Strength};
+use sim_nets::{Drive, Level, PULL_OHMS, Strength};
 use sim_trace::Setting;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -138,6 +138,7 @@ fn position<T>(s: &Spanned<T>) -> Option<(u64, u64)> {
 fn drive_of(value: Value, strength: Option<DriveStrength>) -> Drive {
     let strength = match strength {
         Some(DriveStrength::Weak) => Strength::Weak,
+        Some(DriveStrength::Resistor) => Strength::Resistor,
         Some(DriveStrength::Strong) | None => Strength::Strong,
     };
     let level = match value {
@@ -558,6 +559,22 @@ impl<'a> Planner<'a> {
             if name.contains(['.', ':']) || self.scenario.devices.contains_key(name) {
                 self.fail("a component name cannot contain `.` or `:` or name a device");
             }
+            let ohms = match component {
+                Component::Switch(s) if s.pull.is_none() && s.ohms.is_some() => {
+                    self.fail("`ohms` belongs to a `pull`");
+                    None
+                }
+                Component::Switch(s) => s.ohms,
+                Component::Pull(p) => p.ohms,
+                _ => None,
+            };
+            if let Some(n) = ohms.filter(|n| !PULL_OHMS.contains(n)) {
+                let (first, last) = PULL_OHMS.into_inner();
+                self.fail(format!(
+                    "a pull of {n} Ohm: the simulator only knows pulls that win against a pad's \
+                     pull and lose against its output, {first} to {last} Ohm"
+                ));
+            }
             let mut fixed = |signal: &str, source: String, drive| {
                 let endpoint = self.drivable(signal);
                 self.drive(0, &source, &endpoint, drive);
@@ -565,13 +582,13 @@ impl<'a> Planner<'a> {
             match component {
                 Component::Switch(s) => {
                     if let Some(to) = s.pull {
-                        let drive = drive_of(Value::Digital(to), Some(DriveStrength::Weak));
+                        let drive = drive_of(Value::Digital(to), Some(DriveStrength::Resistor));
                         fixed(&s.signal, format!("{name}.pull"), drive);
                     }
                 }
                 Component::Potentiometer(_) => {}
                 Component::Pull(p) => {
-                    let drive = drive_of(Value::Digital(p.to), Some(DriveStrength::Weak));
+                    let drive = drive_of(Value::Digital(p.to), Some(DriveStrength::Resistor));
                     fixed(&p.signal, name.clone(), drive);
                 }
                 Component::Source(s) => fixed(&s.signal, name.clone(), Drive::analog(s.voltage.0)),

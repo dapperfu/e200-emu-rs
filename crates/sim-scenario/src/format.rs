@@ -121,6 +121,7 @@ pub struct Switch {
     pub signal: String,
     pub closes_to: Digital,
     pub pull: Option<Digital>,
+    pub ohms: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -136,6 +137,7 @@ pub struct Potentiometer {
 pub struct Pull {
     pub signal: String,
     pub to: Digital,
+    pub ohms: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -375,6 +377,9 @@ pub struct MemoryCell {
 #[serde(rename_all = "lowercase")]
 pub enum DriveStrength {
     Strong,
+    /// A resistor outside the chip.
+    Resistor,
+    /// The pull inside a pad.
     Weak,
 }
 

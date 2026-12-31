@@ -159,6 +159,7 @@
     "DriveStrength": {
       "enum": [
         "strong",
+        "resistor",
         "weak"
       ]
     },
@@ -449,7 +450,13 @@
         },
         "pull": {
           "$ref": "#/$defs/Digital",
-          "description": "Weak level of the open switch."
+          "description": "Level of the resistor while the switch is open."
+        },
+        "ohms": {
+          "type": "integer",
+          "minimum": 2200,
+          "maximum": 10000,
+          "description": "Resistance of the pull."
         }
       },
       "required": [
@@ -488,6 +495,12 @@
         },
         "to": {
           "$ref": "#/$defs/Digital"
+        },
+        "ohms": {
+          "type": "integer",
+          "minimum": 2200,
+          "maximum": 10000,
+          "description": "Resistance of the pull."
         }
       },
       "required": [

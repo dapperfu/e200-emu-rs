@@ -252,7 +252,8 @@ impl Bench {
             let name = format!("{}.{RESET}", c.name);
             let net = nets.add_net(&name).map_err(odd)?;
             let pull = nets.add_endpoint(&format!("{name}:pull"), Some(net));
-            nets.set_drive(zero, pull.map_err(odd)?, Drive::weak(true))
+            // The pad itself pulls down in reset, so what releases it is outside the chip.
+            nets.set_drive(zero, pull.map_err(odd)?, Drive::resistor(true))
                 .map_err(odd)?;
             reset = Some(net);
         }

@@ -387,8 +387,8 @@ fn components_act_from_the_start() {
          rail: {source: {signal: dut.PB9, voltage: 1.2V}}\n\
          stimuli: [{at: 1ms, press: {part: door}}, {at: 2ms, open: {part: door}}]\n",
         &[
-            (0, "door.pull", "net:n", Drive::weak(true)),
-            (0, "down", "dut.PA1", Drive::weak(false)),
+            (0, "door.pull", "net:n", Drive::resistor(true)),
+            (0, "down", "dut.PA1", Drive::resistor(false)),
             (0, "rail", "dut.PB9", Drive::analog(1_200_000)),
             (1000, "part.door", "net:n", Drive::strong(false)),
             (2000, "part.door", "net:n", Drive::Released),
@@ -545,5 +545,25 @@ fn a_changed_jumper_that_sets_a_voltage_needs_an_explicit_one() {
         errors(&text)[0]
             .message
             .contains("jumper J19 changes the voltage of `RV1`")
+    );
+}
+
+/// Verifies PAD-013. A pull that could lose against the pull of a pad, or win against an output,
+/// is refused.
+#[test]
+fn a_pull_outside_the_model_is_refused() {
+    let pull =
+        |rest: &str| format!("components: {{p: {{pull: {{signal: dut.PA1, to: low{rest}}}}}}}\n");
+    let wanted = [(0, "p", "dut.PA1", Drive::resistor(false))];
+    expect(&pull(""), &wanted);
+    expect(&pull(", ohms: 2200"), &wanted);
+    expect(&pull(", ohms: 10000"), &wanted);
+    for ohms in ["2199", "10001", "0", "4294967295"] {
+        let text = pull(&format!(", ohms: {ohms}"));
+        refused(&text, &format!("a pull of {ohms} Ohm"));
+    }
+    refused(
+        "components: {s: {switch: {signal: dut.PA1, closes_to: low, ohms: 4700}}}\n",
+        "belongs to a `pull`",
     );
 }

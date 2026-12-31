@@ -6,6 +6,8 @@ const L: Drive = Drive::strong(false);
 const H: Drive = Drive::strong(true);
 const PD: Drive = Drive::weak(false);
 const PU: Drive = Drive::weak(true);
+const RD: Drive = Drive::resistor(false);
+const RU: Drive = Drive::resistor(true);
 const X: Drive = Drive::Active {
     level: Level::Unknown,
     strength: Strength::Strong,
@@ -46,7 +48,7 @@ fn ana(uv: i64, s: Strength) -> NetState {
 #[test]
 fn truth_table() {
     use Logic::{High, Low, Unknown};
-    use Strength::{Strong, Weak};
+    use Strength::{Resistor, Strong, Weak};
     let table: &[(&[Drive], NetState)] = &[
         (&[], NetState::FLOATING),
         (&[Z, Z], NetState::FLOATING),
@@ -57,6 +59,16 @@ fn truth_table() {
         (&[L, H], fight(Strong)),
         (&[L, H, H], fight(Strong)),
         (&[PU], dig(High, Weak)),
+        (&[RU], dig(High, Resistor)),
+        (&[RU, PD], dig(High, Resistor)),
+        (&[RD, PU, PU], dig(Low, Resistor)),
+        (&[RU, WX], dig(High, Resistor)),
+        (&[RU, WV], dig(High, Resistor)),
+        (&[RU, RU], dig(High, Resistor)),
+        (&[RU, RD], fight(Resistor)),
+        (&[RU, RD, PU], fight(Resistor)),
+        (&[RU, L, PU], dig(Low, Strong)),
+        (&[RD, X], dig(Unknown, Strong)),
         (&[PD], dig(Low, Weak)),
         (&[PU, PU], dig(High, Weak)),
         (&[PU, PD], fight(Weak)),
