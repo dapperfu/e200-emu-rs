@@ -27,7 +27,7 @@ Then open `http://127.0.0.1:8080/`. A file URL does not work, because browsers d
 |---|---|
 | Core | Registers, disassembly or source, breakpoints and watchpoints. Select a register to change it. |
 | Board | Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive or record it. |
-| Wiring | Connections between endpoints, and faults |
+| Wiring | Connections between endpoints, and faults, also of memory cells |
 | CAN | Frames of one network, filter by identifier, send a frame |
 | Memory | Hexadecimal view and write |
 | Scenario | Text with checking while you type, run and results |
