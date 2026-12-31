@@ -365,6 +365,25 @@ fn a_run_that_ends_early_does_not_look_complete() {
     );
 }
 
+/// Verifies MODE-001, RES-002.
+#[test]
+fn a_configured_limit_is_named_and_completes_the_simulation() {
+    let mut c = Client::new();
+    let stop = StopReason::limit("instructions", 5);
+    c.sim.script_stop(SimTime(5000), stop).unwrap();
+    let r = c.ok("RUN_UNTIL", json!({"until": "9000"}));
+    assert_eq!(
+        (&r["time"], &r["state"]),
+        (&json!("5000"), &json!("completed"))
+    );
+    let message = "the configured limit `instructions` of 5 is reached";
+    let want = json!({"reason": "resource_limit", "message": message});
+    assert_eq!(r["stop"], want);
+    c.fails("RUN_UNTIL", json!({"until": "9000"}), "invalid_state");
+    c.ok("RESET", json!({}));
+    assert_eq!(c.ok("READY", json!({}))["state"], "ready");
+}
+
 /// Verifies SIL-024, TIME-002.
 #[test]
 fn edges_keep_order_and_precision() {
