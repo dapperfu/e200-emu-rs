@@ -436,6 +436,46 @@ fn spe_cores_show_the_upper_halves() {
     // A register that a core does not have is unavailable.
     s.ask("Hg2");
     assert_eq!(s.ask("p46"), "x".repeat(16));
+    // LLDB would show these digits as a value.
+    s.ask("QEnableErrorStrings");
+    assert_eq!(
+        s.ask("p46"),
+        format!("E5f;{}", hex("the value of acc is not known"))
+    );
+    assert_eq!(s.ask("k"), "X09");
+}
+
+/// `inline.elf` on an e200z4 core. The addresses come from its objdump listing: `_start` writes 1
+/// to `x` (0x0100_0048) at 0x0100_0032 and the old value at 0x0100_0036.
+#[test]
+fn compiled_code_is_debugged_on_a_core() {
+    let fw = e200_debug::Firmware::parse(include_bytes!("data/inline.elf")).unwrap();
+    let mut s = Session::new(common::flat::Flat::new(&fw.image, false));
+    assert_eq!(s.ask("?"), "T0520:01000028;thread:1;");
+    assert_eq!(s.ask("m1000028,6"), "7060e1004814");
+    // Instructions of four and two bytes.
+    assert_eq!(s.ask("s"), "T0520:0100002c;thread:1;");
+    assert_eq!(s.ask("p3"), "01000000");
+    assert_eq!(s.ask("s"), "T0520:0100002e;thread:1;");
+    assert_eq!(s.ask("Z2,1000048,4"), "OK");
+    assert_eq!(s.ask("c"), "T05watch:1000048;20:01000036;thread:1;");
+    assert_eq!(s.ask("m1000048,4"), "00000001");
+    assert_eq!(s.ask("z2,1000048,4"), "OK");
+    // Line 9 is inlined into `_start` at two addresses. From here the later one comes first.
+    let debug = fw.debug_info().unwrap();
+    let (_, places) = debug.addresses("inline.c", 9).unwrap().unwrap();
+    for a in &places {
+        assert_eq!(s.ask(&format!("Z0,{a:x},2")), "OK");
+    }
+    // A breakpoint set at the PC is reported before its instruction runs. Debuggers remove it
+    // for the step.
+    assert_eq!(s.ask("s"), "T0520:01000036;thread:1;");
+    assert_eq!(s.ask("s"), "T0520:0100003a;thread:1;");
+    assert_eq!(s.ask("c"), "T0520:0100003c;thread:1;");
+    assert_eq!(s.ask("z0,100003c,2"), "OK");
+    // Around the loop to the other place, with x = 1 loaded into r5.
+    assert_eq!(s.ask("c"), "T0520:01000036;thread:1;");
+    assert_eq!(s.ask("p5"), "00000001");
 }
 
 #[test]

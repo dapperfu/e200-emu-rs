@@ -1,4 +1,7 @@
 //! A device with several cores for the protocol tests. Its cores execute nothing.
+#[allow(dead_code)]
+pub mod flat;
+
 use e200_debug::gdb::{GdbStub, Status};
 use sim_kernel::SimTime;
 use sim_mcu::control::*;

@@ -65,8 +65,9 @@ struct Client {
     hwbreak: bool,
     /// Errors as `E.text`.
     error_text: bool,
-    /// Errors as `Exx;text`, an LLDB extension.
-    error_strings: bool,
+    /// The debugger is LLDB. It takes errors as `Exx;text`, reads the `x` digits of an unavailable
+    /// register as a number, and waits for a reply to `k`.
+    lldb: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -309,7 +310,7 @@ impl GdbStub {
             // GDB does not resolve escapes in this text.
             let plain = |c: char| (c.is_ascii_graphic() || c == ' ') && !"#$}*".contains(c);
             format!("E.{}", why.replace(|c| !plain(c), "_"))
-        } else if self.client.error_strings {
+        } else if self.client.lldb {
             format!("E{code:02x};{}", to_hex(why.as_bytes()))
         } else {
             format!("E{code:02x}")
@@ -381,10 +382,14 @@ impl GdbStub {
             }
             b'p' => {
                 let n = number(rest).ok_or_else(malformed)? as usize;
-                if self.registers.size(n).is_none() {
+                let Some(name) = self.registers.name(n) else {
                     return Err(Refusal(22, format!("no register has the number {n}")));
+                };
+                let value = self.register(sim, &core, n);
+                if self.client.lldb && value.contains('x') {
+                    return Err(Refusal(95, format!("the value of {name} is not known")));
                 }
-                text(self.register(sim, &core, n))
+                text(value)
             }
             b'P' => {
                 let (n, value) = split(rest, b'=').ok_or_else(malformed)?;
@@ -443,7 +448,7 @@ impl GdbStub {
             },
             b'k' => {
                 self.end(sim, Status::Killed);
-                Ok(None)
+                Ok(self.client.lldb.then(|| b"X09".to_vec()))
             }
             b'D' => {
                 self.end(sim, Status::Detached);
@@ -462,7 +467,7 @@ impl GdbStub {
                 ok()
             }
             b'Q' if rest == b"EnableErrorStrings" => {
-                self.client.error_strings = true;
+                self.client.lldb = true;
                 ok()
             }
             _ => text(""),
