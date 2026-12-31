@@ -12,9 +12,12 @@ pub enum FieldKind {
     Gpr4,
     /// 4-bit VLE alternate register: r8-r23.
     AltGpr4,
+    /// VLE SCI8 immediate, from the concatenated F, SCL and UI8 fields.
+    Sci8,
 }
 
-/// An operand field. `parts` are (right shift, length), most significant part first.
+/// An operand field. `parts` are (right shift, length), most significant part first. A field
+/// without parts is an operand that the form fixes to `bias`.
 #[derive(Debug)]
 pub struct FieldDef {
     pub name: &'static str,
@@ -46,6 +49,11 @@ impl FieldDef {
                 }
             }
             FieldKind::AltGpr4 => v + 8,
+            FieldKind::Sci8 => {
+                let sh = (v >> 8 & 3) * 8;
+                let fill = if v & 0x400 != 0 { !(0xFF << sh) } else { 0 };
+                (v & 0xFF) << sh | fill
+            }
         };
         v.unbounded_shl(u32::from(self.shift))
             .wrapping_add(self.bias)
@@ -65,9 +73,12 @@ pub struct InsnDef {
     pub booke: bool,
     pub mask: u32,
     pub value: u32,
+    /// Bits that are reserved but that hardware ignores. Reserved bits that must be zero are
+    /// part of `mask`, so a nonzero value is an illegal instruction.
     pub reserved: u32,
     pub fields: &'static [FieldDef],
-    /// Operand syntax for disassembly, with field names in braces.
+    /// Operand syntax for disassembly: field names in braces, with an optional format after a
+    /// colon. See `disassemble`.
     pub syntax: &'static str,
     pub requires: &'static [Feature],
     pub privileged: bool,

@@ -12,16 +12,34 @@ use std::{env, fs};
 #[serde(deny_unknown_fields)]
 struct IsaFile {
     #[serde(default)]
+    defaults: Defaults,
+    #[serde(default)]
     insn: Vec<Insn>,
+}
+
+/// Values for entries of the same file that leave a key out.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Defaults {
+    width: Option<u8>,
+    modes: Option<Vec<String>>,
+    requires: Option<Vec<String>>,
+    timing: Option<String>,
+    requirement: Option<String>,
+    reference: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Insn {
     id: String,
-    mnemonic: String,
-    width: u8,
-    modes: Vec<String>,
+    /// Defaults to the id after its group prefix.
+    mnemonic: Option<String>,
+    /// Optional mnemonic endings, as `text=bit`. Every combination becomes its own form.
+    #[serde(default)]
+    suffixes: Vec<String>,
+    width: Option<u8>,
+    modes: Option<Vec<String>>,
     mask: u32,
     value: u32,
     #[serde(default)]
@@ -30,19 +48,42 @@ struct Insn {
     fields: Vec<String>,
     #[serde(default)]
     syntax: String,
-    #[serde(default)]
-    requires: Vec<String>,
+    requires: Option<Vec<String>>,
     #[serde(default)]
     privileged: bool,
     #[serde(default)]
     priority: i16,
     handler: Option<String>,
-    #[serde(default)]
-    timing: String,
-    requirement: String,
-    reference: String,
+    timing: Option<String>,
+    requirement: Option<String>,
+    reference: Option<String>,
     #[serde(default)]
     constraints: String,
+}
+
+/// Expands `suffixes` into (mnemonic ending, bits that are set, all suffix bits).
+fn variants(suffixes: &[String], at: &str) -> Vec<(String, u32, u32)> {
+    let parsed: Vec<(&str, u32)> = suffixes
+        .iter()
+        .map(|s| {
+            s.split_once("=0x")
+                .and_then(|(t, b)| Some((t, u32::from_str_radix(b, 16).ok()?)))
+                .unwrap_or_else(|| panic!("{at}: bad suffix '{s}'"))
+        })
+        .collect();
+    let all = parsed.iter().fold(0, |a, (_, b)| a | b);
+    (0..1u32 << parsed.len())
+        .map(|n| {
+            let mut v = (String::new(), 0, all);
+            for (i, (text, bit)) in parsed.iter().enumerate() {
+                if n >> i & 1 == 1 {
+                    v.0.push_str(text);
+                    v.1 |= bit;
+                }
+            }
+            v
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -78,12 +119,19 @@ fn pascal(s: &str) -> String {
         .collect()
 }
 
-/// Parses `name=ranges:kind[<<shift][+bias]`. Ranges use manual (big-endian) bit numbers.
+/// Parses `name=ranges:kind[<<shift][+bias]`, or `name=#value` for an operand that the form
+/// fixes. Ranges use manual (big-endian) bit numbers.
 fn field(spec: &str, width: u8, at: &str) -> String {
     let bad = || -> ! { panic!("{at}: bad field spec '{spec}'") };
     let Some((name, rest)) = spec.split_once('=') else {
         bad()
     };
+    if let Some(n) = rest.strip_prefix('#') {
+        let n: u32 = n.parse().unwrap_or_else(|_| bad());
+        return format!(
+            "FieldDef {{ name: {name:?}, parts: &[], kind: FieldKind::Unsigned, shift: 0, bias: {n} }}"
+        );
+    }
     let Some((ranges, kind)) = rest.split_once(':') else {
         bad()
     };
@@ -100,6 +148,7 @@ fn field(spec: &str, width: u8, at: &str) -> String {
         "s" => "Signed",
         "r4" => "Gpr4",
         "ar4" => "AltGpr4",
+        "sci8" => "Sci8",
         _ => bad(),
     };
     let mut parts = String::new();
@@ -139,64 +188,65 @@ fn main() {
         let text = fs::read_to_string(&path).expect("read inventory");
         let file: IsaFile =
             toml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let base = file.defaults;
         for i in file.insn {
             let at = format!("{}: {}", path.display(), i.id);
-            assert!(ids.insert(i.id.clone()), "{at}: duplicate id");
+            let width = i.width.or(base.width).unwrap_or(0);
+            let modes = i.modes.or(base.modes.clone()).unwrap_or_default();
+            let requires = i.requires.or(base.requires.clone()).unwrap_or_default();
+            let timing = i.timing.or(base.timing.clone()).unwrap_or_default();
+            let requirement = i.requirement.or(base.requirement.clone());
+            let requirement = requirement.unwrap_or_default();
+            let reference = i.reference.or(base.reference.clone()).unwrap_or_default();
+            assert!(width == 16 || width == 32, "{at}: width must be 16 or 32");
             assert!(
-                i.width == 16 || i.width == 32,
-                "{at}: width must be 16 or 32"
-            );
-            assert_eq!(i.value & !i.mask, 0, "{at}: value has bits outside mask");
-            assert_eq!(
-                i.reserved & i.mask,
-                0,
-                "{at}: reserved bits overlap the mask"
-            );
-            assert!(
-                i.width == 32 || (i.mask | i.reserved) <= 0xFFFF,
-                "{at}: mask exceeds 16 bits"
-            );
-            assert!(
-                !i.modes.is_empty() && !i.requirement.is_empty() && !i.reference.is_empty(),
+                !modes.is_empty() && !requirement.is_empty() && !reference.is_empty(),
                 "{at}: modes, requirement and reference are required"
             );
             let (mut vle, mut booke) = (false, false);
-            for m in &i.modes {
+            for m in &modes {
                 match m.as_str() {
                     "vle" => vle = true,
                     "booke" => booke = true,
                     _ => panic!("{at}: unknown mode {m}"),
                 }
             }
-            let fields: Vec<_> = i.fields.iter().map(|f| field(f, i.width, &at)).collect();
+            let fields: Vec<_> = i.fields.iter().map(|f| field(f, width, &at)).collect();
             assert!(fields.len() <= 8, "{at}: more than 8 fields");
-            let req: Vec<_> = i
-                .requires
+            let req: Vec<_> = requires
                 .iter()
                 .map(|f| format!("Feature::{}", pascal(f)))
                 .collect();
             let handler = i
                 .handler
                 .map_or("None".into(), |h| format!("Some(crate::exec::{h})"));
-            let _ = writeln!(
-                out,
-                "InsnDef {{ id: {:?}, mnemonic: {:?}, width: {}, vle: {vle}, booke: {booke}, mask: {:#x}, value: {:#x}, reserved: {:#x}, fields: &[{}], syntax: {:?}, requires: &[{}], privileged: {}, priority: {}, handler: {handler}, timing: {:?}, requirement: {:?}, reference: {:?}, constraints: {:?} }},",
-                i.id,
-                i.mnemonic,
-                i.width,
-                i.mask,
-                i.value,
-                i.reserved,
-                fields.join(","),
-                i.syntax,
-                req.join(","),
-                i.privileged,
-                i.priority,
-                i.timing,
-                i.requirement,
-                i.reference,
-                i.constraints
-            );
+            let mnemonic = i.mnemonic.unwrap_or_else(|| {
+                i.id.split_once('.')
+                    .map_or(i.id.clone(), |(_, m)| m.to_string())
+            });
+            for (ending, set, all) in variants(&i.suffixes, &at) {
+                let id = format!("{}{ending}", i.id);
+                let (mask, value) = (i.mask | all, i.value | set);
+                assert!(ids.insert(id.clone()), "{at}: duplicate id");
+                assert_eq!(value & !mask, 0, "{at}: value has bits outside mask");
+                assert_eq!(i.reserved & mask, 0, "{at}: reserved bits overlap the mask");
+                assert!(
+                    width == 32 || (mask | i.reserved) <= 0xFFFF,
+                    "{at}: mask exceeds 16 bits"
+                );
+                let _ = writeln!(
+                    out,
+                    "InsnDef {{ id: {id:?}, mnemonic: {:?}, width: {width}, vle: {vle}, booke: {booke}, mask: {mask:#x}, value: {value:#x}, reserved: {:#x}, fields: &[{}], syntax: {:?}, requires: &[{}], privileged: {}, priority: {}, handler: {handler}, timing: {timing:?}, requirement: {requirement:?}, reference: {reference:?}, constraints: {:?} }},",
+                    format!("{mnemonic}{ending}"),
+                    i.reserved,
+                    fields.join(","),
+                    i.syntax,
+                    req.join(","),
+                    i.privileged,
+                    i.priority,
+                    i.constraints
+                );
+            }
         }
     }
     out.push_str("];\npub static PROFILES: &[CoreProfile] = &[\n");
