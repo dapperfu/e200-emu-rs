@@ -145,7 +145,7 @@ reason = "Three cores share SRAM in the test. No test has a DMA master and a cor
 
 [requirement.MEM-016]
 coverage = "partial"
-reason = "Only added wait states of the core are tested. SRAM and registers have none, and contention between masters is not modeled."
+reason = "Tested: wait states of the core, and the one that PRCR1[FT_DIS] adds to SRAM reads. The manuals give no usable number for registers, the crossbar and contention, so these take no time. docs/timing.md lists what is stated."
 
 [requirement.MODE-001]
 coverage = "partial"
