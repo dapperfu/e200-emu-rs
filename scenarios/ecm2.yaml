@@ -9,14 +9,29 @@
 #   After that it is -1.0 (0xbf800000) and blue is off.
 # - squareAmplitude = 3.0 (0x40400000) makes the low level -3.0 (0xc0400000).
 # - squareDutyCycle = 100 (0x42c80000) makes the level high for the whole period, so blue comes on.
-# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
-#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
-#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
-#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
-#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
-# - Checks that depend on this start: daq-high, daq-low,
-#   daq-low-calibrated and daq-high-calibrated.
-#   The commands from 70 ms on need the start before them.
+# - Start of the scheduler, S. All times from reset to there are worked out from the program and the MPC5744P
+#   RM Rev. 6, not read off a run:
+#   - The start-up code fills 384 KB of SRAM and 64 KB of local memory in 3584 rounds of e_stmw, e_addi and
+#     e_bdnz, 18 + 1 + 3 clocks (15.4), and clears 33 760 bytes of .bss with e_stbu and e_bdnz, 2 + 3 clocks, at
+#     16 MHz. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so
+#     each doubleword of code costs 7 more clocks: a round takes 43 or 36 clocks and a byte 19. main() then
+#     starts after 49.6 ms. If BFEN alone were enough to buffer, it would start after 15.5 ms.
+#   - The XOSC counts 48 x 512 clocks of 40 MHz, 0.61 ms (chapters 13 and 29, EOCV = 0x30).
+#   - The calibration of the ADC runs the same test conversions as the self-test (36.5.10), whose
+#     capacitive test has 12 steps (36.5.10.2). With 512 samples of 22 + 56 clocks each, that is 12 ms at
+#     40 MHz, the time that 36.5.10.1 gives, and 29.95 ms at the 16 MHz used here. The manual does not say outright that
+#     the calibration has these 12 steps, and it calls the 12 ms approximate.
+#   - The other code of main() is below 80 000 clocks, nearly all at 160 MHz: 0.5 ms.
+#   So S is 80.1 to 80.8 ms, or 46.1 to 46.6 ms if BFEN alone were enough. The manual gives no lock time of the PLL and
+#   no wait states of the peripherals. The windows leave 9 ms for them: they hold for S up to 90 ms.
+# - The pins are outputs right after the XOSC count, at 50.3 ms, so the checks of levels begin at 60 ms.
+# - Blue goes on at S and off 1000 ms later. blue-half-wave holds only for the literal reading of PFLIM = 0: if
+#   BFEN alone were enough, blue would already be on at 60 ms and the check would be inconclusive. All
+#   other windows hold for both readings.
+# - The commands begin at 90 ms, after S.
+# - The samples come at S + n * 50 ms. S lies between 30 and 50 ms after a multiple of 50 ms in both cases.
+#   So 17 samples lie between 150 and 1000 ms, all of them before S + 1000 ms, and the counts of the other
+#   windows follow in the same way.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
@@ -43,47 +58,47 @@ timing: instruction-timed
 strict: true
 
 stimuli:
-  - {at: 70ms, can: {network: dut.CAN0, id: 0x7E2, data: fd}}
-  - {at: 75ms, can: {network: dut.CAN0, id: 0x7E2, data: ff 00}}
-  - {at: 80ms, can: {network: dut.CAN0, id: 0x7E2, data: d6}}
-  - {at: 85ms, can: {network: dut.CAN0, id: 0x7E2, data: d5 00 00 01}}
-  - {at: 90ms, can: {network: dut.CAN0, id: 0x7E2, data: d4 00 00 00 01}}
-  - {at: 95ms, can: {network: dut.CAN0, id: 0x7E2, data: d3 00 00 00 00 02}}
-  - {at: 100ms, can: {network: dut.CAN0, id: 0x7E2, data: e2 00 00 00 00 00}}
-  - {at: 105ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 04 00 40 00 83 e8}}
-  - {at: 110ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 03 00 40 00 83 e8}}
-  - {at: 115ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 01 00 40 00 83 eb}}
-  - {at: 120ms, can: {network: dut.CAN0, id: 0x7E2, data: e0 00 00 00 00 00 01 00}}
+  - {at: 90ms, can: {network: dut.CAN0, id: 0x7E2, data: fd}}
+  - {at: 95ms, can: {network: dut.CAN0, id: 0x7E2, data: ff 00}}
+  - {at: 100ms, can: {network: dut.CAN0, id: 0x7E2, data: d6}}
+  - {at: 105ms, can: {network: dut.CAN0, id: 0x7E2, data: d5 00 00 01}}
+  - {at: 110ms, can: {network: dut.CAN0, id: 0x7E2, data: d4 00 00 00 01}}
+  - {at: 115ms, can: {network: dut.CAN0, id: 0x7E2, data: d3 00 00 00 00 02}}
+  - {at: 120ms, can: {network: dut.CAN0, id: 0x7E2, data: e2 00 00 00 00 00}}
+  - {at: 125ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 04 00 40 00 83 e8}}
+  - {at: 130ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 03 00 40 00 83 e8}}
+  - {at: 135ms, can: {network: dut.CAN0, id: 0x7E2, data: e1 ff 01 00 40 00 83 eb}}
+  - {at: 140ms, can: {network: dut.CAN0, id: 0x7E2, data: e0 00 00 00 00 00 01 00}}
   - {at: 1255ms, can: {network: dut.CAN0, id: 0x7E2, data: f6 00 00 00 40 00 00 04}}
   - {at: 1260ms, can: {network: dut.CAN0, id: 0x7E2, data: f0 04 40 40 00 00}}
   - {at: 1505ms, can: {network: dut.CAN0, id: 0x7E2, data: f6 00 00 00 40 00 00 0c}}
   - {at: 1510ms, can: {network: dut.CAN0, id: 0x7E2, data: f0 04 42 c8 00 00}}
-  - {at: 125ms, can: {network: dut.CAN0, id: 0x7E2, data: de 01 00 00}}
+  - {at: 145ms, can: {network: dut.CAN0, id: 0x7E2, data: de 01 00 00}}
   - {at: 1000ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
 
 assertions:
-  - {id: blue-half-wave, requirements: [ACC-007], pulse_width: {signal: dut.LED_BLUE, between: [20ms, 1500ms], level: low, equals: 1000ms, tolerance: 50100us}}
+  - {id: blue-half-wave, requirements: [ACC-007], pulse_width: {signal: dut.LED_BLUE, between: [60ms, 1500ms], level: low, equals: 1000ms, tolerance: 50100us}}
   - {id: blue-calibrated-on, requirements: [ACC-007], level_throughout: {signal: dut.LED_BLUE, between: [1550ms, 1900ms], equals: low}}
-  - {id: red-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_RED, between: [20ms, 1900ms], equals: high}}
-  - {id: green-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_GREEN, between: [20ms, 1900ms], equals: high}}
+  - {id: red-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_RED, between: [60ms, 1900ms], equals: high}}
+  - {id: green-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_GREEN, between: [60ms, 1900ms], equals: high}}
   - {id: xcp-other-ecm, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, between: [0ms, 1900ms], count: 0}}
-  - {id: xcp-daq-start, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff 00, between: [125ms, 130ms], count: 1}}
-  - {id: daq-period, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 00 00 00 00, mask: ff 00 00 00 00, between: [130ms, 1900ms], period: 50ms, tolerance: 100us}}
-  - {id: daq-high, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 3f 80 00 00, between: [130ms, 1020ms], count: 18}}
+  - {id: xcp-daq-start, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff 00, between: [145ms, 150ms], count: 1}}
+  - {id: daq-period, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 00 00 00 00, mask: ff 00 00 00 00, between: [150ms, 1900ms], period: 50ms, tolerance: 100us}}
+  - {id: daq-high, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 3f 80 00 00, between: [150ms, 1000ms], count: 17}}
   - {id: daq-low, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 bf 80 00 00, between: [1075ms, 1230ms], count: 3}}
   - {id: daq-low-calibrated, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 c0 40 00 00, between: [1270ms, 1520ms], count: 5}}
   - {id: daq-high-calibrated, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: 00 40 40 00 00, between: [1525ms, 1900ms], count: 8}}
-  - {id: xcp-silent, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, between: [70ms, 75ms], count: 0}}
-  - {id: xcp-connect, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff 05 01 08 00 08 01 01, between: [75ms, 80ms], count: 1}}
-  - {id: xcp-daq-free, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [80ms, 85ms], count: 1}}
-  - {id: xcp-daq-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [85ms, 90ms], count: 1}}
-  - {id: xcp-odt-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [90ms, 95ms], count: 1}}
-  - {id: xcp-entry-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [95ms, 100ms], count: 1}}
-  - {id: xcp-daq-pointer, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [100ms, 105ms], count: 1}}
-  - {id: xcp-daq-write-four, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: fe 22, between: [105ms, 110ms], count: 1}}
-  - {id: xcp-daq-write-three, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [110ms, 115ms], count: 1}}
-  - {id: xcp-daq-write-one, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [115ms, 120ms], count: 1}}
-  - {id: xcp-daq-mode, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [120ms, 125ms], count: 1}}
+  - {id: xcp-silent, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, between: [90ms, 95ms], count: 0}}
+  - {id: xcp-connect, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff 05 01 08 00 08 01 01, between: [95ms, 100ms], count: 1}}
+  - {id: xcp-daq-free, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [100ms, 105ms], count: 1}}
+  - {id: xcp-daq-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [105ms, 110ms], count: 1}}
+  - {id: xcp-odt-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [110ms, 115ms], count: 1}}
+  - {id: xcp-entry-alloc, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [115ms, 120ms], count: 1}}
+  - {id: xcp-daq-pointer, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [120ms, 125ms], count: 1}}
+  - {id: xcp-daq-write-four, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: fe 22, between: [125ms, 130ms], count: 1}}
+  - {id: xcp-daq-write-three, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [130ms, 135ms], count: 1}}
+  - {id: xcp-daq-write-one, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [135ms, 140ms], count: 1}}
+  - {id: xcp-daq-mode, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [140ms, 145ms], count: 1}}
   - {id: xcp-point-amplitude, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [1255ms, 1260ms], count: 1}}
   - {id: xcp-set-amplitude, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [1260ms, 1265ms], count: 1}}
   - {id: xcp-point-duty, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E3, data: ff, between: [1505ms, 1510ms], count: 1}}
