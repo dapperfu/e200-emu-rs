@@ -118,7 +118,7 @@ Each edit is its own commit. Requirements come before code.
 - [x] Route mismatches to NCF11, or NCF12 for the data memory at 0x50800000, and the disabled checker to NCF45. Model RCCU_STAT and SSCM_UOPS[CCE]. Correct `missing` in `mpc5744p.toml` and the output of `capabilities`
 - [x] Add the settings to CLI, scenarios and protocol, with `docs/protocol.schema.json`
 - [x] Add core faults to the control interface, with their outcomes
-- [ ] Add them to scenarios, SIL, the Python client and the GDB monitor
+- [x] Add them to scenarios, SIL, the Python client and the GDB monitor
 - [ ] Add the scenario `lockstep-fault-reaction.yaml`: a flipped bit leads to NCF11 and to the reaction that the firmware set up. First check whether Fault_Manager enables NCF11. If not, write a small program for it in `tools/firmware`
 - [ ] Measure, and update `docs/performance.md`, `scenarios.md`, `debugging.md`, `protocol.md`, `cli.md` and `timing.md`
 

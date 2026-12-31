@@ -96,6 +96,10 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(SilError):
             c.fault_memory_cell("dut", 0x40000004, 3)
 
+    def test_core_fault_is_refused_by_the_server(self) -> None:
+        with self.assertRaises(SilError):
+            self.client.fault_core("f", "dut", "main", "r99", 1)
+
     def test_steps_and_snapshots(self) -> None:
         c = self.client
         self.assertEqual(c.step("dut", count=5).retired, {("dut", 0): 5})

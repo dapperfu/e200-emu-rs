@@ -261,6 +261,29 @@ class Client:
         fault = {"kind": "memory_cell", "device": device, "address": address}
         self.fault("memory cell", {**fault, "wrong_bits": wrong_bits}, at)
 
+    def fault_core(
+        self,
+        name: str,
+        device: str,
+        core: str,
+        target: str,
+        mask: int,
+        mode: str = "flip",
+        after_instructions: int | None = None,
+        at: int | None = None,
+    ) -> None:
+        """Makes bits of core 0 (`main`) or its `checker` wrong, as a hardware fault does.
+
+        `target` is a register such as `r3`, or `address`, `write_data` or `read_data` of the next
+        access. `mode` is `flip`, `stuck_high` or `stuck_low`. `fault(name, {"kind": "clear"})` ends
+        a fault that sticks. `ready()` lists such faults with their outcome under `core_faults`.
+        """
+        fault = {"kind": "core", "device": device, "core": core, "target": target}
+        fault |= {"mask": str(mask), "mode": mode}
+        if after_instructions is not None:
+            fault["after_instructions"] = str(after_instructions)
+        self.fault(name, fault, at)
+
     def observe(self, *endpoints: str) -> list[Observation]:
         r = self.call("OBSERVE", endpoints=endpoints)
         return [
