@@ -1,0 +1,8 @@
+name = "e200z225Bn3"
+family = "e200z2"
+gpr_bits = 32
+features = ["vle", "isel", "volatile_context", "wait", "machine_check_apu", "debug_apu", "reservation", "reservation_subword", "performance_monitor", "efpu_scalar", "efpu2", "lsp", "saturation", "mpu"]
+mpu_entries = 8
+issue_width = 1
+reference = "AN4802 Rev. 0, tables 2, 3 and 5"
+notes = "MPC5744K rev. 2 core 2. Volatile-context, wait, isel and subword reservation are provisional: AN4802 does not list them."
