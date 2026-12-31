@@ -20,7 +20,7 @@ What the manuals state about the time of a memory or register access, and what t
 
 ## Lockstep checker
 
-The checker core of the MPC5744P runs a fixed number of SYS_CLK cycles behind core 0. The manuals say that it is delayed and give no number. The simulator takes 2, and `--lockstep-delay` changes it. Its accesses take the time that those of core 0 took, because it gets their recorded answers. So it never changes the timing of core 0.
+The checker core of the MPC5744P runs a fixed number of SYS_CLK cycles behind core 0. The manuals of the MPC5744P give a delay of 2 for the DMA checker and none for the core. The manuals of two related chips say 2 for the core, so the simulator takes 2, and `--lockstep-delay` changes it. Pipeline and caches are not modeled, so the time to a detection is an estimate. Its accesses take the time that those of core 0 took, because it gets their recorded answers. So it never changes the timing of core 0.
 
 ## Stated with a number
 
