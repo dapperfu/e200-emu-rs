@@ -956,8 +956,7 @@ impl Bench {
             if !free || !self.units.iter().all(|u| u.mcu.looping()) {
                 leapt = None;
             } else if leapt != Some(goal_time) {
-                self.leap(goal_time);
-                leapt = Some(goal_time);
+                leapt = self.leap(goal_time).then_some(goal_time);
             }
             let core = self.next_core();
             let event_time = event.map_or(SimTime::MAX, |e| e.0);
@@ -1031,13 +1030,17 @@ impl Bench {
         })
     }
 
-    /// Skips the rounds of the loops that all cores are in.
-    fn leap(&mut self, limit: SimTime) {
+    /// Skips the rounds of the loops that all cores are in. False if a core may leave its loop
+    /// before `limit`.
+    fn leap(&mut self, limit: SimTime) -> bool {
+        let ends = self.units.iter().map(|u| u.mcu.horizon()).min();
+        let ends = ends.unwrap_or(SimTime::MAX);
         let wakes = self.units.iter().filter_map(|u| u.mcu.next_wake());
-        let limit = wakes.min().map_or(limit, |t| t.min(limit));
+        let upto = wakes.fold(limit.min(ends), SimTime::min);
         for (u, hits) in self.units.iter_mut().zip(&mut self.world.hits) {
-            u.mcu.leap(limit, &mut Probe { hits, taken: None });
+            u.mcu.leap(upto, &mut Probe { hits, taken: None });
         }
+        ends >= limit
     }
 
     fn run_core(&mut self, next: &Next, limit: SimTime, count: u64) -> (u64, Pause) {

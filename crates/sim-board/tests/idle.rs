@@ -328,6 +328,281 @@ fn an_idle_hour_is_short() {
     assert_eq!(b.retired(&core), Ok(3_600 * 16_000_000));
 }
 
+/// A loop that counts in memory up or down to a limit, and then starts again. In turn: up to 700;
+/// down below 0; in steps of 3 to exactly 0; past the largest signed number; past the largest
+/// unsigned number; up to a register, which is the first operand.
+///
+/// Reference: Req: TIME-004, IMPL-011, plans/20261231_111250_simulation-speed.md
+#[test]
+fn counts_with_a_limit() {
+    // e_lis r4,0x4000; e_stmw r28,0(r4); e_lis r7,0x1000
+    // outer: set r5; se_stw r5,0(r4)
+    // loop: se_lwz r5,0(r4); e_add16i r5,r5,step; se_stw r5,0(r4); se_lwz r6,0(r4)
+    // compare r6; branch to loop; e_add16i r30,r30,1; e_b outer
+    let programs: [(&str, &[u32]); 6] = [
+        (
+            "up",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70A0_0000,
+                0xD054_C054,
+                0x1CA5_0001,
+                0xD054_C064,
+                0x7006_9ABC,
+                0xE4F9_1FDE,
+                0x0001_79FF,
+                0xFFE6_4400,
+            ],
+        ),
+        (
+            "down",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70A0_01F4,
+                0xD054_C054,
+                0x1CA5_FFFF,
+                0xD054_C064,
+                0x7006_9800,
+                0xE0F9_1FDE,
+                0x0001_79FF,
+                0xFFE6_4400,
+            ],
+        ),
+        (
+            "equal",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70BF_7C7C,
+                0xD054_C054,
+                0x1CA5_0003,
+                0xD054_C064,
+                0x7006_9800,
+                0xE2F9_1FDE,
+                0x0001_79FF,
+                0xFFE6_4400,
+            ],
+        ),
+        (
+            "wrap",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70AF_E700,
+                0xD054_C054,
+                0x1CA5_7000,
+                0xD054_C064,
+                0x73E6_9FFB,
+                0xE5F9_1FDE,
+                0x0001_79FF,
+                0xFFE6_4400,
+            ],
+        ),
+        (
+            "unsigned",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70BF_E780,
+                0xD054_C054,
+                0x1CA5_4000,
+                0xD054_C064,
+                0x7006_A864,
+                0xE5F9_1FDE,
+                0x0001_79FF,
+                0xFFE6_4400,
+            ],
+        ),
+        (
+            "register",
+            &[
+                0x7088_E000,
+                0x1B84_0900,
+                0x70E2_E000,
+                0x70A1_E7F0,
+                0xD054_C054,
+                0x1CA5_0700,
+                0xD054_C064,
+                0x0D67_E5FA,
+                0x1FDE_0001,
+                0x79FF_FFE8,
+            ],
+        ),
+    ];
+    for (name, words) in programs {
+        for fidelity in [Fidelity::Functional, Fidelity::InstructionTimed] {
+            let mut config = devkit();
+            config.fidelity = fidelity;
+            let b = compare(name, &config, &small(words), &[], ms(3));
+            let core = b.describe().cores[0].0.clone();
+            let rounds = b.read_register(&core, Register::Gpr(30)).unwrap();
+            assert!(rounds > 1, "{name}: {rounds} times at the limit");
+        }
+    }
+}
+
+/// Core 0 counts in memory while core 1 leaves that word alone, reads it, writes it, or writes one
+/// byte of it. In the last case the loop of core 0 is in SRAM, and core 1 changes its step.
+///
+/// Reference: Req: TIME-004, IMPL-011, plans/20261231_111250_simulation-speed.md
+#[test]
+fn another_core_uses_the_counter() {
+    let segment = |address, words: &[u32]| Segment {
+        address,
+        data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+        zero_fill: 0,
+    };
+    // e_lis r4,0x4000; e_stmw r28,0(r4); loop: se_lwz; se_addi r5,1; se_stw; se_b loop
+    let count: &[u32] = &[0x7088_E000, 0x1B84_0900, 0xC054_2005, 0xD054_E8FD];
+    // e_lis r4,0x4000; e_stmw r28,0(r4); e_add16i r6,r4,0x200; se_mtctr r6; se_bctr
+    let to_ram: &[u32] = &[0x7088_E000, 0x1B84_0900, 0x1CC4_0200, 0x00B6_0006];
+    // e_lwz r5,0(r4); e_add16i r5,r5,1; e_stw r5,0(r4); e_b back
+    let in_ram = [0x50A4_0000, 0x1CA5_0001, 0x54A4_0000, 0x79FF_FFF4];
+    // Each waits for core 0 to set the ECC bits first.
+    let cases: [(&str, &[u32], &[u32]); 5] = [
+        (
+            "own",
+            count,
+            &[
+                0x7088_E000,
+                0x1B84_0940,
+                0x70C0_0064,
+                0x2406_2A06,
+                0xE2FE_50A4,
+                0x0040_1CA5,
+                0x0003_54A4,
+                0x0040_79FF,
+                0xFFF4_4400,
+            ],
+        ),
+        (
+            "read",
+            count,
+            &[
+                0x7088_E000,
+                0x1B84_0940,
+                0x70C0_0064,
+                0x2406_2A06,
+                0xE2FE_50A4,
+                0x0000_1CA5,
+                0x0003_54A4,
+                0x0040_79FF,
+                0xFFF4_4400,
+            ],
+        ),
+        (
+            "write",
+            count,
+            &[
+                0x7088_E000,
+                0x1B84_0940,
+                0x70C0_0064,
+                0x2406_2A06,
+                0xE2FE_70C0,
+                0x01F4_2406,
+                0x2A06_E2FE,
+                0x54C4_0000,
+                0x79FF_FFF2,
+            ],
+        ),
+        (
+            "byte",
+            count,
+            &[
+                0x7088_E000,
+                0x1B84_0940,
+                0x70C0_0064,
+                0x2406_2A06,
+                0xE2FE_70C0,
+                0x0384_2406,
+                0x2A06_E2FE,
+                0x34C4_0002,
+                0x79FF_FFF2,
+            ],
+        ),
+        (
+            "patch",
+            to_ram,
+            &[
+                0x7088_E000,
+                0x1B84_0940,
+                0x70C0_0064,
+                0x2406_2A06,
+                0xE2FE_70C0,
+                0x02BC_2406,
+                0x2A06_E2FE,
+                0x50E4_0204,
+                0x18E7_E006,
+                0x54E4_0204,
+                0x79FF_FFEA,
+            ],
+        ),
+    ];
+    for (name, first, second) in cases {
+        for fidelity in [Fidelity::Functional, Fidelity::InstructionTimed] {
+            let image = Image {
+                entry: 0x0100_0000,
+                segments: vec![
+                    segment(
+                        0x00FA_0000,
+                        &[0x005A_000A, 0, 0, 0, 0x0100_0000, 0x0100_0200],
+                    ),
+                    segment(0x0100_0000, first),
+                    segment(0x0100_0200, second),
+                    segment(0x4000_0200, &in_ram),
+                ],
+                sha256: [7; 32],
+            };
+            let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
+            config.fidelity = fidelity;
+            let b = compare(name, &config, &image, &[], ms(2));
+            let core = |n: usize| b.describe().cores[n].0.clone();
+            let at = |n| b.read_register(&core(n), Register::Pc).unwrap() as u32;
+            let start = if name == "patch" {
+                0x4000_0200
+            } else {
+                0x0100_0000
+            };
+            assert!(
+                (start..start + 0x40).contains(&at(0)),
+                "{name}: {:X}",
+                at(0)
+            );
+            assert!(
+                (0x0100_0200..0x0100_0240).contains(&at(1)),
+                "{name}: {:X}",
+                at(1)
+            );
+        }
+    }
+}
+
+/// The counter wraps many times. The program has two instructions before its loop of four.
+#[test]
+fn an_hour_of_counting_is_short() {
+    let mut config = devkit();
+    config.fidelity = Fidelity::Functional;
+    let mut b = with(
+        config,
+        &small(&[0x7088_E000, 0x1B84_0900, 0xC054_2005, 0xD054_E8FD]),
+    );
+    b.run_until(ms(3_600_000)).unwrap();
+    let core = b.describe().cores[0].0.clone();
+    let retired: u64 = 3_600 * 16_000_000;
+    assert_eq!(b.retired(&core), Ok(retired));
+    // The third instruction of a round stores.
+    let count = b.read_memory(&core, 0x4000_0000, 4).unwrap();
+    let count = u32::from_be_bytes(count.try_into().unwrap());
+    assert_eq!(count, ((retired - 2 + 1) / 4) as u32);
+}
+
 #[test]
 fn every_tracked_program() {
     for path in elf_files() {

@@ -7,7 +7,7 @@ use crate::definition::{Device, MemoryKind};
 use crate::factory::{self, Surroundings};
 use crate::flash_port::{self, Buffers};
 use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
-use crate::repeat::Outside;
+use crate::repeat::{Outside, Seen};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
@@ -170,8 +170,12 @@ pub struct System {
     /// Counts everything that a core did or saw outside its own registers, except reads of memory,
     /// writes that left it as it was, and steady reads of registers.
     changes: u64,
+    /// Those of them that were writes of a core to RAM that no counting loop uses.
+    unrelated: u64,
     /// The steady reads of registers by each core, by slot and offset.
     polls: Vec<Vec<(Slot, u32)>>,
+    /// Core and address of each word that a counting loop has for itself.
+    private: Vec<(u8, u32)>,
     /// Slots that a core may be polling.
     watched: Vec<bool>,
     /// Master and mode of the last access to each slot.
@@ -309,7 +313,9 @@ impl System {
             touched: false,
             suspicious: false,
             changes: 0,
+            unrelated: 0,
             polls: vec![vec![]; cores],
+            private: vec![],
             watched: vec![false; p.len()],
             accessor: vec![(0, true); p.len()],
             reader: 0,
@@ -1033,6 +1039,10 @@ impl System {
         }
         let len = width.bytes();
         if let Some(n) = self.st.rams.iter().position(|m| m.contains(addr, len)) {
+            let own = self.meets(addr, len, attrs.master);
+            if own == Some(false) {
+                self.changes += 1;
+            }
             let m = &mut self.st.rams[n];
             // A write of the whole doubleword does not read it, and repairs it.
             let whole = access == Access::Write && len == 8 && addr.is_multiple_of(8);
@@ -1047,8 +1057,11 @@ impl System {
                 let held = self.st.reservations.len();
                 self.st.reservations.retain(mine);
                 let r = m.replace(addr, width, data);
-                if r != Ok(false) || self.st.reservations.len() != held {
+                if self.st.reservations.len() != held {
                     self.changes += 1;
+                } else if r != Ok(false) && own != Some(true) {
+                    self.changes += 1;
+                    self.unrelated += u64::from(own.is_none());
                 }
                 r.map(|_| 0)
             } else {
@@ -1128,6 +1141,9 @@ impl System {
             return None;
         }
         let data = ram.read(addr, width).ok()?;
+        if self.meets(addr, len, master) == Some(false) {
+            self.changes += 1;
+        }
         let wait_states = self.ram_wait(n, addr, access, master);
         Some(BusResponse { data, wait_states })
     }
@@ -1450,8 +1466,71 @@ impl System {
             self.st.coverage.entry(*at).or_default().0 += times;
         }
     }
+    /// Purpose: Tell whether a word is RAM that nothing but the cores looks at.
+    /// Reference: Req: TIME-004, plans/20261231_111250_simulation-speed.md
+    pub fn is_plain(&self, addr: u32) -> bool {
+        let smpu = self.smpu.and_then(|s| self.units[s].block());
+        let protected = matches!(smpu, Some(Block::Smpu(p)) if p.enabled());
+        let ram = self.st.rams.iter().find(|m| m.contains(addr, 4));
+        !protected
+            && !self.injecting
+            && self.traced.is_none()
+            && self.st.reservations.is_empty()
+            && ram.is_some_and(|m| !m.is_upset(addr & !7, Width::Double))
+    }
+    pub fn is_flash(&self, addr: u32) -> bool {
+        self.flash_address(addr).is_some()
+    }
+    /// Slot and offset of a register whose word can be polled.
+    pub fn steady_register(&self, addr: u32) -> Option<(Slot, u32)> {
+        let slot = self.layout.at(addr)?;
+        let offset = addr - self.device.silicon.peripheral[slot].base?;
+        let model = self.units[slot].model()?;
+        let trapped = |t: &(Slot, u32, &str)| t.0 == slot && t.1 & !3 == offset;
+        let good = self.traced.is_none()
+            && !self.st.gated[slot]
+            && !self.traps.iter().any(trapped)
+            && model.steady(offset, Width::Word);
+        good.then_some((slot, offset))
+    }
+    /// Gives words to a counting loop of one core, and watches the registers that it polls. False
+    /// when another loop uses one of the words.
+    pub fn reserve(&mut self, core: usize, words: &[u32], polls: &[(Slot, u32)]) -> bool {
+        self.private.retain(|p| usize::from(p.0) != core);
+        if self.private.iter().any(|p| words.contains(&p.1)) {
+            return false;
+        }
+        polls.iter().for_each(|p| self.watched[p.0] = true);
+        self.private.extend(words.iter().map(|a| (core as u8, *a)));
+        true
+    }
+    /// The value that a word has after the skipped rounds of its loop.
+    pub fn count_to(&mut self, addr: u32, value: u32) {
+        if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, 4)) {
+            // `is_plain` rules out an error.
+            let _ = m.replace(addr, Width::Word, value.into());
+        }
+    }
+    /// Whether an access meets a word that belongs to a counting loop: its own, or another's.
+    fn meets(&self, addr: u32, len: u32, master: MasterId) -> Option<bool> {
+        let hit = |p: &&(u8, u32)| p.1 < addr.saturating_add(len) && addr < p.1 + 4;
+        // An access can meet a word of its own and one of another loop.
+        let mut hits = self.private.iter().filter(hit).map(|p| p.0 == master.0);
+        let first = hits.next()?;
+        Some(first && hits.all(|own| own))
+    }
+    /// Whether the buffers of the flash controller depend on who reads when.
+    pub fn order_matters(&self) -> bool {
+        self.timed && self.flash_timing.fills()
+    }
     pub fn changes(&self) -> u64 {
         self.changes
+    }
+    pub fn seen(&self) -> Seen {
+        Seen {
+            changes: self.changes,
+            concerns: self.changes - self.unrelated,
+        }
     }
     fn saved(&self, slot: Slot) -> Option<Vec<u8>> {
         self.units[slot].model().map(|m| m.save())
@@ -1469,10 +1548,11 @@ impl System {
     /// What a core can see around it, for the search for idle loops.
     pub fn outside(&mut self, core: usize, tick: u64) -> Outside<'_> {
         Outside {
-            changes: self.changes,
+            seen: self.seen(),
             buffers: &self.st.buffers,
             tick,
             polls: &mut self.polls[core],
+            private: &mut self.private,
         }
     }
 

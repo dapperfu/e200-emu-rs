@@ -3,6 +3,7 @@
 
 mod boot;
 pub mod control;
+mod count;
 pub mod definition;
 mod factory;
 pub mod fake;

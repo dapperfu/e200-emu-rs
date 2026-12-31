@@ -14,10 +14,11 @@
 //! Reference: Req: TIME-004, TIME-005, TIME-010, TIME-011, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
 use crate::boot::{self, BootInfo};
 use crate::control::{BootMode, Fidelity, Image};
+use crate::count::Count;
 use crate::definition::Device;
 use crate::factory::{self, Surroundings};
 use crate::layout::slot;
-use crate::repeat::Search;
+use crate::repeat::{Found, Search};
 use crate::system::{CoreOp, Outgoing, State, System};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_core::{
@@ -68,19 +69,23 @@ impl Lane {
         sys: &mut System,
         observer: &mut dyn Observer,
     ) -> u64 {
-        let Some(round) = search.round(sys.changes()) else {
+        let Some(round) = search.round(sys.seen(), self.core.cpu.pc) else {
             return 0;
         };
         let length = round.path.len() as u64;
         let times = last.saturating_sub(self.tick) / round.ticks;
         let times = times.min(instructions.saturating_sub(1) / length);
-        if times > 0 {
+        let count = search.count(sys.seen());
+        let times = count.map_or(times, |c| times.min(c.rounds(&self.core, sys)));
+        // `False` leaves the rounds to be executed.
+        if times > 0 && count.is_none_or(|c| c.advance(&mut self.core, sys, times)) {
             self.core.repeated(times * length, times * round.ticks);
             sys.repeat_polls(&round.polls, times);
             observer.repeat(n as u8, &round.path, times);
             self.tick += times * round.ticks;
+            return times * length;
         }
-        times * length
+        0
     }
 }
 
@@ -454,6 +459,9 @@ impl Mcu {
                 let from = lane.end().unwrap_or(now).max(now);
                 lane.clock = rate.map(|r| TickClock::new(from, r));
                 lane.tick = 0;
+                // The ticks of a round that began before do not count from here.
+                self.sys.interfere();
+                self.searches[n].stop_trial();
             }
         }
         for n in 0..self.lanes.len() {
@@ -516,17 +524,30 @@ impl Mcu {
     pub fn looping(&self) -> bool {
         self.skip_idle
             && self.lanes.iter().zip(&self.searches).all(|(l, s)| {
-                let known = || s.round(self.sys.changes()).is_some();
+                let known = || s.round(self.sys.seen(), l.core.cpu.pc).is_some();
                 let still = l.core.state() != RunState::Running || known();
                 l.clock.is_none() || still && !l.core.interrupt_pending()
             })
+    }
+
+    /// The first time at which a core that counts may leave its loop.
+    pub fn horizon(&self) -> SimTime {
+        let lanes = self.lanes.iter().zip(&self.searches);
+        let ends = lanes.filter_map(|(l, s)| {
+            let count = s.count(self.sys.seen())?;
+            let round = s.round(self.sys.seen(), l.core.cpu.pc)?;
+            let ticks = count.rounds(&l.core, &self.sys).saturating_mul(round.ticks);
+            l.clock?.edge(l.tick.saturating_add(ticks)).ok()
+        });
+        ends.min().unwrap_or(SimTime::MAX)
     }
 
     /// Purpose: Let all cores skip rounds of their loops up to `limit`.
     /// Rationale: No round changes anything that another core sees, so the order in which the
     /// cores do them makes no difference. Without this, cores that run at the same time take
     /// turns after each instruction.
-    /// Assumptions: [`Self::looping`] holds for all devices of the board.
+    /// Assumptions: [`Self::looping`] holds for all devices of the board, and `limit` is not after
+    /// [`Self::horizon`] of any.
     /// Constraints: Each core still runs its last instructions one by one, in the right order.
     /// Reference: Req: TIME-004, TIME-019, plans/20261231_111250_simulation-speed.md
     pub fn leap(&mut self, limit: SimTime, observer: &mut dyn Observer) {
@@ -575,14 +596,41 @@ impl Mcu {
         let last = clock.ticks_at(SimTime(limit.0 - 1));
         let mut retired = 0;
         let mut pause = Pause::Continue;
-        let search = &mut self.searches[n];
+        let (before, rest) = self.searches.split_at_mut(n);
+        let Some((search, after)) = rest.split_first_mut() else {
+            return (0, Pause::Continue);
+        };
+        if self.sys.order_matters() {
+            search.stop_trial();
+        }
         if self.skip_idle && !lane.core.interrupt_pending() {
             retired += lane.leap(n, search, last, instructions, &mut self.sys, observer);
         }
         while lane.tick <= last && retired < instructions {
-            if self.skip_idle && search.step(n, &lane.core, self.sys.outside(n, lane.tick)) {
+            let found = match self.skip_idle {
+                true => search.step(n, &lane.core, self.sys.outside(n, lane.tick)),
+                false => Found::Nothing,
+            };
+            let known = match found {
+                Found::Nothing => false,
+                Found::Loop => true,
+                Found::Path(path, ticks) => {
+                    let count = lane.core.is_unobserved().then_some(());
+                    let count = count.and_then(|()| Count::new(&path, &mut lane.core, &self.sys));
+                    let count = count.filter(|c| self.sys.reserve(n, &c.cells, &c.polls));
+                    let found = count.is_some();
+                    if let Some(count) = count {
+                        search.set_count(path, ticks, count);
+                        before.iter_mut().chain(&mut *after).for_each(Search::doubt);
+                    }
+                    found
+                }
+            };
+            if known {
                 let left = instructions - retired;
                 retired += lane.leap(n, search, last, left, &mut self.sys, observer);
+                // The search sees the instruction again, now as a part of the loop.
+                continue;
             }
             self.sys.set_tick(clock, lane.tick);
             let r: StepResult = if lane.core.interrupt_pending() {

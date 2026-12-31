@@ -34,7 +34,7 @@ Release build of a041322 on an 8-core x86-64 host with AVX2. Samples of the prog
 - [ ] Run the cores of one device in turn without going back to the board
 - [x] Skip loops that poll a register whose value cannot change before the next event (ff17679)
 - [x] Skip loops of several cores together (37c8c55)
-- [ ] Skip loops that count in memory, by computing the effect of many rounds
+- [x] Skip loops that count in memory, by computing the effect of many rounds
 - [ ] Shorten the way of a fetch and a load through the memories
 - [ ] Measure SIMD and builds: x86-64-v3, WebAssembly simd128, profile-guided optimization
 - [ ] Compare all reports, run all tests, write the numbers down
