@@ -63,6 +63,12 @@ pub struct Setup {
     /// Off for a chip whose DCF record turns SWT_0 off.
     #[serde(default = "yes")]
     pub watchdog: bool,
+    /// Clock source and Hz, such as `["XOSC", 20000000]`.
+    #[serde(default)]
+    pub crystals: Vec<(String, u32)>,
+    /// Name and microvolts, such as `["adc_reference", 5000000]`.
+    #[serde(default)]
+    pub environment: Vec<(String, u32)>,
 }
 
 fn yes() -> bool {
@@ -241,6 +247,10 @@ impl Lab {
                 board: setup.board,
                 jumpers: setup.jumpers,
                 watchdog: setup.watchdog,
+                crystals: setup.crystals,
+                environment: (setup.environment.into_iter())
+                    .map(|(name, uv)| (name, uv.into()))
+                    .collect(),
             }],
             fidelity: setup.fidelity,
             strict: setup.strict,
@@ -733,6 +743,8 @@ impl Lab {
                     "extended": f.extended,
                     "remote": f.remote,
                     "fd": f.fd,
+                    "brs": f.brs,
+                    "esi": f.esi,
                     "data": f.data,
                     "source": f.source,
                 })
@@ -768,6 +780,8 @@ impl Lab {
                 extended,
                 remote,
                 fd: false,
+                brs: false,
+                esi: false,
                 data: data.to_vec(),
                 source: "external".into(),
             },

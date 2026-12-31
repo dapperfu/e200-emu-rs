@@ -59,9 +59,22 @@ A signal is the name of a net in this file, or `<device>.<pin>`. A pin is a pad 
 | `capture` | Signals to record besides those of the assertions | none |
 | `assertions` | What must hold | none |
 
-A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
+A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog`, `crystals: {XOSC: 20MHz}`, `environment: {adc_reference: 5V}` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
 
 `watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2).
+
+`crystals` and `environment` replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.
+
+| Device | Name | Range | Source |
+|---|---|---|---|
+| MPC5744P | crystal `XOSC` | 8 MHz to 40 MHz | RM Rev. 6, Table 2-1 |
+| MPC5744P | `adc_reference` | 3.15 V to 5.5 V | RM Rev. 6, Table 2-1 |
+| MPC5748G | crystal `FXOSC` | 8 MHz to 40 MHz | RM Rev. 7.1, 9.9.2 |
+| MPC5748G | crystal `SXOSC` | 32 kHz to 40 kHz | Data Sheet Rev. 6, Table 23 |
+| MPC5748G | `adc_reference`, for ADC_1 | 3.0 V to 5.5 V | Data Sheet Rev. 6, Table 6 |
+| MPC5748G | `adc_supply`, also the reference of ADC_0 | 3.25 V to 3.6 V | Data Sheet Rev. 6, Table 6 |
+
+On the DEVKIT-MPC5744P the potentiometer hangs on the reference, so `turn` is refused with a changed `adc_reference`.
 
 ### Components
 
@@ -86,7 +99,7 @@ Each entry has `at`, optionally `id`, and one action.
 | `waveform` | `signal`, `points: [{after, value}]`, `repeat: {period, count}`, `source` |
 | `press`, `open` | `part`. `press` takes `for`, after which the switch opens |
 | `turn` | `part`, `to`: a percentage of the travel |
-| `can` | `network`, `id`, `extended`, `fd`, `remote`, `data` (hexadecimal), `repeat: {period, count}` |
+| `can` | `network`, `id`, `extended`, `fd`, `brs` and `esi` (only with `fd`), `remote`, `data` (hexadecimal), `repeat: {period, count}` |
 | `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until` |
 
 A CAN network is named `<device>.<controller>`, with the controller name of the board definition, such as `dut.CAN0`.
@@ -119,13 +132,13 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `duty` | The high share of all whole cycles is `equals` |
 | `response` | See below |
 | `never_together` | No two of `signals` have `level` at the same time |
-| `can_frames` | The frames with this `id`, `data` and length match `count` (default at least 1) and `period` |
+| `can_frames` | The frames with this `id`, `data` and length, and with `fd`, `brs` and `esi` where given, match `count` (default at least 1) and `period` |
 | `uart_text` | A UART sends the `lines` on the pin. See below |
 | `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
 
 The report lists all resets under `resets`, whether checked or not.
 
-`equals` for a level is `low`, `high`, `high-z` or a voltage. Unknown cannot be expected.
+`equals` for a level is `low`, `high`, `high-z` or a voltage. For an LED of a board, such as `dut.LED_RED`, it can also be `lit` or `dark`, from the level and the polarity in the board definition. An LED without a driver is dark. With an unknown or analog level it is neither, and the assertion is inconclusive. `becomes` takes the same values except a voltage. Unknown cannot be expected.
 
 `tolerance` is a percentage of the expected value or an absolute value with a unit. It is always required, except for a digital level. For `duty` it is in percentage points: `40%` with `1%` allows 39 % to 41 %. Tolerances belong to the test. They say nothing about the timing of the MCU.
 

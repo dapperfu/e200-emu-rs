@@ -311,6 +311,26 @@ fn boards_and_packages_load() {
     assert!(!v.leds[0].active_high);
 }
 
+/// Verifies CFG-002.
+#[test]
+fn the_setup_takes_a_crystal_and_a_voltage() {
+    let with = |hz: u32, uv: u32| {
+        let more =
+            format!(r#","crystals":[["XOSC",{hz}]],"environment":[["adc_reference",{uv}]]}}"#);
+        Lab::create(&DEVKIT.replace('}', &more))
+    };
+    let lab = with(20_000_000, 5_000_000).unwrap();
+    let seen = lab.observe(&["dut.RV1".into()]).unwrap().to_string();
+    assert!(seen.contains("2500000"), "{seen}");
+    for (hz, uv, name) in [
+        (7_999_999, 5_000_000, "XOSC"),
+        (8_000_000, 1, "adc_reference"),
+    ] {
+        let e = with(hz, uv).err().unwrap().to_string();
+        assert!(e.contains(&format!("outside the range of {name}")), "{e}");
+    }
+}
+
 const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fidelity":"InstructionTimed","strict":true}"#;
 
 /// What the page shows of a board before any program: the knob in the middle and no reset.

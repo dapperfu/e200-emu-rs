@@ -506,6 +506,18 @@ cleared_by = ["power-on", "destructive"]
 name = "power-up"
 cleared_by = ["power-on"]
 
+# Pin VDD_HV_ADC1_REF. ADC_0 has no pin of its own and takes its supply as reference.
+[[environment]]
+name = "adc_reference"
+range_uv = [3000000, 5500000]
+source = "MPC5748G Data Sheet Rev. 6, Table 6 (3.3 V range), VDD_HV_ADC1_REF"
+
+# Lower limit: 0.05 V below the I/O supply, which is 3.3 V in the pad model.
+[[environment]]
+name = "adc_supply"
+range_uv = [3250000, 3600000]
+source = "MPC5748G Data Sheet Rev. 6, Table 6 (3.3 V range), VDD_HV_ADC0 and VDD_HV_ADC1"
+
 [[clock.source]]
 name = "FIRC"
 hz = 16000000
@@ -514,6 +526,8 @@ module = "FIRC"
 [[clock.source]]
 name = "FXOSC"
 module = "FXOSC"
+crystal_hz = [8000000, 40000000]
+source = "MPC5748G RM Rev. 7.1, section 9.9.2; Data Sheet Rev. 6, Table 22"
 
 [[clock.source]]
 name = "SIRC"
@@ -523,6 +537,8 @@ module = "SIRC"
 [[clock.source]]
 name = "SXOSC"
 module = "SXOSC"
+crystal_hz = [32000, 40000]
+source = "MPC5748G Data Sheet Rev. 6, Table 23"
 
 [[clock.source]]
 name = "ENET_EXT_CLK"

@@ -28,6 +28,8 @@ pub fn configuration() -> SimConfig {
     SimConfig {
         devices: vec![DeviceConfig {
             watchdog: true,
+            crystals: vec![],
+            environment: vec![],
             name: "dut".into(),
             device: "MPC5744P".into(),
             revision: String::new(),

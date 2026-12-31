@@ -27,6 +27,8 @@ fn frame(id: u32, time: u64, source: &str) -> CanFrame {
         extended: false,
         remote: false,
         fd: false,
+        brs: false,
+        esi: false,
         data: vec![id as u8, 0xFF],
         source: source.into(),
     }

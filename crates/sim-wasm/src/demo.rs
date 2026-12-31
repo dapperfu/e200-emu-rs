@@ -154,6 +154,8 @@ pub fn create(strict: bool) -> Control<(FakeSim, Program, BoardView)> {
             extended: n % 5 == 0,
             remote: false,
             fd: false,
+            brs: false,
+            esi: false,
             data: n.to_be_bytes().to_vec(),
             source: format!("{DEVICE}.scripted"),
         };

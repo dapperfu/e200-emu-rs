@@ -12,7 +12,7 @@ use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
 };
 use serde::{Deserialize, Serialize};
-use sim_kernel::{EventKey, Phase, Rate, Scheduler, SimTime, TickClock};
+use sim_kernel::{EventKey, Phase, Rate, SchedError, Scheduler, SimTime, TickClock};
 use sim_nets::{Drive, Logic};
 use sim_peripherals::system::{
     InterlockResult, SmpuAccess, SmpuAccessKind, fccu, mc_me, oscillators,
@@ -169,6 +169,8 @@ pub struct System {
     changes: u64,
     /// The first behavior without a model. It stops the simulation.
     pub problem: Option<String>,
+    /// An event of a device found no place in the queue. `problem` says which.
+    pub full: bool,
     pub allow: Vec<(u32, u32)>,
     pub traced: Option<Vec<Touch>>,
     traps: Vec<(Slot, u32, &'static str)>,
@@ -276,6 +278,7 @@ impl System {
             suspicious: false,
             changes: 0,
             problem: None,
+            full: false,
             allow: vec![],
             traced: None,
             traps,
@@ -490,6 +493,7 @@ impl System {
                         self.st.keys.insert((slot, token), key);
                     }
                     Err(e) => {
+                        self.full |= matches!(e, SchedError::QueueFull { .. });
                         let name = &self.device.silicon.peripheral[slot].name;
                         self.fail(format!("event of {name} cannot be scheduled: {e}"));
                     }
@@ -1087,7 +1091,7 @@ impl System {
     /// Purpose: Run one register access, or stop with a diagnostic when no model covers it.
     /// Constraints: A register in an allowed range reads as zero instead, and the run no longer
     /// qualifies as evidence.
-    /// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: SAFE-003, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
     fn register(
         &mut self,
         slot: Slot,
@@ -1226,7 +1230,7 @@ impl System {
     /// Purpose: Name every fault input of the FCCU that never reports.
     /// Rationale: Firmware that relies on such a fault sees none, which looks like a healthy
     /// device.
-    /// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: MCU-032, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
     fn silent_faults(&self) -> Vec<Capability> {
         let silicon = &self.device.silicon;
         let reports = |(slot, source, to): (Slot, u16, &Dest)| match to {

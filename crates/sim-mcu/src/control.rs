@@ -8,14 +8,33 @@ use sim_kernel::SimTime;
 use sim_nets::{Drive, Logic};
 use std::fmt;
 
-/// Lifecycle state (MODE-001).
+/// Purpose: Say what a caller may do next.
+/// Constraints: Every [`SimControl`] keeps these guards. A call that its state does not allow is
+/// [`ControlError::State`] and changes nothing.
+///
+/// | From | Call | To |
+/// |---|---|---|
+/// | any | `load` | `Ready` when every device has firmware, otherwise `Unconfigured` |
+/// | any | `restore` | the state in the snapshot |
+/// | any but `Unconfigured` | `reset` | `Ready` |
+/// | `Ready`, `Paused`, `Halted` | a run or a step | `Running`, and at its end one of the next rows |
+/// | `Running` | the requested time, count or pause is reached | `Paused` |
+/// | `Running` | breakpoint or watchpoint | `Halted` |
+/// | `Running` | the limit `time` or `instructions` is used up and the run asked for more | `Completed` |
+/// | `Running` | unsupported behavior, a fault of the simulator, a full event queue | `Error` |
+///
+/// Reference: Req: MODE-001, MODE-002, MODE-003, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SimState {
+    /// A device has no firmware.
     Unconfigured,
     Ready,
+    /// Only while a call runs, so no caller sees it.
     Running,
     Paused,
     Halted,
+    /// A configured limit ended the run in good order. Time and counts go on over a reset, so
+    /// the next run ends here at once.
     Completed,
     Error,
 }
@@ -25,6 +44,7 @@ pub enum SimState {
 pub enum StopReason {
     /// The requested time was reached.
     TimeReached,
+    /// The requested number of instructions was reached.
     InstructionLimit,
     Breakpoint {
         core: CoreRef,
@@ -43,7 +63,7 @@ pub enum StopReason {
     Unsupported {
         message: String,
     },
-    /// A configured limit other than time or instructions.
+    /// A configured limit ended the run. The message names it as [`Limits`] does.
     ResourceLimit {
         message: String,
     },
@@ -51,6 +71,16 @@ pub enum StopReason {
     Internal {
         message: String,
     },
+}
+
+impl StopReason {
+    /// Purpose: Name the limit that ended a run in the same words everywhere.
+    /// Reference: Req: RES-002, MODE-005, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn limit(name: &str, value: impl fmt::Display) -> Self {
+        StopReason::ResourceLimit {
+            message: format!("the configured limit `{name}` of {value} is reached"),
+        }
+    }
 }
 
 /// One core of one device. `device` is the instance name given in the configuration.
@@ -108,16 +138,27 @@ pub struct DeviceConfig {
     ///
     /// Reference: MPC5748GRM Rev. 7.1, 11.5.1 and 52.1; MPC5744PRM Rev. 6, 7.11.1.2
     pub watchdog: bool,
+    /// Crystals other than those of the board: clock source of the device definition, such as
+    /// `XOSC`, and Hz.
+    ///
+    /// Reference: Req: CFG-002, plans/20261230_215228_e200-sim-parallel-build.md
+    #[serde(default)]
+    pub crystals: Vec<(String, u32)>,
+    /// Voltages around the device other than those of the board, in microvolts, by the names in
+    /// the device definition: `adc_reference`, and on the MPC5748G `adc_supply`.
+    #[serde(default)]
+    pub environment: Vec<(String, i64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limits {
-    /// A run ends here with `TimeReached`, also when it was asked to go further.
+    /// A run that asks for more ends here as `Completed`.
     pub time: Option<SimTime>,
-    /// Total over all cores. A run ends here with `InstructionLimit`.
+    /// Total over all cores and resets. A run that asks for more ends here as `Completed`.
     pub instructions: Option<u64>,
+    /// Of the bench and of each device. A run ends in `Error` when an event finds no place.
     pub queued_events: usize,
-    /// Edges kept, and CAN frames kept per network.
+    /// Edges kept, and CAN frames kept per network. The oldest go first, and are counted.
     pub captured_edges: usize,
     pub guest_memory: u64,
 }
@@ -171,7 +212,7 @@ pub struct Description {
 /// Purpose: Count the resets of one kind and cause.
 /// Rationale: A reset shows at the pins as a glitch only. A device in a reset loop looks alive.
 /// Constraints: One entry for each cause keeps the list short in an endless loop.
-/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-007, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResetCount {
     pub device: String,
@@ -183,6 +224,30 @@ pub struct ResetCount {
     pub last: SimTime,
 }
 
+/// Whether an LED of a board shines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LedState {
+    On,
+    Off,
+    /// The level is unknown or analog, or drivers contend.
+    Unknown,
+}
+
+impl LedState {
+    /// Purpose: Derive the light from the level of the net and the level that lights the LED.
+    /// Assumptions: The other side of the LED is powered. Without a driver no current flows.
+    /// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn of(logic: Logic, analog: bool, contention: bool, active_high: bool) -> Self {
+        match logic {
+            _ if analog || contention => LedState::Unknown,
+            Logic::Unknown => LedState::Unknown,
+            Logic::High if active_high => LedState::On,
+            Logic::Low if !active_high => LedState::On,
+            Logic::High | Logic::Low | Logic::HighZ => LedState::Off,
+        }
+    }
+}
+
 /// The state of an endpoint, with the pad's own drive kept apart (PAD-022).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Observation {
@@ -191,6 +256,8 @@ pub struct Observation {
     pub microvolts: Option<i64>,
     pub pad_drive: Option<Drive>,
     pub contention: bool,
+    /// Set for an endpoint that names an LED of the board, such as `dut.LED_RED`.
+    pub led: Option<LedState>,
 }
 
 /// One captured transition. `seq` increases by one per edge over the whole simulation.
@@ -255,10 +322,25 @@ pub struct CanFrame {
     pub extended: bool,
     pub remote: bool,
     pub fd: bool,
+    /// Bit rate switch of a CAN FD frame.
+    pub brs: bool,
+    /// Error state indicator of a CAN FD frame: the sender is error-passive.
+    pub esi: bool,
     pub data: Vec<u8>,
     /// Sender: `<device>.<controller>`. A frame from outside keeps the name it was sent with,
     /// which starts with `external`.
     pub source: String,
+}
+
+impl CanFrame {
+    /// Purpose: Refuse the flags of CAN FD on a classic frame, which has no bits for them.
+    /// Reference: Req: BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn check_flags(&self) -> Result<(), String> {
+        if !self.fd && (self.brs || self.esi) {
+            return Err("brs and esi exist only in CAN FD frames, so they need fd".into());
+        }
+        Ok(())
+    }
 }
 
 /// A recorded event for instruction and peripheral tracing (SCN-019).
@@ -392,7 +474,8 @@ pub trait SimControl {
     }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
-    /// Power-on reset of one device, or of all. Virtual time continues, and breakpoints stay.
+    /// Power-on reset of one device, or of all, to `Ready`. Virtual time continues, and
+    /// breakpoints stay.
     fn reset(&mut self, device: Option<&str>) -> Control<()>;
     /// Runs through every event at or before `until` (TIME-010). A run in several parts gives
     /// the same state and the same events as one run to the last time.

@@ -50,7 +50,7 @@ HELLO comes first. The client lists the versions it speaks, and the reply holds 
 
 The protocol cannot write guest memory or registers. That is left to the debugger, which strict mode restricts.
 
-**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
+**Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. An endpoint that names an LED of the board also has `led`: `on`, `off` or `unknown`. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
 
 **Unmodeled registers.** `allow_unmodeled` lists address ranges as `start` and `end`. Both addresses are part of the range.
 
@@ -80,7 +80,7 @@ The protocol cannot write guest memory or registers. That is left to the debugge
 
 A request that fails changes nothing, with two exceptions that the error reports. A run that fails after it advanced gives the `time` it reached. A `WAVE` is checked completely before its first point is scheduled. If the simulation still refuses a point, `committed` is the number of points already scheduled.
 
-A run that ends early is not an error. Check `stop.reason`: only `time_reached` for `RUN_UNTIL` and `step_done` for `STEP` mean that the request was carried out in full.
+A run that ends early is not an error. Check `stop.reason`: only `time_reached` for `RUN_UNTIL` and `step_done` for `STEP` mean that the request was carried out in full. `resource_limit` names the limit in its `message`. With the state `completed`, the time or the instructions of the configuration are used up, and no further run is possible.
 
 ## Order and long runs
 
@@ -127,7 +127,7 @@ These are the defaults. `HELLO` and `LIMITS` report the actual values.
 - Admitted frames can be recorded, one JSON object per line. `replay` schedules a recording at the same virtual times, which makes the run repeatable without the interface. Do not restore snapshots while recording.
 - Frames that come from outside, also those from `CAN_SEND`, are not forwarded to the host.
 - The bridge counts frames that either side refused. The kernel can drop frames when its receive buffer is full, and the bridge cannot see that.
-- The bit-rate switch flag of CAN FD frames is not kept.
+- The flags `brs` (bit rate switch) and `esi` (error state indicator) of CAN FD frames are kept in both directions.
 
 On other systems `SocketCan::open` fails with `Unsupported`.
 

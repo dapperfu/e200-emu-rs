@@ -142,6 +142,9 @@ fn finish(
         Ok(StopReason::Internal { message }) => {
             (Verdict::Error, format!("simulator fault: {message}"))
         }
+        Ok(StopReason::ResourceLimit { message }) => {
+            (Verdict::Inconclusive, format!("resource limit: {message}"))
+        }
         Ok(other) => (
             Verdict::Inconclusive,
             format!("the run stopped early: {other:?}"),

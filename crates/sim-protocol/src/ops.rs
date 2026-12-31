@@ -103,6 +103,12 @@ params! {
         remote: bool,
         #[serde(default)]
         fd: bool,
+        /// Bit rate switch. Only with `fd`.
+        #[serde(default)]
+        brs: bool,
+        /// Error state indicator: the sender is error-passive. Only with `fd`.
+        #[serde(default)]
+        esi: bool,
         data: Hex,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<Dec>,

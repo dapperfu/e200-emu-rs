@@ -44,8 +44,16 @@
       "additionalProperties": false,
       "description": "A CAN frame. The data of a remote frame is that many zero bytes, for its length code.",
       "properties": {
+        "brs": {
+          "description": "Bit rate switch. Only with `fd`.",
+          "type": "boolean"
+        },
         "data": {
           "$ref": "#/$defs/Hex"
+        },
+        "esi": {
+          "description": "Error state indicator: the sender is error-passive. Only with `fd`.",
+          "type": "boolean"
         },
         "extended": {
           "type": "boolean"
@@ -140,8 +148,18 @@
             }
           ]
         },
+        "brs": {
+          "default": false,
+          "description": "Bit rate switch. Only with `fd`.",
+          "type": "boolean"
+        },
         "data": {
           "$ref": "#/$defs/Hex"
+        },
+        "esi": {
+          "default": false,
+          "description": "Error state indicator: the sender is error-passive. Only with `fd`.",
+          "type": "boolean"
         },
         "extended": {
           "default": false,
@@ -391,6 +409,26 @@
       },
       "type": "object"
     },
+    "Crystal": {
+      "additionalProperties": false,
+      "description": "A crystal in place of the one on the board.",
+      "properties": {
+        "clock": {
+          "description": "Clock source of the device, such as `XOSC`.",
+          "type": "string"
+        },
+        "hz": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clock",
+        "hz"
+      ],
+      "type": "object"
+    },
     "Dec": {
       "description": "Unsigned 64-bit integer in decimal",
       "pattern": "^(0|[1-9][0-9]{0,19})$",
@@ -459,8 +497,20 @@
             "null"
           ]
         },
+        "crystals": {
+          "items": {
+            "$ref": "#/$defs/Crystal"
+          },
+          "type": "array"
+        },
         "device": {
           "type": "string"
+        },
+        "environment": {
+          "items": {
+            "$ref": "#/$defs/Environment"
+          },
+          "type": "array"
         },
         "jumpers": {
           "items": {
@@ -848,6 +898,24 @@
       },
       "required": [
         "endpoints"
+      ],
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "A voltage around the device in place of the one on the board.",
+      "properties": {
+        "microvolts": {
+          "$ref": "#/$defs/SDec"
+        },
+        "name": {
+          "description": "Name in the device definition, such as `adc_reference`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "microvolts"
       ],
       "type": "object"
     },
@@ -1243,6 +1311,15 @@
       ],
       "type": "object"
     },
+    "Led": {
+      "description": "Whether an LED of a board shines. `unknown` for an unknown or analog level, and when\ndrivers contend.",
+      "enum": [
+        "on",
+        "off",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "LimitsResult": {
       "additionalProperties": false,
       "properties": {
@@ -1330,6 +1407,17 @@
         },
         "endpoint": {
           "type": "string"
+        },
+        "led": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Led"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present for an endpoint that names an LED of the board."
         },
         "microvolts": {
           "anyOf": [

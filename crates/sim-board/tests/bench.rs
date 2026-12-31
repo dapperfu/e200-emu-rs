@@ -399,7 +399,7 @@ fn a_waiting_core_lets_time_pass() {
 }
 
 /// Reference: Req: MODE-012, MODE-013, plans/20261230_215228_e200-sim-parallel-build.md
-/// Verifies ARCH-007, CFG-005, RES-001, SAFE-001, SIL-024, TIME-022.
+/// Verifies ARCH-007, CFG-005, SAFE-001, SIL-024, TIME-022.
 #[test]
 fn strict_mode_and_limits() {
     let mut c = devkit();
@@ -411,21 +411,12 @@ fn strict_mode_and_limits() {
     c.allow_unmodeled = vec![(0, 0)];
     assert!(strict(Bench::new(c).map(|_| ())));
 
-    let mut c = devkit();
-    c.limits.time = Some(us(30));
-    let mut b = start(c, &echo());
-    run(&mut b, us(100));
-    assert_eq!(b.now(), us(30));
+    let mut b = start(devkit(), &echo());
+    run(&mut b, us(30));
     assert_eq!(
         b.run_until(us(10)).unwrap_err().to_string(),
         "the requested time is in the past"
     );
-
-    let mut c = devkit();
-    c.limits.instructions = Some(1000);
-    let mut b = start(c, &echo());
-    assert_eq!(b.run_until(ms(1)), Ok(StopReason::InstructionLimit));
-    assert_eq!(b.retired(&core()), Ok(1000));
 
     // The buffer keeps the last edges and counts the others.
     let mut c = devkit();
@@ -444,6 +435,164 @@ fn strict_mode_and_limits() {
     run(&mut b, us(20));
     let batch = b.edges(1, 100);
     assert_eq!((batch.edges.len(), batch.lost, batch.next), (4, 5, 10));
+}
+
+/// Purpose: A used-up limit completes the simulation and names itself. One run and its parts end
+/// alike, and a run that asks for no more than the limit is an ordinary one.
+/// Reference: Req: MODE-001, MODE-003, RES-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, MODE-003, MODE-005, RES-001, RES-002.
+#[test]
+fn a_used_up_limit_completes_the_simulation() {
+    let mut time = devkit();
+    time.limits.time = Some(us(30));
+    let mut count = devkit();
+    count.limits.instructions = Some(1000);
+    for (config, message) in [
+        (
+            time,
+            "the configured limit `time` of 30000000 ps is reached",
+        ),
+        (
+            count,
+            "the configured limit `instructions` of 1000 is reached",
+        ),
+    ] {
+        let limit = Ok(StopReason::ResourceLimit {
+            message: message.into(),
+        });
+        let by_time = config.limits.time.is_some();
+        let mut b = start(config.clone(), &echo());
+        if by_time {
+            run(&mut b, us(30));
+        } else {
+            let asked = b.run_instructions(&core(), 1000, ms(1));
+            assert_eq!(asked, Ok(StopReason::InstructionLimit));
+            assert_eq!(b.state(), SimState::Paused);
+        }
+        // The limit falls on the same instruction when idle rounds are skipped.
+        let mut whole = start(config, &echo());
+        whole.skip_idle(true);
+        assert_eq!(whole.run_until(ms(1)), limit);
+        assert_eq!(b.run_until(ms(1)), limit);
+        assert!(b.snapshot() == whole.snapshot());
+        assert_eq!(b.state(), SimState::Completed);
+        assert_eq!(b.stop_reason(), limit.as_ref().ok());
+        if by_time {
+            assert_eq!(b.now(), us(30));
+        } else {
+            assert_eq!(b.retired(&core()), Ok(1000));
+        }
+
+        let refused = |r: Control<StopReason>| {
+            let state = SimState::Completed;
+            assert!(matches!(r, Err(ControlError::State { state: s, .. }) if s == state));
+        };
+        refused(b.run_until(ms(2)));
+        refused(b.step(&core()));
+        refused(b.run_instructions(&core(), 1, ms(2)));
+        // Neither time nor the count starts again.
+        b.reset(None).unwrap();
+        assert_eq!((b.state(), b.stop_reason()), (SimState::Ready, None));
+        assert_eq!(b.step(&core()), limit);
+        assert_eq!(b.state(), SimState::Completed);
+        b.load("dut", &echo(), BootMode::Entry).unwrap();
+        assert_eq!(b.state(), SimState::Ready);
+    }
+}
+
+/// Purpose: An event that finds no place ends the run in Error, because it is lost.
+/// Reference: Req: RES-002, SAFE-009, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, RES-001, RES-002.
+#[test]
+fn a_full_event_queue_names_the_limit() {
+    // The first device event: the watchdog starts at reset.
+    let mut c = devkit();
+    c.limits.queued_events = 0;
+    let mut b = start(c, &echo());
+    let Ok(StopReason::ResourceLimit { message }) = b.run_until(us(10)) else {
+        panic!("{:?}", b.stop_reason());
+    };
+    for part in ["`queued_events` of 0", "dut: event of ", "time 0 ps"] {
+        assert!(message.contains(part), "{message}");
+    }
+    assert_eq!(b.state(), SimState::Error);
+    assert!(b.run_until(us(20)).is_err());
+
+    // A stimulus that finds no place is refused, and the run goes on without it.
+    let mut c = devkit();
+    c.limits.queued_events = 40;
+    let mut b = start(c, &echo());
+    let drive = |b: &mut Bench, at: u64| {
+        let level = Drive::strong(at % 2 == 1);
+        b.drive("finger", "dut.SW1", level, Some(us(at)))
+    };
+    for at in 0..40 {
+        drive(&mut b, 101 + at).unwrap();
+    }
+    let e = drive(&mut b, 99).unwrap_err().to_string();
+    assert_eq!(e, "event queue limit of 40 reached");
+    run(&mut b, us(90));
+}
+
+/// Purpose: A device without firmware does not run, also when another device has some.
+/// Reference: Req: MODE-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, MODE-002.
+#[test]
+fn a_device_without_firmware_refuses_to_run() {
+    let board = "DEVKIT-MPC5744P-rev-E1";
+    let mut b = Bench::new(config(vec![device("dut", board), device("b", board)])).unwrap();
+    let refused = |b: &mut Bench| {
+        let runs = [
+            b.run_until(us(1)).map(|_| ()),
+            b.step(&core()).map(|_| ()),
+            b.run_instructions(&core(), 1, us(1)).map(|_| ()),
+            b.reset(None),
+        ];
+        for r in runs {
+            let e = r.unwrap_err().to_string();
+            assert!(e.ends_with("is not possible in state Unconfigured"), "{e}");
+        }
+        assert_eq!((b.now(), b.retired(&core())), (us(0), Ok(0)));
+        assert_eq!(b.state(), SimState::Unconfigured);
+    };
+    refused(&mut b);
+    b.load("dut", &echo(), BootMode::Entry).unwrap();
+    refused(&mut b);
+    // Empty flash has no boot header, so the start fails and the state stays.
+    let empty = Image::default();
+    assert!(b.load("b", &empty, BootMode::BootHeader).is_err());
+    refused(&mut b);
+    b.load("b", &echo(), BootMode::Entry).unwrap();
+    run(&mut b, us(1));
+}
+
+/// Purpose: An LED shows the net through its polarity. LED_RED of the DEVKIT-MPC5744P is lit by a
+/// low level at PC11 (schematic Rev E1).
+/// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies BOARD-005.
+#[test]
+fn an_led_follows_its_net_and_polarity() {
+    let led = |b: &Bench, name: &str| b.observe(name).unwrap().led;
+    let mut b = start(devkit(), &echo());
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::HighZ);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::Off), "no driver");
+    press(&mut b, 100);
+    run(&mut b, us(50));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::Low);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::On));
+    run(&mut b, us(110));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::High);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::Off));
+    b.drive("bench", "dut.LED_RED", Drive::strong(false), None)
+        .unwrap();
+    assert_eq!(
+        led(&b, "dut.LED_RED"),
+        Some(LedState::Unknown),
+        "contention"
+    );
+    // The pad and the switch are no LEDs, whatever hangs on the net.
+    assert_eq!(led(&b, "dut.PC11"), None);
+    assert_eq!(led(&b, "dut.SW1"), None);
 }
 
 /// SENT has no model.
@@ -731,5 +880,166 @@ fn an_ignored_watchdog_of_the_mpc5744p_sets_a_fault_and_does_not_reset() {
         let status = b.read_memory(&core(), 0xFBF5_8080, 4).unwrap();
         let fault = u32::from_be_bytes(status.try_into().unwrap()) >> 14 & 1;
         assert_eq!(fault == 1, watchdog);
+    }
+}
+
+/// Enters DRUN again with the peripheral clocks on, then converts PE12, channel 6 of ADC_1, once
+/// and keeps the result register in r31.
+const CONVERT: [u32; 29] = [
+    0x707F_E7FB, // e_lis r3,0xFFFB
+    0x7070_C000, // e_or2i r3,0x8000         MC_ME
+    0x7080_00FE, // e_li r4,0xFE
+    0x5483_0080, // e_stw r4,0x80(r3)        RUN_PC0: on in every run mode
+    0x70E6_E000, // e_lis r7,0x3000
+    0x70EB_C2F0, // e_or2i r7,0x5AF0
+    0x54E3_0004, // e_stw r7,4(r3)           MCTL: DRUN and key
+    0x70E6_E000, // e_lis r7,0x3000
+    0x70F4_C50F, // e_or2i r7,0xA50F
+    0x54E3_0004, // e_stw r7,4(r3)
+    0x50E3_0000, // wait: e_lwz r7,0(r3)     GS
+    0x70E1_E800, // e_and2is. r7,0x0800      S_MTRANS
+    0x7A02_FFF8, // e_bne wait
+    0x70BF_E7FB, // e_lis r5,0xFFFB          MC_CGM
+    0x7090_E000, // e_lis r4,0x8000
+    0x5485_0810, // e_stw r4,0x810(r5)       AC0_DC2: ADC_CLK = IRCOSC
+    0x711F_E7FC, // e_lis r8,0xFFFC          SIUL2
+    0x7080_E040, // e_lis r4,0x0040          APC
+    0x5488_0370, // e_stw r4,0x370(r8)       MSCR76 = PE12
+    0x70DF_E7E0, // e_lis r6,0xFFE0
+    0x70C8_C000, // e_or2i r6,0x4000         ADC_1
+    0x7080_0040, // e_li r4,0x40
+    0x5486_00A4, // e_stw r4,0xA4(r6)        NCMR0: channel 6
+    0x7080_0000, // e_li r4,0
+    0x5486_0000, // e_stw r4,0(r6)           MCR: PWDN off
+    0x7080_E100, // e_lis r4,0x0100
+    0x5486_0000, // e_stw r4,0(r6)           MCR: NSTART
+    0x53E6_0118, // poll: e_lwz r31,0x118(r6)   CDR6
+    0x79FF_FFFC, // e_b poll
+];
+
+/// Purpose: The ADC reference comes from the board unless the configuration gives another one.
+/// Rationale: MPC5744PRM Rev. 6: a code is the input as a part of 4096 steps up to the
+/// reference. 1.65 V is 2048 of 3.3 V, and 1689.6 of 4 V.
+/// Reference: Req: CFG-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies CFG-002.
+#[test]
+fn a_configured_reference_changes_the_conversion() {
+    let result = |reference: Option<i64>| {
+        let mut c = devkit();
+        let set = reference.map(|uv| ("adc_reference".to_owned(), uv));
+        c.devices[0].environment.extend(set);
+        let mut b = start(c, &image(0, vec![code(0, &CONVERT)]));
+        let level = Drive::analog(1_650_000);
+        b.drive("bench", "dut.PE12", level, None).unwrap();
+        run(&mut b, ms(1));
+        let r31 = b.read_register(&core(), Register::Gpr(31)).unwrap();
+        r31 & 0xFFF
+    };
+    assert_eq!(result(None), 2048);
+    assert_eq!(result(Some(4_000_000)), 1689);
+    // The knob of the DEVKIT-MPC5744P hangs on the same rail and starts in the middle.
+    let mut c = devkit();
+    c.devices[0].environment = vec![("adc_reference".into(), 4_000_000)];
+    let b = Bench::new(c).unwrap();
+    assert_eq!(b.observe("dut.RV1").unwrap().microvolts, Some(2_000_000));
+}
+
+/// Purpose: The crystal of the configuration replaces the one of the board.
+/// Reference: Req: CFG-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies CFG-002.
+#[test]
+fn a_configured_crystal_sets_the_clock() {
+    // Turns the crystal on as above, and puts it on PB6, divided by 10.
+    let on = [
+        0x707F_E7FB, // e_lis r3,0xFFFB
+        0x7070_C000, // e_or2i r3,0x8000
+        0x5083_002C, // e_lwz r4,0x2C(r3)
+        0x7080_C020, // e_or2i r4,0x20
+        0x5483_002C, // e_stw r4,0x2C(r3)
+        0x70E6_E000, // e_lis r7,0x3000
+        0x70EB_C2F0, // e_or2i r7,0x5AF0
+        0x54E3_0004, // e_stw r7,4(r3)
+        0x70E6_E000, // e_lis r7,0x3000
+        0x70F4_C50F, // e_or2i r7,0xA50F
+        0x54E3_0004, // e_stw r7,4(r3)
+        0x50E3_0000, // wait: e_lwz r7,0(r3)
+        0x70E1_E800, // e_and2is. r7,0x0800
+        0x7A02_FFF8, // e_bne wait
+    ];
+    let mut words = [&on[..], &CLOCK[..]].concat();
+    words[on.len() + 2] = 0x7080_E100; // e_lis r4,0x0100, so AC6_SC selects XOSC
+    let program = image(0, vec![code(0, &words)]);
+    let half_period = |hz: Option<u32>| {
+        let mut c = devkit();
+        c.devices[0]
+            .crystals
+            .extend(hz.map(|hz| ("XOSC".to_owned(), hz)));
+        let mut b = start(c, &program);
+        run(&mut b, ms(30));
+        b.capture(&["dut.PB6".into()]).unwrap();
+        run(&mut b, SimTime(ms(30).0 + us(10).0));
+        let edges = b.edges(0, 9).edges;
+        let gaps = edges.windows(2).map(|e| e[1].time.0 - e[0].time.0);
+        let gaps: std::collections::BTreeSet<u64> = gaps.collect();
+        assert_eq!(gaps.len(), 1, "{gaps:?}");
+        gaps.into_iter().next()
+    };
+    assert_eq!(half_period(None), Some(125_000), "4 MHz");
+    assert_eq!(half_period(Some(16_000_000)), Some(312_500), "1.6 MHz");
+}
+
+/// Limits: MPC5744PRM Rev. 6, Table 2-1; MPC5748GRM Rev. 7.1, 9.9.2; MPC5748G Data Sheet Rev. 6,
+/// Tables 6, 22 and 23.
+/// Verifies CFG-002, CFG-007.
+#[test]
+fn surroundings_outside_the_documented_range_are_refused() {
+    const P: &str = "DEVKIT-MPC5744P-rev-E1";
+    const G: &str = "DEVKIT-MPC5748G-rev-D";
+    let crystal = |board: &str, set: &[(&str, u32)]| {
+        let mut d = device("dut", board);
+        d.crystals = set.iter().map(|(n, v)| (n.to_string(), *v)).collect();
+        Bench::new(config(vec![d])).map(|_| ())
+    };
+    let volts = |board: &str, set: &[(&str, i64)]| {
+        let mut d = device("dut", board);
+        d.environment = set.iter().map(|(n, v)| (n.to_string(), *v)).collect();
+        Bench::new(config(vec![d])).map(|_| ())
+    };
+    for (board, clock, low, high) in [
+        (P, "XOSC", 8_000_000, 40_000_000),
+        (G, "FXOSC", 8_000_000, 40_000_000),
+        (G, "SXOSC", 32_000, 40_000),
+    ] {
+        for hz in [low, high] {
+            assert_eq!(crystal(board, &[(clock, hz)]), Ok(()));
+        }
+        for hz in [0, low - 1, high + 1] {
+            let e = crystal(board, &[(clock, hz)]).unwrap_err().to_string();
+            assert!(e.contains(&format!("dut: {hz} Hz is outside")), "{e}");
+        }
+    }
+    for (board, name, low, high) in [
+        (P, "adc_reference", 3_150_000, 5_500_000),
+        (G, "adc_reference", 3_000_000, 5_500_000),
+        (G, "adc_supply", 3_250_000, 3_600_000),
+    ] {
+        for uv in [low, high] {
+            assert_eq!(volts(board, &[(name, uv)]), Ok(()));
+        }
+        for uv in [-1, low - 1, high + 1] {
+            let e = volts(board, &[(name, uv)]).unwrap_err().to_string();
+            assert!(e.contains(&format!("dut: {uv} uV is outside")), "{e}");
+        }
+    }
+    for (r, part) in [
+        (crystal(P, &[("FXOSC", 8_000_000)]), "only XOSC"),
+        (crystal(P, &[("IRCOSC", 16_000_000)]), "only XOSC"),
+        (crystal(P, &[("XOSC", 8_000_000); 2]), "set twice"),
+        (volts(P, &[("temperature", 25)]), "only adc_reference"),
+        (volts(P, &[("adc_supply", 3_300_000)]), "only adc_reference"),
+    ] {
+        let e = r.unwrap_err();
+        assert!(matches!(e, ControlError::Invalid { .. }));
+        assert!(e.to_string().contains(part), "{e}");
     }
 }
