@@ -1,0 +1,67 @@
+# Checks of every push and pull request. No secret is used and nothing is published.
+# Tests that need the firmware, vcan or the QEMU binary report "not run" here.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: "1.98.1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The trace check reads the whole history.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default "$RUST"
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests, with a record of every outcome
+        run: cargo run --locked --release -p e200-verify -- record --workspace --locked
+      - name: Requirement links
+        if: ${{ !cancelled() }}
+        run: cargo run --locked --release -p e200-verify -- trace
+      - name: Dependencies
+        if: ${{ !cancelled() }}
+        run: cargo run --locked --release -p e200-verify -- audit
+      - name: Random inputs
+        if: ${{ !cancelled() }}
+        run: cargo run --locked --release -p e200-verify -- fuzz --seconds 5
+      - name: Capability manifest
+        if: ${{ !cancelled() }}
+        run: cargo run --locked --release -p e200-verify -- manifest
+
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST"
+      - name: Build the browser module
+        run: cargo build --locked --release -p sim-wasm --target wasm32-unknown-unknown
+      - name: Native and WebAssembly give equal records
+        run: cargo run --locked --release -p e200-verify -- equivalence
