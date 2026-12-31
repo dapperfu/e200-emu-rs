@@ -976,7 +976,12 @@ impl Bench {
     fn instruction(&self, i: usize, n: usize, pc: u32) -> Option<Op> {
         let sys = &self.units[i].mcu.sys;
         let half = |a: u32| sys.look(a, Width::Half).map(|v| v as u32);
-        let word = half(pc)? << 16 | half(pc.wrapping_add(2)).unwrap_or(0);
+        let first = half(pc)?;
+        let word = if Decoder::vle_length(first as u16) == 2 {
+            first
+        } else {
+            first << 16 | half(pc.wrapping_add(2))?
+        };
         self.decoders[i].get(n)?.decode(word, pc).ok()
     }
 

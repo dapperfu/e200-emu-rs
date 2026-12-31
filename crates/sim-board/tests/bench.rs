@@ -533,13 +533,11 @@ fn coverage_and_trace() {
     assert!(c.registers.contains(&("dut.SIUL2".into(), 0x2EC, 0, 1)));
     let t = traced.trace(0, 3);
     assert_eq!(t.events[0].text.split_whitespace().nth(1), Some("e_lis"));
-    assert!(
-        traced
-            .trace(0, usize::MAX)
-            .events
-            .iter()
-            .any(|e| e.source == "dut.SIUL2")
-    );
+    let all = traced.trace(0, usize::MAX).events;
+    assert!(all.iter().any(|e| e.source == "dut.SIUL2"));
+    // The loop ends with a 16-bit instruction.
+    assert!(all.iter().any(|e| e.text.contains(" se_b")));
+    assert!(all.iter().all(|e| !e.text.ends_with('?')));
     assert_eq!((t.next, t.lost), (3, 0));
 }
 
