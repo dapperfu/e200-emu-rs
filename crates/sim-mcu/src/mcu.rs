@@ -22,7 +22,7 @@ use crate::system::{CoreOp, Outgoing, State, System};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_core::{
     Autovector, Core, CoreConfig, Interrupt, InterruptAck, RunState, StepResult, StopReason, Taken,
-    TimingMode,
+    TimingMode, mcsr,
 };
 use e200_isa::CoreProfile;
 use e200_memory::{Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Width};
@@ -126,6 +126,19 @@ fn unmapped(addr: u32, width: Width, access: Access) -> BusError {
         width,
         kind: BusErrorKind::Unmapped,
     }
+}
+
+/// Level of the machine check output of a core.
+///
+/// Constraints: "Async Mchk" and "Error Report" bits of MCSR assert it. The NMI bit and the status
+/// bits do not. It stays high until software has cleared those bits.
+/// Assumptions: The manuals of the MPC5744P and MPC5748G do not describe this output. The rule of
+/// the e200z4 and e200z7 core manuals is taken for their cores too.
+/// Reference: e200z4RM Rev. 0, 2.4.7 and 13.3.16.6; e200z759n3CRM Rev. 2, 14.2.16.6
+fn has_machine_check(core: &Core) -> bool {
+    const MCSR: u16 = 572;
+    let syndrome = core.debug_read_spr(MCSR).unwrap_or(0);
+    syndrome & mcsr::OUTPUT != 0
 }
 
 struct FromIntc<'a>(&'a mut System, usize);
@@ -345,14 +358,14 @@ impl Mcu {
         self.sync(now);
     }
 
-    /// Purpose: Carry what the system tells the cores over to them.
-    /// Reference: Req: TIME-011, TIME-014, MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
-    fn sync(&mut self, now: SimTime) {
-        self.sys.touched = false;
+    fn core_ops(&mut self) {
         for op in std::mem::take(&mut self.sys.core_ops) {
             match op {
                 CoreOp::Nmi(c) => self.lanes[usize::from(c)].core.nmi(),
-                CoreOp::MachineCheck(c) => self.lanes[usize::from(c)].core.machine_check(),
+                CoreOp::MachineCheck(c) => {
+                    self.lanes[usize::from(c)].core.machine_check();
+                    self.sys.suspect();
+                }
                 CoreOp::Reset(c) => {
                     let address = self.sys.core_address(c);
                     let core = &mut self.lanes[usize::from(c)].core;
@@ -360,6 +373,39 @@ impl Mcu {
                     core.reset(e200_core::ResetKind::External);
                 }
             }
+        }
+    }
+
+    /// Purpose: Bring the machine check outputs of the cores up to date. Returns whether one
+    /// changed.
+    /// Constraints: This looks at a core only after something that can change its syndrome,
+    /// because it runs for every effect of a program.
+    /// Reference: Req: MCU-031, plans/20261230_215228_e200-sim-parallel-build.md
+    fn machine_checks(&mut self, now: SimTime) -> bool {
+        let mut changed = false;
+        let suspect = std::mem::take(&mut self.sys.suspicious);
+        for (n, lane) in self.lanes.iter().enumerate() {
+            if !suspect && !self.sys.has_machine_check(n) {
+                continue;
+            }
+            let level = has_machine_check(&lane.core);
+            if level != self.sys.has_machine_check(n) {
+                self.sys.set_now(now);
+                changed |= self.sys.machine_check(n, level);
+            }
+        }
+        changed
+    }
+
+    /// Purpose: Carry what the system tells the cores over to them.
+    /// Reference: Req: TIME-011, TIME-014, MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
+    fn sync(&mut self, now: SimTime) {
+        self.sys.touched = false;
+        self.core_ops();
+        // The FCCU may answer a machine check with an interrupt or another machine check.
+        while self.machine_checks(now) {
+            self.sys.touched = false;
+            self.core_ops();
         }
         for (n, lane) in self.lanes.iter_mut().enumerate() {
             lane.core.set_external(self.sys.st.external[n]);
@@ -486,6 +532,7 @@ impl Mcu {
             if let Some(t) = &r.interrupt {
                 observer.interrupt(n as u8, t, self.sys.now());
             }
+            let taken = r.interrupt.map(|t| t.kind);
             if let Some(stop) = r.stop {
                 pause = match stop.reason {
                     StopReason::Breakpoint => Pause::Breakpoint { pc: stop.pc },
@@ -502,6 +549,11 @@ impl Mcu {
                     "the core asks for a reset ({request:?}), which the manuals do not route"
                 ));
                 break;
+            }
+            // Until the program clears the syndrome, any instruction may be the one that does.
+            let cleared = self.sys.has_machine_check(n) && !has_machine_check(&lane.core);
+            if cleared || taken == Some(Interrupt::MachineCheck) {
+                self.sys.suspect();
             }
             if self.sys.touched || r.state != RunState::Running {
                 break;

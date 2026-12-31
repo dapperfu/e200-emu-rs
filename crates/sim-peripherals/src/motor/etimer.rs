@@ -208,7 +208,7 @@ struct State {
 
 /// Purpose: One eTimer module with six channels.
 /// Assumptions: See the module documentation.
-/// Reference: Req: MCU-008, MCU-009, MCU-017, MCU-032, TIME-015, TIME-016,
+/// Reference: Req: MCU-008, MCU-009, MCU-023, MCU-032, TIME-015, TIME-016,
 /// plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug)]
 pub struct ETimer {

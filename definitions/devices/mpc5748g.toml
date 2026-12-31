@@ -7,7 +7,7 @@ missing = [
   "No table gives the FlexCAN, eDMA, XBAR, SEMA4, ENET protocol, SAI and uSDHC bus clocks in full. The known ones are listed.",
   "No register block or ADC channel for the temperature sensor was found, so there is no tsens entry.",
   "Selector inputs without a node: CLKOUT0 values 2, 4, 5, 8, 9, 10 and CLKOUT1 values 0, 1, 4, 5, 6, 7, 10, 11, 12, 13, 14.",
-  "FCCU faults 41, 46 to 49, 51 to 55, 62 to 68 and 71 come from cores, self-test, a pad or internal logic. They have no route.",
+  "FCCU faults 41, 46 to 49, 55, 62 to 68 and 71 come from the HSM core, self-test or internal logic. They have no route. Faults 51 to 53 come from the cores and 54 from a pad, and are connected without one.",
   "The DSPI serialization routes of the eMIOS channels are in a figure and are not extracted.",
   "The table of BCTU triggers prints the number 42 twice. The second is taken as 43.",
   "The self-reset domain of single MC_CGM and MC_RGM registers is not modeled. Only the domain of the block is given.",

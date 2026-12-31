@@ -397,7 +397,7 @@ impl Core {
         let s = &self.sys;
         let t = &s.timers;
         let checks = if s.model.has_mcsrr() {
-            s.get(num::MCSR) & mcsr::ASYNC
+            s.get(num::MCSR) & !mcsr::STATUS
         } else {
             s.checks
         };

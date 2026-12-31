@@ -242,6 +242,92 @@ fn load_bus_error_per_model() {
     }
 }
 
+/// A read error outside the RAM, with MSR[ME] clear. Returns MCSR as the handler samples it.
+fn load_error(r: &mut Rig, address: u32) -> u32 {
+    r.core.cpu.set_gpr(4, address);
+    r.core.cpu.msr = 0;
+    assert_eq!(r.fault(LWZ).0, Interrupt::MachineCheck);
+    assert!(r.exec(mfspr(572)).retired);
+    r.core.cpu.gpr(5)
+}
+
+/// The three core families that log an address. Expected bits: e200z4RM Rev. 0, 2.4.7;
+/// e200z759n3CRM Rev. 2, 2.4.7; MPC5744PRM Rev. 6, 15.8.3.
+/// Verifies CPU-019, CPU-025.
+#[test]
+fn mcar_holds_the_first_address_until_software_clears_mav() {
+    const FIRST: u32 = 0x2_0000;
+    const SECOND: u32 = 0x3_0000;
+    // MAV, LD and BUS_DRERR.
+    const LOAD: u32 = 0x0008_8008;
+    for name in ["e200z446n3", "e200z760n3", Z4] {
+        let mut r = Rig::new(name);
+        if r.core.profile().tlb_entries > 0 {
+            r.page(1, FIRST, FIRST, 0x3F, 0x20);
+            r.page(2, SECOND, SECOND, 0x3F, 0x20);
+        }
+        assert_eq!(load_error(&mut r, FIRST) & LOAD, LOAD, "{name}");
+        assert_eq!(r.spr(573), FIRST, "{name}");
+        // Nothing was cleared, so the second error does not change the address.
+        let sampled = load_error(&mut r, SECOND);
+        assert_eq!((sampled & LOAD, r.spr(573)), (LOAD, FIRST), "{name}");
+        // The handler writes back what it sampled.
+        assert!(r.exec(mtspr(572)).retired);
+        assert_eq!(r.spr(572), 0, "{name}");
+        assert_eq!(load_error(&mut r, SECOND) & LOAD, LOAD, "{name}");
+        assert_eq!(r.spr(573), SECOND, "{name}");
+    }
+}
+
+/// Every bit that is set takes a machine check with MSR[ME], except the status bits.
+/// Expected behavior: e200z4RM Rev. 0, 5.4; MPC5744PRM Rev. 6, 15.8.3.
+/// Verifies CPU-024.
+#[test]
+fn an_error_report_left_in_mcsr_takes_another_machine_check() {
+    let mut r = Rig::new(Z4);
+    r.put(IVPR + 0x10, &[NOP]);
+    load_error(&mut r, 0x2_0000);
+    // Only BUS_DRERR is cleared. LD remains.
+    r.core.cpu.set_gpr(5, 0x0000_0008);
+    assert!(r.exec(mtspr(572)).retired);
+    assert_eq!(r.spr(572), 0x0008_8000);
+    r.core.cpu.msr = msr::ME;
+    assert_eq!(r.step().interrupt.unwrap().kind, Interrupt::MachineCheck);
+    // MAV alone is a status bit.
+    r.core.cpu.set_gpr(5, 0x0000_8000);
+    assert!(r.exec(mtspr(572)).retired);
+    assert_eq!(r.spr(572), 0x0008_0000);
+    r.core.cpu.msr = msr::ME;
+    assert!(r.exec(NOP).retired);
+}
+
+/// The older cores store what software writes, in the bits that their manual shows:
+/// e200z0CORERM Rev. 0, 2.3.7; e200z1CORERM Rev. 0, 2.4.7; e200z3CORERM Rev. 2, 2.9.4.3;
+/// e200z6RMAD Rev. 0, 2.7.2.3. The others clear every bit written as one.
+/// Verifies CPU-019.
+#[test]
+fn a_write_of_mcsr_stores_or_clears_per_core() {
+    for (name, value) in [
+        ("e200z0", 0xB800_001C),
+        ("e200z0h", 0xB810_001C),
+        ("e200z1", 0xB800_001C),
+        ("e200z3", 0xB800_001C),
+        ("e200z335", 0xB810_001C),
+        ("e200z6_vle", 0xB800_001C),
+        ("e200z446n3", 0),
+        ("e200z760n3", 0),
+        (Z4, 0),
+    ] {
+        let mut r = Rig::new(name);
+        r.core.cpu.set_gpr(5, u32::MAX);
+        assert!(r.exec(mtspr(572)).retired, "{name}");
+        assert_eq!(r.spr(572), value, "{name}");
+        r.core.cpu.set_gpr(5, 0);
+        assert!(r.exec(mtspr(572)).retired, "{name}");
+        assert_eq!(r.spr(572), 0, "{name}");
+    }
+}
+
 /// Verifies ISA-017.
 #[test]
 fn old_cores_checkstop_without_me() {

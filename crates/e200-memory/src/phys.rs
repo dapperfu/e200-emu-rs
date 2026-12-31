@@ -40,6 +40,16 @@ pub enum MemoryError {
     WrongKind,
 }
 
+/// What the check bits say about the doublewords behind an access.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Ecc {
+    Clean,
+    /// One wrong bit, which the reader corrects.
+    Corrected,
+    /// Two wrong bits, or SRAM that was never written.
+    Uncorrectable,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Page {
     data: Vec<u8>,
@@ -60,6 +70,8 @@ pub struct Memory {
     base: u32,
     size: u32,
     pages: Pages,
+    /// Doublewords with faulty cells, by offset, and whether two bits are wrong.
+    upsets: BTreeMap<u32, bool>,
 }
 
 /// The pages of a region by number, with `None` for pages never written.
@@ -116,6 +128,7 @@ impl Memory {
             base,
             size,
             pages: Pages::default(),
+            upsets: BTreeMap::new(),
         })
     }
     pub fn base(&self) -> u32 {
@@ -199,12 +212,64 @@ impl Memory {
         self.granule_valid(off) && (off / GRANULE == last / GRANULE || self.granule_valid(last))
     }
 
+    /// Purpose: Give one doubleword cells with one or two wrong bits.
+    /// Rationale: The code corrects one bit and detects two, whichever they are, so the number
+    /// is enough. The intended contents stay, and every read decides from the number what it
+    /// returns. More wrong bits are not offered, because their result is not defined.
+    /// Constraints: A new fault replaces the one in the same doubleword. SRAM loses a fault with
+    /// the next write of the doubleword, flash with the next erase.
+    /// Reference: MPC5744PRM Rev. 6, 7.12.2 and 30.5.1.1
+    /// Reference: Req: MEM-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn upset(&mut self, addr: u32, double: bool) -> Result<(), MemoryError> {
+        let off = self.offset(addr, 1).ok_or(MemoryError::OutOfRange)?;
+        if self.kind != MemoryKind::Flash && !self.tracks_ecc() {
+            return Err(MemoryError::WrongKind);
+        }
+        self.upsets.insert(off / GRANULE * GRANULE, double);
+        Ok(())
+    }
+    /// Whether an access meets an injected fault. This costs nothing without one.
+    #[inline]
+    pub fn is_upset(&self, addr: u32, width: Width) -> bool {
+        !self.upsets.is_empty() && self.upset_state(addr, width) != Ecc::Clean
+    }
+    fn upset_state(&self, addr: u32, width: Width) -> Ecc {
+        let len = width.bytes();
+        let Some(off) = self.offset(addr, u64::from(len)) else {
+            return Ecc::Clean;
+        };
+        let found = Self::granules(off, len).filter_map(|g| self.upsets.get(&g));
+        let worst = found.map(|double| match double {
+            true => Ecc::Uncorrectable,
+            false => Ecc::Corrected,
+        });
+        worst.max().unwrap_or(Ecc::Clean)
+    }
+    /// The ECC state that a read, or a write below 64 bits, finds.
+    pub fn ecc(&self, addr: u32, width: Width) -> Ecc {
+        match self.offset(addr, u64::from(width.bytes())) {
+            Some(off) if self.tracks_ecc() && !self.valid(off, width.bytes()) => Ecc::Uncorrectable,
+            _ => self.upset_state(addr, width),
+        }
+    }
+    /// Removes the faults of the doublewords in a range. Returns whether there was one.
+    fn heal(&mut self, off: u32, len: u32) -> bool {
+        let before = self.upsets.len();
+        if before > 0 && len > 0 {
+            let last = off + (len - 1);
+            self.upsets.retain(|g, _| g + 7 < off || *g > last);
+        }
+        self.upsets.len() != before
+    }
+
     pub fn read(&self, addr: u32, width: Width) -> Result<u64, BusErrorKind> {
         let len = width.bytes();
         let off = self
             .offset(addr, u64::from(len))
             .ok_or(BusErrorKind::Unmapped)?;
-        if self.tracks_ecc() && !self.valid(off, len) {
+        if self.tracks_ecc() && !self.valid(off, len)
+            || !self.upsets.is_empty() && self.upset_state(addr, width) == Ecc::Uncorrectable
+        {
             return Err(BusErrorKind::DataError);
         }
         Ok(self.assemble(off, len))
@@ -237,15 +302,18 @@ impl Memory {
             return Err(BusErrorKind::Denied);
         }
         let full = len == GRANULE && off.is_multiple_of(GRANULE);
-        if self.tracks_ecc() && !full && !self.valid(off, len) {
+        if self.tracks_ecc() && !full && self.ecc(addr, width) == Ecc::Uncorrectable {
             return Err(BusErrorKind::DataError);
         }
+        // Good check bits are written back even when the data stays.
+        let healed = self.heal(off, len);
         let at = (off % PAGE) as usize;
         let bytes = data.to_be_bytes();
         let bytes = &bytes[8 - len as usize..];
         let same = |old: &[u8]| old == bytes;
         if (self.page(off).data.get(at..at + len as usize)).is_some_and(same)
             && (!self.tracks_ecc() || self.valid(off, len))
+            && !healed
         {
             return Ok(false);
         }
@@ -262,7 +330,7 @@ impl Memory {
         Ok(true)
     }
 
-    /// Debugger read: no ECC check, no side effect.
+    /// Debugger read of the intended contents: no ECC check, no side effect.
     pub fn peek(&self, addr: u32, width: Width) -> Option<u64> {
         let len = width.bytes();
         self.offset(addr, u64::from(len))
@@ -277,6 +345,9 @@ impl Memory {
         for (o, b) in (off..).zip(bytes) {
             self.put(o, *b);
             self.mark_valid(o);
+        }
+        if self.kind != MemoryKind::Flash {
+            self.heal(off, bytes.len() as u32);
         }
         Ok(())
     }
@@ -308,6 +379,7 @@ impl Memory {
                 self.put(o, 0xFF);
             }
         }
+        self.heal(off, len);
         Ok(())
     }
 
@@ -331,6 +403,7 @@ impl Memory {
         };
         if !keep {
             self.pages.0.clear();
+            self.upsets.clear();
         }
     }
 }
