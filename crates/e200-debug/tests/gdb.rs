@@ -57,6 +57,7 @@ fn a_session_starts_with_acknowledgments_and_can_drop_them() {
     assert_eq!(talk(b"-"), "");
 }
 
+/// Verifies DBG-004.
 #[test]
 fn capabilities_and_threads_are_reported() {
     let mut s = fake(false);
@@ -98,6 +99,7 @@ fn capabilities_and_threads_are_reported() {
     }
 }
 
+/// Verifies DBG-002.
 #[test]
 fn the_target_description_is_read_in_parts() {
     let mut s = fake(false);
@@ -180,6 +182,7 @@ fn memory_is_read_and_written() {
     }
 }
 
+/// Verifies DBG-005.
 #[test]
 fn strict_mode_refuses_every_change() {
     let mut s = fake(true);
@@ -211,6 +214,7 @@ fn strict_mode_refuses_every_change() {
     );
 }
 
+/// Verifies DBG-003.
 #[test]
 fn steps_and_breakpoints_stop_where_they_should() {
     let mut s = fake(false);
@@ -236,6 +240,7 @@ fn steps_and_breakpoints_stop_where_they_should() {
     }
 }
 
+/// Verifies DBG-003.
 #[test]
 fn watchpoints_name_the_access() {
     let mut s = fake(false);
@@ -287,6 +292,7 @@ fn continue_runs_in_slices_until_an_interrupt() {
     assert_eq!(bodies(&out), ["T0220:00001000;thread:1;"]);
 }
 
+/// Verifies DBG-003.
 #[test]
 fn stops_without_a_breakpoint_are_explained() {
     let mut s = fake(false);
@@ -348,6 +354,7 @@ fn leaving_removes_the_breakpoints() {
     }
 }
 
+/// Verifies DBG-003, DBG-004.
 #[test]
 fn each_core_is_a_thread() {
     let mut s = Session::new(Cores::new(&["e200z4204n3", "e200z4204n3", "e200z210n3"]));
@@ -412,6 +419,7 @@ fn a_step_on_a_waiting_core_can_be_interrupted() {
     );
 }
 
+/// Verifies DBG-002.
 #[test]
 fn spe_cores_show_the_upper_halves() {
     let mut s = Session::new(Cores::new(&["e200z6", "e200z6"]));
