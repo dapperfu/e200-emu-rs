@@ -399,7 +399,7 @@ fn a_waiting_core_lets_time_pass() {
 }
 
 /// Reference: Req: MODE-012, MODE-013, plans/20261230_215228_e200-sim-parallel-build.md
-/// Verifies ARCH-007, CFG-005, RES-001, SIL-024, TIME-022.
+/// Verifies ARCH-007, CFG-005, RES-001, SAFE-001, SIL-024, TIME-022.
 #[test]
 fn strict_mode_and_limits() {
     let mut c = devkit();
