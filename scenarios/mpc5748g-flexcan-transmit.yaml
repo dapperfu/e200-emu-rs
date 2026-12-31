@@ -1,0 +1,37 @@
+# flexcan_transmit: Core 0 sends one CAN frame after another.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - can.c: identifier 0x555, standard, five bytes "Hello" from message buffer 0 of CAN_0.
+# - CTRL1 = 0x04DB0086 with the 40 MHz crystal: 40 MHz / 5 / 16 time quanta = 500 kbit/s.
+# - The frame has 84 bits (44 + 40, and no stuff bit occurs in it) and 3 bits of intermission, so 174 us.
+#   The loop starts the next one within a pass of itself. 6 us, 3 bits, are allowed for that.
+# - The loop does not wait for the end of a transmission and writes the buffer again while it is active,
+#   against RM 43.5.1. The content is always the same, so every frame still has to be whole.
+# - main_z4_0.c: after the first frame was requested PA10 becomes an output, which is low: DS4 lights.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_flexcan_transmit
+description: Core 0 sends one CAN frame after another.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/flexcan_transmit.elf
+
+duration: 20ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: frames, requirements: [ACC-012], can_frames: {network: dut.CAN0, id: 0x555, data: 48 65 6c 6c 6f, between: [10ms, 20ms], count: {min: 55, max: 58}}}
+  - {id: back-to-back, requirements: [ACC-012], can_frames: {network: dut.CAN0, id: 0x555, between: [10ms, 20ms], period: 177us, tolerance: 3us}}
+  - {id: led, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [10ms, 20ms], equals: lit}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
