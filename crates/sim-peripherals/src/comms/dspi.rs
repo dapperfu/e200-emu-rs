@@ -5,6 +5,7 @@ use crate::{
     Capability, CapabilityStatus, ClockInput, Ctx, DmaLine, IrqLine, Peripheral, Port, ResetKind,
     Token,
 };
+use e200_memory::Width;
 use serde::{Deserialize, Serialize};
 use sim_kernel::Rate;
 use sim_nets::{Drive, Logic};
@@ -754,6 +755,11 @@ impl Dspi {
 
 impl Peripheral for Dspi {
     word_registers!();
+
+    fn steady(&self, offset: u32, _: Width) -> bool {
+        // POPR takes a frame from the receive FIFO.
+        offset & !3 != 0x38
+    }
 
     fn reset(&mut self, _kind: ResetKind, ctx: &mut Ctx) {
         let old = std::mem::replace(&mut self.st, State::new());
