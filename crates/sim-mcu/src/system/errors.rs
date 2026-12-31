@@ -212,29 +212,11 @@ impl System {
                 .is_some_and(|m| m.upset(t, bits == 2).is_ok()),
             _ => false,
         };
-        done.then_some(()).ok_or_else(|| self.no_cells(addr))
-    }
-    fn no_cells(&self, addr: u32) -> String {
-        let device = self.device.name();
-        format!("no memory with ECC at 0x{addr:08X} on {device}")
+        done.then_some(()).ok_or_else(|| self.device.no_cells(addr))
     }
     /// Whether [`System::upset`] accepts the fault.
-    ///
-    /// Constraints: Two wrong bits in the data memory of a core are refused, because the core
-    /// model has no syndrome bits for them.
     pub fn can_upset(&self, addr: u32, bits: u8) -> Result<(), String> {
-        if !matches!(bits, 1 | 2) {
-            return Err(format!(
-                "{bits} wrong bits: the ECC defines the result of 1 or 2 in a doubleword"
-            ));
-        }
-        match self.device.memory_at(addr).map(|m| m.kind) {
-            Some(MemoryKind::LocalData) if bits == 2 => Err(format!(
-                "an uncorrectable error in the core data memory at 0x{addr:08X} is not modeled"
-            )),
-            None | Some(MemoryKind::BootCode) => Err(self.no_cells(addr)),
-            Some(_) => Ok(()),
-        }
+        self.device.check_cells(addr, bits)
     }
 
     /// Purpose: Pass the machine check output of a core on to the FCCU.

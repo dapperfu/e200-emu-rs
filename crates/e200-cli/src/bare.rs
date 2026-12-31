@@ -305,8 +305,11 @@ impl SimControl for BareCore {
     fn pending_events(&self) -> usize {
         0
     }
-    fn qualifying(&self) -> bool {
-        !self.changed
+    fn flaws(&self) -> Vec<Flaw> {
+        self.changed
+            .then_some(Flaw::GuestChanged)
+            .into_iter()
+            .collect()
     }
     fn load(&mut self, _: &str, _: &Image, _: BootMode) -> Control<()> {
         none("loader: its program is fixed")

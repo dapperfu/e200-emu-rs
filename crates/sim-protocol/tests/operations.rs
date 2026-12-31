@@ -571,6 +571,26 @@ fn faults_are_named() {
     );
 }
 
+/// Verifies MEM-012, SAFE-002.
+#[test]
+fn a_faulty_memory_cell_is_declared() {
+    let mut c = Client::new();
+    let fault = |device: &str, bits: u32, at: &str| {
+        let f = json!({"kind": "memory_cell", "device": device, "address": 0x4000_0004, "wrong_bits": bits});
+        json!({"name": "cell", "fault": f, "at": at})
+    };
+    c.fails("FAULT", fault("no", 1, "50"), "unknown_name");
+    c.fails("FAULT", fault("dut", 3, "50"), "invalid_params");
+    c.ok("FAULT", fault("dut", 1, "50"));
+    let r = c.ok("READY", json!({}));
+    assert!(r.get("memory_cell_faults").is_none(), "not yet");
+    c.ok("RUN_UNTIL", json!({"until": "60"}));
+    let r = c.ok("READY", json!({}));
+    let seen = json!([{"time": "50", "device": "dut", "address": 0x4000_0004, "wrong_bits": 1}]);
+    assert_eq!(r["memory_cell_faults"], seen);
+    assert_eq!(r["qualifying"], true);
+}
+
 #[test]
 fn can_frames_go_in_and_out() {
     let mut c = Client::new();

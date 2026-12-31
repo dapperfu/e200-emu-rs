@@ -16,7 +16,7 @@ mod units;
 pub use format::*;
 pub use plan::{Action, Plan, ScenarioError, Timed};
 pub use report::{
-    AssertionResult, Completion, Contention, EvidenceItem, Report, Verdict, to_junit,
+    AssertionResult, Completion, Contention, EvidenceItem, FaultyCell, Report, Verdict, to_junit,
 };
 pub use run::{Factory, Resolver, run};
 pub use units::{Frequency, Percent, Time, Tolerance, Volts};

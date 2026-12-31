@@ -389,6 +389,7 @@ impl Session {
                 pending_events: sim.pending_events().into(),
                 instructions: counts(sim, &mut self.cores)?,
                 resets: sim.resets().iter().map(Into::into).collect(),
+                memory_cell_faults: sim.cell_faults().iter().map(Into::into).collect(),
             }),
             R::Load(p) => load(sim, p, o),
             R::Reset(p) => {
@@ -427,7 +428,8 @@ impl Session {
                     ) => {
                         sim.observe(endpoint)?;
                     }
-                    None => {}
+                    // The simulator checks the address before it takes the fault.
+                    Some(c::FaultSpec::MemoryCell { .. }) | None => {}
                 }
                 sim.fault(&p.name, fault, at)?;
                 done(sim)

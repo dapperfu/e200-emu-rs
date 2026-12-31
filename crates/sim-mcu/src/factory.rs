@@ -41,7 +41,18 @@ impl Default for Surroundings {
     }
 }
 
-/// The MPC5744P, with dual PLL and lockstep core. Otherwise the MPC5748G.
+/// Purpose: Refuse a device whose blocks have no parameters here.
+/// Reference: Req: MCU-001, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn known(device: &Device) -> Result<(), String> {
+    match device.name() {
+        "MPC5744P" | "MPC5748G" => Ok(()),
+        other => Err(format!(
+            "there are no models for the device {other}, only for the MPC5744P and the MPC5748G"
+        )),
+    }
+}
+
+/// The MPC5744P, with dual PLL and lockstep core. Otherwise the MPC5748G. See `known`.
 fn is_p(device: &Device) -> bool {
     device.name() == "MPC5744P"
 }
@@ -165,7 +176,6 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("xbar", false) => Block::other(RegisterBlock::axbs_mpc5748g(if n == 0 { 7 } else { 3 })),
         ("mc_pcu", _) => Block::other(RegisterBlock::mc_pcu()),
         ("sscm", _) => Block::other(sscm(device, 0, false)),
-        ("stcu", _) => return Err("self-test results depend on records in the UTEST flash"),
         ("flexpwm", _) => Block::other(FlexPwm::new()),
         ("etimer", _) => Block::other(ETimer::new(n == 0, p.dma.len())),
         ("adc", _) => Block::other(Adc::new(match (is_p, n) {
@@ -183,7 +193,6 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
             _ => Emios::emios2(),
         }),
         ("sgen", _) => Block::other(Sgen::new()),
-        ("tsens", _) => return Err("the sensor has no registers"),
         ("flexcan", true) => {
             Block::other(FlexCan::new(FlexCanConfig::mpc5744p(CanFidelity::Frame)))
         }
@@ -205,14 +214,15 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("edma", _) => Block::other(Edma::new()),
         ("dmamux", true) => Block::other(DmaMux::new(DmaMuxConfig::mpc5744p())),
         ("dmamux", false) => Block::other(DmaMux::new(DmaMuxConfig::mpc5748g())),
-        // Blocks that the definition calls unmodeled but that have a register file.
-        _ => match (is_p, p.name.as_str()) {
-            (true, "PMC") => Block::other(RegisterBlock::pmc_mpc5744p()),
-            (true, "EIM") => Block::other(RegisterBlock::eim_mpc5744p()),
-            (false, "PMCDIG") => Block::other(RegisterBlock::pmcdig_mpc5748g()),
-            (false, "PCM") => Block::other(RegisterBlock::pcm_mpc5748g()),
-            _ => return Err("no model exists for this block"),
-        },
+        ("pmc", _) => Block::other(RegisterBlock::pmc_mpc5744p()),
+        ("eim", _) => Block::other(RegisterBlock::eim_mpc5744p()),
+        ("pmcdig", _) => Block::other(RegisterBlock::pmcdig_mpc5748g()),
+        ("pcm", _) => Block::other(RegisterBlock::pcm_mpc5748g()),
+        _ if p.name.starts_with("STCU") => {
+            return Err("self-test results depend on records in the UTEST flash");
+        }
+        _ if p.name.starts_with("TSENS") => return Err("the sensor has no registers"),
+        _ => return Err("no model exists for this block"),
     })
 }
 
@@ -352,4 +362,63 @@ pub fn rams(device: &Device) -> Vec<Memory> {
             Memory::new(kind, m.base, m.size).ok()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::control::Fidelity;
+    use crate::definition::{mpc5744p, mpc5748g};
+    use crate::{Mcu, McuOptions};
+    use std::sync::Arc;
+
+    /// It must not get the parameters of another device.
+    #[test]
+    fn an_unknown_device_is_refused() {
+        let new = |name: &str| {
+            let mut device = mpc5744p().unwrap();
+            device.silicon.name = name.into();
+            let options = McuOptions {
+                env: Surroundings::default(),
+                fidelity: Fidelity::Functional,
+                allow_unmodeled: vec![],
+                queue_limit: 1000,
+            };
+            Mcu::new(Arc::new(device), options)
+        };
+        assert!(new("MPC5744P").is_ok());
+        let e = new("MPC5746R").err().unwrap_or_default();
+        assert!(e.contains("no models for the device MPC5746R"), "{e}");
+    }
+
+    /// Purpose: The definition says `unmodeled` for exactly the blocks that have no model, and a
+    /// block that only stores register values says so.
+    /// Reference: Req: MCU-032, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+    #[test]
+    fn definitions_and_models_agree() {
+        for device in [mpc5744p().unwrap(), mpc5748g().unwrap()] {
+            let mut stores = vec![];
+            for p in &device.silicon.peripheral {
+                let name = format!("{} {}", device.name(), p.name);
+                let unit = build(&device, p, &Surroundings::default());
+                let missing = matches!(unit, Unit::Missing(_));
+                assert_eq!(p.model == "unmodeled", missing, "{name}: {}", p.model);
+                let list = unit.model().map(|m| m.capabilities()).unwrap_or_default();
+                if list.iter().any(|c| c.feature == "registers only") {
+                    stores.push(p.model.as_str());
+                }
+            }
+            stores.sort_unstable();
+            stores.dedup();
+            let own: &[&str] = if is_p(&device) {
+                &["eim", "pmc"]
+            } else {
+                &["pcm", "pmcdig"]
+            };
+            let common = ["aips", "mc_pcu", "pflash", "pram", "sscm", "xbar"];
+            let mut expected = [&common[..], own].concat();
+            expected.sort_unstable();
+            assert_eq!(stores, expected, "{}", device.name());
+        }
+    }
 }

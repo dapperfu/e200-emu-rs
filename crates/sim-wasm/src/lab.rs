@@ -319,6 +319,10 @@ impl Lab {
         let resets: Vec<Value> = resets
             .map(|r| json!({"device": r.device, "kind": r.kind, "cause": r.cause, "count": r.count.to_string()}))
             .collect();
+        let cells = self.sim.cell_faults().iter();
+        let cells: Vec<Value> = cells
+            .map(|f| json!({"time": f.time.0.to_string(), "device": f.device, "address": f.address, "wrongBits": f.wrong_bits}))
+            .collect();
         json!({
             "time": self.sim.now().0.to_string(),
             "state": format!("{:?}", self.sim.state()),
@@ -330,8 +334,9 @@ impl Lab {
             },
             "strict": config.strict,
             "qualifying": self.sim.qualifying() && !self.demo,
-            "changed": !self.sim.qualifying(),
+            "flaws": self.sim.flaws().iter().map(ToString::to_string).collect::<Vec<_>>(),
             "resets": resets,
+            "memoryCellFaults": cells,
             "pending": self.sim.pending_events(),
             "demo": self.demo,
             "cores": cores,
@@ -698,6 +703,19 @@ impl Lab {
         self.sim.fault(&name, on.then_some(spec), None)
     }
 
+    /// Makes one or two bits of a doubleword of SRAM or flash wrong. This is a faulty cell and
+    /// not a write, so a strict simulation allows it.
+    ///
+    /// Reference: Req: MEM-012, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn fault_memory_cell(&mut self, address: u32, wrong_bits: u8) -> Control<()> {
+        let fault = FaultSpec::MemoryCell {
+            device: DEVICE.into(),
+            address,
+            wrong_bits,
+        };
+        self.sim.fault("browser memory cell", Some(fault), None)
+    }
+
     pub fn capture(&mut self, endpoints: &[String]) -> Control<Vec<u32>> {
         self.sim.capture(endpoints)
     }
@@ -757,20 +775,33 @@ impl Lab {
         }))
     }
 
+    /// Sends a frame. The flags are `extended`, `remote`, `fd`, `brs` and `esi`.
+    ///
+    /// Reference: Req: BOARD-011, plans/20261230_215228_e200-sim-parallel-build.md
     pub fn can_send(
         &mut self,
         network: &str,
         id: u32,
-        extended: bool,
-        remote: bool,
         data: &[u8],
+        flags: &[String],
     ) -> Control<()> {
+        const KNOWN: [&str; 5] = ["extended", "remote", "fd", "brs", "esi"];
+        if let Some(f) = flags.iter().find(|f| !KNOWN.contains(&f.as_str())) {
+            return invalid(format!("unknown flag '{f}' of a CAN frame"));
+        }
+        let [extended, remote, fd, brs, esi] = KNOWN.map(|k| flags.iter().any(|f| f == k));
         let top = if extended { 0x1FFF_FFFF } else { 0x7FF };
         if id > top {
             return invalid(format!("the identifier is above 0x{top:X}"));
         }
-        if data.len() > 8 || remote && !data.is_empty() {
-            return invalid("a classic frame has up to 8 data bytes, and a remote frame has none");
+        if remote && (fd || !data.is_empty()) {
+            return invalid("a remote frame has no data and does not exist in CAN FD");
+        }
+        match data.len() {
+            0..=8 => {}
+            12 | 16 | 20 | 24 | 32 | 48 | 64 if fd => {}
+            n if fd => return invalid(format!("no CAN FD frame has {n} data bytes")),
+            _ => return invalid("a classic frame has up to 8 data bytes"),
         }
         self.sim.can_send(
             network,
@@ -779,9 +810,9 @@ impl Lab {
                 id,
                 extended,
                 remote,
-                fd: false,
-                brs: false,
-                esi: false,
+                fd,
+                brs,
+                esi,
                 data: data.to_vec(),
                 source: "external".into(),
             },

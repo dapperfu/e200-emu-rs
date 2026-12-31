@@ -450,7 +450,7 @@ fn mpc5748g_memory_boot_clocks_and_routes() {
 #[test]
 fn unmodeled_blocks_are_listed() {
     let names: Vec<_> = p().unmodeled().map(|x| x.name.clone()).collect();
-    for n in ["PMC", "PCM", "EIM", "FLEXRAY_0", "SIPI_0", "LFAST_0"] {
+    for n in ["PCM", "STCU2", "FLEXRAY_0", "SENT_0", "SIPI_0", "LFAST_0"] {
         assert!(names.iter().any(|x| x == n), "{n}");
     }
 }

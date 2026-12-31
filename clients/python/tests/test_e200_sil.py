@@ -79,6 +79,16 @@ class ClientTest(unittest.TestCase):
         c.fault("f", {"kind": "stuck_high", "endpoint": "dut.PA0"})
         c.fault("f", {"kind": "clear"})
 
+    def test_faulty_memory_cell(self) -> None:
+        c = self.client
+        c.fault_memory_cell("dut", 0x40000004, at=MS)
+        self.assertNotIn("memory_cell_faults", c.ready())
+        c.run_for(2 * MS)
+        want = {"time": str(MS), "device": "dut", "address": 0x40000004, "wrong_bits": 1}
+        self.assertEqual(c.ready()["memory_cell_faults"], [want])
+        with self.assertRaises(SilError):
+            c.fault_memory_cell("dut", 0x40000004, 3)
+
     def test_steps_and_snapshots(self) -> None:
         c = self.client
         self.assertEqual(c.step("dut", count=5).retired, {("dut", 0): 5})

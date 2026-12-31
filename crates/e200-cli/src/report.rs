@@ -6,7 +6,7 @@ use crate::firmware::{pretty, sha256};
 use crate::select::Default;
 use e200_debug::Firmware;
 use serde_json::{Value, json};
-use sim_mcu::control::{Fidelity, Register, SimControl, StopReason};
+use sim_mcu::control::{Fidelity, Flaw, Register, SimControl, StopReason};
 use sim_protocol::wire;
 use std::fmt::Write;
 
@@ -79,6 +79,9 @@ impl Run<'_> {
                 r.device, r.kind, r.cause
             );
         }
+        for f in sim.cell_faults() {
+            let _ = writeln!(out, "{f}");
+        }
         for (core, profile) in sim.describe().cores {
             let _ = write!(out, "{}.{} {profile}", core.device, core.core);
             if let Ok(n) = sim.retired(&core) {
@@ -91,8 +94,8 @@ impl Run<'_> {
             }
             out.push('\n');
         }
-        if !sim.qualifying() {
-            out += "not evidence: a debugger changed the state\n";
+        for flaw in sim.flaws() {
+            let _ = writeln!(out, "not evidence: {flaw}");
         }
         if !self.live.is_empty() {
             let _ = writeln!(
@@ -124,16 +127,13 @@ impl Run<'_> {
         if !sim.config().strict {
             out.push("The run was not strict.");
         }
-        if !sim.qualifying() {
-            out.push(
-                "A debugger changed the state or the program used an unmodeled part, so the run \
-                 is no evidence.",
-            );
-        }
         if !self.live.is_empty() {
             out.push("A live interface took part, so the run cannot be repeated.");
         }
-        out.into_iter().map(String::from).collect()
+        let mut out: Vec<String> = out.into_iter().map(String::from).collect();
+        let flaws = sim.flaws().into_iter();
+        out.extend(flaws.map(|flaw| format!("The run is no evidence: {flaw}.")));
+        out
     }
 
     fn json(&self, sim: &dyn SimControl, end: &End, outcome: &str, reason: &str) -> Value {
@@ -172,7 +172,7 @@ impl Run<'_> {
                 "registers": coverage.registers.iter().map(register).collect::<Vec<_>>(),
             })
         });
-        json!({
+        let mut report = json!({
             "format": "e200-sim-run",
             "schema": 1,
             "simulator": "e200-sim",
@@ -197,10 +197,20 @@ impl Run<'_> {
             "qualifying": sim.qualifying(),
             "resets": sim.resets().iter().map(wire::ResetCount::from).collect::<Vec<_>>(),
             "live_interfaces": self.live,
-            "reproducible": self.live.is_empty() && sim.qualifying(),
+            // A part without a model answers in the same way each time.
+            "reproducible": self.live.is_empty() && !sim.flaws().contains(&Flaw::GuestChanged),
             "limitations": self.limits(sim),
             "coverage": coverage,
             "capabilities": sim.describe().capabilities.iter().map(capability).collect::<Vec<_>>(),
-        })
+        });
+        let cells: Vec<_> = sim
+            .cell_faults()
+            .iter()
+            .map(wire::CellFault::from)
+            .collect();
+        if !cells.is_empty() {
+            report["memory_cell_faults"] = json!(cells);
+        }
+        report
     }
 }

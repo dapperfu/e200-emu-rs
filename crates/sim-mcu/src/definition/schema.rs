@@ -11,7 +11,7 @@ pub const CORE_PROFILES: [&str; 4] = ["e200z4251n3", "e200z424", "e200z4204n3", 
 
 /// Peripheral models that a device may name. `unmodeled` marks a block that exists in
 /// silicon and has no model, so that an access is reported by name.
-pub const MODELS: [&str; 44] = [
+pub const MODELS: [&str; 45] = [
     "siul2",
     "intc",
     "mc_me",
@@ -33,8 +33,11 @@ pub const MODELS: [&str; 44] = [
     "memu",
     "fccu",
     "wkpu",
+    "pmc",
+    "pmcdig",
+    "pcm",
+    "eim",
     "xbic",
-    "stcu",
     "aips",
     "xbar",
     "smpu",
@@ -46,7 +49,6 @@ pub const MODELS: [&str; 44] = [
     "bctu",
     "emios",
     "sgen",
-    "tsens",
     "flexcan",
     "linflexd",
     "dspi",
@@ -54,7 +56,6 @@ pub const MODELS: [&str; 44] = [
     "edma",
     "dmamux",
     "enet",
-    "sent",
     "unmodeled",
 ];
 

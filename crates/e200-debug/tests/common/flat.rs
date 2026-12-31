@@ -111,8 +111,8 @@ impl SimControl for Flat {
     fn pending_events(&self) -> usize {
         0
     }
-    fn qualifying(&self) -> bool {
-        true
+    fn flaws(&self) -> Vec<Flaw> {
+        vec![]
     }
     fn load(&mut self, _: &str, _: &Image, _: BootMode) -> Control<()> {
         none("loading")

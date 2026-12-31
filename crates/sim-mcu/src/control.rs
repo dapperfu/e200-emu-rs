@@ -313,6 +313,39 @@ pub enum FaultSpec {
     StuckLow {
         endpoint: String,
     },
+    /// Wrong bits in a doubleword of SRAM or flash. This is a faulty cell and not a write: the
+    /// content stays, and it shows only to a master that reads it. Nothing but a write of the
+    /// doubleword, an erase, a loss of the contents or a `load` ends it.
+    MemoryCell {
+        device: String,
+        /// Any address of the doubleword.
+        address: u32,
+        /// 1, which the ECC corrects, or 2, which it detects.
+        wrong_bits: u8,
+    },
+}
+
+/// Purpose: Record a fault of memory cells that a test injected, so that a run says so.
+/// Reference: Req: MEM-012, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellFault {
+    pub time: SimTime,
+    pub device: String,
+    /// Any address of the doubleword.
+    pub address: u32,
+    /// Wrong bits in the doubleword: 1, which the ECC corrects, or 2, which it detects.
+    pub wrong_bits: u8,
+}
+
+impl fmt::Display for CellFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (device, address, bits) = (&self.device, self.address, self.wrong_bits);
+        let time = self.time.0;
+        write!(
+            f,
+            "injected memory cell fault: {device} at 0x{address:08X}, {bits} wrong bits, from {time} ps on"
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -434,6 +467,26 @@ impl std::error::Error for ControlError {}
 
 pub type Control<T> = Result<T, ControlError>;
 
+/// Why a run is no evidence.
+///
+/// Reference: Req: MODE-013, SAFE-008, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flaw {
+    /// A debugger or a client wrote registers or memory.
+    GuestChanged,
+    /// The program used a register or an output function without a model, and the run went on.
+    NoModel,
+}
+
+impl std::fmt::Display for Flaw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Flaw::GuestChanged => "a debugger or a client changed the state",
+            Flaw::NoModel => "the program used a part without a model",
+        })
+    }
+}
+
 /// A configured simulation. A failed call changes nothing (SIL-026).
 pub trait SimControl {
     fn config(&self) -> &SimConfig;
@@ -443,10 +496,18 @@ pub trait SimControl {
     fn now(&self) -> SimTime;
     fn retired(&self, core: &CoreRef) -> Control<u64>;
     fn pending_events(&self) -> usize;
-    /// False once a debugger changed guest state or something without a model was used (MODE-013).
-    fn qualifying(&self) -> bool;
+    /// Everything that keeps the run from being evidence.
+    fn flaws(&self) -> Vec<Flaw>;
+    fn qualifying(&self) -> bool {
+        self.flaws().is_empty()
+    }
     /// Resets since the program was loaded, without the one that started it.
     fn resets(&self) -> &[ResetCount] {
+        &[]
+    }
+
+    /// Injected faults of memory cells that took place since the program was loaded.
+    fn cell_faults(&self) -> &[CellFault] {
         &[]
     }
 
@@ -480,6 +541,7 @@ pub trait SimControl {
         at: Option<SimTime>,
     ) -> Control<()>;
     /// Applies or removes a named fault, now or at `at`.
+    /// Applies or removes the fault `name`. A [`FaultSpec::MemoryCell`] has no use for the name.
     fn fault(&mut self, name: &str, fault: Option<FaultSpec>, at: Option<SimTime>) -> Control<()>;
     fn observe(&self, endpoint: &str) -> Control<Observation>;
 

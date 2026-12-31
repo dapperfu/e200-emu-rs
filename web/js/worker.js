@@ -126,7 +126,7 @@ onmessage = async ({ data: { id, method, args } }) => {
   try {
     await ready;
     const result = call(method, args);
-    if (STOPS.has(method)) report();
+    if (STOPS.has(method) || method === "faultMemoryCell") report();
     postMessage({ id, result });
   } catch (e) {
     postMessage({ id, error: failure(e) });

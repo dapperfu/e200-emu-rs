@@ -682,13 +682,11 @@ fn coverage_and_trace() {
     assert!(c.registers.contains(&("dut.SIUL2".into(), 0x2EC, 0, 1)));
     let t = traced.trace(0, 3);
     assert_eq!(t.events[0].text.split_whitespace().nth(1), Some("e_lis"));
-    assert!(
-        traced
-            .trace(0, usize::MAX)
-            .events
-            .iter()
-            .any(|e| e.source == "dut.SIUL2")
-    );
+    let all = traced.trace(0, usize::MAX).events;
+    assert!(all.iter().any(|e| e.source == "dut.SIUL2"));
+    // The loop ends with a 16-bit instruction.
+    assert!(all.iter().any(|e| e.text.contains(" se_b")));
+    assert!(all.iter().all(|e| !e.text.ends_with('?')));
     assert_eq!((t.next, t.lost), (3, 0));
 }
 
@@ -864,6 +862,26 @@ fn capabilities_name_silent_faults_and_ethernet_pins() {
             72
         ]
     );
+}
+
+/// A time-out of the watchdog is only a fault for the FCCU of the MPC5744P. The program must
+/// configure a reset as its reaction (MPC5744PRM Rev. 6, 7.9.2), so an idle program that ignores
+/// the watchdog is not reset. The MPC5748G is: see `hello` in mpc5748g.rs.
+/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn an_ignored_watchdog_of_the_mpc5744p_sets_a_fault_and_does_not_reset() {
+    for watchdog in [true, false] {
+        let mut config = devkit();
+        config.devices[0].watchdog = watchdog;
+        // se_b .; se_nop
+        let mut b = start(config, &image(0, vec![code(0, &[0xE800_4400])]));
+        run(&mut b, SimTime(500_000 * US));
+        assert_eq!(b.resets(), []);
+        // FCCU_NCF_S0
+        let status = b.read_memory(&core(), 0xFBF5_8080, 4).unwrap();
+        let fault = u32::from_be_bytes(status.try_into().unwrap()) >> 14 & 1;
+        assert_eq!(fault == 1, watchdog);
+    }
 }
 
 /// Enters DRUN again with the peripheral clocks on, then converts PE12, channel 6 of ADC_1, once

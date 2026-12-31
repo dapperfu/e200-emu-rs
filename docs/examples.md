@@ -446,7 +446,7 @@ Build and open the page as [browser-lab.md](browser-lab.md#build-and-open) descr
 7. Select **Show all**. The channel is open at first, then high, and falls at about 116 ms, as in example 7.
 8. The **CAN** view lists 17 frames. **Export** saves the waveform as VCD.
 
-The slider of RV1 shows "not driven" until you move it. The program reads the middle position, 0x0800, all the same.
+The slider of RV1 starts in the middle at 1.650 V, which the program reads as 0x0800. **Resets** stays at None.
 
 ## 9. A run that stops at something unmodeled
 
@@ -498,10 +498,10 @@ The exit status is 3. The program did nothing wrong. The simulator refuses to gu
    completed: the requested time was reached
    time 50000000000 ps
    dut.0 e200z4251n3, 800000 instructions, pc 0x01000082 <main+0x32>
-   not evidence: a debugger changed the state
+   not evidence: the program used a part without a model
    ```
 
-The last line also appears when no debugger took part, as here. It means that the result cannot count as evidence. A driver that waits for a flag in such a block will wait forever.
+The last line means that the result cannot count as evidence, and why. A driver that waits for a flag in such a block will wait forever.
 
 ## 10. An unexpected reset
 

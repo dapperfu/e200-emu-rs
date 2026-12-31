@@ -79,6 +79,7 @@ fn every_type_has_the_same_fields_in_the_schema() {
         Press,
         Open,
         Turn,
+        MemoryCell,
         CanStimulus,
         LevelAt,
         LevelThroughout,

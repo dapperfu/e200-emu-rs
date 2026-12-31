@@ -625,7 +625,7 @@ param = { channels = 16 }
 
 [[peripheral]]
 name = "SENT_1"
-model = "sent"
+model = "unmodeled"
 base = 0xFBE5C000
 size = 0x4000
 pctl = 214
@@ -849,7 +849,7 @@ param = { channels = 4, core = 0 }
 
 [[peripheral]]
 name = "EIM"
-model = "unmodeled"
+model = "eim"
 base = 0xFC07C000
 size = 0x4000
 reset = "module"
@@ -987,7 +987,7 @@ irq = { lrne_drne = 453, lrce_drce = 454, fifo_a = 455, fifo_b = 456, wakeup = 4
 
 [[peripheral]]
 name = "SENT_0"
-model = "sent"
+model = "unmodeled"
 base = 0xFFE5C000
 size = 0x4000
 pctl = 104
@@ -1086,7 +1086,7 @@ param = { message_buffers = 64 }
 
 [[peripheral]]
 name = "STCU2"
-model = "stcu"
+model = "unmodeled"
 base = 0xFFF44000
 size = 0x4000
 reg_prot = true
@@ -1151,7 +1151,7 @@ note = "The PMC shares the 16 KB slot from offset 0x400."
 
 [[peripheral]]
 name = "PMC"
-model = "unmodeled"
+model = "pmc"
 base = 0xFFFA0400
 size = 0x400
 reg_prot = true
@@ -1160,12 +1160,12 @@ irq = { monitor = 477, temperature = 478 }
 
 [[peripheral]]
 name = "TSENS_0"
-model = "tsens"
+model = "unmodeled"
 note = "No registers of its own. The PMC holds its controls."
 
 [[peripheral]]
 name = "TSENS_1"
-model = "tsens"
+model = "unmodeled"
 note = "See TSENS_0."
 
 [[peripheral]]

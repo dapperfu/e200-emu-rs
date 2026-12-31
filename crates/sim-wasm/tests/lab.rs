@@ -1,6 +1,6 @@
 //! The browser session on the scripted double.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use sim_mcu::control::ControlError;
 use sim_wasm::board::BoardView;
 use sim_wasm::lab::{Lab, catalog, wide};
@@ -143,9 +143,9 @@ fn debugger_writes_need_confirmation() {
     let mut lab = demo();
     assert!(lab.write_memory(0, 0x4000_0000, &[1], false).is_err());
     assert!(lab.write_register(0, "r3", "5", false).is_err());
-    assert_eq!(lab.status()["changed"], false);
+    assert_eq!(lab.status()["flaws"], json!([]));
     lab.write_memory(0, 0x4000_0000, &[0xAA], true).unwrap();
-    assert_eq!(lab.status()["changed"], true);
+    assert_eq!(lab.status()["flaws"].as_array().map(Vec::len), Some(1));
     assert_eq!(lab.memory(0, 0x4000_0000, 16).unwrap()[0]["bytes"][0], 0xAA);
     lab.write_register(0, "r3", "0xFFFFFFFFFFFFFFFF", true)
         .unwrap();
@@ -154,7 +154,7 @@ fn debugger_writes_need_confirmation() {
     let mut strict = Lab::demo(true).unwrap();
     let refused = strict.write_memory(0, 0x4000_0000, &[1], true);
     assert!(matches!(refused, Err(ControlError::Strict { .. })));
-    assert_eq!(strict.status()["changed"], false);
+    assert_eq!(strict.status()["flaws"], json!([]));
 }
 
 /// Verifies WEB-008, WEB-011.
@@ -234,17 +234,26 @@ fn a_snapshot_continues_the_same_run() {
 #[test]
 fn can_frames_are_checked_and_listed_once() {
     let mut lab = demo();
-    assert!(lab.can_send("dut.CAN0", 0x800, false, false, &[]).is_err());
-    assert!(
-        lab.can_send("dut.CAN0", 0x800, true, false, &[0; 9])
-            .is_err()
-    );
-    assert!(lab.can_send("dut.CAN0", 1, false, true, &[1]).is_err());
-    lab.can_send("dut.CAN0", 0x7FF, false, false, &[1, 2])
-        .unwrap();
+    let mut send = |id, data: &[u8], flags: &[&str]| {
+        let flags: Vec<String> = flags.iter().map(|f| f.to_string()).collect();
+        lab.can_send("dut.CAN0", id, data, &flags)
+    };
+    assert!(send(0x800, &[], &[]).is_err());
+    assert!(send(0x800, &[0; 9], &["extended"]).is_err());
+    assert!(send(1, &[1], &["remote"]).is_err());
+    assert!(send(1, &[], &["remote", "fd"]).is_err());
+    assert!(send(1, &[0; 9], &["fd"]).is_err());
+    assert!(send(1, &[], &["brs"]).is_err());
+    assert!(send(1, &[], &["fast"]).is_err());
+    send(0x7FF, &[1, 2], &[]).unwrap();
+    send(1, &[3; 12], &["fd", "brs"]).unwrap();
     run(&mut lab, 10 * MS);
-    let v = lab.can_frames("dut.CAN0", "0").unwrap();
-    assert_eq!(v["next"], "2");
+    let mut v = lab.can_frames("dut.CAN0", "0").unwrap();
+    assert_eq!(v["next"], "3");
+    let fd = v["frames"].as_array_mut().unwrap().remove(1);
+    assert_eq!(fd["data"].as_array().unwrap().len(), 12);
+    let flags = ["fd", "brs", "esi"].map(|k| fd[k].as_bool().unwrap());
+    assert_eq!(flags, [true, true, false]);
     assert_eq!(
         (&v["frames"][0]["id"], &v["frames"][0]["source"]),
         (&0x7FF.into(), &"external".into())
@@ -254,7 +263,7 @@ fn can_frames_are_checked_and_listed_once() {
         (&0x123.into(), &"10000000000".into())
     );
     assert_eq!(
-        lab.can_frames("dut.CAN0", "2").unwrap()["frames"]
+        lab.can_frames("dut.CAN0", "3").unwrap()["frames"]
             .as_array()
             .unwrap()
             .len(),
@@ -333,6 +342,19 @@ fn the_setup_takes_a_crystal_and_a_voltage() {
 
 const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fidelity":"InstructionTimed","strict":true}"#;
 
+/// What the page shows of a board before any program: the knob in the middle and no reset.
+#[test]
+fn a_board_starts_with_its_knob_in_the_middle() {
+    let setup = DEVKIT.replace('}', r#","watchdog":false}"#);
+    for setup in [DEVKIT, &setup] {
+        let lab = Lab::create(setup).unwrap();
+        let seen = lab.observe(&["dut.RV1".into()]).unwrap();
+        assert_eq!(seen[0]["microvolts"], "1650000");
+        assert_eq!(lab.status()["resets"], json!([]));
+        assert_eq!(lab.status()["strict"], true);
+    }
+}
+
 #[test]
 fn wrong_input_is_an_error_and_not_a_result() {
     assert!(matches!(
@@ -350,7 +372,7 @@ fn wrong_input_is_an_error_and_not_a_result() {
     let problems = lab.check_scenario("schema: 1\nnonsense: 2\n").unwrap();
     assert!(!problems.as_array().unwrap().is_empty());
     let text = std::fs::read_to_string("../../scenarios/blink5.yaml").unwrap();
-    assert_eq!(lab.check_scenario(&text).unwrap(), serde_json::json!([]));
+    assert_eq!(lab.check_scenario(&text).unwrap(), json!([]));
     let results = lab.run_scenario(&text).unwrap();
     assert_eq!(results[0]["verdict"], "error");
     let detail = results[0]["detail"].as_str().unwrap();
@@ -385,4 +407,18 @@ fn firmware_runs() {
     let rows = lab.disassembly(0, None, 20).unwrap();
     let rows = rows["rows"].as_array().unwrap();
     assert!(rows.iter().any(|r| r["line"].is_u64()), "{rows:?}");
+}
+
+/// Verifies MEM-012, SAFE-002.
+#[test]
+fn a_faulty_memory_cell_shows_in_the_status() {
+    let mut lab = demo();
+    assert_eq!(lab.status()["memoryCellFaults"], serde_json::json!([]));
+    assert!(lab.fault_memory_cell(0x4000_0000, 3).is_err());
+    lab.fault_memory_cell(0x4000_0004, 1).unwrap();
+    run(&mut lab, MS);
+    assert_eq!(
+        lab.status()["memoryCellFaults"],
+        serde_json::json!([{"time": "0", "device": "dut", "address": 0x4000_0004, "wrongBits": 1}])
+    );
 }
