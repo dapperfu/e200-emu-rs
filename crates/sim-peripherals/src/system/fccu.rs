@@ -17,7 +17,7 @@ pub const ERROR_INPUT: Port = Port(2);
 /// Fault input behind that pin.
 ///
 /// Reference: MPC5748GRM Rev. 7.1, Table 76-2
-const ERROR_INPUT_FAULT: u16 = 54;
+pub const ERROR_INPUT_FAULT: u16 = 54;
 
 pub const IRQ_ALARM: usize = 0;
 pub const IRQ_CONFIG_TIMEOUT: usize = 1;
