@@ -1,9 +1,10 @@
 //! Register files described by tables: decoding, byte lanes, write masks and
 //! write-one-to-clear bits. A model adds behavior by overriding `Block::get` and `Block::set`.
-use crate::{Capability, CapabilityStatus, Ctx, IrqLine, StateError};
+use crate::{Capability, CapabilityStatus, Ctx, Effect, IrqLine, StateError};
 use e200_memory::{Access, BusError, BusErrorKind, Width};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sim_kernel::{Rate, SimTime, TickClock};
+use std::collections::BTreeSet;
 
 /// One register, or an array of `n` equal registers `stride` bytes apart.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +23,8 @@ pub(crate) struct Reg {
     pub trap: u32,
     /// Legal access sizes, as a sum of 1, 2 and 4.
     pub widths: u32,
+    /// Legal sizes of writes, among `widths`.
+    pub write_widths: u32,
     /// The register exists on hardware but has no model.
     pub absent: bool,
 }
@@ -40,6 +43,7 @@ impl Reg {
             w1c: 0,
             trap: 0,
             widths: 7,
+            write_widths: 7,
             absent: false,
         }
     }
@@ -75,6 +79,10 @@ impl Reg {
     }
     pub const fn widths(mut self, widths: u32) -> Self {
         self.widths = widths;
+        self
+    }
+    pub const fn write_widths(mut self, widths: u32) -> Self {
+        self.write_widths = widths;
         self
     }
 }
@@ -334,6 +342,9 @@ fn try_write<B: Block>(
 ) -> Result<(), Fault> {
     for p in split(b.map(), off, width)? {
         let Some(h) = p.hit else { continue };
+        if h.reg.write_widths & width.bytes() == 0 {
+            return Err(Fault::Denied);
+        }
         let lanes = ones(p.bits) << p.low;
         let v = ((data >> p.shift) & ones(p.bits)) << p.low;
         let trapped = v & h.reg.trap & !b.val(h.slot);
@@ -418,6 +429,29 @@ pub(crate) fn cap(feature: &str, status: CapabilityStatus, note: &str) -> Capabi
         feature: feature.into(),
         status,
         note: note.into(),
+    }
+}
+
+/// Named levels to other models that report only changes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Signals(BTreeSet<u16>);
+
+impl Signals {
+    pub fn set(&mut self, source: u16, level: bool, ctx: &mut Ctx) {
+        let changed = if level {
+            self.0.insert(source)
+        } else {
+            self.0.remove(&source)
+        };
+        if changed {
+            ctx.push(Effect::Trigger { source, level });
+        }
+    }
+}
+
+pub(crate) fn pulse(source: u16, ctx: &mut Ctx) {
+    for level in [true, false] {
+        ctx.push(Effect::Trigger { source, level });
     }
 }
 
