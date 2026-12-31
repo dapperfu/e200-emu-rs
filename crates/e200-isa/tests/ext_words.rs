@@ -142,3 +142,51 @@ fn spe2_words_stop_as_unimplemented() {
         }
     );
 }
+
+/// Any operand fields and any register state give a result or an exception, never a panic, and
+/// a failed form other than a round interrupt leaves the registers alone.
+#[test]
+fn random_operands_never_panic() {
+    let mut r = Rng(30);
+    let ours = ["lsp.", "spe.", "efpu."];
+    for d in INSNS
+        .iter()
+        .filter(|d| ours.iter().any(|p| d.id.starts_with(p)))
+    {
+        let core = ALL
+            .iter()
+            .find(|c| d.requires.iter().all(|f| c.has(*f)))
+            .unwrap();
+        for _ in 0..200 {
+            let word = d.value | r.raw() as u32 & !d.mask;
+            let mut c = CpuState::default();
+            for g in 0..32 {
+                // Half of the registers point into the test memory.
+                let v = r.lanes();
+                c.set_gpr64(
+                    g,
+                    if v & 2 != 0 {
+                        u64::from(BASE) + v % 64
+                    } else {
+                        v
+                    },
+                );
+            }
+            c.acc = r.lanes();
+            c.spefscr = r.raw() as u32;
+            c.cr = r.raw() as u32;
+            c.msr = if r.raw() & 7 == 0 { 0 } else { msr::SPE };
+            let before = c.clone();
+            if d.handler.is_none() {
+                continue;
+            }
+            match run(core, &mut c, &mut Ram::new(), word) {
+                Ok(_) | Err(Exception::EfpRound) => {}
+                Err(_) => {
+                    c.spefscr = before.spefscr;
+                    assert_eq!(c, before, "{} {word:08x}", d.id);
+                }
+            }
+        }
+    }
+}
