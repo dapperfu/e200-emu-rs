@@ -49,6 +49,7 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | FLASH_ECC_Error_Injection, key 1 | `flash-ecc-double` | 4 of 4 | UART text, uncorrectable flash error, machine check. See [Findings](#findings) |
 | FCCU | `fccu-fault-reaction` | 5 of 5 | Fake fault, alarm, FAULT after the time-out, software SAFE mode, clearing |
 | SIUL_RegisterProtection | `register-protection` | 4 of 4 | UART text up to the write that is refused, machine check. See [Findings](#findings) |
+| XBIC_DMA | `xbic-dma` | 6 of 6 | UART text, injected crossbar error of a DMA transfer: syndrome, master, slave, address. See [Findings](#findings) |
 | pwm-fault (our own) | `pwm-fault-shutdown` | 5 of 5 | 1 kHz, 40 %, off within 100 us |
 | pwm-fault (our own) | `pwm-fault-during-pulse` | 3 of 3 | A pulse is cut within 1 us, and the output stays off |
 | pwm-fault-clearing (our own) | `pwm-fault-clearing` | 29 of 29 | Fault filter, automatic clearing, manual clearing in safe mode, restart at a full cycle |
@@ -97,6 +98,7 @@ Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with
 | FLASH_ECC_Error_Injection_MPC5744P | ba4f96da4368169e56d6056b861c9236f0d1aa46016a201dfd4ab2f78473e193 |
 | FCCU_MPC5744P | aaca2335a2a734fa308007dca67885827fe501657e85ac06b06754e28cca5e58 |
 | SIUL_RegisterProtection_MPC5744P | 6d745f8be16545f08c61e539b375ff99edccd6612f31886b57a7fc16ffb4e205 |
+| XBIC_DMA_MPC5744P | dad7217b489efa45198507dadb6e02ea71ab2513fee38d56d21aa19217a602e3 |
 | pwm-fault | 89f7b5158bee0a9f44bffeb2a0a839b2ad2d981cb1ab95b91911ea60c3b02356 |
 | pwm-fault-clearing | e8a20a00d00c0c8e1c40930ab2a4d26b3fdf0e02a10bfd04ad331ff708d83993 |
 | pwm-adc-loop | ef8ed6ecf880c8570124a0afb12738547a80402bfe62cea39ed652dbf62b06b8 |
@@ -124,7 +126,7 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 
 **A late alarm interrupt (FCCU, firmware).** SW2 interrupts `Alarm_ISR()`. When that function goes on, the chip is no longer in SAFE mode, so it turns the red LED on once more, for 88 ns, until `main()` turns it off.
 
-**XBIC_DMA stops.** The crossbar integrity checker has no model. The program sends its first texts and stops as unsupported at the first read of XBIC_0, so it has no scenario.
+**The first round of XBIC_DMA is too early (firmware and timing model).** The program starts the DMA and reads the error registers at once. In functional timing a register access takes one clock, so ESR and EAR are read before the DMA has made its first access, and the first round prints syndrome 0, M0 and S0. The second round prints the error of the first: 0x0F, M2, S2 and the write address 0x40001000. A board has bus delays that the manual does not give, so its first round may already show the error.
 
 **No boot header (RGB_LED_Blink).** The example has no `flashrchw.c`, so the boot ROM would not start it. Its scenario starts at the ELF entry point.
 
