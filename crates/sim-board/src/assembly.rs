@@ -524,12 +524,45 @@ fn delivered(
         if *pins == j.default {
             continue;
         }
-        // J19 of the DEVKIT-MPC5744P, position 2-3: 5 V reference and potentiometer.
+        // J19 of the DEVKIT-MPC5744P, position 2-3: 5 V reference and potentiometer. The supply
+        // VDD_HV_ADV stays at 3.3 V.
         if b.file.name == "DEVKIT-MPC5744P" && name == "J19" && pins == &["2-3"] {
             env.adc_reference_uv = 5_000_000;
-            env.adc_supply_uv = 5_000_000;
         }
         set.insert(name.clone());
     }
     Ok((env, set))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Purpose: J19 moves the reference and leaves the supply of the ADC alone.
+    /// Reference: DEVKIT-MPC5744P schematic SCH-29333 Rev E1: VDD_HV_ADV is 3.3 V, and only
+    /// VDD_HV_ADRE0 and VDD_HV_ADRE1 can be set to 5 V.
+    /// Verifies CFG-007.
+    #[test]
+    fn j19_changes_only_the_reference() {
+        let name = "DEVKIT-MPC5744P-rev-E1";
+        let mut c = DeviceConfig {
+            name: "dut".into(),
+            device: "MPC5744P".into(),
+            revision: String::new(),
+            package: None,
+            board: Some(name.into()),
+            jumpers: vec![],
+            watchdog: true,
+            crystals: vec![],
+            environment: vec![],
+        };
+        let board = board(name).unwrap();
+        let voltages = |c: &DeviceConfig| {
+            let (env, _) = delivered(Some(&board), Some(&board.package), c).unwrap();
+            (env.adc_reference_uv, env.adc_supply_uv)
+        };
+        assert_eq!(voltages(&c), (3_300_000, 3_300_000));
+        c.jumpers = vec![("J19".into(), vec!["2-3".into()])];
+        assert_eq!(voltages(&c), (5_000_000, 3_300_000));
+    }
 }
