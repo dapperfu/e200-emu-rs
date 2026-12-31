@@ -639,7 +639,7 @@ impl Mcu {
                     .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
             } else {
                 let pc = lane.core.cpu.pc;
-                let r = lane.core.step_with(&mut self.sys, &mut Autovector);
+                let r = lane.core.step_free(&mut self.sys, &mut Autovector);
                 if r.retired {
                     observer.instruction(n as u8, pc, &clock, lane.tick);
                 } else {
