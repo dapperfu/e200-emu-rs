@@ -108,8 +108,8 @@ The report of `run`, `gdb` and `core` has the format `e200-sim-run`:
 | `firmware` | Path, SHA-256, entry point and boot mode |
 | `configuration`, `defaults` | The effective configuration, and the settings that were not given |
 | `machine` | Memory and clock of a bare core, otherwise null |
-| `qualifying` | False when a debugger changed the state, or the program used something without a model |
-| `reproducible` | False with a live interface or after a debugger write |
+| `qualifying` | False when a debugger or a client changed the state, or the program used something without a model. `limitations` names the reason |
+| `reproducible` | Whether the same command gives the same result again. False with a live interface or after a debugger write. A run with `--allow-unmodeled` can be repeated although it is no evidence |
 | `debugger`, `live_interfaces` | What took part from outside |
 | `limitations` | What the result does not show |
 | `capabilities` | What the device model covers, with the status `modeled`, `partial`, `unsupported` or `not-applicable`. Empty on a bare core |
