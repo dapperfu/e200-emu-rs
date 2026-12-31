@@ -58,7 +58,7 @@ impl Observer for Probe<'_> {
     }
     fn interrupt(&mut self, _: u8, taken: &Taken, time: SimTime) {
         if let Some(t) = &mut self.taken {
-            t.push((taken.clone(), time));
+            t.push((*taken, time));
         }
     }
 }
