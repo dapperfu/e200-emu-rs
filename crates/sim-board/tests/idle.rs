@@ -249,6 +249,55 @@ fn small_loops() {
     }
 }
 
+/// Two cores of the MPC5748G share port 0 of the flash controller, the Z4a for its code and the Z4b
+/// for its data. Core 0 loops through five lines, and core 1 reads three lines of one set. So both
+/// need the array again and again, and the order of their accesses decides how long each takes.
+#[test]
+fn two_cores_share_a_flash_port() {
+    let segment = |address, words: &[u32]| Segment {
+        address,
+        data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+        zero_fill: 0,
+    };
+    let mut first = vec![
+        0x707F_E403, // e_lis r3,0xFC03          PFLASH
+        0x70A0_0603, // e_li r5,0x603
+        0x54A3_0000, // e_stw r5,0(r3)           PFCR1: PFLIM = 1
+    ];
+    first.extend([0x1D08_0001; 35]); // loop: e_add16i r8,r8,1
+    first.push(0x7100_0000); // e_li r8,0
+    first.push(0x79FF_FF70); // e_b loop
+    let second = [
+        0x7080_E100, // e_lis r4,0x0100
+        0x50C4_0400, // loop: e_lwz r6,0x400(r4)
+        0x50C4_0480, // e_lwz r6,0x480(r4)
+        0x50C4_0500, // e_lwz r6,0x500(r4)
+        0x79FF_FFF4, // e_b loop
+    ];
+    let image = Image {
+        entry: 0x0100_0000,
+        segments: vec![
+            // MPC5748GRM Table 57-5: the header starts CPU0 and CPU1.
+            segment(
+                0x00FA_0000,
+                &[0x005A_000A, 0, 0, 0, 0x0100_0000, 0x0100_0200],
+            ),
+            segment(0x0100_0000, &first),
+            segment(0x0100_0200, &second),
+            segment(0x0100_0400, &[1; 72]),
+        ],
+        sha256: [7; 32],
+    };
+    let config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
+    let b = compare("shared", &config, &image, &[], ms(2));
+    for (core, pc) in [(0, 0x0100_0000..0x0100_00A0), (1, 0x0100_0200..0x0100_0214)] {
+        let core = b.describe().cores[core].0.clone();
+        let at = b.read_register(&core, Register::Pc).unwrap() as u32;
+        assert!(pc.contains(&at), "{at:X}");
+        assert!(b.retired(&core).unwrap() > 1000);
+    }
+}
+
 /// Without skipping, an hour of an idle loop would take an hour or more.
 #[test]
 fn an_idle_hour_is_short() {
