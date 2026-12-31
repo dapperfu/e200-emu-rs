@@ -5,3 +5,9 @@
 [submodule "e200_references"]
 	path = e200_references
 	url = https://github.com/dapperfu/e200_references.git
+[submodule "firmware/DEVKIT-MPC5744P-Examples"]
+	path = firmware/DEVKIT-MPC5744P-Examples
+	url = https://github.com/dapperfu/DEVKIT-MPC5744P-Examples.git
+[submodule "firmware/DEVKIT-MPC5748G-Examples"]
+	path = firmware/DEVKIT-MPC5748G-Examples
+	url = https://github.com/dapperfu/DEVKIT-MPC5748G-Examples.git
