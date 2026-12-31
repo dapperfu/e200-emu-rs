@@ -46,13 +46,18 @@ impl System {
         self.injecting = on("XBIC_0") | on("XBIC_1");
     }
 
+    /// Whether a core reaches this address in its own data memory, without the crossbar.
+    pub(super) fn is_own_memory(&self, addr: u32, master: MasterId) -> bool {
+        let memory = self.device.memory_at(addr);
+        memory.is_some_and(|m| m.kind == MemoryKind::LocalData && m.core == Some(master.0))
+    }
+
     /// `None` for an access that does not cross the crossbar.
     fn slave_port(&self, addr: u32, master: MasterId) -> Option<u8> {
         if let Some(m) = self.device.memory_at(addr) {
             return match m.kind {
                 MemoryKind::Sram => Some(RAM),
-                // The core reaches its own data memory without the crossbar.
-                MemoryKind::LocalData => (master.0 != 0).then_some(LOCAL),
+                MemoryKind::LocalData => (!self.is_own_memory(addr, master)).then_some(LOCAL),
                 _ => Some(FLASH),
             };
         }
@@ -95,7 +100,7 @@ mod tests {
     use super::*;
     use crate::definition::{mpc5744p, mpc5748g};
     use crate::factory::Surroundings;
-    use e200_memory::{Access, Attrs, Bus, Width};
+    use e200_memory::{Access, Attrs, Bus, BusErrorKind, Width};
     use std::sync::Arc;
 
     const XBIC_0: u32 = 0xFC01_8000;
@@ -166,6 +171,35 @@ mod tests {
         write(&mut s, XBIC_0 + 4, 0x8000_70C1);
         read(&mut s, 0x5080_0000, CORE);
         assert_eq!((record(&s, XBIC_0), faults(&s)), ([0, 0], 0));
+    }
+
+    /// Verifies MEM-006. MPC5744PRM Rev. 6, 7.4.4: the protection unit is on the slave side of the
+    /// crossbar. Without a region for either memory it refuses the SRAM to the core and the data
+    /// memory to the DMA, which reaches it through the crossbar, but not the data memory to its core.
+    #[test]
+    fn protection_unit_does_not_see_the_local_memory_of_the_core() {
+        const SMPU: u32 = 0xFC01_0000;
+        let mut s = system();
+        // One region for the registers, open to all masters.
+        for (offset, v) in [(0x400, 0xF800_0000), (0x404, u32::MAX), (0x408, u32::MAX)] {
+            write(&mut s, SMPU + offset, v.into());
+        }
+        write(&mut s, SMPU + 0x40C, 1);
+        write(&mut s, SMPU, 1);
+        let mut denied = |addr, master| {
+            let attrs = Attrs::supervisor(MasterId(master));
+            let r = s.read(addr, Width::Word, Access::Read, attrs);
+            let w = s.write(addr, Width::Word, 0, attrs);
+            let refused = |k| k == Some(BusErrorKind::Denied);
+            [
+                refused(r.err().map(|e| e.kind)),
+                refused(w.err().map(|e| e.kind)),
+            ]
+        };
+        assert_eq!(denied(0x5080_0000, CORE), [false; 2]);
+        assert_eq!(denied(0x5080_0000, DMA), [true; 2]);
+        assert_eq!(denied(0x4000_0000, CORE), [true; 2]);
+        assert_eq!(denied(0x4000_0000, DMA), [true; 2]);
     }
 
     /// Verifies MCU-031. MPC5744PRM Addendum Rev. 2, Tables 2-14 and 2-22: own master numbers,
