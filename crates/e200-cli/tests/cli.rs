@@ -68,6 +68,7 @@ fn help_covers_every_command() {
     assert_eq!(run("--version"), (0, version.into(), String::new()));
 }
 
+/// Verifies CFG-001, ISA-019.
 #[test]
 fn wrong_input_gives_status_2_and_names_the_problem() {
     let native = file("native.elf", &std::fs::read(PROGRAM).unwrap()[..4096]);
@@ -273,6 +274,7 @@ fn gdb_debugs_firmware_on_the_board() {
 }
 
 /// Verifies CLI-006 on the board without a frame: the example does not use CAN.
+/// Verifies CFG-006, SNAP-011.
 #[test]
 #[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
 fn can_networks_have_the_names_of_the_device() {
@@ -325,6 +327,7 @@ fn a_client_runs_the_served_board() {
 
 /// Expected counts: every instruction costs one cycle in functional timing, so 100 of them take
 /// 100 periods of the 100 MHz default clock.
+/// Verifies FW-005.
 #[test]
 fn a_bare_core_runs_to_its_limit_with_equal_reports() {
     let line = format!("core ELF --profile {PROFILE} --instructions 100 --json");
@@ -348,6 +351,7 @@ fn a_bare_core_runs_to_its_limit_with_equal_reports() {
 }
 
 /// At 1 kHz a million instructions need 1000 s, more than the default limit of one second.
+/// Verifies RES-002.
 #[test]
 fn a_stop_before_the_requested_end_gives_status_3() {
     let line = format!("core ELF --profile {PROFILE} --instructions 1000000000 --time 1us");
@@ -416,6 +420,7 @@ fn inspect_and_disasm_show_the_file() {
     );
 }
 
+/// Verifies SAFE-011.
 #[test]
 fn catalogs_name_what_is_not_modeled() {
     let r = json("devices --json");
