@@ -194,6 +194,7 @@ fn mpc5744p_pads() {
     assert_eq!(analog, [("ADC_1", Some(6)), ("ADC_3", Some(5))]);
     assert_eq!(d.pad_by_mscr(43).map(|p| p.name.as_str()), Some("PC11"));
     assert!(d.pad("PZ0").is_none());
+    assert!(d.pad("J1").is_none(), "a connector name is not a pad");
     // RM Rev. 6 Table 4-16. C[11]: SMC and HYS set. A[2]: also IBE and PUE, with pull-down.
     assert_eq!(d.pad("PC11").map(|p| p.reset.mscr()), Some(0x0084_0000));
     assert_eq!(d.pad("PA2").map(|p| p.reset.mscr()), Some(0x008D_0000));

@@ -84,13 +84,14 @@ impl Device {
         &self.silicon.name
     }
 
-    /// A pad by port name. `PA0`, `PA[0]` and `A[0]` are the same pad.
+    /// A pad by port name. `PA0`, `PA[0]` and `A[0]` are the same pad. `A0` is refused,
+    /// because boards use such short names for connectors: `J1` is not `PJ1`.
     pub fn pad(&self, name: &str) -> Option<&Pad> {
         let plain: String = name.chars().filter(|c| !matches!(c, '[' | ']')).collect();
-        self.pads
-            .pad
-            .iter()
-            .find(|p| p.name == plain || p.name.strip_prefix('P') == Some(&plain))
+        let short = name.contains('[');
+        self.pads.pad.iter().find(|p| {
+            p.name == plain || (short && p.name.strip_prefix('P') == Some(plain.as_str()))
+        })
     }
 
     pub fn pad_by_mscr(&self, mscr: u16) -> Option<&Pad> {
