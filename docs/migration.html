@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versions and migration - e200-rs</title>
+<meta name="description" content="Each format has its own version number. A reader accepts exactly the version it knows and refuses every other one with a message. No format is converted automatically, and there is no conversion tool.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Move to a new version</p>
+<h1>Versions and migration</h1>
+<p>Each format has its own version number. A reader accepts exactly the version it knows and refuses every other one with a message. No format is converted automatically, and there is no conversion tool.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Format</th><th scope="col">Version now</th><th scope="col">Where it stands</th><th scope="col">Defined in</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Scenario</th><td>1</td><td><code>schema: 1</code> in the YAML or JSON file</td><td><a href="scenarios.html">Scenarios</a>, <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/crates/sim-scenario/schema/scenario.schema.json">scenario.schema.json</a></td></tr>
+<tr><th scope="row">Device, package and board definitions</th><td>1</td><td><code>schema = 1</code> in each TOML file</td><td><a href="definitions.html">Device, package and board definitions</a></td></tr>
+<tr><th scope="row">SIL protocol</th><td>1</td><td><code>v</code> in each message, <code>versions</code> in <code>HELLO</code></td><td><a href="protocol.html">SIL protocol</a>, <a href="protocol.schema.json">protocol.schema.json</a></td></tr>
+<tr><th scope="row">Snapshot</th><td><code>VERSION</code> in the source</td><td>Bytes 4 to 7 of the file, after <code>E2SN</code></td><td><code>crates/sim-board/src/snapshot.rs</code></td></tr>
+<tr><th scope="row">JSON reports of the command line</th><td>1</td><td><code>format</code> and <code>schema</code> in the report</td><td><a href="cli.html">Command line</a></td></tr>
+</tbody>
+</table></div>
+<p>The program version is separate. <code>e200-sim --version</code> prints it, and each report holds it. Core profiles in <code>definitions/cores</code> and instruction tables in <code>definitions/isa</code> have no version number. They are compiled in and must match the source tree they belong to.</p>
+<p>Version 0.1.0 is the first version of all formats except the snapshot. So there is no migration yet for the others, and this page says what to do when one comes.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#before-an-update">Before an update</a></li>
+<li><a href="#scenario">Scenario</a></li>
+<li><a href="#configuration">Configuration</a></li>
+<li><a href="#sil-protocol">SIL protocol</a></li>
+<li><a href="#snapshot">Snapshot</a></li>
+<li><a href="#reports">Reports</a></li>
+<li><a href="#changing-a-format">Changing a format</a></li>
+</ul></nav>
+<h2 id="before-an-update">Before an update</h2>
+<ol>
+<li>Note <code>e200-sim --version</code> and keep the old program until the new one passes.</li>
+<li>Keep scenarios, definitions and firmware. Do not rely on stored snapshots.</li>
+<li>After the update, run <code>e200-sim test FILE --check</code> on each scenario. It reads the file and runs nothing.</li>
+<li>Run the scenarios and compare the reports. A changed result with an unchanged format is a change of the model, not of the format.</li>
+</ol>
+<h2 id="scenario">Scenario</h2>
+<p>A file of another version is refused with exit status 2:</p>
+<pre><code class="language-text">e200-sim: mine/v2.yaml: line 1 column 9: schema: version 2 is not supported, this simulator reads version 1
+</code></pre>
+<p>Unknown fields are refused too, so a file for a newer simulator does not run with half of its content ignored. To migrate, change the fields that the new <a href="scenarios.html">Scenarios</a> describes differently, then the number, and run <code>--check</code>. Do not change the number alone.</p>
+<p>The hash of the scenario file is part of the evidence. A migrated file has a new hash, so its earlier results do not count for it.</p>
+<h2 id="configuration">Configuration</h2>
+<p>The settings of a run come from the scenario, from the command line or from the protocol. They have no version of their own. The definitions of devices, packages and boards are compiled into the program. A program therefore never meets a definition file of another version, unless the source tree was changed. Then the build or the first use reports the file and the field.</p>
+<p>To migrate a definition of your own, compare it with a definition in the new source tree and run <code>cargo test -p sim-mcu -p sim-board</code>.</p>
+<h2 id="sil-protocol">SIL protocol</h2>
+<p>The client lists the versions it speaks in <code>HELLO</code>. When the server speaks none of them, it answers with an error:</p>
+<pre><code class="language-text">unsupported_version: this server speaks version 1
+</code></pre>
+<p>A client that has to work with several servers lists all versions it knows and uses the one in the reply. The Python client in <code>clients/python</code> belongs to the source tree. Update it together with the program.</p>
+<p><a href="protocol-migration.html">Moving from qemu-eabivle-sil</a> describes the move from the older &quot;SIL JSON Lines version 2&quot; of <code>qemu-eabivle-sil</code>. That is another protocol, not an earlier version of this one.</p>
+<h2 id="snapshot">Snapshot</h2>
+<p>A snapshot holds the internal state of the models. Its layout changes with them, so expect a new version often. A snapshot of another version is refused:</p>
+<pre><code class="language-text">snapshot_rejected: snapshot rejected: another version of the simulator wrote it
+</code></pre>
+<p>It is also refused when it belongs to a different configuration or when the checksum is wrong. There is no migration: run the scenario again from the start and store a new snapshot. Keep the scenario and the ELF file, because they can make the snapshot again. Do not keep a snapshot as the only record of a result.</p>
+<h2 id="reports">Reports</h2>
+<p>A program that reads the JSON output should check <code>format</code> and <code>schema</code> first and stop at a version it does not know.</p>
+<h2 id="changing-a-format">Changing a format</h2>
+<p>For those who change the simulator:</p>
+<ul>
+<li><strong>Snapshot.</strong> Raise <code>VERSION</code> in <code>snapshot.rs</code> with every change of a stored type. The body has no field names, so an old file could otherwise be read as wrong values.</li>
+<li><strong>Scenario, protocol, definitions.</strong> Raise the number when an existing file or client would be refused or would mean something else. The constants are <code>SCHEMA_VERSION</code> in <code>crates/sim-scenario/src/format.rs</code>, <code>VERSION</code> in <code>crates/sim-protocol</code> and <code>SCHEMA</code> in <code>crates/sim-mcu/src/definition/schema.rs</code>.</li>
+<li>Update the table above and add a section with the old and the new form.</li>
+<li>The protocol schema file is generated. Run <code>E200_WRITE_SCHEMA=1 cargo test -p sim-protocol</code> to write it again.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
