@@ -36,7 +36,7 @@ pub enum Feature {
 /// One instantiated core variant.
 ///
 /// Reference: Req: ISA-017, ISA-018, plans/20261230_215228_e200-sim-parallel-build.md
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct CoreProfile {
     pub name: &'static str,
     pub family: &'static str,
