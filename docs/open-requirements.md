@@ -9,7 +9,7 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 | Requirement | What is missing |
 |---|---|
 | MODE-010 | No pipelines, issue width, caches or bus contention. The mode is refused, as the SRS allows before it is qualified |
-| RES-003, RES-004, HW-003 | No measured speed or memory use is reported, and no reference host is named. `crates/sim-board/examples/speed.rs` is a start |
+| RES-003, RES-004, HW-003 | [performance.md](performance.md) has measured values and the host, but no test repeats them |
 | LOG-006, PREC-004, PKG-008 | No release: no notes, no list of what is qualified, no version and checksum for artifacts |
 
 ## Code, but no test
