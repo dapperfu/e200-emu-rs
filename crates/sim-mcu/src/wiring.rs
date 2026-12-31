@@ -485,7 +485,7 @@ mod tests {
             (
                 mpc5748g().unwrap(),
                 vec![
-                    "direct unmodeled EXTREGC",
+                    "direct pmcdig EXTREGC",
                     "dma adc dma_mux1",
                     "dma dspi cmd",
                     "dma dspi dsi",
@@ -512,7 +512,7 @@ mod tests {
                     "from pflash FL_ENC",
                     "from pflash PFL_EDC",
                     "from pflash PFL_ENC",
-                    "from pmc BANDGAP",
+                    "from pmcdig BANDGAP",
                     "from pram BUS_ALARM",
                     "from pram RAM_ALARM",
                     "from smpu ALARM",
