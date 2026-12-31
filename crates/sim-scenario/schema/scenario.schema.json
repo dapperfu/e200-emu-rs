@@ -901,6 +901,9 @@
         },
         "can_frames": {
           "$ref": "#/$defs/CanFrames"
+        },
+        "uart_text": {
+          "$ref": "#/$defs/UartText"
         }
       },
       "required": [
@@ -965,6 +968,11 @@
         {
           "required": [
             "can_frames"
+          ]
+        },
+        {
+          "required": [
+            "uart_text"
           ]
         }
       ]
@@ -1376,6 +1384,51 @@
           "period"
         ]
       }
+    },
+    "UartFormat": {
+      "description": "Data bits, parity and stop bits. The default is 8N1.",
+      "enum": [
+        "8N1",
+        "8E1",
+        "8O1",
+        "7E1",
+        "7O1"
+      ]
+    },
+    "UartText": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "baud": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "format": {
+          "$ref": "#/$defs/UartFormat"
+        },
+        "lines": {
+          "type": "array",
+          "description": "Whole lines in this order. ? is any character and [23] is one of these.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "baud",
+        "lines"
+      ]
     }
   }
 }
