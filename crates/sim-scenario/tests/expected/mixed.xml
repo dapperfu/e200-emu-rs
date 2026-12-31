@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="mixed &lt;1&gt;" tests="4" failures="1" errors="1" skipped="0">
+    <testcase classname="mixed &lt;1&gt;" name="run"/>
+    <testcase classname="mixed &lt;1&gt;" name="good"/>
+    <testcase classname="mixed &lt;1&gt;" name="bad">
+      <failure type="fail" message="expected: dut.PA0 is high at 2 us. observed: low"/>
+    </testcase>
+    <testcase classname="mixed &lt;1&gt;" name="open">
+      <error type="inconclusive" message="expected: dut.PA0 is high at 3 us. observed: the level is unknown"/>
+    </testcase>
+  </testsuite>
+  <testsuite name="mixed &lt;1&gt;" tests="4" failures="0" errors="4" skipped="0">
+    <testcase classname="mixed &lt;1&gt;" name="run">
+      <error type="error" message="unsupported: &quot;SGEN_0&quot; &amp; more"/>
+    </testcase>
+    <testcase classname="mixed &lt;1&gt;" name="good">
+      <error type="inconclusive" message="expected: dut.PA0 is high at 1 us. observed: the signal is not observed"/>
+    </testcase>
+    <testcase classname="mixed &lt;1&gt;" name="bad">
+      <error type="inconclusive" message="expected: dut.PA0 is high at 2 us. observed: the signal is not observed"/>
+    </testcase>
+    <testcase classname="mixed &lt;1&gt;" name="open">
+      <error type="inconclusive" message="expected: dut.PA0 is high at 3 us. observed: the signal is not observed"/>
+    </testcase>
+  </testsuite>
+  <testsuite name="file.yaml" tests="1" failures="0" errors="1" skipped="0">
+    <testcase classname="file.yaml" name="run">
+      <error type="error" message="line 1 column 9: schema: version 2 is not supported, this simulator reads version 1"/>
+    </testcase>
+  </testsuite>
+</testsuites>

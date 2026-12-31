@@ -1,0 +1,39 @@
+$version e200-sim test $end
+$timescale 1 ps $end
+$scope module dut $end
+$var wire 1 ! PA4 $end
+$var wire 1 " PA4_contention $end
+$var wire 1 # PE_12_ $end
+$var wire 1 $ PE_12__contention $end
+$var real 64 % PE_12__volts $end
+$upscope $end
+$scope module net $end
+$var wire 1 & bus $end
+$var wire 1 ' bus_contention $end
+$upscope $end
+$enddefinitions $end
+#0
+$dumpvars
+z!
+0"
+x#
+0$
+r1.650000 %
+x&
+x'
+$end
+#1000
+0!
+#2000
+1!
+0&
+0'
+#2500
+r-0.000250 %
+#3000
+x&
+1'
+#4000
+x!
+x"
+#5000
