@@ -621,7 +621,7 @@ fn flash_rw_programs_and_erases() {
     b.set_breakpoint(&core(0), BreakKind::Write, mcr + 0x38, 4)
         .unwrap();
     let stop = b.run_until(ms(100)).unwrap();
-    assert!(matches!(stop, StopReason::Breakpoint { .. }), "{stop:?}");
+    assert!(matches!(stop, StopReason::Watchpoint { .. }), "{stop:?}");
     let programmed: Vec<u8> = (1..=8).flat_map(|n| [n * 0x11; 4]).collect();
     assert_eq!(page(&b), programmed);
     b.clear_breakpoint(&core(0), BreakKind::Write, mcr + 0x38)
