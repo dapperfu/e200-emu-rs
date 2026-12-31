@@ -56,6 +56,7 @@ fn no_ambiguous_forms_on_any_profile() {
 }
 
 /// Reserved bits are either checked or listed as ignored, so no form silently accepts others.
+/// Verifies ISA-003.
 #[test]
 fn every_bit_of_a_base_form_is_accounted_for() {
     for d in INSNS.iter().filter(|d| common::is_base(d)) {
