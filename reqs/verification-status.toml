@@ -273,11 +273,15 @@ reason = "Only CAN frames can be replayed."
 
 [requirement.NET-005]
 coverage = "partial"
-reason = "Tested with one extended frame each way. Standard, remote and FD frames through a real interface are not."
+reason = "The vcan-gui broker carried standard, extended, remote and FD frames both ways. SocketCAN was tested with one extended frame each way."
+
+[requirement.NET-010]
+coverage = "partial"
+reason = "Tested against vcand 0.2.0 on Linux. Neither the program nor its CAN adapter has been run on Windows."
 
 [requirement.NET-008]
 coverage = "partial"
-reason = "Refused frames and a failed send are counted. A lost interface is not tested."
+reason = "Refused frames and a failed send are counted. A lost broker is tested, a lost SocketCAN interface is not."
 
 [requirement.API-001]
 coverage = "partial"
