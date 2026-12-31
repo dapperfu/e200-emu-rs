@@ -201,6 +201,7 @@ fn a_starting_crystal_causes_no_reset() {
     run(&mut b, SimTime(10_000 * US));
     assert_eq!((gpr(&b, 0, 31) >> 28, gpr(&b, 0, 31) >> 5 & 1), (3, 1));
     assert_eq!((gpr(&b, 0, 30), gpr(&b, 0, 29)), (0, 1));
+    assert_eq!(b.resets(), []);
 }
 
 /// Each core adds 1000 to a word with a reservation. Then core 0 sends core 1 an interrupt.
@@ -316,6 +317,9 @@ fn cores_share_memory_and_interrupt_each_other() {
 
 /// A program of DEVKIT-MPC5748G-Examples, built by `tools/firmware/build-mpc5748g.sh`.
 fn example(name: &str) -> Option<Bench> {
+    example_with(name, true)
+}
+fn example_with(name: &str, watchdog: bool) -> Option<Bench> {
     let root = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../target/firmware/mpc5748g"
@@ -327,6 +331,7 @@ fn example(name: &str) -> Option<Bench> {
     }
     let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
     (config.strict, config.fidelity) = (true, Fidelity::Functional);
+    config.devices[0].watchdog = watchdog;
     Some(loaded(config, &program(&path)))
 }
 /// The LEDs that are on. All of them are active low (DEVKIT-MPC5748G schematic, SCH-29030).
@@ -343,7 +348,8 @@ fn clock_out(b: &Bench) -> u64 {
 
 /// Verifies ACC-012, CPU-001. From the source: each core makes the pad of its LED an output,
 /// which is low, and core 0 puts FIRC/10 on PG7. Nothing services SWT_0, which ends after
-/// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device.
+/// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device every
+/// 20 ms, so twice in 50 ms.
 #[test]
 fn hello() {
     let Some(mut b) = example("hello") else {
@@ -359,11 +365,30 @@ fn hello() {
     assert!(lit(&b).is_empty());
     run(&mut b, ms(22));
     assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+    run(&mut b, ms(50));
+    let [r] = b.resets() else {
+        panic!("{:?}", b.resets());
+    };
+    assert!(r.cause.starts_with("time-out of SWT_0"), "{r:?}");
+    assert_eq!((r.kind.as_str(), r.count), ("destructive", 2));
+    assert_eq!((r.first.0 / (1000 * US), r.last.0 / (1000 * US)), (20, 40));
     assert!(b.qualifying());
 }
 
+/// Verifies MCU-032. A chip with UTEST_MISC[SWT_0_DIS] = 0 in a DCF record has no such reset.
+#[test]
+fn hello_without_a_watchdog() {
+    let Some(mut b) = example_with("hello", false) else {
+        return;
+    };
+    run(&mut b, ms(50));
+    assert_eq!(b.resets(), []);
+    assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+}
+
 /// Verifies ACC-012, TIME-014. From the source: the same LEDs, with PLL_PHI0 = 160 MHz as system
-/// clock and a tenth of it on PG7. The new mode stops the SIRC, and with it the watchdog.
+/// clock and a tenth of it on PG7. The new mode (ME_DRUN_MC = 0x00130072) stops the SIRC, and with
+/// it the watchdog, so there is no reset.
 #[test]
 fn hello_pll() {
     let Some(mut b) = example("hello_pll") else {
@@ -379,10 +404,12 @@ fn hello_pll() {
     assert_eq!(rates, [160_000, 160_000, 80_000]);
     run(&mut b, ms(50));
     assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+    assert_eq!(b.resets(), []);
 }
 
 /// Verifies ACC-012, MCU-014. From the source: core 0 lights DS4 while SW2 is pressed and it
-/// holds gate 0, and core 1 lights DS11 in the same way for SW4.
+/// holds gate 0, and core 1 lights DS11 in the same way for SW4. The watchdog stops with the SIRC
+/// as in hello_pll, so there is no reset.
 #[test]
 fn sema4() {
     let Some(mut b) = example("sema4") else {
@@ -401,4 +428,6 @@ fn sema4() {
     assert_eq!(set(&mut b, "SW4", true, 7), ["DS4"]);
     assert_eq!(set(&mut b, "SW2", false, 8), ["DS11"]);
     assert!(set(&mut b, "SW4", false, 9).is_empty());
+    run(&mut b, ms(50));
+    assert_eq!(b.resets(), []);
 }
