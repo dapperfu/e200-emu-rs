@@ -27,7 +27,7 @@ Every result comes from the firmware that was named. There is no demonstration m
 | 2 | Error in the command line, a file or the configuration. Nothing was simulated |
 | 3 | Simulation error, or a stop before the requested end |
 | 4 | Inconclusive: the observations do not decide an assertion |
-| 5 | Not available in this build, such as CAN on a host without SocketCAN |
+| 5 | Not available in this build, such as CAN on macOS |
 
 With several scenarios, the status is the first that applies of 2, 5, 3, 1, 4 and 0. A signal such as Ctrl-C ends the program at once, without a report.
 
@@ -57,6 +57,20 @@ e200-sim core test.elf --profile e200z4251n3 --memory 0x40000000:0x60000 --instr
 ```
 
 The core starts at the ELF entry point. Memory exists in 4 KiB steps around the segments of the file and where `--memory BASE:SIZE` adds it. All of it is writable, reads as zero at first and has no wait states. An access elsewhere, a reset request or a checkstop ends the run with status 3. There are no peripherals and no external interrupts. Virtual time comes from `--clock`, 100 MHz by default. The last instruction may end just after `--time`.
+
+## Run modes
+
+`--pace` decides how virtual time relates to real time, for `run`, `core` and `serve`:
+
+| Mode | Meaning |
+|---|---|
+| `wall` | Virtual time never gets ahead of the clock on the wall. The default with a live CAN interface |
+| `fast` | No waiting. The default otherwise |
+| `step` | Like `qemu -S -s`. The run waits for a debugger before the first instruction, and time moves only when the debugger steps or continues. A continue keeps to the wall clock. The listener is 127.0.0.1:3333 unless `--gdb` names another. Not for `serve`, where the client decides when time moves |
+
+- The program waits only between slices of a run, so the firmware computes the same in every mode.
+- A computer that is too slow falls behind. Up to 20 ms are made up for. More is lost, and a message on standard error tells how much. The busy start-up code of a program can cause this once.
+- To step without waiting for the wall clock, use `--pace fast --gdb ADDR --halt-on-reset`.
 
 ## Debugging
 
@@ -91,8 +105,26 @@ e200-sim serve blink.elf --board DEVKIT-MPC5744P --tcp 127.0.0.1:5000
 Nothing outside the program is reachable unless an option names it.
 
 - **No listener has a login or encryption.** Addresses other than loopback need `--expose-to-network`. Everyone who reaches the port then controls the simulation and can read the firmware.
-- `--can NETWORK=IFACE`, as in `--can dut.CAN0=vcan0`, joins a simulated CAN network to a Linux interface that exists. The program never creates or configures one. An interface other than `vcan` or `vxcan` needs `--allow-physical-can`, because frames then reach real hardware.
+- `--can NETWORK=IFACE`, as in `--can dut.CAN0=vcan0`, joins one simulated CAN network to a host interface. `--can-host` joins all of them, see below.
+- The program never creates, starts or configures an interface. When one cannot be used, the run does not start, and the message has the command that helps.
+- An interface that is not virtual needs `--allow-physical-can`, because frames then reach real hardware. On Linux, `vcan` and `vxcan` count as virtual. With the broker, its own record of the interface decides.
 - A run with a live interface cannot be repeated, and its report says so. `--can-record FILE` stores the frames that came in, and `--can-replay FILE` repeats them without the interface.
+
+### Every CAN bus of a chip
+
+`--can-host` takes one interface for each CAN network of each device. A list that leaves one out is an error that names it. The MPC5744P has three networks, the MPC5748G eight. A network has the name on the board, such as `CAN0`, or else that of the controller, such as `CAN_1`.
+
+```text
+e200-sim run app.elf --board DEVKIT-MPC5744P --time 10s --can-host dut.CAN0=vcan0,dut.CAN_1=vcan1,dut.CAN_2=vcan2
+```
+
+- **Linux** uses SocketCAN: `vcan0`, `can0` and so on. Every tool that opens the same interface takes part.
+- **Windows** uses the broker of [vcan-gui](https://github.com/dapperfu/vcan-gui) at 127.0.0.1:29536. Start it with `vcanctl up`, or with the window. `--can-broker ADDR` names another address, and selects the broker on Linux too.
+- Networks that get the same interface hear each other, as on one wire. This also joins two chips.
+- With `serve` and no target, the list is checked when the client configures the devices. Do not also join these networks with `CONNECT`, because they lose their names.
+- While a debugger holds the program, no frames move. Frames from the host wait, and can be lost when there are many.
+- The broker clears the flag ESI of CAN FD frames that the simulation sends.
+- The broker was tested on Linux only. Nobody has run this program on Windows yet.
 
 ## JSON output
 
