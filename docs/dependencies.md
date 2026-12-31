@@ -8,3 +8,16 @@ Portable crates may use only the crates below. A new entry needs a reason and a 
 | `postcard` | Compact snapshot encoding | To be recorded |
 | `toml` | Definition files | To be recorded |
 | `proptest` | Property tests, development only | To be recorded |
+| `serde_json` | Structured values for JavaScript | Yes |
+| `wasm-bindgen` | JavaScript interface of `sim-wasm` only | Yes |
+| `addr2line` 0.27 | Source lines and inlined functions by address (`e200-debug`). It saves writing a function and line index over DWARF | No in the parts built here. Only the `loader` feature, which is off, has it |
+| `gimli` 0.34 | DWARF parser under `addr2line` | Yes. `read/util.rs` has a fixed-capacity array type used for abbreviations and evaluation stacks. The `endian-reader` feature, which has more, is off |
+| `sha2` 0.10 | Firmware identity (`e200-debug`) | Yes. It casts a slice of blocks to arrays. `force-soft` leaves out the processor-specific code. Its helpers `block-buffer`, `generic-array` and `cpufeatures` also contain `unsafe` |
+
+`e200-debug` reads ELF files with its own parser of a few hundred lines without `unsafe`. The `object` crate was not taken, because only one class, byte order and machine are needed.
+
+## `wasm-bindgen`
+
+`sim-wasm` keeps `forbid(unsafe_code)`. The macros generate `unsafe` code for the calls between JavaScript and WebAssembly, and the compiler does not apply the project's lint to code from an external macro. The memory safety of that layer therefore rests on `wasm-bindgen`.
+
+The version is pinned to 0.2.129, because the `wasm-bindgen` program on the build machine must have the same version as the crate. Change both together.
