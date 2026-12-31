@@ -15,6 +15,7 @@ pub mod generate;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod layout;
 pub mod manifest;
+pub mod notices;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod programs;
 pub mod random;

@@ -35,6 +35,8 @@ pub struct Package {
     pub version: String,
     pub license: Option<String>,
     pub license_file: Option<String>,
+    /// The registry or repository, or `None` for a crate of this workspace.
+    pub source: Option<String>,
     pub manifest_path: String,
 }
 
@@ -62,9 +64,15 @@ pub struct DepKind {
 }
 
 pub fn metadata(root: &Path) -> Result<Metadata> {
+    metadata_for(root, &[])
+}
+
+/// Metadata with more options, such as `--filter-platform`.
+pub fn metadata_for(root: &Path, options: &[&str]) -> Result<Metadata> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let out = Command::new(cargo)
         .args(["metadata", "--format-version", "1", "--locked"])
+        .args(options)
         .current_dir(root)
         .output()?;
     if !out.status.success() {
@@ -170,7 +178,7 @@ pub struct Row {
 }
 
 /// Packages that `from` reaches. `all` includes test and build dependencies of `from` itself.
-fn reach<'a>(meta: &'a Metadata, from: &'a str, all: bool) -> BTreeSet<&'a str> {
+pub fn reach<'a>(meta: &'a Metadata, from: &'a str, all: bool) -> BTreeSet<&'a str> {
     let nodes: BTreeMap<&str, &Node> = meta
         .resolve
         .nodes

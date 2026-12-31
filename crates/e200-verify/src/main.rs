@@ -3,8 +3,8 @@
 
 use e200_verify::record::{Check, Outcome, ProgramRun};
 use e200_verify::{
-    Result, audit, differential, equivalence, fuzz, gdb, layout, manifest, programs, record, repo,
-    trace, workload,
+    Result, audit, differential, equivalence, fuzz, gdb, layout, manifest, notices, programs,
+    record, repo, trace, workload,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +25,8 @@ usage: e200-verify <command>
   fuzz [--seconds N] [--seed N] [--target NAME [--input FILE]]
                                   run changed inputs, or one stored input again
   manifest                        write the capability manifest
+  notices DIR [--target TRIPLE]   write the license texts that a package for this system, or for
+                                  the given one, needs
   audit [--write]                 check the dependency list, or update it
   layout [--write]                check the stored types against the snapshot version, or record
                                   them
@@ -309,6 +311,20 @@ fn capability_manifest(root: &Path) -> Result<()> {
     save(&dir.join("capabilities.md"), &manifest::report(&m))
 }
 
+/// Rationale: This program does not build on Windows, so Linux writes the texts for both.
+/// Reference: Req: PKG-010, plans/20261231_183701_bundle-e200-spice.md
+fn write_notices(root: &Path, args: &[String]) -> Result<()> {
+    let dir = args.first().filter(|a| !a.starts_with("--"));
+    let dir = Path::new(dir.ok_or("notices needs a folder")?);
+    let target = option(args, "--target").map_or_else(notices::host, |t| Ok(t.to_owned()))?;
+    let meta = audit::metadata_for(root, &["--filter-platform", &target])?;
+    let text = notices::notices(root, &meta)?;
+    std::fs::create_dir_all(dir)?;
+    save(&dir.join(notices::NOTICES), &text)?;
+    let rust = std::fs::read_to_string(notices::rust_notices()?)?;
+    save(&dir.join(notices::RUST_NOTICES), &rust)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo::root();
@@ -319,6 +335,7 @@ fn main() -> ExitCode {
         Some("equivalence") => equivalence(&root, &args[1..]).and_then(|r| conclude(&r)),
         Some("fuzz") => fuzz(&root, &args[1..]),
         Some("manifest") => capability_manifest(&root),
+        Some("notices") => write_notices(&root, &args[1..]),
         Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),
         Some("layout") => layout(&root, args.iter().any(|a| a == "--write")),
         _ => {
