@@ -143,7 +143,7 @@ impl SimControl for Cores {
     fn can_send(&mut self, _: &str, _: CanFrame) -> Control<()> {
         none()
     }
-    fn can_frames(&self, _: &str, _: u64, _: usize) -> Control<(Vec<CanFrame>, u64)> {
+    fn can_frames(&self, _: &str, _: u64, _: usize) -> Control<CanBatch> {
         none()
     }
     fn snapshot(&self) -> Control<Vec<u8>> {
@@ -156,8 +156,11 @@ impl SimControl for Cores {
         Coverage::default()
     }
     fn set_trace(&mut self, _: TraceSelect) {}
-    fn trace(&self, cursor: u64, _: usize) -> (Vec<TraceEvent>, u64) {
-        (vec![], cursor)
+    fn trace(&self, cursor: u64, _: usize) -> TraceBatch {
+        TraceBatch {
+            next: cursor,
+            ..TraceBatch::default()
+        }
     }
     fn read_register(&self, c: &CoreRef, r: Register) -> Control<u64> {
         if let Some(v) = self.registers.get(&(c.core, format!("{r:?}"))) {

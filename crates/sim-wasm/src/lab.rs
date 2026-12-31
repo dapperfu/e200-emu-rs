@@ -368,7 +368,9 @@ impl Lab {
         let end = SimTime(now.0.saturating_add(wide(slice_ps)?.max(1))).min(until);
         let reason = self.sim.run_until(end)?;
         self.paused = false;
-        Ok(reason != StopReason::TimeReached || self.sim.now() >= until)
+        // A configured time limit can end the run before `end`.
+        let now = self.sim.now();
+        Ok(reason != StopReason::TimeReached || now >= until || now < end)
     }
 
     /// Records that the page ended a run between slices.
@@ -706,8 +708,9 @@ impl Lab {
 
     /// Reference: Req: WEB-012, plans/20261230_215228_e200-sim-parallel-build.md
     pub fn can_frames(&self, network: &str, cursor: &str) -> Control<Value> {
-        let (frames, next) = self.sim.can_frames(network, wide(cursor)?, MAX_NAMES)?;
-        let frames: Vec<Value> = frames
+        let batch = self.sim.can_frames(network, wide(cursor)?, MAX_NAMES)?;
+        let frames: Vec<Value> = batch
+            .frames
             .iter()
             .map(|f| {
                 json!({
@@ -721,7 +724,11 @@ impl Lab {
                 })
             })
             .collect();
-        Ok(json!({"frames": frames, "next": next.to_string()}))
+        Ok(json!({
+            "frames": frames,
+            "next": batch.next.to_string(),
+            "lost": batch.lost.to_string(),
+        }))
     }
 
     pub fn can_send(

@@ -26,7 +26,7 @@ pub struct CanStats {
     pub sent: u64,
     /// Host frames that the simulation refused.
     pub dropped_in: u64,
-    /// Simulated frames that the host refused.
+    /// Simulated frames that the host refused, or that the simulator dropped before they were read.
     pub dropped_out: u64,
     /// Failures of the interface or of the recording.
     pub errors: u64,
@@ -81,17 +81,21 @@ impl<P: CanPort> CanBridge<P> {
         self.last = sim.now();
         let mut cursor = known.unwrap_or(0);
         loop {
-            let (frames, next) = match sim.can_frames(&self.network, cursor, PER_PUMP) {
+            let batch = match sim.can_frames(&self.network, cursor, PER_PUMP) {
                 Ok(r) => r,
                 Err(e) => return self.failed(e),
             };
-            cursor = next;
+            cursor = batch.next;
+            if known.is_some() {
+                self.stats.dropped_out += batch.lost;
+            }
             self.cursor = Some(cursor);
-            if frames.is_empty() {
+            if batch.frames.is_empty() {
                 return;
             }
             // Frames from outside are not sent back to the outside.
-            for f in frames.iter().filter(|f| !f.source.starts_with("external")) {
+            let outside = |f: &&CanFrame| f.source.starts_with("external");
+            for f in batch.frames.iter().filter(|f| !outside(f)) {
                 if known.is_none() {
                     continue;
                 }

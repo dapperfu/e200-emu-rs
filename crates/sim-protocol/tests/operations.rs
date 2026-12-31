@@ -36,7 +36,7 @@ fn describe_and_ready_report_the_simulation() {
     assert_eq!(d["config"]["fidelity"], "functional");
     assert_eq!(d["cores"][0]["device"], "dut");
     assert_eq!(d["endpoints"][1]["name"], "dut.PA1");
-    assert_eq!(d["can_networks"], json!(["can0"]));
+    assert_eq!(d["can_networks"], json!(["dut.CAN0"]));
     let r = c.ok("READY", json!({}));
     assert_eq!(r["state"], "ready");
     assert_eq!(r["time"], "0");
@@ -54,12 +54,12 @@ fn describe_and_ready_report_the_simulation() {
 #[test]
 fn a_live_interface_is_reported() {
     let mut c = Client::with(Options {
-        live_interfaces: vec!["can0=vcan0".into()],
+        live_interfaces: vec!["dut.CAN0=vcan0".into()],
         ..Options::default()
     });
     assert_eq!(c.ok("READY", json!({}))["reproducible"], false);
     let h = c.ok("HELLO", json!({"versions": [1]}));
-    assert_eq!(h["live_interfaces"], json!(["can0=vcan0"]));
+    assert_eq!(h["live_interfaces"], json!(["dut.CAN0=vcan0"]));
 }
 
 #[test]
@@ -536,17 +536,17 @@ fn can_frames_go_in_and_out() {
     let mut c = Client::new();
     c.ok(
         "CAN_SEND",
-        json!({"network": "can0", "id": 0x123, "data": "0aFF", "at": BIG.to_string()}),
+        json!({"network": "dut.CAN0", "id": 0x123, "data": "0aFF", "at": BIG.to_string()}),
     );
     let fd = "00".repeat(64);
     c.ok(
         "CAN_SEND",
-        json!({"network": "can0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "data": fd, "at": (BIG + 1).to_string()}),
+        json!({"network": "dut.CAN0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "data": fd, "at": (BIG + 1).to_string()}),
     );
     c.ok("RUN_UNTIL", json!({"until": (BIG + 2).to_string()}));
     let r = c.ok(
         "CAN_RECEIVE",
-        json!({"network": "can0", "cursor": "0", "max": "1"}),
+        json!({"network": "dut.CAN0", "cursor": "0", "max": "1"}),
     );
     assert_eq!(
         r["frames"],
@@ -554,12 +554,12 @@ fn can_frames_go_in_and_out() {
     );
     let r = c.ok(
         "CAN_RECEIVE",
-        json!({"network": "can0", "cursor": r["next"]}),
+        json!({"network": "dut.CAN0", "cursor": r["next"]}),
     );
     assert_eq!(r["frames"][0]["extended"], true);
     assert_eq!(r["next"], "2");
     let send = |id: u32, x: Value| {
-        let mut p = json!({"network": "can0", "id": id, "data": ""});
+        let mut p = json!({"network": "dut.CAN0", "id": id, "data": ""});
         p.as_object_mut()
             .unwrap()
             .extend(x.as_object().unwrap().clone());
@@ -638,7 +638,7 @@ fn coverage_and_trace() {
         "invalid_params",
     );
     let r = c.ok("TRACE", json!({"cursor": "3"}));
-    assert_eq!(r, json!({"events": [], "next": "3"}));
+    assert_eq!(r, json!({"events": [], "next": "3", "lost": "0"}));
 }
 
 #[test]

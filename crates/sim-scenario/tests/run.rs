@@ -264,8 +264,8 @@ fn long_stimuli_are_applied_in_full() {
 #[test]
 fn can_frames_go_out_and_are_seen() {
     let text = header("100ms")
-        + "stimuli:\n  - {at: 10ms, can: {network: can0, id: 0x123, data: 01 02, repeat: {period: 10ms, count: 3}}}\n\
-           assertions:\n  - {id: c, can_frames: {network: can0, id: 0x123, data: 01 02, between: [0ms, 35ms], count: 3, period: 10ms, tolerance: 0%}}\n";
+        + "stimuli:\n  - {at: 10ms, can: {network: dut.CAN0, id: 0x123, data: 01 02, repeat: {period: 10ms, count: 3}}}\n\
+           assertions:\n  - {id: c, can_frames: {network: dut.CAN0, id: 0x123, data: 01 02, between: [0ms, 35ms], count: 3, period: 10ms, tolerance: 0%}}\n";
     let r = play(&text, PINS, |_| {});
     assert_eq!(
         r.assertions[0].verdict,

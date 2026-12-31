@@ -174,19 +174,19 @@ fn references_and_ranges_are_checked() {
         "rising time order",
     );
     stimulus(
-        "at: 1ms, can: {network: can0, id: 0x800}",
+        "at: 1ms, can: {network: dut.CAN0, id: 0x800}",
         "largest standard identifier 0x7FF",
     );
     stimulus(
-        "at: 1ms, can: {network: can0, id: 1, data: 00 01 02 03 04 05 06 07 08}",
+        "at: 1ms, can: {network: dut.CAN0, id: 1, data: 00 01 02 03 04 05 06 07 08}",
         "a CAN frame cannot carry 9 bytes",
     );
     stimulus(
-        "at: 1ms, can: {network: can0, id: 1, fd: true, data: 00 01 02 03 04 05 06 07 08}",
+        "at: 1ms, can: {network: dut.CAN0, id: 1, fd: true, data: 00 01 02 03 04 05 06 07 08}",
         "a CAN FD frame cannot carry 9 bytes",
     );
     stimulus(
-        "at: 1ms, can: {network: can0, id: 1, remote: true, data: 00}",
+        "at: 1ms, can: {network: dut.CAN0, id: 1, remote: true, data: 00}",
         "has no data",
     );
     stimulus(
@@ -234,11 +234,11 @@ fn references_and_ranges_are_checked() {
         "two or more different signals",
     );
     assertion(
-        "can_frames: {network: can0, id: 1, data: 00, mask: 00 00, between: [1ms, 2ms]}",
+        "can_frames: {network: dut.CAN0, id: 1, data: 00, mask: 00 00, between: [1ms, 2ms]}",
         "differ in length",
     );
     assertion(
-        "can_frames: {network: can0, id: 1, period: 1ms, between: [1ms, 2ms]}",
+        "can_frames: {network: dut.CAN0, id: 1, period: 1ms, between: [1ms, 2ms]}",
         "period and tolerance belong together",
     );
     assertion(
@@ -384,7 +384,7 @@ fn components_act_from_the_start() {
 fn faults_and_frames() {
     let p = plan(
         "stimuli:\n  - {id: cut, at: 1ms, fault: {disconnect: dut.PA0, until: 2ms}}\n  \
-         - {at: 3ms, can: {network: can0, id: 0x12, data: ab cd}}\n",
+         - {at: 3ms, can: {network: dut.CAN0, id: 0x12, data: ab cd}}\n",
     );
     let disconnect = FaultSpec::Disconnect {
         endpoint: "dut.PA0".into(),
@@ -408,7 +408,7 @@ fn faults_and_frames() {
         Timed {
             at: ms(3),
             action: Action::Can {
-                network: "can0".into(),
+                network: "dut.CAN0".into(),
                 frame: CanFrame {
                     time: ms(3),
                     id: 0x12,

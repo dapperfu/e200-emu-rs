@@ -215,7 +215,12 @@ params! {
         /// More edges of the window are ready.
         more: bool,
     }
-    CanResult { frames: Vec<CanFrame>, next: Dec, }
+    CanResult {
+        frames: Vec<CanFrame>,
+        next: Dec,
+        /// Frames that were dropped before they could be read.
+        lost: Dec,
+    }
     SnapshotResult {
         time: Dec,
         size: Dec,
@@ -230,7 +235,12 @@ params! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         registers: Option<Vec<RegisterCount>>,
     }
-    TraceResult { events: Vec<TraceEvent>, next: Dec, }
+    TraceResult {
+        events: Vec<TraceEvent>,
+        next: Dec,
+        /// Events that were dropped before they could be read.
+        lost: Dec,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

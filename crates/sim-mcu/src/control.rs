@@ -106,9 +106,12 @@ pub struct DeviceConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limits {
+    /// A run ends here with `TimeReached`, also when it was asked to go further.
     pub time: Option<SimTime>,
+    /// Total over all cores. A run ends here with `InstructionLimit`.
     pub instructions: Option<u64>,
     pub queued_events: usize,
+    /// Edges kept, and CAN frames kept per network.
     pub captured_edges: usize,
     pub guest_memory: u64,
 }
@@ -130,7 +133,8 @@ pub struct SimConfig {
     pub devices: Vec<DeviceConfig>,
     pub fidelity: Fidelity,
     pub strict: bool,
-    /// Address ranges where unmodeled registers read as zero. Not allowed in strict mode.
+    /// Address ranges where unmodeled registers read as zero, as first and last address, both
+    /// included. Not allowed in strict mode.
     pub allow_unmodeled: Vec<(u32, u32)>,
     pub limits: Limits,
 }
@@ -188,6 +192,22 @@ pub struct EdgeBatch {
     pub lost: u64,
 }
 
+/// CAN frames from a cursor. `lost` counts frames dropped before `frames` begins.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanBatch {
+    pub frames: Vec<CanFrame>,
+    pub next: u64,
+    pub lost: u64,
+}
+
+/// Trace events from a cursor. `lost` counts events dropped before `events` begins.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceBatch {
+    pub events: Vec<TraceEvent>,
+    pub next: u64,
+    pub lost: u64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FaultSpec {
     /// Open the connection of an endpoint.
@@ -215,7 +235,8 @@ pub struct CanFrame {
     pub remote: bool,
     pub fd: bool,
     pub data: Vec<u8>,
-    /// Sender: `<device>.<controller>`, or `external`.
+    /// Sender: `<device>.<controller>`. A frame from outside keeps the name it was sent with,
+    /// which starts with `external`.
     pub source: String,
 }
 
@@ -323,9 +344,10 @@ pub trait SimControl {
     fn qualifying(&self) -> bool;
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
-    /// Power-on reset of one device, or of all. Virtual time continues.
+    /// Power-on reset of one device, or of all. Virtual time continues, and breakpoints stay.
     fn reset(&mut self, device: Option<&str>) -> Control<()>;
-    /// Runs through every event at or before `until` (TIME-010).
+    /// Runs through every event at or before `until` (TIME-010). A run in several parts gives
+    /// the same state and the same events as one run to the last time.
     fn run_until(&mut self, until: SimTime) -> Control<StopReason>;
     /// Retires one instruction on `core`. Everything else runs on in virtual time (SIL-008).
     fn step(&mut self, core: &CoreRef) -> Control<StopReason>;
@@ -353,21 +375,22 @@ pub trait SimControl {
     fn fault(&mut self, name: &str, fault: Option<FaultSpec>, at: Option<SimTime>) -> Control<()>;
     fn observe(&self, endpoint: &str) -> Control<Observation>;
 
-    /// Starts capturing endpoints. Returns their channel numbers.
+    /// Starts capturing endpoints. Returns their channel numbers. The present state is not an
+    /// edge: `observe` gives it.
     fn capture(&mut self, endpoints: &[String]) -> Control<Vec<u32>>;
     fn channels(&self) -> &[String];
     fn edges(&self, cursor: u64, max: usize) -> EdgeBatch;
 
     /// Queues a frame from outside the simulation. Time 0 or past times mean now.
     fn can_send(&mut self, network: &str, frame: CanFrame) -> Control<()>;
-    /// Frames completed on a network since `cursor`, and the next cursor.
-    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<(Vec<CanFrame>, u64)>;
+    /// Frames completed on a network since `cursor`.
+    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<CanBatch>;
 
     fn snapshot(&self) -> Control<Vec<u8>>;
     fn restore(&mut self, bytes: &[u8]) -> Control<()>;
     fn coverage(&self) -> Coverage;
     fn set_trace(&mut self, select: TraceSelect);
-    fn trace(&self, cursor: u64, max: usize) -> (Vec<TraceEvent>, u64);
+    fn trace(&self, cursor: u64, max: usize) -> TraceBatch;
 
     fn read_register(&self, core: &CoreRef, reg: Register) -> Control<u64>;
     fn write_register(&mut self, core: &CoreRef, reg: Register, value: u64) -> Control<()>;

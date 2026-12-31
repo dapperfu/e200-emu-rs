@@ -267,6 +267,7 @@ wire! {
         pub jumpers: Vec<Jumper>,
     }
 
+    /// First and last address, both included.
     pub struct AddressRange { pub start: u32, pub end: u32 }
 
     /// Absent members keep their default.

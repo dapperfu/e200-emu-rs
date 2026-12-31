@@ -4,7 +4,8 @@ use e200_debug::Firmware;
 use sim_board::Bench;
 use sim_kernel::SimTime;
 use sim_mcu::control::*;
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 pub const MS: u64 = 1_000_000_000;
 
@@ -42,14 +43,26 @@ pub fn devkit() -> SimConfig {
     config(vec![device("dut", "DEVKIT-MPC5744P-rev-E1")])
 }
 
-/// The tracked programs, or none with a message when the files are absent.
+/// Purpose: Make a skipped test visible although the test itself passes.
+/// Rationale: The test harness hides `eprintln!` of a passing test, but not a direct write.
+/// Constraints: The line starts with `NOT RUN:`, so that a tool can find it.
+pub fn not_run(why: &str) {
+    let _ = writeln!(std::io::stderr(), "\nNOT RUN: {why}");
+}
+
+/// Folder of the firmware submodules. `E200_FIRMWARE` names another checkout of them.
+pub fn firmware_root() -> PathBuf {
+    std::env::var_os("E200_FIRMWARE").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../firmware"),
+        PathBuf::from,
+    )
+}
+
+/// The tracked programs, or none with a message when the submodules are absent.
 pub fn elf_files() -> Vec<PathBuf> {
-    let Some(root) = std::env::var_os("E200_FIRMWARE") else {
-        println!("not run: E200_FIRMWARE is not set");
-        return vec![];
-    };
+    let root = firmware_root();
     let mut found = vec![];
-    let mut open = vec![PathBuf::from(root)];
+    let mut open = vec![root.clone()];
     while let Some(dir) = open.pop() {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -62,12 +75,12 @@ pub fn elf_files() -> Vec<PathBuf> {
     }
     found.sort();
     if found.is_empty() {
-        println!("not run: no ELF file under E200_FIRMWARE");
+        not_run(&format!("no ELF file under {}", root.display()));
     }
     found
 }
 
-pub fn program(path: &PathBuf) -> Image {
+pub fn program(path: &Path) -> Image {
     Firmware::parse(&std::fs::read(path).unwrap())
         .unwrap()
         .image
@@ -78,9 +91,9 @@ pub fn firmware(name: &str) -> Option<Image> {
     let all = elf_files();
     let path = all.iter().find(|p| p.to_string_lossy().contains(name));
     if path.is_none() {
-        println!("not run: {name} is missing");
+        not_run(&format!("the program {name} is missing"));
     }
-    path.map(program)
+    path.map(|p| program(p))
 }
 
 /// A bench that has loaded one program into `dut`.

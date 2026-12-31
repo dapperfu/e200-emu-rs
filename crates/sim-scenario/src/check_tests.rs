@@ -528,9 +528,9 @@ fn can_frames() {
         frame(31, 0x120, &[1, 0xF2]),
         frame(40, 0x120, &[2, 0xF2]),
     ];
-    r.frames.insert("can0".into(), frames);
+    r.frames.insert("dut.CAN0".into(), frames);
     let check = |interval: &str, rest: &str| {
-        format!("can_frames: {{network: can0, id: 0x120, between: {interval}{rest}}}")
+        format!("can_frames: {{network: dut.CAN0, id: 0x120, between: {interval}{rest}}}")
     };
     let all = "4 frames, 0 more with other data";
     expect(&check("[10us, 41us]", ", count: 4"), &r, Pass, all);

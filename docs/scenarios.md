@@ -87,6 +87,8 @@ Each entry has `at`, optionally `id`, and one action.
 | `can` | `network`, `id`, `extended`, `fd`, `remote`, `data` (hexadecimal), `repeat: {period, count}` |
 | `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until` |
 
+A CAN network is named `<device>.<controller>`, with the controller name of the board definition, such as `dut.CAN0`.
+
 Every `source` is a separate driver, and all drivers of a net are resolved together. Actions without a `source` share the driver `stimulus`, so a later one replaces an earlier one. Without `count`, a repetition goes on to the end of the run. Actions at the same time happen in the order of the file. A stimulus after the end of the run is refused. All stimuli together may expand to at most 1 048 576 actions.
 
 ## Time and intervals

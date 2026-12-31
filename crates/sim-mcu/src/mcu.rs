@@ -437,8 +437,12 @@ impl Mcu {
                 lane.core
                     .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
             } else {
-                observer.instruction(n as u8, lane.core.cpu.pc, &clock, lane.tick);
-                lane.core.step_with(&mut self.sys, &mut Autovector)
+                let pc = lane.core.cpu.pc;
+                let r = lane.core.step_with(&mut self.sys, &mut Autovector);
+                if r.retired {
+                    observer.instruction(n as u8, pc, &clock, lane.tick);
+                }
+                r
             };
             lane.tick += u64::from(r.cycles);
             retired += u64::from(r.retired);
