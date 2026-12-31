@@ -1,0 +1,71 @@
+DEVKIT-MPC5744P Rev E1: RGB LED D7 and potentiometer RV1
+* A complete netlist. As it stands, red is on, green and blue are off, and RV1 is in the middle.
+* It runs in ngspice too: ngspice -b devkit-mpc5744p-rev-e1.cir
+*
+* e200-spice changes the values of these elements and nothing else:
+*   V<pad>, R<pad>      driver of an LED pad: its voltage and its resistance
+*   VAREF               ADC reference, 3.3 V or 5 V by jumper J19
+*   RTOP_RV1, RBOT_RV1  the two parts of the potentiometer
+*   RSW1                resistance of the ADC switch, which depends on the reference
+* The current of an LED is the current through V_<LED>, where <LED> is its name on the board.
+*
+* Sources:
+*   [SCH] DEVKIT-MPC5744P schematic SCH-29333 Rev E1, sheet 9
+*   [DS]  MPC5744P Data Sheet Rev. 6.1, 11/2017
+*   [LED] Cree CLV1A-FKB data sheet CLD-CT874.012
+
+* Supply 3V3_SR2 [SCH]. Taken as ideal.
+V3V3 V3V3 0 DC 3.3
+
+* D7 is a CLV1A-FKB-CK1vw1de1BB7C3C3 with a common anode on 3V3_SR2. A resistor of 270 ohm goes
+* from each cathode to its pad, so a low pad lights the LED [SCH].
+V_LED_RED V3V3 A_RED DC 0
+D_LED_RED A_RED K_RED LED_RED
+R68 K_RED PC11 270
+V_LED_GREEN V3V3 A_GREEN DC 0
+D_LED_GREEN A_GREEN K_GREEN LED_GREEN
+R69 K_GREEN PC12 270
+V_LED_BLUE V3V3 A_BLUE DC 0
+D_LED_BLUE A_BLUE K_BLUE LED_BLUE
+R70 K_BLUE PC13 270
+
+* Estimate: diode parameters. Typical points at 25 C, read from the curves [LED, page 5], and the
+* average forward voltage at 20 mA [LED, page 2]:
+*   red          1.82 V 9 mA    2.0 V 20 mA    2.6 V 72 mA
+*   green, blue  2.9 V 9 mA     3.2 V 20 mA    4.0 V 50 mA
+* N = 2 is assumed. RS follows from the slope and IS from the point at 20 mA. The curves end at
+* 9 mA. The board runs below that, so its currents are extrapolated. By the maximum forward
+* voltage [LED, page 2], 2.6 V for red and 4.0 V for green and blue, a real part can be darker.
+.MODEL LED_RED D(IS=2.28E-17 N=2 RS=11)
+.MODEL LED_GREEN D(IS=4.3E-25 N=2 RS=25)
+.MODEL LED_BLUE D(IS=4.3E-25 N=2 RS=25)
+
+* Pad drivers. Estimate: 68 ohm at half and 27 ohm at full drive strength, from the slowest edges
+* into 200 pF, 30 ns and 12 ns, divided by 2.2 C [DS, Table 39]. The guaranteed limit is only
+* 0.2 VDD at 2 mA, or 330 ohm [DS, Table 20].
+VPC11 DRV_PC11 0 DC 0
+RPC11 DRV_PC11 PC11 68
+VPC12 DRV_PC12 0 DC 3.3
+RPC12 DRV_PC12 PC12 68
+VPC13 DRV_PC13 0 DC 3.3
+RPC13 DRV_PC13 PC13 68
+
+* RV1 has 5 kohm between the ADC reference and ground, C57 is at the wiper and R65 is a link of
+* 0 ohm [SCH], here 1 mohm. The taper is taken as linear. TP9 is open.
+VAREF AREF 0 DC 3.3
+RTOP_RV1 AREF WIPER 2500
+RBOT_RV1 WIPER 0 2500
+C57 WIPER 0 0.1U
+R65 WIPER PE12 1M
+
+* Input of ADC_1 channel 6 while it samples: maximum values, and the typical CS [DS, Table 27].
+* RSW1 is 300 ohm with a 5 V reference. The leakage, at most 250 nA at 150 C, is left out. It
+* would move the wiper by 0.3 mV, less than half a count.
+CP1 PE12 0 5P
+RSW1 PE12 MUX 875
+CP2 MUX 0 0.8P
+RAD MUX SAMPLE 825
+CS SAMPLE 0 3P
+
+.OP
+.END
