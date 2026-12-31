@@ -16,7 +16,7 @@ const HINTS = {
   strict: "Strict mode refuses this. Create a simulation without strict mode to use it.",
   limit: "A configured limit ended the run.",
 };
-const TITLES = { unsupported: "Unsupported behavior", internal: "Simulator fault", strict: "Refused in strict mode", limit: "Resource limit reached", state: "Not possible now" };
+const TITLES = { unsupported: "Not supported", internal: "Simulator fault", strict: "Refused in strict mode", limit: "Resource limit reached", state: "Not possible now" };
 
 const engine = new Engine();
 let program = null, shownStop = null, refreshing = false, again = false;
@@ -56,11 +56,11 @@ const ctx = {
     $("confirm-text").textContent = text;
     $("confirm-input-label").hidden = value === undefined;
     $("confirm-input").value = value ?? "";
-    dialog.returnValue = "no";
     dialog.showModal();
     (value === undefined ? $("confirm-no") : $("confirm-input")).focus();
     return new Promise((resolve) => {
-      dialog.onclose = () => resolve(dialog.returnValue === "yes" ? $("confirm-input").value : null);
+      dialog.firstElementChild.onsubmit = (e) => resolve(e.submitter?.value === "yes" ? $("confirm-input").value : null);
+      dialog.oncancel = () => resolve(null);
     });
   },
   async restored() {
@@ -74,10 +74,11 @@ let model = null;
 scenario(ctx);
 exports(ctx);
 
-function fail(e) {
-  $("error-title").textContent = TITLES[e.kind] ?? "The action failed";
+/** Shows why an action failed, or why the simulation stopped. */
+function fail(e, stopped = false) {
+  $("error-title").textContent = stopped && e.kind === "unsupported" ? "Stopped: unsupported behavior" : TITLES[e.kind] ?? "The action failed";
   $("error-text").textContent = e.message;
-  $("error-hint").textContent = HINTS[e.kind] ?? "";
+  $("error-hint").textContent = e.kind === "unsupported" && !stopped ? "" : HINTS[e.kind] ?? "";
   $("error").hidden = false;
 }
 $("error-close").onclick = () => { $("error").hidden = true; };
@@ -105,7 +106,7 @@ function showStatus() {
   $("s-program").title = s.sha256 ? `SHA-256 ${s.sha256}` : "";
   // A stop is reported once, and again only after another run.
   const bad = !ctx.running && s.stop && ["unsupported", "internal", "limit"].includes(s.stop.kind) ? `${s.time} ${s.stop.message}` : null;
-  if (bad && bad !== shownStop) fail({ kind: s.stop.kind, message: `At ${formatTime(BigInt(s.time))}: ${s.stop.message}` });
+  if (bad && bad !== shownStop) fail({ kind: s.stop.kind, message: `At ${formatTime(BigInt(s.time))}: ${s.stop.message}` }, true);
   shownStop = bad;
 }
 
