@@ -35,21 +35,29 @@ pub struct CmuConfig {
     pub meter: bool,
     /// CKSEL1 selects more metered clocks.
     pub meter_select: bool,
+    /// What an address without a register does. On the MPC5744P it gives no exception,
+    /// whatever SSCM_ERROR says. That it then reads as zero is an assumption.
+    ///
+    /// Reference: MPC5744PRM Rev. 6, 7.11.1.4
+    pub silent_gaps: bool,
 }
 
 impl CmuConfig {
     pub const MPC5744P_CMU0: Self = CmuConfig {
         meter: true,
         meter_select: false,
+        silent_gaps: true,
     };
     /// CMU1 to CMU4.
     pub const MPC5744P_CMU: Self = CmuConfig {
         meter: false,
         meter_select: false,
+        silent_gaps: true,
     };
     pub const MPC5748G: Self = CmuConfig {
         meter: true,
         meter_select: true,
+        silent_gaps: false,
     };
 }
 
@@ -99,7 +107,7 @@ impl Cmu {
             regs.push(Reg::ro("FDR", 4, 0));
             regs.push(Reg::new("MDR", 0x18, 0, 0xF_FFFF));
         }
-        let map = Map::new(regs, Reserved::Denied);
+        let map = Map::new(regs, Reserved::silent(cfg.silent_gaps));
         Cmu {
             st: St {
                 regs: map.reset_values(),
