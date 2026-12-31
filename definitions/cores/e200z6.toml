@@ -1,0 +1,11 @@
+name = "e200z6"
+family = "e200z6"
+gpr_bits = 64
+features = ["booke", "isel", "debug_apu", "cache_line_lock", "icache", "dcache", "mmu", "reservation", "spe", "efpu_scalar", "efpu_vector"]
+pvr = 0x81120000
+tlb_entries = 32
+icache_bytes = 32768
+dcache_bytes = 32768
+issue_width = 1
+reference = "e200z6RM Rev. 0; MPC5553_MPC5554_RM Rev. 5; EB689"
+notes = "MPC5554. The 32 KB cache is unified, so both cache sizes describe the same array. No VLE."
