@@ -19,6 +19,11 @@
 # - The addresses are those of the symbol table of the ELF.
 # - A DAQ entry may have 3 bytes: 8 of the packet, less 1 identifier and 4 time stamp (MAX_ENTRY_SIZE).
 #   WRITE_DAQ with 4 bytes answers fe 22, so the list reads the float in 3 bytes and 1 byte.
+# - A race in port.c can make the tick count jump after a CAN command: see "Tick jump" in
+#   docs/acceptance.md. The signal task then runs up to 49 ms early. That would fail daq-period, and it
+#   can fail daq-peak, daq-calibrated and green-half-wave. The commands below do not meet it. A failure
+#   of these checks after a change of command times or of the core timing may be this firmware defect.
+#   The limits do not allow for it.
 schema: 1
 name: ecm1
 description: The sine drives the green LED and the DAQ list, and calibration changes it.
