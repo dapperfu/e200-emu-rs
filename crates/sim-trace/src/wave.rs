@@ -106,7 +106,7 @@ pub enum Level {
 }
 
 impl Level {
-    fn of(state: Option<State>) -> Self {
+    pub fn of(state: Option<State>) -> Self {
         match state {
             None => Level::Missing,
             Some(s) if s.contention => Level::Contention,
