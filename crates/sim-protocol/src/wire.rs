@@ -153,6 +153,11 @@ wire! {
     #[derive(Copy)]
     pub enum Signal { Low, High, HighZ, Unknown }
 
+    /// Whether an LED of a board shines. `unknown` for an unknown or analog level, and when
+    /// drivers contend.
+    #[derive(Copy)]
+    pub enum Led { On, Off, Unknown }
+
     pub struct Observed {
         pub endpoint: String,
         pub state: Signal,
@@ -162,6 +167,9 @@ wire! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub pad_drive: Option<Drive>,
         pub contention: bool,
+        /// Present for an endpoint that names an LED of the board.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub led: Option<Led>,
     }
 
     pub struct Edge {
@@ -234,6 +242,11 @@ impl Observed {
             microvolts: o.microvolts.map(SDec),
             pad_drive: o.pad_drive.map(Into::into),
             contention: o.contention,
+            led: o.led.map(|l| match l {
+                c::LedState::On => Led::On,
+                c::LedState::Off => Led::Off,
+                c::LedState::Unknown => Led::Unknown,
+            }),
         }
     }
 }
@@ -254,6 +267,20 @@ wire! {
 
     pub struct Jumper { pub name: String, pub pins: Vec<String> }
 
+    /// A crystal in place of the one on the board.
+    pub struct Crystal {
+        /// Clock source of the device, such as `XOSC`.
+        pub clock: String,
+        pub hz: u32,
+    }
+
+    /// A voltage around the device in place of the one on the board.
+    pub struct Environment {
+        /// Name in the device definition, such as `adc_reference`.
+        pub name: String,
+        pub microvolts: SDec,
+    }
+
     pub struct Device {
         /// Instance name, the prefix of its endpoints.
         pub name: String,
@@ -269,6 +296,10 @@ wire! {
         /// turns it off.
         #[serde(default = "yes")]
         pub watchdog: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub crystals: Vec<Crystal>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub environment: Vec<Environment>,
     }
 
     /// First and last address, both included.
@@ -349,6 +380,10 @@ impl From<Config> for c::SimConfig {
                     board: d.board,
                     jumpers: d.jumpers.into_iter().map(|j| (j.name, j.pins)).collect(),
                     watchdog: d.watchdog,
+                    crystals: d.crystals.into_iter().map(|x| (x.clock, x.hz)).collect(),
+                    environment: (d.environment.into_iter())
+                        .map(|x| (x.name, x.microvolts.0))
+                        .collect(),
                 })
                 .collect(),
             fidelity: match w.fidelity {
@@ -383,6 +418,18 @@ impl From<&c::SimConfig> for Config {
                         })
                         .collect(),
                     watchdog: d.watchdog,
+                    crystals: (d.crystals.iter())
+                        .map(|(clock, hz)| Crystal {
+                            clock: clock.clone(),
+                            hz: *hz,
+                        })
+                        .collect(),
+                    environment: (d.environment.iter())
+                        .map(|(name, uv)| Environment {
+                            name: name.clone(),
+                            microvolts: SDec(*uv),
+                        })
+                        .collect(),
                 })
                 .collect(),
             fidelity: match s.fidelity {
@@ -522,6 +569,12 @@ wire! {
         pub remote: bool,
         #[serde(default, skip_serializing_if = "is_false")]
         pub fd: bool,
+        /// Bit rate switch. Only with `fd`.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub brs: bool,
+        /// Error state indicator: the sender is error-passive. Only with `fd`.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub esi: bool,
         pub data: Hex,
         /// `<device>.<controller>` or `external`.
         pub source: String,
@@ -561,15 +614,19 @@ impl CanFrame {
                 "a remote frame is a classic frame and its data is all zeros",
             ));
         }
-        Ok(c::CanFrame {
+        let frame = c::CanFrame {
             time: self.time.time(),
             id: self.id,
             extended: self.extended,
             remote: self.remote,
             fd: self.fd,
+            brs: self.brs,
+            esi: self.esi,
             data: self.data.0,
             source: self.source,
-        })
+        };
+        frame.check_flags().map_err(Failure::params)?;
+        Ok(frame)
     }
 }
 impl From<c::CanFrame> for CanFrame {
@@ -580,6 +637,8 @@ impl From<c::CanFrame> for CanFrame {
             extended: f.extended,
             remote: f.remote,
             fd: f.fd,
+            brs: f.brs,
+            esi: f.esi,
             data: Hex(f.data),
             source: f.source,
         }

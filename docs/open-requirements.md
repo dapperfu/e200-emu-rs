@@ -8,8 +8,6 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 
 | Requirement | What is missing |
 |---|---|
-| CFG-002 | The crystal frequency comes from the board file. A run cannot change it, and no environment value can be set |
-| BOARD-005 | Only the browser data combines net level and LED polarity. Scenarios and the protocol see the net |
 | MODE-010 | No pipelines, issue width, caches or bus contention. The mode is refused, as the SRS allows before it is qualified |
 | RES-003, RES-004, HW-003 | No measured speed or memory use is reported, and no reference host is named. `crates/sim-board/examples/speed.rs` is a start |
 | LOG-006, PREC-004, PKG-008 | No release: no notes, no list of what is qualified, no version and checksum for artifacts |
@@ -18,7 +16,6 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 
 | Requirement | What a test should show |
 |---|---|
-| MODE-002 | A device without firmware refuses to run. So far only the state is checked |
 | ISA-012 | Instructions of the e200z2 core of the MPC5748G. Only short programs run on it |
 | ISA-002, ISA-004 | The build refuses duplicate identifiers and forms without a source |
 | API-003 | Equal behavior of the native and the WebAssembly bindings. `equivalence` compares the core and the device below them |

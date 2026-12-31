@@ -333,6 +333,12 @@ cleared_by = ["power-on"]
 name = "oscillators"
 cleared_by = ["power-on", "destructive", "functional-long"]
 
+# The ADC supply is not declared: the references give no range for it.
+[[environment]]
+name = "adc_reference"
+range_uv = [3150000, 5500000]
+source = "MPC5744P RM Rev. 6, Table 2-1: ADC Analog Reference voltage"
+
 [[clock.source]]
 name = "IRCOSC"
 hz = 16000000
@@ -341,6 +347,8 @@ module = "IRCOSC"
 [[clock.source]]
 name = "XOSC"
 module = "XOSC"
+crystal_hz = [8000000, 40000000]
+source = "MPC5744P RM Rev. 6, Table 2-1: External Crystal Oscillator"
 
 [[clock.source]]
 name = "RMII_CLK"

@@ -149,11 +149,11 @@ reason = "Only added wait states of the core are tested. SRAM and registers have
 
 [requirement.MODE-001]
 coverage = "partial"
-reason = "Completed is defined but never entered. The other states are seen, not every guarded transition."
+reason = "Every state that a caller can see is entered, and refused calls are tested. Not every pair of state and call is."
 
 [requirement.MODE-003]
 coverage = "partial"
-reason = "Reset is tested from Halted and Paused, not from Error."
+reason = "Reset is tested from Halted, Paused and Completed, not from Error."
 
 [requirement.MODE-004]
 coverage = "partial"
@@ -301,11 +301,11 @@ reason = "Random protocol lines and damaged snapshots are tested. Firmware and c
 
 [requirement.RES-001]
 coverage = "partial"
-reason = "Limits of time, instructions and edges are tested. Guest memory and queued events are not on the device."
+reason = "Limits of time, instructions, edges and queued events are tested. Guest memory is not on the device."
 
 [requirement.RES-002]
 coverage = "partial"
-reason = "The device ends at its time limit with TimeReached, so the caller has to compare the times. A full event queue ends as an internal error."
+reason = "Time, instructions and the event queue of a device are tested. A pad delay that finds no place is not, because no pad has a delay."
 
 [requirement.SAFE-002]
 coverage = "partial"

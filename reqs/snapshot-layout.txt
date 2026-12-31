@@ -1,4 +1,4 @@
-version 5
+version 7
 crates/e200-core/src/core.rs Core 9d628cb928ef02aa
 crates/e200-core/src/core.rs CoreConfig 40136f6b8e3bba58
 crates/e200-core/src/core.rs ResetKind 9c12eaaf58b7acf7
@@ -48,20 +48,21 @@ crates/sim-kernel/src/time.rs SimTime 0e98ade5bc230bc1
 crates/sim-mcu/src/control.rs BootMode b014e0a799d5e2b4
 crates/sim-mcu/src/control.rs BreakKind 05eae7733f682753
 crates/sim-mcu/src/control.rs CanBatch ed199ef48188e370
-crates/sim-mcu/src/control.rs CanFrame 4dec480056fa8314
+crates/sim-mcu/src/control.rs CanFrame d92d86b2948f78d8
 crates/sim-mcu/src/control.rs ControlError e355f0923b4cf048
 crates/sim-mcu/src/control.rs CoreRef 698064fa41f9bacf
 crates/sim-mcu/src/control.rs Coverage f68128335439e16f
 crates/sim-mcu/src/control.rs Description 1f05f8477ec07025
-crates/sim-mcu/src/control.rs DeviceConfig 115786b9d64b5cdc
+crates/sim-mcu/src/control.rs DeviceConfig d4a0db226b6cd957
 crates/sim-mcu/src/control.rs Edge 79e99a8a3c73f7c5
 crates/sim-mcu/src/control.rs EdgeBatch 37b0819ce260d6b3
 crates/sim-mcu/src/control.rs EndpointInfo 30d3da8cc94722a9
 crates/sim-mcu/src/control.rs FaultSpec 04ae18103bdd0afa
 crates/sim-mcu/src/control.rs Fidelity 212136f9936484a4
 crates/sim-mcu/src/control.rs Image e1c92ba5d3f48e03
+crates/sim-mcu/src/control.rs LedState 5696a1b96165f8ea
 crates/sim-mcu/src/control.rs Limits 2fa4997bed84eb6f
-crates/sim-mcu/src/control.rs Observation 43ca0e7a24e95ffb
+crates/sim-mcu/src/control.rs Observation f0cb50a0e4945e1b
 crates/sim-mcu/src/control.rs Register 12bf29a88a84989b
 crates/sim-mcu/src/control.rs ResetCount 8b27ba944143c09d
 crates/sim-mcu/src/control.rs Segment 24ba3fcc034d58f5

@@ -43,6 +43,7 @@ e200-sim run blink.elf --board DEVKIT-MPC5744P --time 100ms --json
 - **End.** `--time`, `--instructions` or both. The first one reached ends the run with status 0. Without `--time`, the run stops with status 3 after one second of virtual time, so that a sleeping core cannot run forever.
 - **Start.** `--boot header` finds the start as the boot ROM does and is the default. `--boot entry` uses the ELF entry point.
 - **Watchdog.** SWT_0 runs after a reset, as on a chip without a DCF record for it. `--watchdog off` stands for a chip whose record turns it off. The report names the setting, and lists every reset with its cause under `resets`.
+- **Crystals and voltages.** `--crystal XOSC=20MHz` replaces the crystal of the board, or adds one where there is no board. `--environment adc_reference=5V` does the same for a voltage around the device. [Scenarios](scenarios.md) lists the names and ranges. The report shows both under `configuration`.
 - **Idle loops.** When a round of a loop leaves the core, memory and devices as they were, `run`, `test` and `serve` skip the rounds up to the next event. Results, counts and times are the same as without. `--no-idle-skip` executes every round.
 - **Strict mode** is on unless `--no-strict` is given. It refuses debugger writes and stops on everything that is not modeled. `--allow-unmodeled FIRST-LAST` lets registers without a model read as zero and needs `--no-strict`. `LAST` belongs to the range.
 - **Timing** is `functional` or `instruction-timed`. Cycle-accurate timing does not exist.

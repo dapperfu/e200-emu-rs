@@ -48,7 +48,7 @@ export function can(ctx) {
     $("can-count").textContent = `${list.length} of ${frames.length} frames${list.length > CAN_ROWS ? `, the last ${CAN_ROWS} shown` : ""}`;
     const box = $("can-rows").closest(".scroll"), bottom = box.scrollTop + box.clientHeight > box.scrollHeight - 30;
     $("can-rows").replaceChildren(...list.slice(-CAN_ROWS).map((f) => el("tr", {}, ...[
-      formatTime(BigInt(f.time)), hex(f.id, f.extended ? 8 : 3), [f.extended ? "extended" : "standard", f.fd && "FD", f.remote && "remote"].filter(Boolean).join(" "), f.data.length, bytes(f.data), f.source,
+      formatTime(BigInt(f.time)), hex(f.id, f.extended ? 8 : 3), [f.extended ? "extended" : "standard", f.fd && "FD", f.brs && "BRS", f.esi && "ESI", f.remote && "remote"].filter(Boolean).join(" "), f.data.length, bytes(f.data), f.source,
     ].map((t) => el("td", { textContent: t })))));
     if (bottom) box.scrollTop = box.scrollHeight;
   }

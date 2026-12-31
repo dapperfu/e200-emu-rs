@@ -96,6 +96,8 @@ impl FakeSim {
                 board: None,
                 jumpers: vec![],
                 watchdog: true,
+                crystals: vec![],
+                environment: vec![],
             }],
             fidelity: Fidelity::Functional,
             strict,
@@ -212,6 +214,7 @@ impl FakeSim {
     fn finish(&mut self, reason: StopReason) -> StopReason {
         self.state = match reason {
             StopReason::Unsupported { .. } | StopReason::Internal { .. } => SimState::Error,
+            StopReason::ResourceLimit { .. } => SimState::Completed,
             StopReason::Breakpoint { .. } | StopReason::Watchpoint { .. } => SimState::Halted,
             _ => SimState::Paused,
         };
@@ -296,6 +299,7 @@ impl SimControl for FakeSim {
         }
         self.core.regs.insert("Pc".into(), image.entry.into());
         self.state = SimState::Ready;
+        self.stop = None;
         Ok(())
     }
     fn reset(&mut self, _device: Option<&str>) -> Control<()> {
@@ -316,13 +320,17 @@ impl SimControl for FakeSim {
                 message: "the requested time is in the past".into(),
             });
         }
-        while let Some((_, e)) = limit(self.sched.pop_due(until))? {
+        let end = self.config.limits.time.map_or(until, |t| t.min(until));
+        while let Some((_, e)) = limit(self.sched.pop_due(end))? {
             if let Some(reason) = self.apply(e) {
                 return Ok(self.finish(reason));
             }
         }
-        limit(self.sched.advance_to(until))?;
-        Ok(self.finish(StopReason::TimeReached))
+        limit(self.sched.advance_to(end.max(self.now())))?;
+        Ok(self.finish(match end < until {
+            true => StopReason::limit("time", end),
+            false => StopReason::TimeReached,
+        }))
     }
     fn step(&mut self, core: &CoreRef) -> Control<StopReason> {
         self.core0(core)?;
@@ -405,15 +413,21 @@ impl SimControl for FakeSim {
                 .into_iter()
                 .flat_map(|d| d.values().copied()),
         );
+        let logic = s.digital().unwrap_or(Logic::Unknown);
+        let microvolts = match s.value {
+            NetValue::Analog(v) => Some(v),
+            _ => None,
+        };
+        // An endpoint such as `dut.LED_RED` is an LED that a low level lights.
+        let led = endpoint.contains(".LED");
+        let led = led.then(|| LedState::of(logic, microvolts.is_some(), s.contention, false));
         Ok(Observation {
             time: self.now(),
-            logic: s.digital().unwrap_or(Logic::Unknown),
-            microvolts: match s.value {
-                NetValue::Analog(v) => Some(v),
-                _ => None,
-            },
+            logic,
+            microvolts,
             pad_drive: None,
             contention: s.contention,
+            led,
         })
     }
     fn capture(&mut self, endpoints: &[String]) -> Control<Vec<u32>> {
@@ -456,6 +470,9 @@ impl SimControl for FakeSim {
                 name: network.into(),
             });
         }
+        frame
+            .check_flags()
+            .map_err(|message| ControlError::Invalid { message })?;
         let at = frame.time.max(self.now());
         self.queue(
             Some(at),

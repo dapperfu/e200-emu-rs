@@ -76,6 +76,9 @@ pub struct DeviceFile {
     pub flash_block: Vec<FlashBlock>,
     pub reset_domain: Vec<ResetDomain>,
     pub clock: ClockTree,
+    /// Values around the device that a configuration may set.
+    #[serde(default)]
+    pub environment: Vec<Environment>,
     pub peripheral: Vec<Peripheral>,
     #[serde(default)]
     pub route: Vec<Route>,
@@ -266,6 +269,23 @@ pub struct ClockSource {
     /// The peripheral that controls the oscillator.
     #[serde(default)]
     pub module: Option<String>,
+    /// Lowest and highest crystal, both included. Absent when a configuration cannot set one.
+    #[serde(default)]
+    pub crystal_hz: Option<[u32; 2]>,
+    #[serde(default)]
+    pub source: Option<String>,
+}
+
+/// Purpose: Declare one value around the device that a model uses and a configuration may set.
+/// Constraints: A value without documented limits stays out, so that no run leaves them unnoticed.
+/// Reference: Req: CFG-002, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Environment {
+    pub name: String,
+    /// Lowest and highest value in microvolts, both included.
+    pub range_uv: [i64; 2],
+    pub source: String,
 }
 
 /// One output of a PLL. The `plldig` model computes the frequency.

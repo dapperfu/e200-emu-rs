@@ -10,7 +10,8 @@ use crate::report::{EvidenceItem, Verdict};
 use crate::uart::{Pattern, receive};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
-use sim_mcu::control::{CanFrame, ResetCount};
+use sim_mcu::control::{CanFrame, LedState, ResetCount};
+use sim_nets::Logic;
 use sim_trace::{EdgeKind, Level, Run, Span, State, Trace, Wave, hex};
 use std::collections::BTreeMap;
 
@@ -109,6 +110,23 @@ fn compare(
         };
     }
     let seen = Level::of(state);
+    if let Expect::Led { lit, by } = want {
+        let logic = match seen {
+            Level::Known(true) => Logic::High,
+            Level::Known(false) => Logic::Low,
+            Level::HighZ => Logic::HighZ,
+            _ => Logic::Unknown,
+        };
+        let analog = s.microvolts.is_some();
+        let light = by.map(|by| LedState::of(logic, analog, s.contention, high(by)));
+        return match light {
+            Some(LedState::On) if lit => Match::Yes,
+            Some(LedState::Off) if !lit => Match::Yes,
+            Some(LedState::On) => Match::No("lit".into()),
+            Some(LedState::Off) => Match::No("dark".into()),
+            _ => Match::Open("the level does not tell whether the LED is lit".into()),
+        };
+    }
     let same = match (seen, want) {
         (Level::Known(l), Expect::Digital(d)) => l == high(d),
         (Level::HighZ, Expect::HighZ) => true,
@@ -136,6 +154,8 @@ fn describe(e: Expect) -> String {
         Expect::Digital(Digital::High) => "high".into(),
         Expect::HighZ => "high-z".into(),
         Expect::Voltage(v) => v.to_string(),
+        Expect::Led { lit: true, .. } => "lit".into(),
+        Expect::Led { lit: false, .. } => "dark".into(),
     }
 }
 fn with_tolerance(e: Expect, t: Option<Tolerance<crate::Volts>>) -> String {
@@ -810,6 +830,11 @@ impl<'a> Eval<'a> {
         if let Some(m) = &c.mask {
             text += &format!(" under mask {}", hex(&m.0));
         }
+        for (name, flag) in [("fd", c.fd), ("brs", c.brs), ("esi", c.esi)] {
+            if let Some(on) = flag {
+                text += &format!(" and {name} {on}");
+            }
+        }
         text += &format!(" on {} in {}", c.network, c.between);
         if let (Some(p), Some(t)) = (c.period, c.tolerance) {
             text += &format!(", each {p} ± {t} after the one before");
@@ -830,9 +855,11 @@ impl<'a> Eval<'a> {
                 && f.extended == c.extended.unwrap_or(false)
         };
         let fits = |f: &&CanFrame| {
-            c.data
-                .as_ref()
-                .is_none_or(|d| masked(f, &d.0, c.mask.as_ref()))
+            let flags = [(c.fd, f.fd), (c.brs, f.brs), (c.esi, f.esi)];
+            flags.iter().all(|(want, is)| want.is_none_or(|w| w == *is))
+                && c.data
+                    .as_ref()
+                    .is_none_or(|d| masked(f, &d.0, c.mask.as_ref()))
         };
         let with_id: Vec<_> = all.iter().filter(same_id).collect();
         let found: Vec<_> = with_id.iter().copied().filter(fits).collect();
@@ -842,7 +869,8 @@ impl<'a> Eval<'a> {
         self.evidence.extend(items);
         let n = found.len() as u64;
         let others = with_id.len() as u64 - n;
-        let seen = format!("{n} frames, {others} more with other data");
+        let flags = c.fd.or(c.brs).or(c.esi).map_or("", |_| " or flags");
+        let seen = format!("{n} frames, {others} more with other data{flags}");
         if count.max.is_some_and(|max| n > max) {
             return fail(seen);
         }
