@@ -40,6 +40,8 @@ sim-scenario = { path = "crates/sim-scenario" }
 sim-protocol = { path = "crates/sim-protocol" }
 sim-native = { path = "crates/sim-native" }
 
+spice-rs = { git = "https://github.com/dapperfu/spice-rs.git", rev = "d720d9c9ad29abbe73ce8a9a20d9829fb26898ab" }
+
 [profile.dev]
 opt-level = 1
 

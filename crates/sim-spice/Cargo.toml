@@ -1,0 +1,22 @@
+[package]
+name = "sim-spice"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "SPICE circuit of the board LEDs and potentiometer, coupled to a running simulation"
+
+[lints]
+workspace = true
+
+[dependencies]
+e200-debug.workspace = true
+sim-board.workspace = true
+sim-kernel.workspace = true
+sim-mcu.workspace = true
+sim-native.workspace = true
+sim-nets.workspace = true
+sim-scenario.workspace = true
+spice-rs.workspace = true
