@@ -598,3 +598,8 @@ wire! {
 
     pub struct Outstanding { pub id: Option<String>, pub op: Option<String> }
 }
+
+wire! {
+    /// One line of a CAN recording: a frame and the network it was put on.
+    pub struct RecordedFrame { pub network: String, pub frame: CanFrame }
+}
