@@ -43,11 +43,9 @@ impl FlashArray for FlashStore {
     fn read(&self, addr: u32) -> u64 {
         self.peek(addr, Width::Double).unwrap_or(u64::MAX)
     }
-    fn store(&mut self, addr: u32, data: u64) {
-        if let Some(m) = self.region(addr, 8) {
-            // `load` cannot fail inside a region.
-            let _ = m.load(addr, &data.to_be_bytes());
-        }
+    fn program(&mut self, addr: u32, data: u64) -> bool {
+        let region = self.region(addr, 8);
+        region.is_some_and(|m| m.program(addr, data) == Ok(true))
     }
     fn erase(&mut self, addr: u32, len: u32) {
         if let Some(m) = self.region(addr, len) {

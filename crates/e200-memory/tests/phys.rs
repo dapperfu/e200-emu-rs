@@ -87,11 +87,13 @@ fn retention_depends_on_the_reset() {
 fn flash_programs_zeros_and_erases_ones() {
     let mut f = Memory::new(MemoryKind::Flash, 0, 0x1000).unwrap();
     assert_eq!(f.write(0, Width::Word, 0), Err(BusErrorKind::Denied));
-    f.program(0, &[0xF0]).unwrap();
-    f.program(0, &[0x3C]).unwrap();
-    assert_eq!(f.read(0, Width::Byte), Ok(0x30));
+    assert_eq!(f.program(8, 0xF0), Ok(true));
+    assert_eq!(f.read(8, Width::Double), Ok(0xF0));
+    assert_eq!(f.program(4, 0), Err(MemoryError::OutOfRange));
+    assert_eq!(f.program(0x1000, 0), Err(MemoryError::OutOfRange));
+    assert_eq!(sram(false).program(0, 0), Err(MemoryError::WrongKind));
     f.erase(0, 0x1000).unwrap();
-    assert_eq!(f.read(0, Width::Byte), Ok(0xFF));
+    assert_eq!(f.read(8, Width::Double), Ok(u64::MAX));
     assert_eq!(sram(false).erase(0, 8), Err(MemoryError::WrongKind));
 }
 
@@ -154,11 +156,41 @@ fn faulty_cells_of_flash_stay_until_an_erase() {
     f.upset(0, true).unwrap();
     f.upset(8, false).unwrap();
     f.reset(ResetKind::PowerOn);
-    f.program(0, &[0]).unwrap();
+    f.program(0, 0).unwrap();
     assert_eq!(f.read(0, Width::Word), Err(BusErrorKind::DataError));
     assert_eq!(f.read(8, Width::Word), Ok(0xFFFF_FFFF));
     assert_eq!(f.ecc(8, Width::Word), Ecc::Corrected);
     f.erase(0, 0x1000).unwrap();
     assert_eq!(f.read(0, Width::Word), Ok(0xFFFF_FFFF));
     assert!(!f.is_upset(8, Width::Word));
+}
+
+/// Verifies MEM-011, MEM-012. MPC5744PRM Rev. 6, 32.4.1.2, with the check bits of Table 30-1. The
+/// first two pairs are those of the NXP example FLASH_ECC_Error_Injection, whose author states two
+/// and one wrong bits.
+#[test]
+fn programming_twice_merges_the_check_bits() {
+    let mut f = Memory::new(MemoryKind::Flash, 0, 0x1000).unwrap();
+    // Check bits 0xF1 & 0x83 = 0x81. The code of the merged data is 0x75, syndrome 0xF4.
+    assert_eq!(f.program(0, 0x0045_0000_0000_0000), Ok(true));
+    assert_eq!(f.program(0, 0x0058_0000_0000_0000), Ok(false));
+    assert_eq!(f.ecc(0, Width::Word), Ecc::Uncorrectable);
+    assert_eq!(f.read(0, Width::Word), Err(BusErrorKind::DataError));
+    // 0xFF & 0x3E = 0x3E. The syndrome 0xC1 is the column of data bit 0, which reads as one.
+    assert_eq!(f.program(8, 0xFFFF_FFFF_0000_0000), Ok(true));
+    assert_eq!(f.program(8, 0xFFFF_FFFF_0000_0001), Ok(false));
+    assert_eq!(f.ecc(8, Width::Word), Ecc::Corrected);
+    assert_eq!(f.read(8, Width::Double), Ok(0xFFFF_FFFF_0000_0001));
+    // The cell itself is zero: programming the first value again finds the check bits too low.
+    assert_eq!(f.program(8, 0xFFFF_FFFF_0000_0000), Ok(false));
+    assert_eq!(f.read(8, Width::Double), Ok(0xFFFF_FFFF_0000_0001));
+    // The same value twice changes nothing.
+    assert_eq!(f.program(16, 0x55), Ok(true));
+    assert_eq!(f.program(16, 0x55), Ok(true));
+    assert_eq!(f.ecc(16, Width::Double), Ecc::Clean);
+    f.reset(ResetKind::PowerOn);
+    assert_eq!(f.ecc(0, Width::Double), Ecc::Uncorrectable);
+    f.erase(0, 8).unwrap();
+    assert_eq!(f.ecc(0, Width::Double), Ecc::Clean);
+    assert_eq!(f.ecc(8, Width::Double), Ecc::Corrected);
 }
