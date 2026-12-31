@@ -167,6 +167,42 @@ fn a_mode_change_starts_and_stops_cores() {
     assert_eq!(after[2], before[2]);
 }
 
+/// The crystal starts. The clock monitor must not take that for a failure and ask for a reset.
+/// Reference: Req: MCU-007, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn a_starting_crystal_causes_no_reset() {
+    let mut b = boot(
+        &[0],
+        vec![code(
+            0x0,
+            &[
+                0x707F_E7FB, // e_lis r3,65531
+                0x7070_C000, // e_or2i r3,32768
+                0x5083_002C, // e_lwz r4,44(r3)
+                0x7080_C020, // e_or2i r4,32
+                0x5483_002C, // e_stw r4,44(r3)
+                0x70E6_E000, // e_lis r7,12288
+                0x70EB_C2F0, // e_or2i r7,23280
+                0x54E3_0004, // e_stw r7,4(r3)
+                0x70E6_E000, // e_lis r7,12288
+                0x70F4_C50F, // e_or2i r7,42255
+                0x54E3_0004, // e_stw r7,4(r3)
+                0x50E3_0000, // wait: e_lwz r7,0(r3)
+                0x70E1_E800, // e_and2is. r7,2048
+                0x7A02_FFF8, // e_bne 2c
+                0x53E3_0000, // e_lwz r31,0(r3)
+                0x70DF_E7FB, // e_lis r6,65531
+                0x70C0_C140, // e_or2i r6,320
+                0x53C6_0010, // e_lwz r30,16(r6)
+                0x200D_E800, // se_addi r29,1; se_b 4a
+            ],
+        )],
+    );
+    run(&mut b, SimTime(10_000 * US));
+    assert_eq!((gpr(&b, 0, 31) >> 28, gpr(&b, 0, 31) >> 5 & 1), (3, 1));
+    assert_eq!((gpr(&b, 0, 30), gpr(&b, 0, 29)), (0, 1));
+}
+
 /// Each core adds 1000 to a word with a reservation. Then core 0 sends core 1 an interrupt.
 fn sharing() -> Vec<Segment> {
     vec![
