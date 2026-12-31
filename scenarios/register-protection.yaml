@@ -49,10 +49,10 @@ assertions:
       between: [0ms, 1000ms]
       baud: 19200
       lines:
-        - "\rWelcome to the XDEVKIT-MPC5744P SIUL register protection code example!"
-        - "\rPress any key to continue."
-        - "\rThe register SIUL2_IFER0 is softlocked with the value 0x11111111 by writing to the register SIUL2_REGLOCK_IFER0. This register mirrors SIUL2_IFER0."
-        - "\rAttempt is made to write 0x22222222 to SIUL2_IFER0."
+        - "?Welcome to the XDEVKIT-MPC5744P SIUL register protection code example!"
+        - "?Press any key to continue."
+        - "?The register SIUL2_IFER0 is softlocked with the value 0x11111111 by writing to the register SIUL2_REGLOCK_IFER0. This register mirrors SIUL2_IFER0."
+        - "?Attempt is made to write 0x22222222 to SIUL2_IFER0."
   - {id: waits-for-key, requirements: [FW-001], no_edge: {signal: dut.PD9, between: [300ms, 350ms]}}
   - {id: ends-in-machine-check, requirements: [MEM-006], no_edge: {signal: dut.PD9, between: [500ms, 1000ms]}}
   - {id: no-reset, requirements: [MEM-006], resets: {device: dut, count: 0}}
