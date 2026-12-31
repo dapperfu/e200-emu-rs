@@ -185,7 +185,7 @@ params! {
         state: State,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stop: Option<Stop>,
-        /// False once a debugger changed guest state.
+        /// False once a debugger changed guest state or something without a model was used.
         qualifying: bool,
         /// False while a live interface is attached.
         reproducible: bool,
