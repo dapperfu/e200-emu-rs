@@ -1,4 +1,4 @@
-version 8
+version 9
 crates/e200-core/src/core.rs Core 9d628cb928ef02aa
 crates/e200-core/src/core.rs CoreConfig 40136f6b8e3bba58
 crates/e200-core/src/core.rs ResetKind 9c12eaaf58b7acf7
@@ -251,3 +251,4 @@ crates/sim-peripherals/src/system/smpu.rs St 500526cd67e50712
 crates/sim-peripherals/src/system/stm.rs St 1c498f612033a521
 crates/sim-peripherals/src/system/swt.rs St d51ec10ee9997e72
 crates/sim-peripherals/src/system/wkpu.rs St 23e227510d382297
+crates/sim-peripherals/src/system/xbic.rs St 12b129573c320a48

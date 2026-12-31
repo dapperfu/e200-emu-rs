@@ -22,6 +22,7 @@ mod smpu;
 mod stm;
 mod swt;
 pub mod wkpu;
+pub mod xbic;
 
 pub use c55fmc::{C55fmc, C55fmcConfig, FlashArray, InterlockResult};
 pub use cmu::{Cmu, CmuConfig};
@@ -43,3 +44,4 @@ pub use smpu::{Smpu, SmpuAccess, SmpuAccessKind, SmpuConfig, SmpuDecision};
 pub use stm::{CLOCK_FXOSC, CLOCK_SYSTEM, Stm, StmConfig};
 pub use swt::{SINK_STOP_MODE, Swt, SwtConfig, TRIGGER_RESET, TRIGGER_TIMEOUT};
 pub use wkpu::{Wkpu, WkpuConfig};
+pub use xbic::Xbic;

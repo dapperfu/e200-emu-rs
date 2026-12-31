@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sim_kernel::Rate;
 use sim_nets::Logic;
 use sim_peripherals::system::{
-    C55fmc, FlashArray, Intc, McMe, Memu, Protected, Sema42, Siul2, Smpu,
+    C55fmc, FlashArray, Intc, McMe, Memu, Protected, Sema42, Siul2, Smpu, Xbic,
 };
 use sim_peripherals::{
     Capability, ClockInput, Ctx, DmaLine, Peripheral, Port, ResetKind, StateError, Token,
@@ -66,6 +66,7 @@ pub enum Block {
     Memu(Memu),
     Sema42(Sema42),
     Smpu(Smpu),
+    Xbic(Xbic),
     Other(Box<dyn Peripheral>),
 }
 
@@ -82,6 +83,7 @@ impl Block {
             Block::Memu(p) => p,
             Block::Sema42(p) => p,
             Block::Smpu(p) => p,
+            Block::Xbic(p) => p,
             Block::Other(p) => &**p,
         }
     }
@@ -94,6 +96,7 @@ impl Block {
             Block::Memu(p) => p,
             Block::Sema42(p) => p,
             Block::Smpu(p) => p,
+            Block::Xbic(p) => p,
             Block::Other(p) => &mut **p,
         }
     }
@@ -195,6 +198,7 @@ impl Unit {
         match self.block_mut() {
             Some(Block::Sema42(s)) => s.set_master(master),
             Some(Block::Smpu(s)) => s.set_master(master),
+            Some(Block::Xbic(x)) => x.set_supervisor(supervisor),
             _ => {}
         }
     }
