@@ -12,7 +12,7 @@ export function analyzer(ctx) {
   const canvas = $("wave"), g = canvas.getContext("2d");
   const view = new View();
   /** Engine channel number to channel. A removed channel keeps recording in the engine. */
-  let channels = new Map(), hidden = new Set(), selected = null, cursor = "0", now = 0n, a = null, b = null;
+  let channels = new Map(), hidden = new Set(), selected = null, cursor = "0", now = 0n, followed = 0n, a = null, b = null;
 
   const shown = () => [...channels].filter(([n]) => !hidden.has(n)).map(([, c]) => c);
 
@@ -49,7 +49,8 @@ export function analyzer(ctx) {
   }
 
   function draw() {
-    if ($("w-follow").checked && ctx.running) {
+    if ($("w-follow").checked && now !== followed) {
+      followed = now;
       const start = now - BigInt(Math.round(view.span * 0.95));
       view.start = start < 0n ? 0n : start;
     }
@@ -175,6 +176,7 @@ export function analyzer(ctx) {
     // Without two cursors the visible part is measured.
     let [from, to] = a !== null && b !== null ? (a < b ? [a, b] : [b, a]) : [view.start, view.end < now ? view.end : now];
     if (to < from) to = from;
+    $("w-range").textContent = a !== null && b !== null ? "Edges A to B" : "Edges in view";
     const cells = list.map((c) => {
       const m = c.measure(from, to), end = to > now ? now : to;
       return [c.name, a === null ? "-" : c.text(a > now ? now : a), b === null ? "-" : c.text(b > now ? now : b), String(m.edges), m.hz ? frequency(m.hz) : "-", m.high === null || end !== to ? "-" : `${(m.high * 100).toFixed(2)} %`];
