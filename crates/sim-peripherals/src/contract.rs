@@ -186,6 +186,16 @@ pub trait Peripheral: Send {
     ) -> Result<(), BusError>;
     /// Reads a register without side effects (FW-012).
     fn peek(&self, offset: u32, width: Width) -> Option<u32>;
+    /// Whether the read just made would give the same value and leave the same state each time,
+    /// until something other than the passing of time reaches this model.
+    ///
+    /// Purpose: Let a loop that polls a status register be skipped up to the next event.
+    /// Rationale: Only the model knows which reads clear a flag, take from a queue, or show a counter.
+    /// Constraints: Without an answer from the model, each read is executed.
+    /// Reference: Req: TIME-004, TIME-016, plans/20261231_111250_simulation-speed.md
+    fn steady(&self, _offset: u32, _width: Width) -> bool {
+        false
+    }
 
     fn event(&mut self, _token: Token, _ctx: &mut Ctx) {}
     fn clock_changed(&mut self, _input: ClockInput, _rate: Option<Rate>, _ctx: &mut Ctx) {}
