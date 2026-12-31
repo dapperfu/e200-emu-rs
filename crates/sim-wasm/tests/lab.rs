@@ -226,9 +226,13 @@ fn a_snapshot_continues_the_same_run() {
 fn can_frames_are_checked_and_listed_once() {
     let mut lab = demo();
     assert!(lab.can_send("dut.CAN0", 0x800, false, false, &[]).is_err());
-    assert!(lab.can_send("dut.CAN0", 0x800, true, false, &[0; 9]).is_err());
+    assert!(
+        lab.can_send("dut.CAN0", 0x800, true, false, &[0; 9])
+            .is_err()
+    );
     assert!(lab.can_send("dut.CAN0", 1, false, true, &[1]).is_err());
-    lab.can_send("dut.CAN0", 0x7FF, false, false, &[1, 2]).unwrap();
+    lab.can_send("dut.CAN0", 0x7FF, false, false, &[1, 2])
+        .unwrap();
     run(&mut lab, 10 * MS);
     let v = lab.can_frames("dut.CAN0", "0").unwrap();
     assert_eq!(v["next"], "2");

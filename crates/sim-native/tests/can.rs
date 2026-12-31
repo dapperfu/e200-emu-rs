@@ -160,7 +160,12 @@ fn a_bad_recording_schedules_nothing() {
         format!("{}\n{}", line(5, "dut.CAN0", 1), line(6, "no", 1)),
         format!("{}\n{}", line(5, "dut.CAN0", 1), line(6, "dut.CAN0", 0x800)),
         format!("{}\nx", line(5, "dut.CAN0", 1)),
-        [line(5, "dut.CAN0", 1), line(6, "dut.CAN0", 1), line(7, "dut.CAN0", 1)].join("\n"),
+        [
+            line(5, "dut.CAN0", 1),
+            line(6, "dut.CAN0", 1),
+            line(7, "dut.CAN0", 1),
+        ]
+        .join("\n"),
     ] {
         let mut sim = fake(2);
         assert!(replay(&mut sim, bad.as_bytes()).is_err(), "{bad}");
@@ -200,7 +205,8 @@ fn a_vcan_interface_carries_frames_both_ways() {
     let mut bridge = CanBridge::new(port, "dut.CAN0", None);
     bridge.pump(&mut sim);
     peer.send(&extended(to_sim, "")).unwrap();
-    sim.can_send("dut.CAN0", extended(to_host, "dut.CAN0")).unwrap();
+    sim.can_send("dut.CAN0", extended(to_host, "dut.CAN0"))
+        .unwrap();
     let mut received = None;
     for _ in 0..200 {
         bridge.pump(&mut sim);

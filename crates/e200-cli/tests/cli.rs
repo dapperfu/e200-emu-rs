@@ -177,7 +177,7 @@ fn wrong_input_gives_status_2_and_names_the_problem() {
         ),
         ("test a b --json", "one scenario"),
         ("serve ELF", "needs a target"),
-        ("serve --can can0=vcan0", "needs a target"),
+        ("serve --can dut.CAN0=vcan0", "needs a target"),
         ("serve --origin http://localhost", "needs --websocket"),
         ("boards nothing", "no board"),
     ] {
