@@ -116,6 +116,26 @@ pub fn parse(source: &str, text: &str) -> Vec<TestResult> {
     tests
 }
 
+fn reports_missing(stderr: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(stderr);
+    text.lines().any(|l| l.starts_with("NOT RUN"))
+}
+
+/// Finds the tests that wrote `NOT RUN` directly to standard error.
+///
+/// Purpose: Such a line passes by the capture of the test harness, so it does not name its test.
+/// Rationale: Alone, a test owns all that its process writes. `alone` runs one and returns its
+/// standard error. This costs little, because a test without its inputs ends early.
+/// Reference: Req: VFY-004, QPV-007, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn attribute(tests: &mut [TestResult], alone: impl Fn(&str) -> Result<Vec<u8>>) -> Result<()> {
+    for t in tests.iter_mut().filter(|t| t.outcome == Outcome::Passed) {
+        if reports_missing(&alone(&t.name)?) {
+            t.outcome = Outcome::NotRun;
+        }
+    }
+    Ok(())
+}
+
 /// Builds and runs the tests that `cargo test <args>` selects.
 pub fn run(root: &Path, args: &[String]) -> Result<Run> {
     let built = Command::new("cargo")
@@ -148,12 +168,16 @@ pub fn run(root: &Path, args: &[String]) -> Result<Run> {
         }
         let source = Path::new(source).strip_prefix(root)?.to_string_lossy();
         let dir = Path::new(manifest).parent().unwrap_or(root);
-        let out = Command::new(exe)
-            .current_dir(dir)
-            .env("CARGO_MANIFEST_DIR", dir)
-            .arg("--show-output")
-            .output()?;
+        let start = |args: &[&str]| {
+            let mut command = Command::new(exe);
+            command.current_dir(dir).env("CARGO_MANIFEST_DIR", dir);
+            command.args(args).output()
+        };
+        let out = start(&["--show-output"])?;
         let mut tests = parse(&source, &String::from_utf8_lossy(&out.stdout));
+        if reports_missing(&out.stderr) {
+            attribute(&mut tests, |name| Ok(start(&["--exact", name])?.stderr))?;
+        }
         let failed = tests.iter().any(|t| t.outcome == Outcome::Failed);
         if !out.status.success() && !failed {
             // The process ended before it could name the test, for example on a stack overflow.

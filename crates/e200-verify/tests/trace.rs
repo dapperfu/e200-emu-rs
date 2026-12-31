@@ -163,6 +163,32 @@ fn recorded_output_keeps_every_outcome() {
     assert_eq!(got, want.map(|(n, o)| (n.to_string(), o)));
 }
 
+/// A line on standard error has no test name, so each test runs alone.
+/// Verifies VFY-004.
+#[test]
+fn a_missing_input_on_standard_error_finds_its_test() {
+    let test = |name: &str, outcome| record::TestResult {
+        source: "s.rs".into(),
+        name: name.into(),
+        outcome,
+    };
+    let mut tests = ["real", "missing", "broken"].map(|n| test(n, Outcome::Passed));
+    tests[2].outcome = Outcome::Failed;
+    record::attribute(&mut tests, |name| {
+        assert_ne!(name, "broken", "a failure needs no second run");
+        Ok(match name {
+            "missing" => b"\nNOT RUN: no ELF file\n".to_vec(),
+            _ => b"why it is not run is another matter\n".to_vec(),
+        })
+    })
+    .unwrap();
+    let outcomes = tests.map(|t| t.outcome);
+    assert_eq!(
+        outcomes,
+        [Outcome::Passed, Outcome::NotRun, Outcome::Failed]
+    );
+}
+
 /// A result counts only for the content of the scenario that gave it.
 #[test]
 fn a_changed_scenario_has_no_result() {
