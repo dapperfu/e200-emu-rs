@@ -212,7 +212,7 @@ pub struct Description {
 /// Purpose: Count the resets of one kind and cause.
 /// Rationale: A reset shows at the pins as a glitch only. A device in a reset loop looks alive.
 /// Constraints: One entry for each cause keeps the list short in an endless loop.
-/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-007, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResetCount {
     pub device: String,
@@ -224,6 +224,30 @@ pub struct ResetCount {
     pub last: SimTime,
 }
 
+/// Whether an LED of a board shines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LedState {
+    On,
+    Off,
+    /// The level is unknown or analog, or drivers contend.
+    Unknown,
+}
+
+impl LedState {
+    /// Purpose: Derive the light from the level of the net and the level that lights the LED.
+    /// Assumptions: The other side of the LED is powered. Without a driver no current flows.
+    /// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn of(logic: Logic, analog: bool, contention: bool, active_high: bool) -> Self {
+        match logic {
+            _ if analog || contention => LedState::Unknown,
+            Logic::Unknown => LedState::Unknown,
+            Logic::High if active_high => LedState::On,
+            Logic::Low if !active_high => LedState::On,
+            Logic::High | Logic::Low | Logic::HighZ => LedState::Off,
+        }
+    }
+}
+
 /// The state of an endpoint, with the pad's own drive kept apart (PAD-022).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Observation {
@@ -232,6 +256,8 @@ pub struct Observation {
     pub microvolts: Option<i64>,
     pub pad_drive: Option<Drive>,
     pub contention: bool,
+    /// Set for an endpoint that names an LED of the board, such as `dut.LED_RED`.
+    pub led: Option<LedState>,
 }
 
 /// One captured transition. `seq` increases by one per edge over the whole simulation.

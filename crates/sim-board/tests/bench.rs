@@ -564,6 +564,35 @@ fn a_device_without_firmware_refuses_to_run() {
     run(&mut b, us(1));
 }
 
+/// Purpose: An LED shows the net through its polarity. LED_RED of the DEVKIT-MPC5744P is lit by a
+/// low level at PC11 (schematic Rev E1).
+/// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies BOARD-005.
+#[test]
+fn an_led_follows_its_net_and_polarity() {
+    let led = |b: &Bench, name: &str| b.observe(name).unwrap().led;
+    let mut b = start(devkit(), &echo());
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::HighZ);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::Off), "no driver");
+    press(&mut b, 100);
+    run(&mut b, us(50));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::Low);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::On));
+    run(&mut b, us(110));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::High);
+    assert_eq!(led(&b, "dut.LED_RED"), Some(LedState::Off));
+    b.drive("bench", "dut.LED_RED", Drive::strong(false), None)
+        .unwrap();
+    assert_eq!(
+        led(&b, "dut.LED_RED"),
+        Some(LedState::Unknown),
+        "contention"
+    );
+    // The pad and the switch are no LEDs, whatever hangs on the net.
+    assert_eq!(led(&b, "dut.PC11"), None);
+    assert_eq!(led(&b, "dut.SW1"), None);
+}
+
 /// SENT has no model.
 ///
 /// Reference: Req: MCU-010, SAFE-003, plans/20261230_215228_e200-sim-parallel-build.md

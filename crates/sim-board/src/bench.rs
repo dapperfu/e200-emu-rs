@@ -11,6 +11,7 @@
 //!
 //! Reference: Req: TIME-001, TIME-004, TIME-005, TIME-006, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
 use crate::assembly::{Place, RESET, STOPPED, Unit, board};
+use crate::definition::Active;
 use crate::hits::{Hits, Probe};
 use crate::network::{Member, Network};
 use crate::snapshot;
@@ -1492,12 +1493,20 @@ impl SimControl for Bench {
 
     fn observe(&self, endpoint: &str) -> Control<Observation> {
         let (state, pad_drive, logic, microvolts) = self.show(self.target(endpoint)?);
+        let led = endpoint.split_once('.').and_then(|(device, part)| {
+            let unit = self.units.iter().find(|u| u.name == device)?;
+            let mut leds = unit.board.as_ref()?.file.led.iter();
+            let high = leds.find(|l| l.name == part)?.active == Active::High;
+            let analog = microvolts.is_some();
+            Some(LedState::of(logic, analog, state.contention, high))
+        });
         Ok(Observation {
             time: self.world.now,
             logic,
             microvolts,
             pad_drive,
             contention: state.contention,
+            led,
         })
     }
 

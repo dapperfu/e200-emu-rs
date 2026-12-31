@@ -114,3 +114,30 @@ fn a_used_up_time_limit_completes_the_simulation() {
     s.reset(None).unwrap();
     assert_eq!((s.state(), s.stop_reason()), (SimState::Ready, None));
 }
+
+/// The truth table of an LED between a pad and a supply, for both polarities.
+/// Verifies BOARD-005.
+#[test]
+fn an_led_shines_at_its_active_level_only() {
+    use LedState::{Off, On, Unknown};
+    let of = |logic, high| LedState::of(logic, false, false, high);
+    for (logic, active_low, active_high) in [
+        (Logic::Low, On, Off),
+        (Logic::High, Off, On),
+        (Logic::HighZ, Off, Off),
+        (Logic::Unknown, Unknown, Unknown),
+    ] {
+        assert_eq!(
+            (of(logic, false), of(logic, true)),
+            (active_low, active_high)
+        );
+        for high in [false, true] {
+            assert_eq!(LedState::of(logic, true, false, high), Unknown, "analog");
+            assert_eq!(
+                LedState::of(logic, false, true, high),
+                Unknown,
+                "contention"
+            );
+        }
+    }
+}

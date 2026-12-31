@@ -413,15 +413,21 @@ impl SimControl for FakeSim {
                 .into_iter()
                 .flat_map(|d| d.values().copied()),
         );
+        let logic = s.digital().unwrap_or(Logic::Unknown);
+        let microvolts = match s.value {
+            NetValue::Analog(v) => Some(v),
+            _ => None,
+        };
+        // An endpoint such as `dut.LED_RED` is an LED that a low level lights.
+        let led = endpoint.contains(".LED");
+        let led = led.then(|| LedState::of(logic, microvolts.is_some(), s.contention, false));
         Ok(Observation {
             time: self.now(),
-            logic: s.digital().unwrap_or(Logic::Unknown),
-            microvolts: match s.value {
-                NetValue::Analog(v) => Some(v),
-                _ => None,
-            },
+            logic,
+            microvolts,
             pad_drive: None,
             contention: s.contention,
+            led,
         })
     }
     fn capture(&mut self, endpoints: &[String]) -> Control<Vec<u32>> {
