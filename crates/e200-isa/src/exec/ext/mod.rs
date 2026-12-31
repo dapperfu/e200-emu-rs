@@ -6,6 +6,9 @@
 
 pub mod efpu;
 pub mod fp;
+pub mod lsp;
+pub mod lsp_mem;
+pub mod lsp_mul;
 pub mod prim;
 
 use crate::{CpuState, Exception, msr};
