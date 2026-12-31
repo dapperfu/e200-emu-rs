@@ -1,7 +1,7 @@
 //! Runs a simulation to its goal, with a debugger or a CAN bridge between slices if asked.
 
 use crate::args::{Args, Opt, many, opt, time, wrong};
-use crate::exit::{Result, config, simulation};
+use crate::exit::{Exit, Failure, Result, config, simulation};
 use crate::select::Default;
 use e200_debug::gdb::{DEFAULT_SLICE, GdbStub, Status};
 use sim_kernel::SimTime;
@@ -445,6 +445,10 @@ fn open_can(interface: &str, args: &Args) -> Result<can::SocketCan> {
         false => can::HostCan::VirtualOnly,
     };
     can::SocketCan::open(interface, allow).map_err(|e| match e.kind() {
+        ErrorKind::Unsupported => Failure {
+            exit: Exit::Unavailable,
+            message: e.to_string(),
+        },
         ErrorKind::PermissionDenied if allow == can::HostCan::VirtualOnly => {
             config(format!("{e}: --allow-physical-can"))
         }
