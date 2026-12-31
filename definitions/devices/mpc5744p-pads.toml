@@ -1,0 +1,2335 @@
+# MPC5744P pads and input multiplexers. Format: docs/definitions.md.
+schema = 1
+device = "MPC5744P"
+
+missing = [
+  "Pad cell type and supply rail of each pad: in the data sheet, which is not in the references.",
+  "Level that a disabled input multiplexer presents: the manual says only \"Disable\".",
+  "Pads G12 to G15, H0 and H1 are Aurora pads without an MSCR; J10 and J11 are factory test pads.",
+]
+
+[source]
+pad = "MPC5744P RM Addendum Rev. 2, Table 2-5; analog functions from RM Rev. 6, Table 4-11"
+input = "MPC5744P RM Addendum Rev. 2, Table 2-5, equal to RM Rev. 6, Table 4-9"
+reset = "MPC5744P RM Rev. 6, Tables 4-16 and 4-17"
+
+[[pad]]
+name = "PA0"
+mscr = 0
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC0" },
+  { sss = 2, module = "DSPI_2", signal = "SCK" },
+]
+
+[[pad]]
+name = "PA1"
+mscr = 1
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC1" },
+  { sss = 2, module = "DSPI_2", signal = "SOUT" },
+]
+
+[[pad]]
+name = "PA2"
+mscr = 2
+kind = "io"
+reset = { smc = true, ibe = true, hys = true, pull = "down" }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC2" },
+  { sss = 3, module = "FLEXPWM_0", signal = "A3" },
+]
+
+[[pad]]
+name = "PA3"
+mscr = 3
+kind = "io"
+reset = { smc = true, ibe = true, hys = true, pull = "down" }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC3" },
+  { sss = 2, module = "DSPI_2", signal = "CS0" },
+  { sss = 3, module = "FLEXPWM_0", signal = "B3" },
+]
+
+[[pad]]
+name = "PA4"
+mscr = 4
+kind = "io"
+reset = { smc = true, ibe = true, hys = true, pull = "down" }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC0" },
+  { sss = 2, module = "DSPI_2", signal = "CS1" },
+  { sss = 3, module = "ETIMER_0", signal = "ETC4" },
+  { sss = 4, module = "FLEXPWM_1", signal = "A2" },
+]
+
+[[pad]]
+name = "PA5"
+mscr = 5
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_1", signal = "CS0" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC5" },
+  { sss = 3, module = "DSPI_0", signal = "CS7" },
+]
+
+[[pad]]
+name = "PA6"
+mscr = 6
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_1", signal = "SCK" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC2" },
+]
+
+[[pad]]
+name = "PA7"
+mscr = 7
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_1", signal = "SOUT" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC3" },
+]
+
+[[pad]]
+name = "PA8"
+mscr = 8
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "ETIMER_2", signal = "ETC4" }]
+
+[[pad]]
+name = "PA9"
+mscr = 9
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_2", signal = "CS1" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC5" },
+  { sss = 3, module = "FLEXPWM_0", signal = "B3" },
+]
+
+[[pad]]
+name = "PA10"
+mscr = 10
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_2", signal = "CS0" },
+  { sss = 2, module = "FLEXPWM_0", signal = "B0" },
+  { sss = 3, module = "FLEXPWM_0", signal = "X2" },
+]
+
+[[pad]]
+name = "PA11"
+mscr = 11
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_2", signal = "SCK" },
+  { sss = 2, module = "FLEXPWM_0", signal = "A0" },
+  { sss = 3, module = "FLEXPWM_0", signal = "A2" },
+]
+
+[[pad]]
+name = "PA12"
+mscr = 12
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_2", signal = "SOUT" },
+  { sss = 2, module = "FLEXPWM_0", signal = "A2" },
+  { sss = 3, module = "FLEXPWM_0", signal = "B2" },
+]
+
+[[pad]]
+name = "PA13"
+mscr = 13
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "FLEXPWM_0", signal = "B2" }]
+
+[[pad]]
+name = "PA14"
+mscr = 14
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "CAN_1", signal = "TXD" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC4" },
+]
+
+[[pad]]
+name = "PA15"
+mscr = 15
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "ETIMER_1", signal = "ETC5" }]
+
+[[pad]]
+name = "PB0"
+mscr = 16
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "CAN_0", signal = "TXD" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC2" },
+  { sss = 3, module = "SSCM", signal = "DEBUG0" },
+]
+
+[[pad]]
+name = "PB1"
+mscr = 17
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "ETIMER_1", signal = "ETC3" },
+  { sss = 3, module = "SSCM", signal = "DEBUG1" },
+]
+
+[[pad]]
+name = "PB2"
+mscr = 18
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "LINFLEXD_0", signal = "TXD" },
+  { sss = 2, module = "DSPI_0", signal = "CS4" },
+  { sss = 3, module = "SSCM", signal = "DEBUG2" },
+]
+
+[[pad]]
+name = "PB3"
+mscr = 19
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "DSPI_0", signal = "CS5" },
+  { sss = 3, module = "SSCM", signal = "DEBUG3" },
+]
+
+[[pad]]
+name = "PB4"
+mscr = 20
+kind = "io"
+reset = { slew = 3, obe = true, smc = true, hys = true, sss = 1 }
+out = [{ sss = 1, module = "NPC", signal = "TDO" }]
+
+[[pad]]
+name = "PB5"
+mscr = 21
+kind = "io"
+reset = { smc = true, ibe = true, hys = true, pull = "up" }
+out = [{ sss = 1, module = "DSPI_0", signal = "CS7" }]
+direct = [{ module = "JTAGC", signal = "TDI" }]
+note = "SSS 0 serves both GPIO and TDI."
+
+[[pad]]
+name = "PB6"
+mscr = 22
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "MC_CGM", signal = "CLK_OUT" },
+  { sss = 2, module = "DSPI_2", signal = "CS2" },
+]
+
+[[pad]]
+name = "PB7"
+mscr = 23
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN0", channel = 0 }]
+
+[[pad]]
+name = "PB8"
+mscr = 24
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN1", channel = 1 }]
+
+[[pad]]
+name = "PB9"
+mscr = 25
+kind = "input"
+analog = [
+  { module = "ADC_0", signal = "AN11", channel = 11 },
+  { module = "ADC_1", signal = "AN11", channel = 11 },
+]
+
+[[pad]]
+name = "PB10"
+mscr = 26
+kind = "input"
+analog = [
+  { module = "ADC_0", signal = "AN12", channel = 12 },
+  { module = "ADC_1", signal = "AN12", channel = 12 },
+]
+
+[[pad]]
+name = "PB11"
+mscr = 27
+kind = "input"
+analog = [
+  { module = "ADC_0", signal = "AN13", channel = 13 },
+  { module = "ADC_1", signal = "AN13", channel = 13 },
+]
+
+[[pad]]
+name = "PB12"
+mscr = 28
+kind = "input"
+analog = [
+  { module = "ADC_0", signal = "AN14", channel = 14 },
+  { module = "ADC_1", signal = "AN14", channel = 14 },
+]
+
+[[pad]]
+name = "PB13"
+mscr = 29
+kind = "input"
+analog = [{ module = "ADC_1", signal = "AN0", channel = 0 }]
+
+[[pad]]
+name = "PB14"
+mscr = 30
+kind = "input"
+analog = [{ module = "ADC_1", signal = "AN1", channel = 1 }]
+
+[[pad]]
+name = "PB15"
+mscr = 31
+kind = "input"
+analog = [{ module = "ADC_1", signal = "AN2", channel = 2 }]
+
+[[pad]]
+name = "PC0"
+mscr = 32
+kind = "input"
+analog = [{ module = "ADC_1", signal = "AN3", channel = 3 }]
+
+[[pad]]
+name = "PC1"
+mscr = 33
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN2", channel = 2 }]
+
+[[pad]]
+name = "PC2"
+mscr = 34
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN3", channel = 3 }]
+
+[[pad]]
+name = "PC4"
+mscr = 36
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "CS0" },
+  { sss = 2, module = "FLEXPWM_0", signal = "X1" },
+  { sss = 3, module = "SSCM", signal = "DEBUG4" },
+]
+
+[[pad]]
+name = "PC5"
+mscr = 37
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "SCK" },
+  { sss = 3, module = "SSCM", signal = "DEBUG5" },
+]
+
+[[pad]]
+name = "PC6"
+mscr = 38
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "SOUT" },
+  { sss = 2, module = "FLEXPWM_0", signal = "B1" },
+  { sss = 3, module = "SSCM", signal = "DEBUG6" },
+]
+
+[[pad]]
+name = "PC7"
+mscr = 39
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "FLEXPWM_0", signal = "A1" },
+  { sss = 3, module = "SSCM", signal = "DEBUG7" },
+]
+
+[[pad]]
+name = "PC10"
+mscr = 42
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_2", signal = "CS2" },
+  { sss = 3, module = "FLEXPWM_0", signal = "A3" },
+]
+
+[[pad]]
+name = "PC11"
+mscr = 43
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC4" },
+  { sss = 2, module = "DSPI_2", signal = "CS2" },
+  { sss = 3, module = "ENET_0", signal = "TX_ER" },
+  { sss = 4, module = "DSPI_3", signal = "CS0" },
+]
+
+[[pad]]
+name = "PC12"
+mscr = 44
+kind = "io"
+reset = { hys = true }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC5" },
+  { sss = 2, module = "DSPI_2", signal = "CS3" },
+  { sss = 3, module = "LFAST_0", signal = "LFAST_TXP" },
+  { sss = 4, module = "DSPI_3", signal = "CS1" },
+]
+note = "LFAST function exists only in the 257-ball package."
+
+[[pad]]
+name = "PC13"
+mscr = 45
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC1" },
+  { sss = 4, module = "FLEXPWM_1", signal = "A0" },
+]
+
+[[pad]]
+name = "PC14"
+mscr = 46
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC2" },
+  { sss = 2, module = "CTU_0", signal = "EXT_TGR" },
+  { sss = 3, module = "DSPI_1", signal = "CS7" },
+  { sss = 4, module = "FLEXPWM_1", signal = "B0" },
+]
+
+[[pad]]
+name = "PC15"
+mscr = 47
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_A_TXEN" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC0" },
+  { sss = 3, module = "FLEXPWM_0", signal = "A1" },
+]
+
+[[pad]]
+name = "PD0"
+mscr = 48
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_A_TX" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC1" },
+  { sss = 3, module = "FLEXPWM_0", signal = "B1" },
+]
+
+[[pad]]
+name = "PD1"
+mscr = 49
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "ETIMER_1", signal = "ETC2" },
+  { sss = 3, module = "CTU_0", signal = "EXT_TGR" },
+]
+
+[[pad]]
+name = "PD2"
+mscr = 50
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "ETIMER_1", signal = "ETC3" },
+  { sss = 3, module = "FLEXPWM_0", signal = "X3" },
+]
+
+[[pad]]
+name = "PD3"
+mscr = 51
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_B_TX" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC4" },
+  { sss = 3, module = "FLEXPWM_0", signal = "A3" },
+]
+
+[[pad]]
+name = "PD4"
+mscr = 52
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_B_TXEN" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC5" },
+  { sss = 3, module = "FLEXPWM_0", signal = "B3" },
+]
+
+[[pad]]
+name = "PD5"
+mscr = 53
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "CS3" },
+  { sss = 4, module = "DSPI_3", signal = "SOUT" },
+]
+
+[[pad]]
+name = "PD6"
+mscr = 54
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "CS2" },
+  { sss = 3, module = "FLEXPWM_0", signal = "X3" },
+  { sss = 4, module = "DSPI_3", signal = "SCK" },
+]
+
+[[pad]]
+name = "PD7"
+mscr = 55
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_1", signal = "CS3" },
+  { sss = 3, module = "DSPI_0", signal = "CS4" },
+]
+analog = [{ module = "SGEN_0", signal = "anaout" }]
+
+[[pad]]
+name = "PD8"
+mscr = 56
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_1", signal = "CS2" },
+  { sss = 2, module = "ETIMER_1", signal = "ETC4" },
+  { sss = 3, module = "DSPI_0", signal = "CS5" },
+]
+
+[[pad]]
+name = "PD9"
+mscr = 57
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "X0" },
+  { sss = 2, module = "LINFLEXD_1", signal = "TXD" },
+]
+
+[[pad]]
+name = "PD10"
+mscr = 58
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "A0" },
+  { sss = 3, module = "ENET_0", signal = "TX_D2" },
+  { sss = 4, module = "DSPI_3", signal = "CS0" },
+]
+
+[[pad]]
+name = "PD11"
+mscr = 59
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "B0" },
+  { sss = 3, module = "DSPI_3", signal = "CS1" },
+  { sss = 4, module = "DSPI_3", signal = "SCK" },
+]
+
+[[pad]]
+name = "PD12"
+mscr = 60
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "X1" },
+  { sss = 2, module = "DSPI_1", signal = "CS6" },
+  { sss = 3, module = "DSPI_3", signal = "CS2" },
+  { sss = 4, module = "DSPI_3", signal = "SOUT" },
+]
+
+[[pad]]
+name = "PD14"
+mscr = 62
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "B1" },
+  { sss = 3, module = "DSPI_3", signal = "CS3" },
+]
+
+[[pad]]
+name = "PE0"
+mscr = 64
+kind = "input"
+analog = [
+  { module = "ADC_1", signal = "AN5", channel = 5 },
+  { module = "ADC_3", signal = "AN4", channel = 4 },
+]
+
+[[pad]]
+name = "PE2"
+mscr = 66
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN5", channel = 5 }]
+
+[[pad]]
+name = "PE4"
+mscr = 68
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN7", channel = 7 }]
+
+[[pad]]
+name = "PE5"
+mscr = 69
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN8", channel = 8 }]
+
+[[pad]]
+name = "PE6"
+mscr = 70
+kind = "input"
+analog = [
+  { module = "ADC_0", signal = "AN4", channel = 4 },
+  { module = "ADC_2", signal = "AN4", channel = 4 },
+]
+
+[[pad]]
+name = "PE7"
+mscr = 71
+kind = "input"
+analog = [{ module = "ADC_0", signal = "AN6", channel = 6 }]
+
+[[pad]]
+name = "PE9"
+mscr = 73
+kind = "input"
+analog = [
+  { module = "ADC_1", signal = "AN7", channel = 7 },
+  { module = "ADC_3", signal = "AN6", channel = 6 },
+]
+
+[[pad]]
+name = "PE10"
+mscr = 74
+kind = "input"
+analog = [
+  { module = "ADC_1", signal = "AN8", channel = 8 },
+  { module = "ADC_3", signal = "AN7", channel = 7 },
+]
+
+[[pad]]
+name = "PE11"
+mscr = 75
+kind = "input"
+analog = [
+  { module = "ADC_1", signal = "AN4", channel = 4 },
+  { module = "ADC_3", signal = "AN3", channel = 3 },
+]
+
+[[pad]]
+name = "PE12"
+mscr = 76
+kind = "input"
+analog = [
+  { module = "ADC_1", signal = "AN6", channel = 6 },
+  { module = "ADC_3", signal = "AN5", channel = 5 },
+]
+
+[[pad]]
+name = "PE13"
+mscr = 77
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_0", signal = "ETC5" },
+  { sss = 2, module = "DSPI_2", signal = "CS3" },
+  { sss = 3, module = "DSPI_1", signal = "CS4" },
+  { sss = 4, module = "DSPI_3", signal = "SCK" },
+]
+
+[[pad]]
+name = "PE14"
+mscr = 78
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC5" },
+  { sss = 2, module = "DSPI_3", signal = "SOUT" },
+  { sss = 3, module = "DSPI_1", signal = "CS5" },
+  { sss = 4, module = "FLEXPWM_1", signal = "B2" },
+]
+
+[[pad]]
+name = "PE15"
+mscr = 79
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "CS1" },
+  { sss = 3, module = "ENET_0", signal = "TIMER1" },
+]
+
+[[pad]]
+name = "PF0"
+mscr = 80
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "A1" },
+  { sss = 2, module = "DSPI_3", signal = "CS3" },
+  { sss = 3, module = "ENET_0", signal = "MDC" },
+]
+
+[[pad]]
+name = "PF3"
+mscr = 83
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "DSPI_0", signal = "CS6" },
+  { sss = 3, module = "DSPI_3", signal = "CS2" },
+  { sss = 4, module = "ENET_0", signal = "TIMER2" },
+]
+
+[[pad]]
+name = "PF4"
+mscr = 84
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "NPC", signal = "MDO3" },
+  { sss = 3, module = "DSPI_3", signal = "CS1" },
+]
+
+[[pad]]
+name = "PF5"
+mscr = 85
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 2, module = "NPC", signal = "MDO2" },
+  { sss = 3, module = "DSPI_3", signal = "CS0" },
+]
+
+[[pad]]
+name = "PF6"
+mscr = 86
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "MDO1" }]
+
+[[pad]]
+name = "PF7"
+mscr = 87
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "MCKO" }]
+
+[[pad]]
+name = "PF8"
+mscr = 88
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "MSEO_B1" }]
+
+[[pad]]
+name = "PF9"
+mscr = 89
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "MSEO_B0" }]
+
+[[pad]]
+name = "PF10"
+mscr = 90
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "EVTO_B" }]
+
+[[pad]]
+name = "PF11"
+mscr = 91
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "EVTI_IN", input = true }]
+
+[[pad]]
+name = "PF12"
+mscr = 92
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC3" },
+  { sss = 4, module = "FLEXPWM_1", signal = "A1" },
+]
+
+[[pad]]
+name = "PF13"
+mscr = 93
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_1", signal = "ETC4" },
+  { sss = 4, module = "FLEXPWM_1", signal = "B1" },
+]
+
+[[pad]]
+name = "PF14"
+mscr = 94
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "LINFLEXD_1", signal = "TXD" },
+  { sss = 2, module = "CAN_2", signal = "TXD" },
+]
+
+[[pad]]
+name = "PF15"
+mscr = 95
+kind = "io"
+reset = { smc = true, hys = true }
+
+[[pad]]
+name = "PG2"
+mscr = 98
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "X2" },
+  { sss = 2, module = "DSPI_1", signal = "CS1" },
+]
+
+[[pad]]
+name = "PG3"
+mscr = 99
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "FLEXPWM_0", signal = "A2" }]
+
+[[pad]]
+name = "PG4"
+mscr = 100
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "FLEXPWM_0", signal = "B2" }]
+
+[[pad]]
+name = "PG5"
+mscr = 101
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "X3" },
+  { sss = 2, module = "DSPI_2", signal = "CS3" },
+  { sss = 3, module = "ENET_0", signal = "TX_EN" },
+]
+
+[[pad]]
+name = "PG6"
+mscr = 102
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "FLEXPWM_0", signal = "A3" }]
+
+[[pad]]
+name = "PG7"
+mscr = 103
+kind = "io"
+reset = { hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_0", signal = "B3" },
+  { sss = 3, module = "LFAST_0", signal = "LFAST_RXP", input = true },
+]
+note = "LFAST function exists only in the 257-ball package."
+
+[[pad]]
+name = "PG8"
+mscr = 104
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_DBG0" },
+  { sss = 2, module = "DSPI_0", signal = "CS1" },
+  { sss = 3, module = "ENET_0", signal = "RMII_CLK" },
+]
+
+[[pad]]
+name = "PG9"
+mscr = 105
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_DBG1" },
+  { sss = 2, module = "DSPI_1", signal = "CS1" },
+  { sss = 3, module = "ENET_0", signal = "TX_D0" },
+]
+
+[[pad]]
+name = "PG10"
+mscr = 106
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_DBG2" },
+  { sss = 2, module = "DSPI_2", signal = "CS3" },
+  { sss = 3, module = "ENET_0", signal = "TX_D1" },
+]
+
+[[pad]]
+name = "PG11"
+mscr = 107
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXRAY_0", signal = "FR_DBG3" },
+  { sss = 3, module = "ENET_0", signal = "TX_D3" },
+]
+
+[[pad]]
+name = "PH4"
+mscr = 116
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "X0" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC0" },
+]
+
+[[pad]]
+name = "PH5"
+mscr = 117
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "A0" },
+  { sss = 3, module = "DSPI_0", signal = "CS4" },
+]
+
+[[pad]]
+name = "PH6"
+mscr = 118
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "B0" },
+  { sss = 3, module = "DSPI_0", signal = "CS5" },
+]
+
+[[pad]]
+name = "PH7"
+mscr = 119
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "X1" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC1" },
+  { sss = 3, module = "ENET_0", signal = "MDIO" },
+]
+
+[[pad]]
+name = "PH8"
+mscr = 120
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "A1" },
+  { sss = 3, module = "DSPI_0", signal = "CS6" },
+]
+
+[[pad]]
+name = "PH9"
+mscr = 121
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "B1" },
+  { sss = 3, module = "DSPI_0", signal = "CS7" },
+]
+
+[[pad]]
+name = "PH10"
+mscr = 122
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "X2" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC2" },
+]
+
+[[pad]]
+name = "PH11"
+mscr = 123
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "FLEXPWM_1", signal = "A2" }]
+
+[[pad]]
+name = "PH12"
+mscr = 124
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "FLEXPWM_1", signal = "B2" }]
+
+[[pad]]
+name = "PH13"
+mscr = 125
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "X3" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC3" },
+]
+
+[[pad]]
+name = "PH14"
+mscr = 126
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "A3" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC4" },
+]
+
+[[pad]]
+name = "PH15"
+mscr = 127
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "FLEXPWM_1", signal = "B3" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC5" },
+]
+
+[[pad]]
+name = "PI0"
+mscr = 128
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC0" },
+  { sss = 2, module = "DSPI_0", signal = "CS4" },
+]
+
+[[pad]]
+name = "PI1"
+mscr = 129
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC1" },
+  { sss = 2, module = "DSPI_0", signal = "CS5" },
+]
+
+[[pad]]
+name = "PI2"
+mscr = 130
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC2" },
+  { sss = 2, module = "DSPI_0", signal = "CS6" },
+]
+
+[[pad]]
+name = "PI3"
+mscr = 131
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC3" },
+  { sss = 2, module = "DSPI_0", signal = "CS7" },
+  { sss = 3, module = "CTU_0", signal = "EXT_TGR" },
+  { sss = 4, module = "ENET_0", signal = "TIMER0" },
+]
+
+[[pad]]
+name = "PI4"
+mscr = 132
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 2, module = "NPC", signal = "NEX_RDY_B" }]
+
+[[pad]]
+name = "PI5"
+mscr = 133
+kind = "io"
+reset = { hys = true }
+out = [
+  { sss = 1, module = "CAN_2", signal = "TXD" },
+  { sss = 3, module = "LFAST_0", signal = "LFAST_TXN" },
+]
+note = "LFAST function exists only in the 257-ball package."
+
+[[pad]]
+name = "PI6"
+mscr = 134
+kind = "io"
+reset = { hys = true }
+out = [{ sss = 3, module = "LFAST_0", signal = "LFAST_RXN", input = true }]
+note = "LFAST function exists only in the 257-ball package."
+
+[[pad]]
+name = "PI7"
+mscr = 135
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "MC_CGM", signal = "LFAST_REF_CLK" }]
+
+[[pad]]
+name = "PI8"
+mscr = 136
+kind = "io"
+reset = { smc = true, hys = true }
+
+[[pad]]
+name = "PI9"
+mscr = 137
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "ETIMER_2", signal = "ETC4" }]
+
+[[pad]]
+name = "PI10"
+mscr = 138
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "ETIMER_2", signal = "ETC5" }]
+
+[[pad]]
+name = "PI11"
+mscr = 139
+kind = "io"
+reset = { smc = true, hys = true }
+
+[[pad]]
+name = "PI12"
+mscr = 140
+kind = "io"
+reset = { smc = true, hys = true }
+
+[[pad]]
+name = "PI13"
+mscr = 141
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "CTU_1", signal = "EXT_TGR" }]
+
+[[pad]]
+name = "PI14"
+mscr = 142
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "CS0" }]
+
+[[pad]]
+name = "PI15"
+mscr = 143
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "SCK" }]
+
+[[pad]]
+name = "PJ0"
+mscr = 144
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "SOUT" }]
+
+[[pad]]
+name = "PJ1"
+mscr = 145
+kind = "io"
+reset = { smc = true, hys = true }
+
+[[pad]]
+name = "PJ2"
+mscr = 146
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "CS1" }]
+
+[[pad]]
+name = "PJ3"
+mscr = 147
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "CS2" }]
+
+[[pad]]
+name = "PJ4"
+mscr = 148
+kind = "io"
+reset = { smc = true, hys = true }
+out = [{ sss = 1, module = "DSPI_3", signal = "CS3" }]
+
+[[pad]]
+name = "PJ5"
+mscr = 149
+kind = "input"
+analog = [
+  { module = "ADC_2", signal = "AN0", channel = 0 },
+  { module = "ADC_3", signal = "AN0", channel = 0 },
+]
+
+[[pad]]
+name = "PJ6"
+mscr = 150
+kind = "input"
+analog = [
+  { module = "ADC_2", signal = "AN1", channel = 1 },
+  { module = "ADC_3", signal = "AN1", channel = 1 },
+]
+
+[[pad]]
+name = "PJ7"
+mscr = 151
+kind = "input"
+analog = [
+  { module = "ADC_2", signal = "AN2", channel = 2 },
+  { module = "ADC_3", signal = "AN2", channel = 2 },
+]
+
+[[pad]]
+name = "PJ8"
+mscr = 152
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC4" },
+  { sss = 2, module = "ETIMER_2", signal = "ETC2" },
+]
+
+[[pad]]
+name = "PJ9"
+mscr = 153
+kind = "io"
+reset = { smc = true, hys = true }
+out = [
+  { sss = 1, module = "ETIMER_2", signal = "ETC5" },
+  { sss = 2, module = "NPC", signal = "NEX_RDY_B" },
+]
+
+[[pad]]
+name = "NMI_B"
+mscr = 154
+kind = "input"
+reset = { ibe = true, hys = true, pull = "up" }
+direct = [{ module = "WKPU", signal = "NMI" }]
+
+[[input]]
+imcr = 32
+module = "CAN_0"
+signal = "RXD"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA15" },
+  { sss = 2, pad = "PB1" },
+]
+
+[[input]]
+imcr = 33
+module = "CAN_1"
+signal = "RXD"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA15" },
+  { sss = 2, pad = "PB1" },
+]
+
+[[input]]
+imcr = 34
+module = "CAN_2"
+signal = "RXD"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF15" },
+  { sss = 2, pad = "PI6" },
+  { sss = 3, pad = "PJ8" },
+]
+
+[[input]]
+imcr = 38
+module = "CTU_0"
+signal = "EXT_IN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC13" },
+  { sss = 2, pad = "PC15" },
+]
+
+[[input]]
+imcr = 39
+module = "CTU_1"
+signal = "EXT_IN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PJ4" },
+  { sss = 2, pad = "PJ9" },
+]
+
+[[input]]
+imcr = 41
+module = "DSPI_0"
+signal = "SIN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC7" },
+]
+
+[[input]]
+imcr = 44
+module = "DSPI_1"
+signal = "SIN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA8" },
+]
+
+[[input]]
+imcr = 47
+module = "DSPI_2"
+signal = "SIN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA13" },
+  { sss = 2, pad = "PA2" },
+]
+
+[[input]]
+imcr = 48
+module = "DSPI_2"
+signal = "SCK"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA0" },
+  { sss = 2, pad = "PA11" },
+]
+
+[[input]]
+imcr = 49
+module = "DSPI_2"
+signal = "CS0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA3" },
+  { sss = 2, pad = "PA10" },
+]
+
+[[input]]
+imcr = 50
+module = "DSPI_3"
+signal = "SIN"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PJ1" },
+  { sss = 2, pad = "PD7" },
+  { sss = 3, pad = "PD14" },
+  { sss = 4, pad = "PE15" },
+]
+
+[[input]]
+imcr = 51
+module = "DSPI_3"
+signal = "SCK"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD6" },
+  { sss = 2, pad = "PD11" },
+  { sss = 3, pad = "PE13" },
+  { sss = 4, pad = "PI15" },
+]
+
+[[input]]
+imcr = 52
+module = "DSPI_3"
+signal = "CS0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC11" },
+  { sss = 2, pad = "PD10" },
+  { sss = 3, pad = "PF5" },
+  { sss = 4, pad = "PI14" },
+]
+
+[[input]]
+imcr = 59
+module = "ETIMER_0"
+signal = "ETC0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD10" },
+  { sss = 2, pad = "PA0" },
+]
+
+[[input]]
+imcr = 60
+module = "ETIMER_0"
+signal = "ETC1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD11" },
+  { sss = 2, pad = "PA1" },
+]
+
+[[input]]
+imcr = 61
+module = "ETIMER_0"
+signal = "ETC2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF0" },
+  { sss = 2, pad = "PA2" },
+]
+
+[[input]]
+imcr = 62
+module = "ETIMER_0"
+signal = "ETC3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD14" },
+  { sss = 2, pad = "PA3" },
+]
+
+[[input]]
+imcr = 63
+module = "ETIMER_0"
+signal = "ETC4"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB14" },
+  { sss = 2, pad = "PG3" },
+  { sss = 3, pad = "PA4" },
+  { sss = 4, pad = "PC11" },
+]
+
+[[input]]
+imcr = 64
+module = "ETIMER_0"
+signal = "ETC5"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB8" },
+  { sss = 2, pad = "PG4" },
+  { sss = 3, pad = "PC12" },
+  { sss = 4, pad = "PE13" },
+]
+
+[[input]]
+imcr = 65
+module = "ETIMER_1"
+signal = "ETC0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA4" },
+  { sss = 2, pad = "PC15" },
+]
+
+[[input]]
+imcr = 66
+module = "ETIMER_1"
+signal = "ETC1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC13" },
+  { sss = 2, pad = "PD0" },
+]
+
+[[input]]
+imcr = 67
+module = "ETIMER_1"
+signal = "ETC2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB0" },
+  { sss = 2, pad = "PC14" },
+  { sss = 3, pad = "PD1" },
+]
+
+[[input]]
+imcr = 68
+module = "ETIMER_1"
+signal = "ETC3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB1" },
+  { sss = 2, pad = "PD2" },
+  { sss = 3, pad = "PF12" },
+]
+
+[[input]]
+imcr = 69
+module = "ETIMER_1"
+signal = "ETC4"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA14" },
+  { sss = 2, pad = "PD3" },
+  { sss = 3, pad = "PD8" },
+  { sss = 4, pad = "PF13" },
+]
+
+[[input]]
+imcr = 70
+module = "ETIMER_1"
+signal = "ETC5"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA5" },
+  { sss = 2, pad = "PA15" },
+  { sss = 3, pad = "PD4" },
+  { sss = 4, pad = "PE14" },
+]
+
+[[input]]
+imcr = 71
+module = "ETIMER_2"
+signal = "ETC0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PH4" },
+  { sss = 2, pad = "PI0" },
+]
+
+[[input]]
+imcr = 72
+module = "ETIMER_2"
+signal = "ETC1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PH7" },
+  { sss = 2, pad = "PI1" },
+]
+
+[[input]]
+imcr = 73
+module = "ETIMER_2"
+signal = "ETC2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA6" },
+  { sss = 2, pad = "PH10" },
+  { sss = 3, pad = "PI2" },
+  { sss = 4, pad = "PJ8" },
+]
+
+[[input]]
+imcr = 74
+module = "ETIMER_2"
+signal = "ETC3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA7" },
+  { sss = 2, pad = "PH13" },
+  { sss = 3, pad = "PI3" },
+]
+
+[[input]]
+imcr = 75
+module = "ETIMER_2"
+signal = "ETC4"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA8" },
+  { sss = 2, pad = "PH14" },
+  { sss = 3, pad = "PI9" },
+  { sss = 4, pad = "PJ8" },
+]
+
+[[input]]
+imcr = 76
+module = "ETIMER_2"
+signal = "ETC5"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA9" },
+  { sss = 2, pad = "PH15" },
+  { sss = 3, pad = "PI10" },
+  { sss = 4, pad = "PJ9" },
+]
+
+[[input]]
+imcr = 83
+module = "FLEXPWM_0"
+signal = "FAULT0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA9" },
+  { sss = 2, pad = "PA13" },
+  { sss = 3, pad = "PG8" },
+]
+
+[[input]]
+imcr = 84
+module = "FLEXPWM_0"
+signal = "FAULT1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC10" },
+  { sss = 2, pad = "PD6" },
+  { sss = 3, pad = "PG9" },
+]
+
+[[input]]
+imcr = 85
+module = "FLEXPWM_0"
+signal = "FAULT2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD5" },
+  { sss = 2, pad = "PG10" },
+]
+
+[[input]]
+imcr = 86
+module = "FLEXPWM_0"
+signal = "FAULT3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC5" },
+  { sss = 2, pad = "PD8" },
+  { sss = 3, pad = "PG11" },
+]
+
+[[input]]
+imcr = 87
+module = "FLEXPWM_0"
+signal = "EXT_SYNC"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC13" },
+  { sss = 2, pad = "PC15" },
+]
+
+[[input]]
+imcr = 88
+module = "FLEXPWM_0"
+signal = "A0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA11" },
+  { sss = 2, pad = "PD10" },
+]
+
+[[input]]
+imcr = 89
+module = "FLEXPWM_0"
+signal = "B0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA10" },
+  { sss = 2, pad = "PD11" },
+]
+
+[[input]]
+imcr = 91
+module = "FLEXPWM_0"
+signal = "A1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC7" },
+  { sss = 2, pad = "PC15" },
+  { sss = 3, pad = "PF0" },
+]
+
+[[input]]
+imcr = 92
+module = "FLEXPWM_0"
+signal = "B1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC6" },
+  { sss = 2, pad = "PD0" },
+  { sss = 3, pad = "PD14" },
+]
+
+[[input]]
+imcr = 93
+module = "FLEXPWM_0"
+signal = "X1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC4" },
+  { sss = 2, pad = "PD12" },
+]
+
+[[input]]
+imcr = 94
+module = "FLEXPWM_0"
+signal = "A2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA11" },
+  { sss = 2, pad = "PA12" },
+  { sss = 3, pad = "PG3" },
+]
+
+[[input]]
+imcr = 95
+module = "FLEXPWM_0"
+signal = "B2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA12" },
+  { sss = 2, pad = "PA13" },
+  { sss = 3, pad = "PG4" },
+]
+
+[[input]]
+imcr = 96
+module = "FLEXPWM_0"
+signal = "X2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA10" },
+  { sss = 2, pad = "PG2" },
+]
+
+[[input]]
+imcr = 97
+module = "FLEXPWM_0"
+signal = "A3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA2" },
+  { sss = 2, pad = "PC10" },
+  { sss = 3, pad = "PD3" },
+  { sss = 4, pad = "PG6" },
+]
+
+[[input]]
+imcr = 98
+module = "FLEXPWM_0"
+signal = "B3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA3" },
+  { sss = 2, pad = "PA9" },
+  { sss = 3, pad = "PD4" },
+  { sss = 4, pad = "PG7" },
+]
+
+[[input]]
+imcr = 99
+module = "FLEXPWM_0"
+signal = "X3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD2" },
+  { sss = 2, pad = "PD6" },
+  { sss = 3, pad = "PG5" },
+]
+
+[[input]]
+imcr = 100
+module = "FLEXPWM_1"
+signal = "FAULT0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI0" },
+]
+
+[[input]]
+imcr = 101
+module = "FLEXPWM_1"
+signal = "FAULT1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI1" },
+]
+
+[[input]]
+imcr = 102
+module = "FLEXPWM_1"
+signal = "FAULT2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI2" },
+]
+
+[[input]]
+imcr = 103
+module = "FLEXPWM_1"
+signal = "FAULT3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI3" },
+]
+
+[[input]]
+imcr = 105
+module = "FLEXPWM_1"
+signal = "A0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC13" },
+  { sss = 2, pad = "PH5" },
+]
+
+[[input]]
+imcr = 106
+module = "FLEXPWM_1"
+signal = "B0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC14" },
+  { sss = 2, pad = "PH6" },
+]
+
+[[input]]
+imcr = 109
+module = "FLEXPWM_1"
+signal = "A1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF12" },
+  { sss = 2, pad = "PH8" },
+]
+
+[[input]]
+imcr = 110
+module = "FLEXPWM_1"
+signal = "B1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF13" },
+  { sss = 2, pad = "PH9" },
+]
+
+[[input]]
+imcr = 112
+module = "FLEXPWM_1"
+signal = "A2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA4" },
+  { sss = 2, pad = "PH11" },
+]
+
+[[input]]
+imcr = 113
+module = "FLEXPWM_1"
+signal = "B2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PE14" },
+  { sss = 2, pad = "PH12" },
+]
+
+[[input]]
+imcr = 136
+module = "FLEXRAY_0"
+signal = "FR_A_RX"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD1" },
+]
+
+[[input]]
+imcr = 137
+module = "FLEXRAY_0"
+signal = "FR_B_RX"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD2" },
+]
+
+[[input]]
+imcr = 165
+module = "LINFLEXD_0"
+signal = "RXD"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB3" },
+  { sss = 2, pad = "PB7" },
+]
+
+[[input]]
+imcr = 166
+module = "LINFLEXD_1"
+signal = "RXD"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB13" },
+  { sss = 2, pad = "PD12" },
+  { sss = 3, pad = "PF15" },
+]
+
+[[input]]
+imcr = 169
+module = "MC_RGM"
+signal = "ABS0"
+select = [
+  { sss = 0, pad = "PA2" },
+  { sss = 1, level = "disabled" },
+]
+
+[[input]]
+imcr = 171
+module = "MC_RGM"
+signal = "ABS2"
+select = [
+  { sss = 0, pad = "PA3" },
+  { sss = 1, level = "disabled" },
+]
+
+[[input]]
+imcr = 172
+module = "MC_RGM"
+signal = "FAB"
+select = [
+  { sss = 0, pad = "PA4" },
+  { sss = 1, level = "disabled" },
+]
+
+[[input]]
+imcr = 173
+module = "SIUL2"
+signal = "REQ0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA0" },
+]
+
+[[input]]
+imcr = 174
+module = "SIUL2"
+signal = "REQ1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA1" },
+]
+
+[[input]]
+imcr = 175
+module = "SIUL2"
+signal = "REQ2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA2" },
+]
+
+[[input]]
+imcr = 176
+module = "SIUL2"
+signal = "REQ3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA3" },
+]
+
+[[input]]
+imcr = 177
+module = "SIUL2"
+signal = "REQ4"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA4" },
+]
+
+[[input]]
+imcr = 178
+module = "SIUL2"
+signal = "REQ5"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA5" },
+]
+
+[[input]]
+imcr = 179
+module = "SIUL2"
+signal = "REQ6"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA6" },
+]
+
+[[input]]
+imcr = 180
+module = "SIUL2"
+signal = "REQ7"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA7" },
+]
+
+[[input]]
+imcr = 181
+module = "SIUL2"
+signal = "REQ8"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA8" },
+]
+
+[[input]]
+imcr = 182
+module = "SIUL2"
+signal = "REQ9"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA10" },
+]
+
+[[input]]
+imcr = 183
+module = "SIUL2"
+signal = "REQ10"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA11" },
+]
+
+[[input]]
+imcr = 184
+module = "SIUL2"
+signal = "REQ11"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA12" },
+]
+
+[[input]]
+imcr = 185
+module = "SIUL2"
+signal = "REQ12"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA13" },
+]
+
+[[input]]
+imcr = 186
+module = "SIUL2"
+signal = "REQ13"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA14" },
+]
+
+[[input]]
+imcr = 187
+module = "SIUL2"
+signal = "REQ14"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PA15" },
+]
+
+[[input]]
+imcr = 188
+module = "SIUL2"
+signal = "REQ15"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB0" },
+]
+
+[[input]]
+imcr = 189
+module = "SIUL2"
+signal = "REQ16"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB1" },
+]
+
+[[input]]
+imcr = 190
+module = "SIUL2"
+signal = "REQ17"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB2" },
+]
+
+[[input]]
+imcr = 191
+module = "SIUL2"
+signal = "REQ18"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB6" },
+]
+
+[[input]]
+imcr = 192
+module = "SIUL2"
+signal = "REQ19"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB14" },
+]
+
+[[input]]
+imcr = 193
+module = "SIUL2"
+signal = "REQ20"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PB15" },
+]
+
+[[input]]
+imcr = 194
+module = "SIUL2"
+signal = "REQ21"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PG8" },
+]
+
+[[input]]
+imcr = 195
+module = "SIUL2"
+signal = "REQ22"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC4" },
+]
+
+[[input]]
+imcr = 196
+module = "SIUL2"
+signal = "REQ23"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC5" },
+]
+
+[[input]]
+imcr = 197
+module = "SIUL2"
+signal = "REQ24"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PC6" },
+]
+
+[[input]]
+imcr = 198
+module = "SIUL2"
+signal = "REQ25"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PE13" },
+]
+
+[[input]]
+imcr = 199
+module = "SIUL2"
+signal = "REQ26"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PE14" },
+]
+
+[[input]]
+imcr = 200
+module = "SIUL2"
+signal = "REQ27"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PE15" },
+]
+
+[[input]]
+imcr = 201
+module = "SIUL2"
+signal = "REQ28"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF0" },
+]
+
+[[input]]
+imcr = 202
+module = "SIUL2"
+signal = "REQ29"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PG9" },
+]
+
+[[input]]
+imcr = 203
+module = "SIUL2"
+signal = "REQ30"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF12" },
+]
+
+[[input]]
+imcr = 204
+module = "SIUL2"
+signal = "REQ31"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PF13" },
+]
+
+[[input]]
+imcr = 205
+module = "SENT_0"
+signal = "SENT_RX0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD5" },
+  { sss = 2, pad = "PI7" },
+  { sss = 3, pad = "PG8" },
+]
+
+[[input]]
+imcr = 206
+module = "SENT_0"
+signal = "SENT_RX1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI11" },
+  { sss = 2, pad = "PJ5" },
+  { sss = 3, pad = "PA9" },
+  { sss = 4, pad = "PG10" },
+]
+
+[[input]]
+imcr = 213
+module = "SENT_1"
+signal = "SENT_RX0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD7" },
+  { sss = 2, pad = "PI8" },
+  { sss = 3, pad = "PG9" },
+  { sss = 4, pad = "PC12" },
+]
+
+[[input]]
+imcr = 214
+module = "SENT_1"
+signal = "SENT_RX1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI12" },
+  { sss = 2, pad = "PJ6" },
+  { sss = 3, pad = "PA10" },
+  { sss = 4, pad = "PG11" },
+]
+
+[[input]]
+imcr = 224
+module = "ENET_0"
+signal = "RX_CLK"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD8" },
+]
+
+[[input]]
+imcr = 225
+module = "ENET_0"
+signal = "RX_DV"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD7" },
+]
+
+[[input]]
+imcr = 226
+module = "ENET_0"
+signal = "RX_D0"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD6" },
+]
+
+[[input]]
+imcr = 227
+module = "ENET_0"
+signal = "RX_D1"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PD5" },
+]
+
+[[input]]
+imcr = 228
+module = "ENET_0"
+signal = "RX_D2"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PH8" },
+]
+
+[[input]]
+imcr = 229
+module = "ENET_0"
+signal = "RX_D3"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PJ9" },
+]
+
+[[input]]
+imcr = 230
+module = "ENET_0"
+signal = "COL"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PH5" },
+]
+
+[[input]]
+imcr = 231
+module = "ENET_0"
+signal = "CRS"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PH4" },
+]
+
+[[input]]
+imcr = 232
+module = "ENET_0"
+signal = "RX_ER"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PI1" },
+]
+
+[[input]]
+imcr = 233
+module = "ENET_0"
+signal = "TX_CLK"
+select = [
+  { sss = 0, level = "disabled" },
+  { sss = 1, pad = "PG8" },
+]
