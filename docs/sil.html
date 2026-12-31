@@ -78,7 +78,7 @@ e200-sim: button: fail: 1 of 3 assertions did not pass</code></pre>
 <li>Take the expected values from your specification or a manual, not from a first run.</li>
 <li>Check the file with <code>--check</code>. It prints nothing when the file is correct.</li>
 </ol>
-<p>The checks cover levels, edges, pulse widths, periods, duty cycles, response times, CAN frames, UART text and resets. <a href="https://dapperfu.github.io/e200-emu-rs/scenarios.html">Scenarios</a> describes each one, and the repository has <a href="https://github.com/dapperfu/e200-emu-rs/tree/main/scenarios">about 40 examples</a>.</p>
+<p>The checks cover levels, edges, pulse widths, periods, duty cycles, response times, CAN frames, UART text and resets. <a href="scenarios.html">Scenarios</a> describes each one, and the repository has <a href="https://github.com/dapperfu/e200-emu-rs/tree/main/scenarios">about 40 examples</a>.</p>
 
 <h2 id="faults">Inject faults</h2>
 <p>Faults are where a simulator helps most, because many of them are hard to cause on a board, or damage it.</p>
@@ -119,7 +119,7 @@ with Client.tcp("127.0.0.1", 5000, timeout=300) as sim:
 <pre class="out"><code>  40.893 ms dut.LED_BLUE high
  110.955 ms dut.LED_BLUE low
  260.991 ms dut.LED_BLUE high</code></pre>
-<p>Time stands still between the calls, so the script may take as long as it wants. The client is one file without dependencies. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Its page</a> shows how to use it with pytest, and <a href="https://dapperfu.github.io/e200-emu-rs/protocol.html">SIL protocol</a> describes the messages for other languages.</p>
+<p>Time stands still between the calls, so the script may take as long as it wants. The client is one file without dependencies. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Its page</a> shows how to use it with pytest, and <a href="protocol.html">SIL protocol</a> describes the messages for other languages.</p>
 
 <h2 id="ci">Run the tests in CI</h2>
 <p>The command takes many files, runs them on all processors and writes a JUnit report:</p>
