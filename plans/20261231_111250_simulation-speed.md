@@ -36,8 +36,8 @@ Release build of a041322 on an 8-core x86-64 host with AVX2. Samples of the prog
 - [x] Skip loops of several cores together (37c8c55)
 - [x] Skip loops that count in memory, by computing the effect of many rounds
 - [x] Shorten the way of a fetch and a load through the memories, with a cache of flash words
-- [ ] Measure SIMD and builds: x86-64-v3, WebAssembly simd128, profile-guided optimization
-- [ ] Compare all reports, run all tests, write the numbers down
+- [x] Measure SIMD and builds: x86-64-v3, WebAssembly simd128, profile-guided optimization
+- [x] Compare all reports, run all tests, write the numbers down
 
 ## Questions, with the answer assumed until the user says otherwise
 
