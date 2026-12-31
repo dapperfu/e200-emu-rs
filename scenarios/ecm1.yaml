@@ -11,8 +11,13 @@
 #   1e-5 of the polynomial: 0x3f80 or 0x3f7fff in its upper bits.
 # - sineAmplitude = 0 and sineOffset = 2.5 (0x40200000) make every value exactly 2.5. The sine is then
 #   not above its offset, so green is off.
-# - The scheduler starts 30 to 50 ms after reset. Before it, main() waits 30 ms for the ADC calibration:
-#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz (see heartbeat-can.yaml).
+# - Start of the scheduler: main() first waits for the ADC calibration. The manual gives its time only
+#   as about 12 ms at 40 MHz (MPC5744P RM Rev. 6, 36.5.10.1), so about 30 ms at the 16 MHz used here. It
+#   does not give the number of steps, and crates/sim-peripherals/src/motor/adc.rs is fitted to the same
+#   sentence. The windows allow a start from 30 to 50 ms after reset.
+# - Based on our own model, so no independent check of absolute time: green-starts, daq-peak and
+#   daq-calibrated.
+#   The commands from 70 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
