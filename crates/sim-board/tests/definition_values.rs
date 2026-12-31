@@ -36,6 +36,7 @@ fn every_package_loads() {
 }
 
 /// MPC5744P RM Addendum Rev. 2 Table 2-5, RM Rev. 6 Table 4-3.
+/// Verifies PAD-001.
 #[test]
 fn mpc5744p_pins() {
     let (_, q) = package("MPC5744P-LQFP144").expect("name").expect("package");
@@ -66,6 +67,7 @@ fn mpc5744p_pins() {
 }
 
 /// The signal workbook attached to MPC5748G RM Rev. 7.1.
+/// Verifies PAD-001.
 #[test]
 fn mpc5748g_pins() {
     let [q, b, c] = [
@@ -114,6 +116,7 @@ fn mpc5748g_pad_counts() {
 }
 
 /// Schematic SCH-29333 Rev E1.
+/// Verifies PAD-001.
 #[test]
 fn devkit_mpc5744p_rev_e1() {
     let b = devkit_mpc5744p().unwrap_or_else(|e| panic!("{e:#?}"));
@@ -215,6 +218,7 @@ fn devkit_mpc5748g() {
     assert_eq!((sd(&old), sd(&new)), (false, true));
 }
 
+/// Verifies ARCH-005.
 #[test]
 fn names_that_cannot_be_driven_are_refused() {
     let b = devkit_mpc5744p().expect("board");
@@ -247,6 +251,7 @@ fn names_that_cannot_be_driven_are_refused() {
     }
 }
 
+/// Verifies ARCH-005.
 #[test]
 fn listed_endpoint_names_resolve() {
     for b in [
