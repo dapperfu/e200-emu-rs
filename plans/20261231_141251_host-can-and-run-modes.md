@@ -28,9 +28,9 @@ Prompt: There should be 3 run modes, wall clock, as fast as possible, and steps,
 - [x] Save this plan
 - [x] Write the requirements
 - [x] Add the client of the vcan-gui broker
-- [ ] Connect every CAN network with one option
-- [ ] Add the run modes wall, fast and step
-- [ ] Exchange CAN frames while a debugger is connected
+- [x] Connect every CAN network with one option
+- [x] Add the run modes wall, fast and step
+- [x] Exchange CAN frames while a debugger is connected
 - [ ] Test against vcan interfaces and against a real broker
 - [ ] Update the documents
 
@@ -48,7 +48,7 @@ Answered with an assumption, until the user says otherwise:
 
 6. May two buses share an interface? Yes. They then hear each other, as on one wire.
 7. Does `--can` for a single bus also default to the wall clock? Yes. Tools on the host need it in the same way.
-8. What if the computer is too slow for `wall`? The run falls behind, does not rush to catch up after 200 ms or more, and says how much time it lost.
+8. What if the computer is too slow for `wall`? The run falls behind, does not rush to catch up after more than 20 ms, and says how much time it lost.
 9. May a real bus be joined? Only with `--allow-physical-can`, as before. With the broker, its own record of the interface decides.
 10. Does the program start the broker, or an interface that is down? No. It prints the command.
 11. Do scenario files get host CAN? No. Their verdicts have to be repeatable.

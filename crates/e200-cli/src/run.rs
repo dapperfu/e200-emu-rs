@@ -2,7 +2,7 @@
 
 use crate::args::{Args, Command, Opt, many, number, opt, pair, wrong};
 use crate::bare::BareCore;
-use crate::execute::{self, CAN, DEBUG, GOAL, Goal, Outside, REMOTE};
+use crate::execute::{self, CAN, DEBUG, GOAL, Goal, Outside, PACE, REMOTE};
 use crate::exit::{Outcome, Result, config};
 use crate::report::Run;
 use crate::select::{self, DEVICE, SETTINGS, TARGET};
@@ -22,8 +22,17 @@ pub const RUN: Command = Command {
     operands: ("FILE", 1, 1),
     about: "Run firmware on a device or board until a time or an instruction count.",
     notes: "Choose the target with --board, --package or --device, and the end with --time or\n\
-            --instructions. With --halt-on-reset and no end, the run ends with the debugger.",
-    options: &[TARGET, BOOT, SETTINGS, &[select::NO_SKIP], GOAL, DEBUG, CAN],
+            --instructions. With --pace step or --halt-on-reset and no end, the run ends with the\n\
+            debugger. --pace step listens on 127.0.0.1:3333 unless --gdb is given.",
+    options: &[
+        TARGET,
+        BOOT,
+        SETTINGS,
+        &[select::NO_SKIP, PACE],
+        GOAL,
+        DEBUG,
+        CAN,
+    ],
 };
 
 pub const GDB: Command = Command {
@@ -73,6 +82,7 @@ pub const CORE: Command = Command {
             ),
         ],
         SETTINGS,
+        &[PACE],
         GOAL,
         DEBUG,
     ],
@@ -98,12 +108,12 @@ pub fn run(args: &Args) -> Result<Outcome> {
 /// Reference: Req: CLI-005, FW-009, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn gdb(args: &Args) -> Result<Outcome> {
     let open = |args: &Args| {
-        let at = args.get("listen").unwrap_or("127.0.0.1:3333");
+        let at = args.get("listen").unwrap_or(execute::DEFAULT_GDB);
         let mut debugger = execute::Debugger::listen(at, args)?;
         debugger.halt = true;
         Ok(Outside {
             debugger: Some(debugger),
-            bridges: vec![],
+            ..Outside::default()
         })
     };
     on_device(args, "gdb", |_| Ok(Goal::debugger()), open, engine::build)
@@ -126,8 +136,8 @@ fn on_device(
     sim.load(DEVICE, &fw.image, mode)
         .map_err(|e| config(format!("{path}: {e}")))?;
     sim.skip_idle(!args.flag("no-idle-skip"));
-    let mut outside = open(args)?;
     execute::attach(args, sim.as_mut())?;
+    let mut outside = open(args)?;
     let end = execute::run(sim.as_mut(), &goal, &mut outside)?;
     let report = Run {
         command,

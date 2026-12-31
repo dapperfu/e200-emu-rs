@@ -1,14 +1,14 @@
 //! The command that serves the SIL protocol.
 
 use crate::args::{Args, Command, many, opt};
-use crate::execute::{self, CAN, Outside, REMOTE, exposure};
+use crate::execute::{self, CAN, Outside, PACE, Pace, REMOTE, exposure};
 use crate::exit::{Failure, Outcome, Result, config};
 use crate::run::{BOOT, boot};
 use crate::select::{self, DEVICE, NO_SKIP, SETTINGS, TARGET};
 use crate::{engine, firmware};
 use e200_debug::Firmware;
 use sim_mcu::control::{ControlError, SimConfig};
-use sim_native::{Adapter, Event, Serve, Server};
+use sim_native::{Event, Serve, Server};
 use sim_protocol::{Configurable, Fixed, Options, Target};
 use std::io::ErrorKind;
 use std::path::Path;
@@ -42,6 +42,7 @@ pub const SERVE: Command = Command {
             opt("once", "", "End when the first client leaves."),
             opt("verbose", "", "Report clients that connect and leave."),
             NO_SKIP,
+            PACE,
         ],
         TARGET,
         BOOT,
@@ -59,7 +60,9 @@ pub fn serve(args: &Args) -> Result<Outcome> {
 fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
     let fixed = TARGET.iter().any(|o| args.flag(o.name));
     if !fixed {
-        let mut needy = [BOOT, SETTINGS, CAN].into_iter().flatten();
+        // With a list of all networks, the check waits until the client has chosen the devices.
+        let can = if args.flag("can-host") { &[] } else { CAN };
+        let mut needy = [BOOT, SETTINGS, can].into_iter().flatten();
         if let Some(o) = needy.find(|o| args.flag(o.name)) {
             return Err(config(format!(
                 "--{} needs a target such as --board",
@@ -69,6 +72,11 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
         if !args.operands.is_empty() {
             return Err(config("a firmware file needs a target such as --board"));
         }
+    }
+    if Pace::read(args)? == Pace::Step {
+        return Err(config(
+            "--pace step belongs to run. A client of serve decides itself when time moves",
+        ));
     }
     if args.flag("origin") && !args.flag("websocket") {
         return Err(config("--origin needs --websocket"));
@@ -91,7 +99,6 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
         Ok(sim)
     };
     let mut sim = target.map(|t| build(&t.config)).transpose()?;
-    let mut outside = Outside::open(args)?;
     if let Some(sim) = &mut sim {
         if let Some((path, fw)) = &program {
             let loaded = sim.load(DEVICE, &fw.image, mode);
@@ -99,6 +106,7 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
         }
         execute::attach(args, sim.as_mut())?;
     }
+    let mut outside = Outside::open(args)?;
     let mut server = Server::new(Options {
         loader: Some(Box::new(|file| {
             let read = Firmware::parse(file);
@@ -112,8 +120,12 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
         // A bridge belongs to the networks of this simulation, so a client cannot replace it.
         Some(mut sim) => answer(args, &mut server, &mut Fixed(sim.as_mut()), &mut outside),
         None => {
+            let listed = args.clone();
             let build = move |c| {
-                build(&c).map_err(|e: Failure| ControlError::Invalid { message: e.message })
+                let refused = |e: Failure| ControlError::Invalid { message: e.message };
+                let sim = build(&c).map_err(refused)?;
+                execute::check(&listed, sim.as_ref()).map_err(refused)?;
+                Ok(sim)
             };
             let mut target = Configurable {
                 sim: None,
@@ -155,11 +167,7 @@ fn answer(
     outside: &mut Outside,
 ) -> Result<Outcome> {
     let verbose = args.flag("verbose");
-    let mut adapters: Vec<&mut dyn Adapter> = outside
-        .bridges
-        .iter_mut()
-        .map(|b| b as &mut dyn Adapter)
-        .collect();
+    let mut adapters = outside.adapters();
     let served = server.serve(
         target,
         Serve {

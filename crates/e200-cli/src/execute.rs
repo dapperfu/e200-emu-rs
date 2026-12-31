@@ -1,4 +1,4 @@
-//! Runs a simulation to its goal, with a debugger or a CAN bridge between slices if asked.
+//! Runs a simulation to its goal, with a debugger, CAN bridges and a pace between slices if asked.
 
 use crate::args::{Args, Opt, many, opt, time, wrong};
 use crate::exit::{Exit, Failure, Result, config, simulation};
@@ -6,9 +6,9 @@ use crate::select::Default;
 use e200_debug::gdb::{DEFAULT_SLICE, GdbStub, Status};
 use sim_kernel::SimTime;
 use sim_mcu::control::{CoreRef, SimControl, StopReason};
-use sim_native::{Adapter, Exposure, can, listen_tcp};
+use sim_native::{Adapter, Exposure, WallClock, broker, can, listen_tcp};
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::Duration;
 
 /// Virtual time that ends a run without --time, so that a sleeping core cannot run forever.
@@ -54,21 +54,39 @@ pub const REMOTE: Opt = opt(
      everyone who reaches the port controls the simulation and can read the firmware.",
 );
 
+pub const PACE: Opt = opt(
+    "pace",
+    "MODE",
+    "wall: keep to real time. fast: do not wait. step: wait for a debugger before the first \
+     instruction, as qemu -S does. Default: wall with host CAN, otherwise fast.",
+);
+
 pub const CAN: &[Opt] = &[
+    opt(
+        "can-host",
+        "NETWORK=IFACE,...",
+        "Join every simulated CAN network to a host interface. The list must name them all.",
+    ),
     many(
         "can",
         "NETWORK=IFACE",
-        "Join a simulated CAN network to an existing host interface.",
+        "Join one simulated CAN network to an existing host interface.",
+    ),
+    opt(
+        "can-broker",
+        "ADDR",
+        "Use the interfaces of the vcan-gui broker at this address instead of SocketCAN. On \
+         Windows the default, at 127.0.0.1:29536.",
     ),
     opt(
         "allow-physical-can",
         "",
-        "Allow --can on interfaces other than vcan. Frames then reach real hardware.",
+        "Allow interfaces that are not virtual. Frames then reach real hardware.",
     ),
     opt(
         "can-record",
         "FILE",
-        "Record the frames that --can brings in, for --can-replay. FILE must not exist.",
+        "Record the frames that come in from the host, for --can-replay. FILE must not exist.",
     ),
     opt(
         "can-replay",
@@ -83,6 +101,37 @@ pub fn exposure(args: &Args) -> Exposure {
     } else {
         Exposure::Loopback
     }
+}
+
+/// How virtual time relates to real time.
+///
+/// Reference: Req: CLI-009, plans/20261231_141251_host-can-and-run-modes.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pace {
+    Wall,
+    Fast,
+    /// Virtual time moves only while a debugger lets it, and then as with `Wall`.
+    Step,
+}
+
+impl Pace {
+    pub fn read(args: &Args) -> Result<Self> {
+        let asked = args.read("pace", "wall, fast or step", |t| match t {
+            "wall" => Some(Pace::Wall),
+            "fast" => Some(Pace::Fast),
+            "step" => Some(Pace::Step),
+            _ => None,
+        })?;
+        Ok(asked.unwrap_or(match live(args) {
+            true => Pace::Wall,
+            false => Pace::Fast,
+        }))
+    }
+}
+
+/// Whether the options name a live host interface.
+fn live(args: &Args) -> bool {
+    args.flag("can") || args.flag("can-host")
 }
 
 pub struct Goal {
@@ -102,7 +151,11 @@ impl Goal {
         })?;
         let instructions = args.number("instructions")?;
         let endless = asked.is_none() && instructions.is_none();
-        if endless && !args.flag("halt-on-reset") {
+        let stepped = Pace::read(args)? == Pace::Step;
+        if !args.flag("pace") && live(args) {
+            defaults.push(("pace", "wall".into()));
+        }
+        if endless && !stepped && !args.flag("halt-on-reset") {
             return Err(config(
                 "give the end of the run with --time or --instructions",
             ));
@@ -163,6 +216,7 @@ pub enum End {
 pub struct Outside {
     pub debugger: Option<Debugger>,
     pub bridges: Vec<Bridge>,
+    pub pace: Option<Paced>,
 }
 
 impl Outside {
@@ -170,17 +224,28 @@ impl Outside {
     ///
     /// Reference: Req: CLI-005, CLI-006, SEC-004, SEC-005, SEC-006, SAFE-007, plans/20261230_215228_e200-sim-parallel-build.md
     pub fn open(args: &Args) -> Result<Self> {
-        let debugger = args
-            .get("gdb")
-            .map(|at| Debugger::listen(at, args))
-            .transpose()?;
+        let pace = Pace::read(args)?;
+        let step = pace == Pace::Step;
+        let at = args.get("gdb").or(step.then_some(DEFAULT_GDB));
+        let debugger = at.map(|at| Debugger::listen(at, args)).transpose()?;
         if debugger.is_none() && args.flag("halt-on-reset") {
             return Err(config("--halt-on-reset needs --gdb"));
         }
         Ok(Outside {
-            debugger,
+            debugger: debugger.map(|d| Debugger {
+                halt: d.halt || step,
+                ..d
+            }),
             bridges: bridges(args)?,
+            pace: (pace != Pace::Fast).then(Paced::default),
         })
+    }
+
+    /// Everything that takes part between slices. The pace is last, so frames do not wait.
+    pub fn adapters(&mut self) -> Vec<&mut dyn Adapter> {
+        let bridges = self.bridges.iter_mut().map(|b| b as &mut dyn Adapter);
+        let pace = self.pace.iter_mut().map(|p| p as &mut dyn Adapter);
+        bridges.chain(pace).collect()
     }
 
     /// Host interfaces whose traffic makes a run impossible to repeat.
@@ -189,20 +254,44 @@ impl Outside {
     }
 }
 
-/// Checks the networks of --can and schedules the frames of --can-replay. Call it once the
+/// Where a debugger is expected unless an option says otherwise.
+pub const DEFAULT_GDB: &str = "127.0.0.1:3333";
+
+/// Checks the networks of --can and --can-host, and schedules the frames of --can-replay. Call it once the
 /// firmware is loaded.
 ///
 /// Reference: Req: NET-007, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn attach(args: &Args, sim: &mut dyn SimControl) -> Result<()> {
-    for text in args.all("can") {
-        let network = text.split_once('=').map_or(text, |(n, _)| n);
-        let known = sim.can_frames(network, 0, 0);
-        known.map_err(|e| config(format!("--can {text}: {e}")))?;
-    }
+    check(args, sim)?;
     if let Some(path) = args.get("can-replay") {
         let named = |e: io::Error| config(format!("{path}: {e}"));
         let file = std::fs::File::open(path).map_err(named)?;
         can::replay(sim, io::BufReader::new(file)).map_err(named)?;
+    }
+    Ok(())
+}
+
+/// Purpose: Refuse a list that names a wrong network, or that leaves one out.
+/// Rationale: A bus that stays unconnected without a word looks like firmware that is silent.
+/// Reference: Req: CLI-006, CLI-010, CFG-007, plans/20261231_141251_host-can-and-run-modes.md
+pub fn check(args: &Args, sim: &dyn SimControl) -> Result<()> {
+    let joins = joins(args)?;
+    let all = sim.describe().can_networks;
+    let option = option(args);
+    if let Some((n, _)) = joins.iter().find(|(n, _)| !all.contains(n)) {
+        return Err(config(format!(
+            "--{option}: there is no CAN network '{n}'. CAN networks: {}",
+            all.join(", ")
+        )));
+    }
+    let named = |n: &&String| joins.iter().any(|(j, _)| j == *n);
+    let missing: Vec<_> = all.iter().filter(|n| !named(n)).cloned().collect();
+    if args.flag("can-host") && !missing.is_empty() {
+        return Err(config(format!(
+            "--can-host leaves out {}. Give each CAN network an interface, as in {}=vcan0",
+            missing.join(", "),
+            missing[0]
+        )));
     }
     Ok(())
 }
@@ -212,16 +301,18 @@ pub fn attach(args: &Args, sim: &mut dyn SimControl) -> Result<()> {
 /// Reference: Req: CLI-002, CLI-005, SAFE-009, RES-002, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn run(sim: &mut dyn SimControl, goal: &Goal, outside: &mut Outside) -> Result<End> {
     let core = goal.core(sim)?;
-    let sliced = outside.debugger.is_some() || !outside.bridges.is_empty();
+    let sliced = outside.debugger.is_some() || !outside.adapters().is_empty();
     let start = sim.retired(&core).map_err(simulation)?;
     let mut first = true;
     loop {
-        for b in &mut outside.bridges {
-            b.pump(sim);
+        for a in outside.adapters() {
+            a.pump(sim);
         }
-        if let Some(d) = &mut outside.debugger {
+        if let Some(mut d) = outside.debugger.take() {
             let wait = d.halt && first;
-            match d.attend(sim, wait)? {
+            let status = d.attend(sim, wait, &mut outside.adapters());
+            outside.debugger = Some(d);
+            match status? {
                 Some(_) if goal.endless => return Ok(End::Debugged),
                 Some(Status::Killed) => return Ok(End::Killed),
                 _ => {}
@@ -310,7 +401,12 @@ impl Debugger {
     }
 
     /// Serves a debugger that has connected, until it leaves. With `wait`, waits for one.
-    pub fn attend(&mut self, sim: &mut dyn SimControl, wait: bool) -> Result<Option<Status>> {
+    pub fn attend(
+        &mut self,
+        sim: &mut dyn SimControl,
+        wait: bool,
+        adapters: &mut [&mut dyn Adapter],
+    ) -> Result<Option<Status>> {
         let Some(listener) = &self.listener else {
             return Ok(None);
         };
@@ -328,7 +424,7 @@ impl Debugger {
         let device = sim.config().devices.first().map(|d| d.name.clone());
         let mut stub = GdbStub::new(sim, &device.unwrap_or_default()).map_err(simulation)?;
         // A lost connection ends the session like a detach.
-        if let Err(e) = session(stream, &mut stub, sim) {
+        if let Err(e) = session(stream, &mut stub, sim, adapters) {
             say!("gdb: connection lost: {e}");
         }
         let status = stub.status();
@@ -339,9 +435,17 @@ impl Debugger {
 
 /// Purpose: Serve one connected debugger.
 /// Rationale: `sim_native::serve_stub` waits for the connection itself, which leaves no way to
-/// attach to a simulation that already runs.
+/// attach to a simulation that already runs. The adapters take part between slices, so CAN
+/// frames move while the debugger lets the cores run, and stand still while it does not.
 /// Reference: Req: DBG-001, plans/20261230_215228_e200-sim-parallel-build.md
-fn session(mut stream: TcpStream, stub: &mut GdbStub, sim: &mut dyn SimControl) -> io::Result<()> {
+/// Reference: Req: NET-012, plans/20261231_141251_host-can-and-run-modes.md
+fn session(
+    mut stream: TcpStream,
+    stub: &mut GdbStub,
+    sim: &mut dyn SimControl,
+    adapters: &mut [&mut dyn Adapter],
+) -> io::Result<()> {
+    let mut pump = |sim: &mut dyn SimControl| adapters.iter_mut().for_each(|a| a.pump(sim));
     stream.set_nodelay(true)?;
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut buffer = [0; 4096];
@@ -353,8 +457,16 @@ fn session(mut stream: TcpStream, stub: &mut GdbStub, sim: &mut dyn SimControl) 
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => 0,
             Err(e) => return Err(e),
         };
+        let waited = stub.status() == Status::Stopped;
         let mut out = stub.receive(sim, &buffer[..n]);
-        out.extend(stub.poll(sim));
+        if stub.status() == Status::Running {
+            if waited {
+                // Lets the pace know that time stood still.
+                pump(sim);
+            }
+            out.extend(stub.poll(sim));
+            pump(sim);
+        }
         stream.set_nonblocking(false)?;
         stream.write_all(&out)?;
     }
@@ -400,38 +512,109 @@ impl<P: can::CanPort> Adapter for Reported<P> {
     }
 }
 
-fn bridges(args: &Args) -> Result<Vec<Bridge>> {
-    let mut out = vec![];
-    let pairs: Vec<_> = args.all("can").collect();
-    let record = args.get("can-record");
-    if pairs.is_empty() && (record.is_some() || args.flag("allow-physical-can")) {
-        return Err(config("--can-record and --allow-physical-can need --can"));
+/// Tells the user when the computer is too slow for real time.
+#[derive(Default)]
+pub struct Paced {
+    clock: WallClock,
+    /// Lost time at which the next message is due. It doubles, as with `Reported`.
+    next: Duration,
+}
+
+impl Adapter for Paced {
+    /// Reference: Req: TIME-023, plans/20261231_141251_host-can-and-run-modes.md
+    fn pump(&mut self, sim: &mut dyn SimControl) {
+        self.clock.pump(sim);
+        let lost = self.clock.lost();
+        if lost > self.next {
+            self.next = lost.saturating_mul(2);
+            say!("pace: the run is {} ms behind real time", lost.as_millis());
+        }
     }
-    if !pairs.is_empty() && args.flag("can-replay") {
-        return Err(config("--can-replay replaces the live interface of --can"));
+}
+
+fn option(args: &Args) -> &'static str {
+    match args.flag("can-host") {
+        true => "can-host",
+        false => "can",
     }
-    if pairs.len() > 1 && record.is_some() {
-        return Err(config("--can-record works with one --can"));
-    }
-    for text in pairs {
+}
+
+/// Network and interface of each join that the options ask for.
+fn joins(args: &Args) -> Result<Vec<(String, String)>> {
+    let option = option(args);
+    let mut out: Vec<(String, String)> = vec![];
+    for text in args.all(option).flat_map(|t| t.split(',')) {
         let (network, interface) = text
             .split_once('=')
             .filter(|(n, i)| !n.is_empty() && !i.is_empty())
-            .ok_or_else(|| wrong("can", text, "NETWORK=IFACE"))?;
-        let port = open_can(interface, args)?;
-        // Written frame by frame, so that an interrupted run keeps its recording.
-        let record = record
-            .map(|path| {
-                let file = std::fs::File::create_new(path);
-                file.map(|f| Box::new(f) as Box<dyn Write>)
-                    .map_err(|e| config(format!("{path}: {e}")))
-            })
-            .transpose()?;
+            .ok_or_else(|| wrong(option, text, "NETWORK=IFACE"))?;
+        if out.iter().any(|(n, _)| n == network) {
+            return Err(config(format!("--{option} names {network} twice")));
+        }
+        out.push((network.into(), interface.into()));
+    }
+    Ok(out)
+}
+
+fn bridges(args: &Args) -> Result<Vec<Bridge>> {
+    let record = args.get("can-record");
+    if !live(args) {
+        for needy in ["can-record", "can-broker", "allow-physical-can"] {
+            if args.flag(needy) {
+                return Err(config(format!("--{needy} needs --can or --can-host")));
+            }
+        }
+        return Ok(vec![]);
+    }
+    if args.flag("can") && args.flag("can-host") {
+        return Err(config(
+            "--can-host joins every network, so --can has no place beside it",
+        ));
+    }
+    if args.flag("can-replay") {
+        return Err(config(
+            "--can-replay replaces the live interfaces of --can and --can-host",
+        ));
+    }
+    let host = Host::read(args)?;
+    let (mut ports, mut problems) = (vec![], vec![]);
+    for (network, interface) in joins(args)? {
+        match host.open(&interface) {
+            Ok(port) => ports.push((network, interface, port)),
+            Err(e) if e.kind() == ErrorKind::Unsupported => {
+                return Err(Failure {
+                    exit: Exit::Unavailable,
+                    message: e.to_string(),
+                });
+            }
+            Err(e) => {
+                let text = host.explain(&interface, &e);
+                // Without a broker, every interface has the same problem.
+                if !problems.contains(&text) {
+                    problems.push(text);
+                }
+            }
+        }
+    }
+    if !problems.is_empty() {
+        return Err(config(problems.join("\n")));
+    }
+    // Written frame by frame, so that an interrupted run keeps its recording. All bridges admit
+    // frames in the order of virtual time, so they can share the file.
+    let named = |path: &str, e: io::Error| config(format!("{path}: {e}"));
+    let file = record
+        .map(|path| std::fs::File::create_new(path).map_err(|e| named(path, e)))
+        .transpose()?;
+    let mut out = vec![];
+    for (network, interface, port) in ports {
+        let copy = file.as_ref().map(|f| f.try_clone()).transpose();
+        let copy = copy.map_err(|e| named(record.unwrap_or_default(), e))?;
+        let record = copy.map(|f| Box::new(f) as Box<dyn Write>);
         out.push(Bridge {
-            interface: interface.into(),
+            interface,
             adapter: Box::new(Reported {
-                bridge: can::CanBridge::new(port, network, record),
-                network: network.into(),
+                bridge: can::CanBridge::new(port, &network, record),
+                network,
                 next: 1,
             }),
         });
@@ -439,22 +622,77 @@ fn bridges(args: &Args) -> Result<Vec<Bridge>> {
     Ok(out)
 }
 
-/// Opens an existing interface. Interfaces are never created or configured.
-///
-/// Reference: Req: CLI-006, SAFE-007, ENV-005, plans/20261230_215228_e200-sim-parallel-build.md
-fn open_can(interface: &str, args: &Args) -> Result<can::SocketCan> {
-    let allow = match args.flag("allow-physical-can") {
-        true => can::HostCan::PhysicalAllowed,
-        false => can::HostCan::VirtualOnly,
-    };
-    can::SocketCan::open(interface, allow).map_err(|e| match e.kind() {
-        ErrorKind::Unsupported => Failure {
-            exit: Exit::Unavailable,
-            message: e.to_string(),
-        },
-        ErrorKind::PermissionDenied if allow == can::HostCan::VirtualOnly => {
-            config(format!("{e}: --allow-physical-can"))
+/// Where host interfaces come from.
+struct Host {
+    /// The broker of vcan-gui, or `None` for SocketCAN.
+    broker: Option<SocketAddr>,
+    allow: can::HostCan,
+}
+
+impl Host {
+    /// Reference: Req: CFG-006, NET-004, NET-010, plans/20261231_141251_host-can-and-run-modes.md
+    fn read(args: &Args) -> Result<Self> {
+        let asked = args.read("can-broker", "an address such as 127.0.0.1:29536", |t| {
+            t.parse().ok()
+        })?;
+        Ok(Host {
+            broker: asked.or(cfg!(windows).then_some(broker::DEFAULT_BROKER)),
+            allow: match args.flag("allow-physical-can") {
+                true => can::HostCan::PhysicalAllowed,
+                false => can::HostCan::VirtualOnly,
+            },
+        })
+    }
+
+    /// Opens an existing interface. Interfaces are never created or configured.
+    ///
+    /// Reference: Req: CLI-006, SAFE-007, ENV-005, plans/20261230_215228_e200-sim-parallel-build.md
+    fn open(&self, interface: &str) -> io::Result<Box<dyn can::CanPort>> {
+        Ok(match self.broker {
+            Some(at) => Box::new(broker::BrokerCan::open(at, interface, self.allow)?),
+            None => Box::new(can::SocketCan::open(interface, self.allow)?),
+        })
+    }
+
+    /// The problem, and the command that solves it where there is one.
+    ///
+    /// Reference: Req: NET-011, plans/20261231_141251_host-can-and-run-modes.md
+    fn explain(&self, interface: &str, e: &io::Error) -> String {
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+        if e.kind() == ErrorKind::PermissionDenied && self.allow == can::HostCan::VirtualOnly {
+            return format!("{e}: --allow-physical-can");
         }
-        _ => config(e),
-    })
+        // The text is meant to be pasted into a shell.
+        if !interface.chars().all(plain) || interface.starts_with('-') {
+            return e.to_string();
+        }
+        let stem = interface.trim_end_matches(|c: char| c.is_ascii_digit());
+        let number = &interface[stem.len()..];
+        let is_virtual = stem == "vcan" && !number.is_empty();
+        let command = match (self.broker, e.kind()) {
+            (Some(_), ErrorKind::ConnectionRefused) => "vcanctl up".into(),
+            (Some(_), ErrorKind::NotFound) if is_virtual => {
+                format!("vcanctl add-virtual vcan {number} {number}")
+            }
+            (Some(_), ErrorKind::NotFound) => {
+                format!("vcanctl bind {interface} --serial SERIAL, with a serial of vcanctl scan")
+            }
+            (Some(_), ErrorKind::NetworkDown) => format!("vcanctl start {interface}"),
+            (None, ErrorKind::NotFound) if is_virtual => format!(
+                "sudo ip link add dev {interface} type vcan && sudo ip link set {interface} up"
+            ),
+            (None, ErrorKind::NetworkDown) if is_virtual => {
+                format!("sudo ip link set {interface} up")
+            }
+            (None, ErrorKind::NetworkDown) => {
+                format!("sudo ip link set {interface} up type can bitrate BITRATE")
+            }
+            _ => return e.to_string(),
+        };
+        let at = match self.broker {
+            Some(at) if at != broker::DEFAULT_BROKER => format!(" (with --broker {at})"),
+            _ => String::new(),
+        };
+        format!("{e}. Try: {command}{at}")
+    }
 }

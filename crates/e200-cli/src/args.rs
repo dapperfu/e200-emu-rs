@@ -117,7 +117,7 @@ impl Command {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Args {
     pub operands: Vec<String>,
     values: Vec<(&'static str, String)>,
