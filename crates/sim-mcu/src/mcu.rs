@@ -179,6 +179,7 @@ impl Mcu {
         }
         let mut sys = System::new(device, &options.env, options.queue_limit, None, 0);
         sys.allow = options.allow_unmodeled.clone();
+        sys.timed = timing != TimingMode::Functional;
         Ok(Mcu {
             sys,
             lanes,
@@ -304,6 +305,7 @@ impl Mcu {
             start,
         );
         sys.allow = self.options.allow_unmodeled.clone();
+        sys.timed = self.sys.timed;
         sys.traced = self.sys.traced.take().map(|_| vec![]);
         // Bring the queue to the present, so that nothing can be scheduled in the past.
         if let Err(e) = sys.st.events.advance_to(now) {

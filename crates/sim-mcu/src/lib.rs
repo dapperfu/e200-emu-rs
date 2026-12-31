@@ -6,6 +6,7 @@ pub mod control;
 pub mod definition;
 mod factory;
 pub mod fake;
+mod flash_port;
 mod layout;
 mod mcu;
 mod repeat;

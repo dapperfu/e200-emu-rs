@@ -8,7 +8,7 @@
 #   40.3.33), so 1 us is ample.
 # - Filter: FILT_PER = 200 is one sample each 12.5 us, and FILT_CNT = 4 needs 7 equal samples. A glitch of
 #   50 us has at most 4, so no flag is set. A longer fault has its 7th sample 75 us after its first, and
-#   the RM gives (4 + 4) * 12.5 us = 100 us as the latency. So 75 to 100 us, plus 5 us for the CPU
+#   the RM gives (4 + 4) * 12.5 us = 100 us as the latency. So 75 to 100 us, plus 6 us for the CPU
 #   that copies the flag to a pin.
 # - Restart: an output that a fault has disabled comes back only at the start of a full cycle (RM 40.4.2.11.2,
 #   40.4.2.11.3), also after the glitch. So every pulse after a restart has its full length, and the edges stay
@@ -19,9 +19,19 @@
 # - Manual clearing in safe mode needs both FFLAG1 clear and FFPIN1 clear (RM 40.3.30). Clearing the flag during
 #   the fault does not restart A1. FFLAG1 is set by a transition only (RM 40.3.31), so it stays clear, and A1
 #   comes back like A0 when the fault ends.
-# - The CPU loop has below 40 instructions, so it acts within 5 us.
-# The glitch must come during a pulse. The PWM starts within microseconds after reset, so a pulse begins shortly
-# after each whole millisecond. "glitch-in-pulse-*" checks that.
+# - The CPU loop. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so each
+#   doubleword of code costs 7 clocks on top of the instructions (15.4). A round takes at most 45 clocks, and 55 with the
+#   store that clears the flags. If BFEN alone were enough to buffer, it would be 17 and 20.
+#   A flag that rises just after its read is copied within 2 rounds, 90 clocks or 5.6 us.
+#   An edge of the clear input just after its read is seen in the next round, the round with the store follows and then
+#   the round that copies the flag: the flags are clear after 45 + 55 clocks, 6.3 us, and the pin after 145 clocks,
+#   9.1 us. The wait states of the peripherals are not given.
+# - The PWM starts 117 us after reset, so a pulse begins 117 us after each whole millisecond: 32 rounds of the loop that
+#   fills the stack with 44 clocks each, and the code before and after it, 1873 clocks. The filter adds nothing, because it is
+#   switched on when the inputs are connected and healthy. If BFEN alone were enough, it would start after 56 us.
+#   The glitch must come during a pulse and end before its half cycle, 200 us after its start. From 160 to 210 us
+#   after a whole millisecond it does so in both cases. "glitch-in-pulse-*" checks the pulse.
+# - All windows hold for both readings of PFLIM = 0.
 schema: 1
 name: pwm_fault_clearing
 description: PWM outputs come back after a fault as the clearing mode says, and the filter hides a glitch.
@@ -51,10 +61,10 @@ stimuli:
   - {at: 0ms, drive: {signal: fault0, value: high}}
   - {at: 0ms, drive: {signal: fault1, value: high}}
   - {at: 0ms, drive: {signal: clear, value: low}}
-  - {id: glitch0, at: 20100us, drive: {signal: fault0, value: low}}
-  - {id: glitch1, at: 20100us, drive: {signal: fault1, value: low}}
-  - {at: 20150us, drive: {signal: fault0, value: high}}
-  - {at: 20150us, drive: {signal: fault1, value: high}}
+  - {id: glitch0, at: 20160us, drive: {signal: fault0, value: low}}
+  - {id: glitch1, at: 20160us, drive: {signal: fault1, value: low}}
+  - {at: 20210us, drive: {signal: fault0, value: high}}
+  - {at: 20210us, drive: {signal: fault1, value: high}}
   # A fault that ends before the flag is cleared.
   - {id: first0, at: 40ms, drive: {signal: fault0, value: low}}
   - {id: first1, at: 40ms, drive: {signal: fault1, value: low}}
@@ -72,33 +82,33 @@ assertions:
   - {id: running-auto, requirements: [MCU-017], pulse_width: {signal: auto, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
   - {id: running-manual, requirements: [MCU-017], pulse_width: {signal: manual, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
 
-  - {id: glitch-in-pulse-auto, requirements: [MCU-019], level_at: {signal: auto, at: 20099us, equals: high}}
-  - {id: glitch-in-pulse-manual, requirements: [MCU-019], level_at: {signal: manual, at: 20099us, equals: high}}
+  - {id: glitch-in-pulse-auto, requirements: [MCU-019], level_at: {signal: auto, at: 20159us, equals: high}}
+  - {id: glitch-in-pulse-manual, requirements: [MCU-019], level_at: {signal: manual, at: 20159us, equals: high}}
   - {id: glitch-cuts-auto, requirements: [MCU-019], response: {after: {stimulus: glitch0}, within: 1us, signal: auto, becomes: low}}
   - {id: glitch-cuts-manual, requirements: [MCU-019], response: {after: {stimulus: glitch1}, within: 1us, signal: manual, becomes: low}}
   - {id: glitch-no-flag0, requirements: [MCU-019], level_throughout: {signal: flag0, between: [10ms, 40ms], equals: low}}
   - {id: glitch-no-flag1, requirements: [MCU-019], level_throughout: {signal: flag1, between: [10ms, 40ms], equals: low}}
-  - {id: glitch-restart-auto, requirements: [MCU-019], pulse_width: {signal: auto, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: glitch-restart-manual, requirements: [MCU-019], pulse_width: {signal: manual, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: glitch-restart-auto, requirements: [MCU-019], pulse_width: {signal: auto, between: [20162us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: glitch-restart-manual, requirements: [MCU-019], pulse_width: {signal: manual, between: [20162us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
   - {id: glitch-one-cycle-auto, requirements: [MCU-019], period: {signal: auto, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
   - {id: glitch-one-cycle-manual, requirements: [MCU-019], period: {signal: manual, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
 
-  - {id: first-flag0, requirements: [MCU-019], response: {after: {stimulus: first0}, not_before: 75us, within: 105us, signal: flag0, edge: rising}}
-  - {id: first-flag1, requirements: [MCU-019], response: {after: {stimulus: first1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
+  - {id: first-flag0, requirements: [MCU-019], response: {after: {stimulus: first0}, not_before: 75us, within: 106us, signal: flag0, edge: rising}}
+  - {id: first-flag1, requirements: [MCU-019], response: {after: {stimulus: first1}, not_before: 75us, within: 106us, signal: flag1, edge: rising}}
   - {id: first-off-auto, requirements: [MCU-019], level_throughout: {signal: auto, between: [40001us, 45075us], equals: low}}
   - {id: auto-restarts, requirements: [MCU-019], response: {after: {stimulus: healthy0}, not_before: 75us, within: 1100us, signal: auto, edge: rising}}
   - {id: auto-whole-pulses, requirements: [MCU-019], pulse_width: {signal: auto, between: [45ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
   - {id: auto-goes-on, requirements: [MCU-019], period: {signal: auto, between: [46100us, 110ms], equals: 1ms, tolerance: 1ns}}
-  - {id: auto-keeps-flag, requirements: [MCU-019], level_throughout: {signal: flag0, between: [40105us, 55ms], equals: high}}
+  - {id: auto-keeps-flag, requirements: [MCU-019], level_throughout: {signal: flag0, between: [40106us, 55ms], equals: high}}
 
   - {id: manual-stays-off, requirements: [MCU-019], level_throughout: {signal: manual, between: [40001us, 55ms], equals: low}}
-  - {id: clear-first-flag, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 5us, signal: flag1, becomes: low, stays_until: 70ms}}
-  - {id: manual-restarts, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 1005us, signal: manual, edge: rising}}
+  - {id: clear-first-flag, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 9100ns, signal: flag1, becomes: low, stays_until: 70ms}}
+  - {id: manual-restarts, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 1007us, signal: manual, edge: rising}}
   - {id: manual-whole-pulses, requirements: [MCU-019], pulse_width: {signal: manual, between: [55ms, 69ms], level: high, equals: 400us, tolerance: 1ns}}
   - {id: manual-on-the-grid, requirements: [MCU-019], response: {after: {edge: {signal: manual, edge: rising, between: [55ms, 69ms]}}, within: 1ns, signal: auto, edge: rising}}
 
-  - {id: second-flag1, requirements: [MCU-019], response: {after: {stimulus: second1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
-  - {id: clear-second-flag, requirements: [MCU-019], response: {after: {stimulus: clear second}, within: 5us, signal: flag1, becomes: low, stays_until: 110ms}}
+  - {id: second-flag1, requirements: [MCU-019], response: {after: {stimulus: second1}, not_before: 75us, within: 106us, signal: flag1, edge: rising}}
+  - {id: clear-second-flag, requirements: [MCU-019], response: {after: {stimulus: clear second}, within: 9100ns, signal: flag1, becomes: low, stays_until: 110ms}}
   - {id: safe-mode-holds, requirements: [MCU-019], level_throughout: {signal: manual, between: [70001us, 85075us], equals: low}}
   - {id: safe-mode-restarts, requirements: [MCU-019], response: {after: {stimulus: healthy1}, not_before: 75us, within: 1100us, signal: manual, edge: rising}}
   - {id: safe-mode-whole-pulses, requirements: [MCU-019], pulse_width: {signal: manual, between: [85ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
