@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance - e200-rs</title>
+<meta name="description" content="Measured on 2026-12-31. These are results of one host, not a promise. Reference: Req: RES-003, RES-004, HW-003.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Judge a result</p>
+<h1>Performance</h1>
+<p>Measured on 2026-12-31. These are results of one host, not a promise. Reference: Req: RES-003, RES-004, HW-003.</p>
+<p><a href="qemu-benchmark.html">qemu-benchmark.md</a> compares the speed with <code>qemu-system-e200</code>, at full speed and in steps.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#host-and-method">Host and method</a></li>
+<li><a href="#scenarios">Scenarios</a></li>
+<li><a href="#instructions-per-second">Instructions per second</a></li>
+<li><a href="#lockstep">Lockstep</a></li>
+<li><a href="#webassembly">WebAssembly</a></li>
+<li><a href="#where-the-gain-comes-from">Where the gain comes from</a></li>
+<li><a href="#what-gained-nothing">What gained nothing</a></li>
+<li><a href="#what-limits-it-now">What limits it now</a></li>
+</ul></nav>
+<h2 id="host-and-method">Host and method</h2>
+<ul>
+<li><strong>Host.</strong> Intel Core Ultra 7 355 with 8 processors, of which 4 are fast, and 54 GiB of memory. Linux 7.0, Rust 1.98.1, Node.js 24.24.</li>
+<li><strong>Build.</strong> <code>cargo build --release</code>, unless a table says something else. The first state is commit a041322.</li>
+<li><strong>Firmware.</strong> The programs that the scenarios name, with the hashes in the scenario files or built by <code>tools/firmware</code>.</li>
+<li><strong>Settings.</strong> Functional timing, unless the scenario says something else. Each scenario captures the signals that it checks.</li>
+<li><strong>Time.</strong> User time of the process. For the scenario table, six scenarios ran at the same time. For the other tables, one program ran alone on a fast processor, and the lowest of two or three runs counts. Repeated runs differ by up to 5 %.</li>
+<li><strong>Same results.</strong> All 39 scenario reports, and those of the PGO build, are equal to the byte with the reports of a041322.</li>
+</ul>
+<h2 id="scenarios">Scenarios</h2>
+<p>Seconds of user time. The first column stopped at a limit of 55 s.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Scenario</th><th scope="col">a041322</th><th scope="col">Now</th><th scope="col">With PGO</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">turn-signal</th><td>over 55</td><td>5.3</td><td>4.9</td></tr>
+<tr><th scope="row">mpc5748g-bctu-pit-adc</th><td>over 55</td><td>5.2</td><td>3.9</td></tr>
+<tr><th scope="row">flash-ecc-double</th><td>over 55</td><td>0.06</td><td>0.05</td></tr>
+<tr><th scope="row">hello-world-pll-interrupt</th><td>39.9</td><td>0.06</td><td>0.06</td></tr>
+<tr><th scope="row">fault-manager</th><td>35.4</td><td>2.3</td><td>1.8</td></tr>
+<tr><th scope="row">xbic-dma</th><td>24.3</td><td>0.12</td><td>0.11</td></tr>
+<tr><th scope="row">fccu-fault-reaction</th><td>13.8</td><td>8.0</td><td>6.7</td></tr>
+<tr><th scope="row">mpc5748g-emios</th><td>6.3</td><td>4.3</td><td>3.4</td></tr>
+<tr><th scope="row">blink5</th><td>5.8</td><td>1.9</td><td>1.4</td></tr>
+</tbody>
+</table></div>
+<p><code>e200-sim test scenarios/*.yaml</code> runs all 39 in 10 s on 8 processors.</p>
+<h2 id="instructions-per-second">Instructions per second</h2>
+<p>Millions of guest instructions per second, summed over all cores.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Program</th><th scope="col">a041322, every round</th><th scope="col">Now, every round</th><th scope="col">PGO, every round</th><th scope="col">Now, loops skipped</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Blink5, one core, 1 s</th><td>19</td><td>25</td><td>34</td><td>312</td></tr>
+<tr><th scope="row">hello_pll, three cores, 0.2 s</th><td>7</td><td>10</td><td>12</td><td>16</td></tr>
+</tbody>
+</table></div>
+<p>&quot;Every round&quot; is <code>--no-idle-skip</code>. With it, Blink5 needs 6.4 s for one simulated second, and without it 0.5 s.</p>
+<h2 id="lockstep">Lockstep</h2>
+<p>Seconds of elapsed time, the lowest of three runs, each with one program at a time. <code>--lockstep on</code> has the default delay of 2 cycles.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Program</th><th scope="col">Simulated</th><th scope="col">Off</th><th scope="col">On</th><th scope="col">Factor</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Hello_World_FreeRTOS, functional</th><td>1 s</td><td>0.06</td><td>0.10</td><td>1.7</td></tr>
+<tr><th scope="row">Hello_World_FreeRTOS, instruction-timed</th><td>1 s</td><td>0.06</td><td>0.09</td><td>1.4</td></tr>
+<tr><th scope="row">HeartBeatCAN, functional</th><td>1 s</td><td>0.54</td><td>1.13</td><td>2.1</td></tr>
+<tr><th scope="row">HeartBeatCAN, instruction-timed</th><td>1 s</td><td>0.40</td><td>0.75</td><td>1.9</td></tr>
+<tr><th scope="row">Hello_World_FreeRTOS, <code>--no-idle-skip</code> (two runs)</th><td>0.15 s</td><td>1.0</td><td>2.7</td><td>2.6</td></tr>
+</tbody>
+</table></div>
+<p>With lockstep off, the reports of the 39 scenarios are equal to the byte with those before the checker was added.</p>
+<p>Idle loops are skipped while both cores are equal. A hidden fault makes them differ, so from then on every round is executed. The last row shows what that costs: a program that sleeps in a loop then runs slower than real time.</p>
+<h2 id="webassembly">WebAssembly</h2>
+<p><code>node tools/speed/wasm.mjs PKG SCENARIO...</code> runs a scenario in the engine of the web page. PKG is an output folder of wasm-pack. The memory is that of the engine, or the largest of the native process.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Scenario</th><th scope="col">Native</th><th scope="col">WebAssembly</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">blink5</th><td>1.7 s, 18 MiB</td><td>2.8 s, 8 MiB</td></tr>
+<tr><th scope="row">mpc5748g-emios</th><td>3.6 s, 19 MiB</td><td>7.3 s, 12 MiB</td></tr>
+<tr><th scope="row">fccu-fault-reaction</th><td>7.1 s, 18 MiB</td><td>11.0 s, 14 MiB</td></tr>
+<tr><th scope="row">ecm1</th><td>0.24 s, 18 MiB</td><td>0.42 s, 13 MiB</td></tr>
+</tbody>
+</table></div>
+<h2 id="where-the-gain-comes-from">Where the gain comes from</h2>
+<ul>
+<li><strong>Loops that poll a register</strong> are skipped up to the next event when the model says that the read has no effect and the value cannot change.</li>
+<li><strong>Loops of several cores</strong> are skipped together.</li>
+<li><strong>Loops that count in memory</strong> never repeat a state. The effect of many rounds is computed from their instructions.</li>
+<li><strong>Flash words</strong> are cached. A step took 1270 host instructions and now takes 900.</li>
+<li><strong>Scenarios</strong> run on all processors. <code>--jobs</code> limits them.</li>
+<li><strong>Profile-guided optimization</strong> saves 8 to 25 % of the time in the scenarios that take more than a second. <code>tools/build-pgo.sh</code> makes that build with the stable toolchain, which the tables show. It needs <code>rustup component add llvm-tools</code>. The nightly toolchain of that day was up to 24 % faster in the scenarios and equal in instructions per second.</li>
+</ul>
+<h2 id="what-gained-nothing">What gained nothing</h2>
+<ul>
+<li><strong>SIMD.</strong> AVX2 (<code>-C target-cpu=x86-64-v3</code>) made three of four scenarios 2 to 5 % slower and one 1 % faster. <code>simd128</code> in WebAssembly changed the time by 2 % at most. The simulator has no loop over long arrays: it executes one instruction, and each depends on the one before.</li>
+<li><strong>Facts of an instruction worked out at decode</strong>, <strong>clock edges without 128-bit division</strong>, and <strong>lending the decoded instruction</strong> instead of copying it. Each changed the time by less than the noise and was dropped.</li>
+</ul>
+<h2 id="what-limits-it-now">What limits it now</h2>
+<p>A program that stays busy on three cores returns to the board after each instruction, because the cores can affect each other. What keeps fccu-fault-reaction busy has not been looked into.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

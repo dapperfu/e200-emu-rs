@@ -72,7 +72,7 @@
 <tr><th scope="row">mpc5748g-emios</th><td class="n">6.3 s</td><td class="n">4.3 s</td><td class="n">1.5 times</td></tr>
 </tbody></table></div>
 <p>The big gains come from loops that wait for a register, a counter or another core. The simulator now works out when such a loop ends and jumps there. Without any skipping, the gain is smaller: Blink5 went from 19 to 25 million instructions per second.</p>
-<p>All 39 scenarios of that day ran in 10 s on 8 processors. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/performance.md">Performance</a> lists every table, also what gained nothing.</p>
+<p>All 39 scenarios of that day ran in 10 s on 8 processors. <a href="https://dapperfu.github.io/e200-emu-rs/performance.html">Performance</a> lists every table, also what gained nothing.</p>
 
 <h2 id="wasm">In the browser</h2>
 <div class="scroll"><table>

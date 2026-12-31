@@ -2,7 +2,7 @@
 # Purpose: build e200-sim with profile-guided optimization, which orders the code by how often
 #   the example programs use it.
 # Rationale: The interpreter is made of many small branches. A profile saves up to a quarter of
-#   the time, where wider vector instructions do not help at all (docs/performance.md).
+#   the time, where wider vector instructions do not help at all (docs/performance.html).
 # Assumptions: The firmware of the training scenarios is built (docs/acceptance.html).
 # Constraints: llvm-profdata has to come from the LLVM of the compiler. It is a part of the rustup
 #   component llvm-tools, which this script does not install.
