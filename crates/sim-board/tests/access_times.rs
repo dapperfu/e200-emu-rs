@@ -187,3 +187,59 @@ fn a_restored_run_keeps_the_wait_state() {
     assert_eq!(P.run(&mut first, 5), P.run(&mut second, 5));
     assert!(first.snapshot().unwrap() == second.snapshot().unwrap());
 }
+
+const FLASH: u32 = 0x0100_0000;
+const PFCR1: u32 = 0xFC03_0000;
+const ADD: u32 = 0x1D08_0001; // e_add16i r8,r8,1
+
+/// Runs `SET` with a value for PFCR1 and seven more words in the first line of flash, then `words`.
+fn from_flash(pfcr1: u64, fidelity: Fidelity, words: &[u32]) -> (Case, Bench) {
+    let case = Case { fidelity, ..P };
+    let line = [&SET[..], &[ADD; 4], words].concat();
+    let image = Image {
+        entry: FLASH,
+        segments: vec![segment(FLASH, &line)],
+        sha256: [7; 32],
+    };
+    let mut b = Bench::new(case.config()).unwrap();
+    b.load("dut", &image, BootMode::Entry).unwrap();
+    for (r, v) in [(3, PFCR1.into()), (5, pfcr1)] {
+        b.write_register(&case.cpu(), Register::Gpr(r), v).unwrap();
+    }
+    case.run(&mut b, 8);
+    (case, b)
+}
+
+/// Verifies MEM-016. RWSC is 6, so a miss costs 7 clocks (MPC5744PRM 31.4.1 and 31.5.8.1).
+#[test]
+fn straight_code_in_flash() {
+    let clocks = |pfcr1, fidelity| {
+        let (case, mut b) = from_flash(pfcr1, fidelity, &[ADD; 16]);
+        case.run(&mut b, 16) / CYCLE
+    };
+    let timed = Fidelity::InstructionTimed;
+    // Without buffers each of the 8 doublewords comes from the array. With them each of the 2
+    // lines does. With prefetch the hits in the line before have fetched it.
+    assert_eq!(clocks(0x601, timed), 16 + 8 * 7);
+    assert_eq!(clocks(0x603, timed), 16 + 2 * 7);
+    assert_eq!(clocks(0x1_0617, timed), 16);
+    for v in [0x601, 0x603, 0x1_0617] {
+        assert_eq!(clocks(v, Fidelity::Functional), 16);
+    }
+}
+
+/// Verifies MEM-016: a loop of eight lines stays in the buffers, one of nine does not.
+#[test]
+fn loops_of_eight_and_nine_lines() {
+    for (lines, misses) in [(8, 0), (9, 3)] {
+        let mut words = vec![ADD; lines * 8 - 1];
+        // e_b to the first word.
+        words.push(0x7800_0000 | (4 - 32 * lines as i32) as u32 & 0x01FF_FFFE);
+        let (case, mut b) = from_flash(0x603, Fidelity::InstructionTimed, &words);
+        let round = words.len() as u64;
+        case.run(&mut b, 2 * round);
+        // The branch takes 3 clocks. Of nine lines, three share a set and replace each other.
+        let clocks = case.run(&mut b, round) / CYCLE;
+        assert_eq!(clocks, round - 1 + 3 + misses * 7, "{lines} lines");
+    }
+}

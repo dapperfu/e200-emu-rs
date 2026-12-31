@@ -1,4 +1,5 @@
 //! Recognizes a loop that waits for an event.
+use crate::flash_port::Buffers;
 use e200_core::Core;
 
 /// The first look at the core comes after this many steps of a run.
@@ -17,7 +18,7 @@ pub struct Round {
 struct Anchor {
     core: Core,
     changes: u64,
-    lines: [u32; 4],
+    buffers: Buffers,
     tick: u64,
 }
 
@@ -39,16 +40,16 @@ pub struct Search {
 
 /// State outside the core that decides what an instruction does and how long it takes.
 #[derive(Clone, Copy)]
-pub struct Outside {
+pub struct Outside<'a> {
     pub changes: u64,
-    pub lines: [u32; 4],
+    pub buffers: &'a Buffers,
     pub tick: u64,
 }
 
 impl Search {
     /// Call before each instruction. The answer is a round that the core is about to repeat.
     #[inline]
-    pub fn step(&mut self, core: &Core, now: Outside) -> Option<Round> {
+    pub fn step(&mut self, core: &Core, now: Outside<'_>) -> Option<Round> {
         self.steps += 1;
         let steps = self.steps;
         if let Some(a) = &self.anchor
@@ -69,22 +70,22 @@ impl Search {
     }
 
     #[cold]
-    fn look(&mut self, core: &Core, now: Outside) {
+    fn look(&mut self, core: &Core, now: Outside<'_>) {
         self.anchor = core.repeatable().then(|| Anchor {
             core: core.copy(),
             changes: now.changes,
-            lines: now.lines,
+            buffers: now.buffers.clone(),
             tick: now.tick,
         });
     }
 
-    fn compare(&mut self, core: &Core, now: Outside) -> Option<Round> {
+    fn compare(&mut self, core: &Core, now: Outside<'_>) -> Option<Round> {
         let a = self.anchor.as_mut()?;
         if a.changes != now.changes {
             (self.anchor, self.path) = (None, None);
             return None;
         }
-        if a.lines != now.lines || !a.core.same_state(core) {
+        if a.buffers != *now.buffers || !a.core.same_state(core) {
             return None;
         }
         let ticks = now.tick - a.tick;
