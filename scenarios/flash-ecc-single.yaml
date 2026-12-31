@@ -14,7 +14,7 @@
 #   The text of the handler takes 45 ms and the alarm time-out is 65535 clocks of 16 MHz = 4.096 ms, so
 #   the FCCU passes through FAULT. No reset reaction is configured, so nothing is reset.
 # - Text from src/main.c on PD9 in 19200 baud 8N1 (src/uart.c). Some messages end with "\n\r", so the
-#   next line begins with a carriage return. The first two messages take 56 ms.
+#   next line begins with a carriage return. A pattern writes it as "?". The first two messages take 56 ms.
 # - Erasing 256 KB takes 0.884 s in the simulator (typical value). The end of the text must be before
 #   1.2 s, and nothing may follow: a second alarm would print again.
 schema: 1
@@ -56,12 +56,12 @@ assertions:
       baud: 19200
       lines:
         - "ECC error injection example"
-        - "\rPress '1' to generate noncorrectable error or '2' to generate 1-bit error."
-        - "\rFLASH ECC error found"
+        - "?Press '1' to generate noncorrectable error or '2' to generate 1-bit error."
+        - "?FLASH ECC error found"
         - "It is correctable error at address 0x011C0000"
-        - "\rSingle bit errors ignored"
+        - "?Single bit errors ignored"
         - ""
-        - "\rEnd of MPC5744P ECC error test."
+        - "?End of MPC5744P ECC error test."
   - {id: silent-while-erasing, requirements: [MEM-012], no_edge: {signal: dut.PD9, between: [160ms, 1034ms]}}
   - {id: reported-once, requirements: [MEM-012, MCU-031], no_edge: {signal: dut.PD9, between: [1200ms, 1500ms]}}
   - {id: no-reset, requirements: [MCU-031], resets: {device: dut, count: 0}}
