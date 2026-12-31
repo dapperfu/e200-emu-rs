@@ -59,9 +59,22 @@ A signal is the name of a net in this file, or `<device>.<pin>`. A pin is a pad 
 | `capture` | Signals to record besides those of the assertions | none |
 | `assertions` | What must hold | none |
 
-A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
+A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog`, `crystals: {XOSC: 20MHz}`, `environment: {adc_reference: 5V}` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
 
 `watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. A program that neither services nor disables it is then reset over and over.
+
+`crystals` and `environment` replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.
+
+| Device | Name | Range | Source |
+|---|---|---|---|
+| MPC5744P | crystal `XOSC` | 8 MHz to 40 MHz | RM Rev. 6, Table 2-1 |
+| MPC5744P | `adc_reference` | 3.15 V to 5.5 V | RM Rev. 6, Table 2-1 |
+| MPC5748G | crystal `FXOSC` | 8 MHz to 40 MHz | RM Rev. 7.1, 9.9.2 |
+| MPC5748G | crystal `SXOSC` | 32 kHz to 40 kHz | Data Sheet Rev. 6, Table 23 |
+| MPC5748G | `adc_reference`, for ADC_1 | 3.0 V to 5.5 V | Data Sheet Rev. 6, Table 6 |
+| MPC5748G | `adc_supply`, also the reference of ADC_0 | 3.25 V to 3.6 V | Data Sheet Rev. 6, Table 6 |
+
+On the DEVKIT-MPC5744P the potentiometer hangs on the reference, so `turn` is refused with a changed `adc_reference`.
 
 ### Components
 
