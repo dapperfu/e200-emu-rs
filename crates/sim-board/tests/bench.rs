@@ -1,0 +1,530 @@
+//! The bench with small programs. Their words come from powerpc-eabivle-as 4.9.
+mod support;
+use sim_board::{Bench, board};
+use sim_kernel::SimTime;
+use sim_mcu::control::*;
+use sim_nets::{Drive, Logic};
+use support::*;
+
+const FLASH: u32 = 0x0100_0000;
+const US: u64 = 1_000_000;
+
+fn us(n: u64) -> SimTime {
+    SimTime(n * US)
+}
+
+/// Copies switch SW1 (PF12) to the red LED (PC11).
+const ECHO: [u32; 8] = [
+    0x707F_E7FC, // e_lis r3,0xFFFC          SIUL2
+    0x7080_E200, // e_lis r4,0x0200          OBE
+    0x5483_02EC, // e_stw r4,0x2EC(r3)       MSCR43 = PC11
+    0x70A0_E008, // e_lis r5,0x0008          IBE
+    0x54A3_03B0, // e_stw r5,0x3B0(r3)       MSCR92 = PF12
+    0x30C3_155C, // loop: e_lbz r6,0x155C(r3)  GPDI92
+    0x34C3_132B, // e_stb r6,0x132B(r3)      GPDO43
+    0xE8FC_4400, // se_b loop; se_nop
+];
+
+/// A software interrupt, whose handler makes a pulse on PC11. Entry at 0x100. The handler of
+/// vector 5 is at 0x14 in hardware vector mode and at 0x40 in software vector mode.
+fn interrupts(hardware: bool) -> Vec<Segment> {
+    vec![
+        // e_b handler
+        code(0x14, &[0x7800_0030]),
+        code(
+            0x40,
+            &[
+                0x53E7_0020, // e_lwz r31,0x20(r7)     IACKR0
+                0x4816_34C3, // handler: se_li r6,1; e_stb r6,0x132B(r3)   GPDO43 = 1
+                0x132B_34C7, // e_stb r6,0x45(r7)      SSCIR5: clear
+                0x0045_4806, // se_li r6,0
+                0x54C7_0030, // e_stw r6,0x30(r7)      EOIR0
+                0x34C3_132B, // e_stb r6,0x132B(r3)    GPDO43 = 0
+                0x0008_4400, // se_rfi; se_nop
+            ],
+        ),
+        code(
+            0x100,
+            &[
+                0x707F_E7FC,                       // e_lis r3,0xFFFC        SIUL2
+                0x70FF_E404,                       // e_lis r7,0xFC04        INTC
+                0x7080_E200,                       // e_lis r4,0x0200
+                0x5483_02EC,                       // e_stw r4,0x2EC(r3)     PC11 is an output
+                0x70A0_E100,                       // e_lis r5,0x0100
+                0x7CBF_0BA6,                       // mtivpr r5
+                0x7100_0000 | u32::from(hardware), // e_li r8,HVEN0
+                0x5507_0000,                       // e_stw r8,0(r7)         BCR
+                0x70A0_E000,                       // e_lis r5,0
+                0x70B0_C001, // e_or2i r5,0x8001       to processor 0, priority 1
+                0x5CA7_006A, // e_sth r5,0x6A(r7)      PSR5
+                0x4806_54C7, // se_li r6,0; e_stw r6,0x10(r7)   CPR0
+                0x0010_7C00, // wrteei 1
+                0x8146_4826, // se_li r6,2
+                0x34C7_0045, // e_stb r6,0x45(r7)      SSCIR5: set
+                0x200E_E8FF, // loop: se_addi r30,1; se_b loop
+            ],
+        ),
+    ]
+}
+
+/// Counts r3 to 3, waits, and would count on.
+const WAIT: [u32; 3] = [
+    0x4813_2003, // se_li r3,1; se_addi r3,1
+    0x2003_7C00, // se_addi r3,1; wait
+    0x007C_2003, // se_addi r3,1
+];
+
+fn code(offset: u32, words: &[u32]) -> Segment {
+    Segment {
+        address: FLASH + offset,
+        data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+        zero_fill: 0,
+    }
+}
+fn image(entry: u32, segments: Vec<Segment>) -> Image {
+    Image {
+        entry: FLASH + entry,
+        segments,
+        sha256: [7; 32],
+    }
+}
+fn echo() -> Image {
+    image(0, vec![code(0, &ECHO)])
+}
+fn start(config: SimConfig, image: &Image) -> Bench {
+    let mut b = Bench::new(config).unwrap();
+    b.load("dut", image, BootMode::Entry).unwrap();
+    b
+}
+fn core() -> CoreRef {
+    CoreRef {
+        device: "dut".into(),
+        core: 0,
+    }
+}
+fn run(b: &mut Bench, t: SimTime) {
+    assert_eq!(b.run_until(t), Ok(StopReason::TimeReached));
+    assert_eq!(b.state(), SimState::Paused);
+}
+fn logic(b: &Bench, name: &str) -> Logic {
+    b.observe(name).unwrap().logic
+}
+fn press(b: &mut Bench, at: u64) {
+    b.drive("finger", "dut.SW1", Drive::strong(true), Some(us(at)))
+        .unwrap();
+}
+
+#[test]
+fn board_names_never_choose_a_revision() {
+    assert_eq!(board("devkit-MPC5744p-REV-e1").unwrap().file.revision, "E1");
+    assert_eq!(board("DEVKIT-MPC5744P").unwrap().file.revision, "E1");
+    assert_eq!(board("DEVKIT-MPC5748G-rev-D").unwrap().file.revision, "D");
+    let e = board("DEVKIT-MPC5748G").unwrap_err().to_string();
+    assert!(e.contains("revisions B and D"), "{e}");
+    assert!(board("DEVKIT-MPC5744P Rev E1").is_err());
+}
+
+/// Reference: Req: FW-004, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn boot_header_search() {
+    // MPC5744PRM Rev. 6: 0x5A and the VLE bit, then the start address.
+    let device = sim_mcu::definition::mpc5744p().unwrap();
+    let boot = &device.silicon.boot;
+    let vector = &boot.vector[0];
+    let at = boot.locations[2];
+    let mut words = vec![0u8; 0x40];
+    let header = boot.value | boot.vle_mask.unwrap() | vector.enable_mask.unwrap_or(0);
+    words[..4].copy_from_slice(&header.to_be_bytes());
+    let o = vector.offset as usize;
+    words[o..o + 4].copy_from_slice(&FLASH.to_be_bytes());
+    let mut with = echo();
+    with.entry = 0;
+    with.segments.push(Segment {
+        address: at,
+        data: words,
+        zero_fill: 0,
+    });
+    let mut b = Bench::new(devkit()).unwrap();
+    let e = b.load("dut", &echo(), BootMode::BootHeader).unwrap_err();
+    assert!(e.to_string().contains("no boot header"), "{e}");
+    assert_eq!(
+        b.state(),
+        SimState::Unconfigured,
+        "a failed load changes nothing"
+    );
+    b.load("dut", &with, BootMode::BootHeader).unwrap();
+    press(&mut b, 100);
+    run(&mut b, us(200));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::High);
+}
+
+/// Reference: Req: PAD-018, BOARD-006, TIME-010, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn switch_to_led_and_contention() {
+    let mut b = start(devkit(), &echo());
+    b.capture(&["dut.LED_RED".into(), "dut.SW1".into()])
+        .unwrap();
+    // The pull-down of the board holds the switch net.
+    assert_eq!(logic(&b, "dut.SW1"), Logic::Low);
+    press(&mut b, 100);
+    b.drive("finger", "dut.SW1", Drive::Released, Some(us(300)))
+        .unwrap();
+    run(&mut b, us(100));
+    assert_eq!(
+        logic(&b, "dut.SW1"),
+        Logic::High,
+        "an event at the end is included"
+    );
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::Low);
+    run(&mut b, us(200));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::High);
+    b.drive("short", "dut.LED_RED", Drive::strong(false), None)
+        .unwrap();
+    let seen = b.observe("dut.LED_RED").unwrap();
+    assert!(seen.contention && seen.logic == Logic::Unknown);
+    assert_eq!(seen.pad_drive, Some(Drive::strong(true)));
+    b.drive("short", "dut.LED_RED", Drive::Released, None)
+        .unwrap();
+    run(&mut b, us(400));
+    assert_eq!(logic(&b, "dut.SW1"), Logic::Low);
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::Low);
+    let batch = b.edges(0, 100);
+    let led: Vec<_> = batch.edges.iter().filter(|e| e.channel == 0).collect();
+    // Output enabled, pressed, contention, no contention, released.
+    let levels: Vec<Logic> = led.iter().map(|e| e.logic).collect();
+    use Logic::{High, Low, Unknown};
+    assert_eq!(levels, [Low, High, Unknown, High, Low]);
+    let delay = led[1].time.0 - 100 * US;
+    assert!(
+        delay > 0 && delay < US,
+        "the program copies the level: {delay} ps"
+    );
+}
+
+/// Reference: Req: PAD-018, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn nets_links_and_faults() {
+    let mut b = start(devkit(), &echo());
+    // The LED output drives the switch of its own program through a wire.
+    b.connect("wire", &["dut.LED_RED".into(), "dut.SW1".into()])
+        .unwrap();
+    press(&mut b, 100);
+    b.drive("finger", "dut.SW1", Drive::Released, Some(us(200)))
+        .unwrap();
+    run(&mut b, us(50));
+    assert_eq!(logic(&b, "net:wire"), Logic::Low);
+    b.disconnect("dut.SW1").unwrap();
+    run(&mut b, us(150));
+    assert_eq!(logic(&b, "net:wire"), Logic::High);
+    b.fault(
+        "broken pin",
+        Some(FaultSpec::StuckLow {
+            endpoint: "dut.LED_RED".into(),
+        }),
+        Some(us(160)),
+    )
+    .unwrap();
+    run(&mut b, us(170));
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::Low);
+    b.fault("broken pin", None, None).unwrap();
+    assert_eq!(logic(&b, "dut.LED_RED"), Logic::High);
+    assert!(b.connect("x", &["dut.NOPE".into()]).is_err());
+    assert!(b.drive("s", "dut.J1-1", Drive::strong(true), None).is_ok());
+}
+
+/// Reference: Req: MCU-012, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn software_interrupt_in_both_vector_modes() {
+    for hardware in [false, true] {
+        let mut b = start(devkit(), &image(0x100, interrupts(hardware)));
+        b.capture(&["dut.LED_RED".into()]).unwrap();
+        run(&mut b, us(50));
+        let edges = b.edges(0, 10).edges;
+        let levels: Vec<Logic> = edges.iter().map(|e| e.logic).collect();
+        assert_eq!(levels, [Logic::Low, Logic::High, Logic::Low], "{hardware}");
+        let iack = b.read_register(&core(), Register::Gpr(31)).unwrap();
+        // Software mode reads vector 5, times 4, from IACKR0.
+        assert_eq!(iack, if hardware { 0 } else { 5 * 4 });
+        let count = b.read_register(&core(), Register::Gpr(30)).unwrap();
+        assert!(count > 10, "the program goes on after the interrupt");
+    }
+}
+
+/// Reference: Req: SNAP-001, SNAP-005, SNAP-006, SNAP-007, TIME-011, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn snapshot_continues_and_slices_change_nothing() {
+    let mut whole = start(devkit(), &echo());
+    let prepare = |b: &mut Bench| {
+        b.capture(&["dut.LED_RED".into()]).unwrap();
+        for k in 0..20 {
+            let drive = Drive::strong(k % 2 == 0);
+            b.drive(
+                "finger",
+                "dut.SW1",
+                drive,
+                Some(SimTime(us(10 * k + 5).0 + 7)),
+            )
+            .unwrap();
+        }
+    };
+    prepare(&mut whole);
+    run(&mut whole, us(300));
+    let end = whole.snapshot().unwrap();
+    assert!(whole.edges(0, 100).edges.len() >= 20);
+    for slice in [333, 12_345, 1_000_003, 47 * US] {
+        let mut b = start(devkit(), &echo());
+        prepare(&mut b);
+        let mut t = if slice < 10_000 { us(299).0 } else { 0 };
+        while t < us(300).0 {
+            t = (t + slice).min(us(300).0);
+            run(&mut b, SimTime(t));
+        }
+        assert!(b.snapshot().unwrap() == end, "slices of {slice} ps");
+    }
+
+    let mut a = start(devkit(), &echo());
+    prepare(&mut a);
+    run(&mut a, SimTime(us(100).0 + 1234));
+    let middle = a.snapshot().unwrap();
+    let mut other = Bench::new(devkit()).unwrap();
+    other.restore(&middle).unwrap();
+    assert!(other.snapshot().unwrap() == middle);
+    run(&mut other, us(300));
+    assert!(other.snapshot().unwrap() == end);
+
+    // A bad snapshot leaves the simulation as it is.
+    let before = a.snapshot().unwrap();
+    let mut bad = middle.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    for wrong in [
+        &bad[..],
+        &middle[..10],
+        &middle[..middle.len() - 1],
+        b"E2SNx",
+    ] {
+        assert!(matches!(
+            a.restore(wrong),
+            Err(ControlError::Snapshot { .. })
+        ));
+    }
+    let mut config = devkit();
+    config.strict = true;
+    let mut strict = Bench::new(config).unwrap();
+    assert!(strict.restore(&middle).is_err());
+    assert!(a.snapshot().unwrap() == before);
+}
+
+/// Reference: Req: SIL-008, DBG-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn stepping_and_breakpoints() {
+    let mut b = start(devkit(), &echo());
+    let pc = |b: &Bench| b.read_register(&core(), Register::Pc).unwrap() as u32;
+    for k in 1..=3 {
+        let done = StopReason::StepDone { core: core() };
+        assert_eq!(b.step(&core()), Ok(done));
+        assert_eq!(
+            (pc(&b), b.retired(&core())),
+            (FLASH + 4 * k, Ok(u64::from(k)))
+        );
+        assert_eq!(b.state(), SimState::Paused);
+    }
+    // Clearing a breakpoint that does not exist is harmless.
+    b.clear_breakpoint(&core(), BreakKind::Execute, FLASH)
+        .unwrap();
+    let top = FLASH + 0x14;
+    b.set_breakpoint(&core(), BreakKind::Execute, top, 2)
+        .unwrap();
+    let hit = Ok(StopReason::Breakpoint {
+        core: core(),
+        pc: top,
+    });
+    assert_eq!(b.run_until(ms(1)), hit);
+    assert_eq!(
+        (b.state(), pc(&b), b.retired(&core())),
+        (SimState::Halted, top, Ok(5))
+    );
+    // The next stop is one loop later, not at once.
+    assert_eq!(b.run_until(ms(1)), hit);
+    assert_eq!(b.retired(&core()), Ok(8));
+    // Breakpoints survive a reset, and the first pass stops again.
+    b.reset(None).unwrap();
+    assert_eq!(b.state(), SimState::Ready);
+    assert_eq!(b.run_until(ms(1)), hit);
+    assert_eq!(b.retired(&core()), Ok(8 + 5), "the count goes on");
+    b.clear_breakpoint(&core(), BreakKind::Execute, top)
+        .unwrap();
+    let limit = Ok(StopReason::InstructionLimit);
+    assert_eq!(b.run_instructions(&core(), 100, ms(1)), limit);
+    assert_eq!(b.retired(&core()), Ok(113));
+    assert_eq!(b.state(), SimState::Paused);
+
+    // A watchpoint reports the access.
+    b.set_breakpoint(&core(), BreakKind::Write, 0xFFFC_132B, 1)
+        .unwrap();
+    let stop = b.run_until(ms(1)).unwrap();
+    let watch = StopReason::Watchpoint {
+        core: core(),
+        address: 0xFFFC_132B,
+        write: true,
+    };
+    assert_eq!(stop, watch);
+    assert!(b.qualifying(), "looking changes nothing");
+    b.write_register(&core(), Register::Gpr(9), 1).unwrap();
+    assert!(!b.qualifying());
+}
+
+#[test]
+fn a_waiting_core_lets_time_pass() {
+    let mut b = start(devkit(), &image(0, vec![code(0, &WAIT)]));
+    run(&mut b, us(50));
+    let r3 = |b: &Bench| b.read_register(&core(), Register::Gpr(3)).unwrap();
+    assert_eq!(r3(&b), 3);
+    let stop = b.run_instructions(&core(), 1, us(60)).unwrap();
+    assert_eq!((stop, b.now()), (StopReason::TimeReached, us(60)));
+    assert_eq!(b.state(), SimState::Paused);
+    let before = b.now();
+    assert_eq!(b.step(&core()), Ok(StopReason::TimeReached));
+    assert_eq!(b.now().0 - before.0, 1_000_000_000_000);
+    assert_eq!(r3(&b), 3);
+}
+
+/// Reference: Req: MODE-012, MODE-013, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn strict_mode_and_limits() {
+    let mut c = devkit();
+    c.strict = true;
+    let mut b = start(c.clone(), &echo());
+    let strict = |r: Control<()>| matches!(r, Err(ControlError::Strict { .. }));
+    assert!(strict(b.write_register(&core(), Register::Gpr(3), 1)));
+    assert!(strict(b.write_memory(&core(), 0x4000_0000, &[0])));
+    c.allow_unmodeled = vec![(0, 0)];
+    assert!(strict(Bench::new(c).map(|_| ())));
+
+    let mut c = devkit();
+    c.limits.time = Some(us(30));
+    let mut b = start(c, &echo());
+    run(&mut b, us(100));
+    assert_eq!(b.now(), us(30));
+    assert_eq!(
+        b.run_until(us(10)).unwrap_err().to_string(),
+        "the requested time is in the past"
+    );
+
+    let mut c = devkit();
+    c.limits.instructions = Some(1000);
+    let mut b = start(c, &echo());
+    assert_eq!(b.run_until(ms(1)), Ok(StopReason::InstructionLimit));
+    assert_eq!(b.retired(&core()), Ok(1000));
+
+    // The buffer keeps the last edges and counts the others.
+    let mut c = devkit();
+    c.limits.captured_edges = 4;
+    let mut b = start(c, &echo());
+    b.capture(&["dut.SW1".into()]).unwrap();
+    for k in 0..10 {
+        b.drive(
+            "finger",
+            "dut.SW1",
+            Drive::strong(k % 2 == 0),
+            Some(us(k + 1)),
+        )
+        .unwrap();
+    }
+    run(&mut b, us(20));
+    let batch = b.edges(1, 100);
+    assert_eq!((batch.edges.len(), batch.lost, batch.next), (4, 5, 10));
+}
+
+/// SENT has no model.
+///
+/// Reference: Req: MCU-010, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn unmodeled_register_stops_with_a_diagnostic() {
+    let device = sim_mcu::definition::mpc5744p().unwrap();
+    let sent = device.peripheral("SENT_0").unwrap().base.unwrap();
+    let high = sent.wrapping_add(0x8000) >> 16;
+    let lis = 0x7060_E000 | (high & 0xF800) << 5 | high & 0x7FF; // e_lis r3,high
+    let program = [
+        lis,
+        0x5083_0000 | sent & 0xFFFF, // e_lwz r4,low(r3), a signed offset
+        0xE800_4400,                 // se_b .
+    ];
+    let program = image(0, vec![code(0, &program)]);
+    let mut b = start(devkit(), &program);
+    let Ok(StopReason::Unsupported { message }) = b.run_until(ms(1)) else {
+        panic!("{:?}", b.stop_reason());
+    };
+    for part in ["dut", "SENT_0", "read", "32", "0x01000004", "ps"] {
+        assert!(message.contains(part), "{part} in: {message}");
+    }
+    assert_eq!(b.state(), SimState::Error);
+    assert!(matches!(
+        b.run_until(ms(2)),
+        Err(ControlError::State { .. })
+    ));
+    let d = b.describe();
+    let listed = d.capabilities.iter().filter(|c| c.0.contains("SENT_0"));
+    assert!(listed.clone().count() > 0 && listed.clone().all(|c| c.1 == "unsupported"));
+
+    let mut c = devkit();
+    c.allow_unmodeled = vec![(sent, sent)];
+    let mut b = start(c, &program);
+    run(&mut b, ms(1));
+    assert!(!b.qualifying());
+}
+
+/// Two boards on one bench: the LED of the first presses the switch of the second.
+///
+/// Reference: Req: BOARD-007, BOARD-008, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn two_boards_share_a_net() {
+    let board = "DEVKIT-MPC5744P-rev-E1";
+    let mut b = Bench::new(config(vec![device("dut", board), device("b", board)])).unwrap();
+    b.load("dut", &echo(), BootMode::Entry).unwrap();
+    assert_eq!(b.state(), SimState::Unconfigured);
+    b.load("b", &echo(), BootMode::Entry).unwrap();
+    b.connect("link", &["dut.LED_RED".into(), "b.SW1".into()])
+        .unwrap();
+    press(&mut b, 100);
+    run(&mut b, us(110));
+    assert_eq!(logic(&b, "b.LED_RED"), Logic::High);
+    b.reset(Some("dut")).unwrap();
+    let seen = b.observe("dut.LED_RED").unwrap();
+    assert_eq!(seen.pad_drive, Some(Drive::Released));
+    assert_eq!(
+        seen.logic,
+        Logic::Low,
+        "the pull-down of the switch remains"
+    );
+    run(&mut b, us(120));
+    assert_eq!(logic(&b, "b.LED_RED"), Logic::High);
+}
+
+/// Reference: Req: SCN-019, SCN-021, SCN-022, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn coverage_and_trace() {
+    let mut plain = start(devkit(), &echo());
+    let mut traced = start(devkit(), &echo());
+    traced.set_trace(TraceSelect {
+        instructions: true,
+        registers: true,
+        interrupts: true,
+    });
+    run(&mut plain, us(5));
+    run(&mut traced, us(5));
+    let c = plain.coverage();
+    assert_eq!(c, traced.coverage());
+    let total: u64 = c.instructions.iter().map(|i| i.1).sum();
+    assert_eq!(Ok(total), plain.retired(&core()));
+    assert!(c.registers.contains(&("dut.SIUL2".into(), 0x2EC, 0, 1)));
+    let t = traced.trace(0, 3);
+    assert_eq!(t.events[0].text.split_whitespace().nth(1), Some("e_lis"));
+    assert!(
+        traced
+            .trace(0, usize::MAX)
+            .events
+            .iter()
+            .any(|e| e.source == "dut.SIUL2")
+    );
+    assert_eq!((t.next, t.lost), (3, 0));
+}
