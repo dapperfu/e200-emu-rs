@@ -37,7 +37,7 @@ reason = "The manifest exists. There is no release and there are no release note
 
 [requirement.MCU-032]
 coverage = "partial"
-reason = "The manifest lists what the models and definitions report. Nobody has compared it with the manuals field by field."
+reason = "The manifest lists what the models and definitions report, and a test checks the list of silent faults of the MPC5744P. Nobody has compared it with the manuals field by field."
 
 [requirement.IMPL-003]
 coverage = "partial"
@@ -53,7 +53,7 @@ reason = "The status is recorded, but no requirement has a complete review."
 
 [requirement.MCU-007]
 coverage = "partial"
-reason = "The mode and flag logic of resets, the boot header search and the start of the cores are tested. A reset takes no time in the model, and the skipped phases are not checked."
+reason = "The mode and flag logic of resets, the boot header search, the start of the cores and the count of watchdog resets are tested. A reset takes no time in the model, and the skipped phases are not checked. Of the DCF records only the one for SWT_0 has an effect."
 
 [requirement.MCU-008]
 coverage = "partial"
@@ -69,7 +69,7 @@ reason = "The peripheral tests check the request lines. The way to the core is t
 
 [requirement.MCU-015]
 coverage = "partial"
-reason = "Timeout, service sequences and reset are tested on the model, and one device test sees the reset. CR[MAPn] and CR[SMD] values 2 and 3 are not supported."
+reason = "Timeout, service sequences and reset are tested on the model. The device test needs an ELF that is built outside Cargo. CR[MAPn] and CR[SMD] values 2 and 3 are not supported."
 
 [requirement.MCU-018]
 coverage = "partial"
@@ -105,7 +105,7 @@ reason = "Frames and descriptors are tested. The 1588 timer, half duplex and the
 
 [requirement.MCU-031]
 coverage = "partial"
-reason = "A few faults and reactions are tested. Several fault inputs have no source in the model."
+reason = "A few faults and reactions are tested. Most fault inputs have no source: 62 on the MPC5744P and 63 on the MPC5748G, as the capability list names them."
 
 [requirement.MCU-033]
 coverage = "partial"
@@ -329,7 +329,7 @@ reason = "Tested with single scenarios. Fidelity instruction-timed is not run he
 
 [requirement.SW-005]
 coverage = "partial"
-reason = "One tracked ELF is tested. ELFs built with LLVM run in scenarios by hand."
+reason = "The tracked ELFs were all built with the e200 LLVM fork. No test loads an ELF of another toolchain."
 
 [requirement.SW-006]
 coverage = "partial"
@@ -382,3 +382,11 @@ reason = "As WEB-004. The export of scenario outcomes is not tested."
 [requirement.USER-004]
 coverage = "partial"
 reason = "The session refuses a write without confirmation. The dialog of the page is not tested."
+
+[requirement.ACC-012]
+coverage = "partial"
+reason = "The hash of the firmware in each scenario is checked. That the record of a run has the board revision, fidelity and tolerances is not."
+
+[requirement.SNAP-005]
+coverage = "partial"
+reason = "Damaged snapshots are refused. No test notices that the stored types changed while the format version stayed the same."
