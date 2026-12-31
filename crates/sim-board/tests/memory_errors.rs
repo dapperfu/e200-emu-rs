@@ -276,3 +276,79 @@ fn injected_faults_are_checked_and_declared() {
     b.load("dut", &reader(READ_SRAM), BootMode::Entry).unwrap();
     assert!(b.cell_faults().is_empty());
 }
+
+/// Purpose: A loop over a faulty cell reports in every round, also when all registers stay as
+/// they are. Skipping idle rounds must not lose a report.
+/// Rationale: The MEMU drops a known address, so one program clears the entry in each round and
+/// counts the flags in r31.
+/// Verifies MEM-012, TIME-004.
+#[test]
+fn an_idle_loop_over_a_faulty_cell_is_not_skipped() {
+    let quiet = [
+        0x7068_E000, // e_lis r3,0x4000
+        0x50C3_0000, // loop: e_lwz r6,0(r3)
+        0x79FF_FFFC, // e_b loop
+    ];
+    let clearing = [
+        0x7068_E000, // e_lis r3,0x4000
+        0x709F_E7F5, // e_lis r4,0xFFF5
+        0x7000_0000, // e_li r0,0
+        0x50C3_0000, // loop: e_lwz r6,0(r3)
+        0x50E4_0004, // e_lwz r7,4(r4)           ERR_FLAG
+        0x5404_0020, // e_stw r0,0x20(r4)        SR_CERR_STS0
+        0x54E4_0004, // e_stw r7,4(r4)
+        0x7CE7_2470, // e_srwi r7,r7,4
+        0x7FFF_3A14, // add r31,r31,r7
+        0x79FF_FFE8, // e_b loop
+    ];
+    let image = |words: &[u32]| Image {
+        entry: FLASH,
+        segments: vec![
+            Segment {
+                address: FLASH,
+                data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+                zero_fill: 0,
+            },
+            Segment {
+                address: SRAM,
+                data: vec![0x5A; 16],
+                zero_fill: 0,
+            },
+        ],
+        sha256: [7; 32],
+    };
+    for (words, address) in [
+        (&quiet[..], SRAM),
+        (&clearing[..], SRAM),
+        // The loop itself: every fetch meets the fault.
+        (&quiet[..], FLASH),
+    ] {
+        let result = |skip: bool, slices: &[u64]| {
+            let mut b = Bench::new(devkit()).unwrap();
+            b.load("dut", &image(words), BootMode::Entry).unwrap();
+            b.skip_idle(skip);
+            b.fault_cells("dut", address, 1, Some(us(100))).unwrap();
+            for t in slices {
+                run(&mut b, us(*t));
+            }
+            let registers = (0..0x340).map(|n| MEMU + 4 * n);
+            let memu: Vec<_> = registers
+                .map(|a| b.read_memory(&core(), a, 4).ok())
+                .collect();
+            (gpr(&b, 31), memu, b.snapshot().unwrap())
+        };
+        let plain = result(false, &[300]);
+        assert!(
+            words.len() > 3 || plain.1[1] != Some(vec![0; 4]),
+            "the error was seen"
+        );
+        for slices in [&[300][..], &[50, 100, 101, 250, 300]] {
+            let skipping = result(true, slices);
+            assert_eq!((skipping.0, &skipping.1), (plain.0, &plain.1));
+            assert!(skipping.2 == plain.2, "{address:X}: the snapshots differ");
+        }
+        if words.len() > 3 {
+            assert!(plain.0 > 50, "{} reports", plain.0);
+        }
+    }
+}
