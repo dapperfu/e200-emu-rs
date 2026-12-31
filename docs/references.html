@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference documents - e200-rs</title>
+<meta name="description" content="The code and the definitions cite manuals by document, revision and section. This register lists each cited document. It was collected on 2026-12-31 from the citations in crates, definitions, scenarios, firmware/acceptance, tests, tools">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Judge a result</p>
+<h1>Reference documents</h1>
+<p>The code and the definitions cite manuals by document, revision and section. This register lists each cited document. It was collected on 2026-12-31 from the citations in <code>crates</code>, <code>definitions</code>, <code>scenarios</code>, <code>firmware/acceptance</code>, <code>tests</code>, <code>tools</code> and <code>reqs</code>. The PDF files are in the submodule <code>e200_references</code>, which is not needed to build or run the simulator.</p>
+<p><strong>No document is cited with two different revisions.</strong> Three are cited without any, see <a href="#open-points">below</a>.</p>
+<p>&quot;Verified&quot; in this project means tested against these documents. It never means compared with a chip.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#devices">Devices</a></li>
+<li><a href="#boards">Boards</a></li>
+<li><a href="#architecture-and-instruction-sets">Architecture and instruction sets</a></li>
+<li><a href="#cores">Cores</a></li>
+<li><a href="#other-devices-for-a-core-profile-or-a-comparison">Other devices, for a core profile or a comparison</a></li>
+<li><a href="#standards">Standards</a></li>
+<li><a href="#open-points">Open points</a></li>
+<li><a href="#keeping-it-current">Keeping it current</a></li>
+</ul></nav>
+<h2 id="devices">Devices</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Revision cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">MPC5744P Reference Manual (MPC5744PRM)</th><td>Rev. 6, 06/2016</td><td><code>sim-peripherals</code>, <code>sim-mcu</code>, <code>sim-board</code>, <code>sim-pads</code>, <code>e200-core</code>, <code>e200-memory</code>, <code>e200-isa</code>, device, package and core definitions, scenarios, <code>firmware/acceptance</code></td></tr>
+<tr><th scope="row">MPC5744P Reference Manual Addendum (MPC5744PRMAD)</th><td>Rev. 2, 10/2017</td><td><code>sim-mcu</code>, <code>sim-board</code>, tests of <code>e200-core</code>, MPC5744P device, pad and package definitions, <code>firmware/acceptance/pwm-adc-loop</code></td></tr>
+<tr><th scope="row">MPC5748G Reference Manual (MPC5748GRM)</th><td>Rev. 7.1, 01/2019</td><td><code>sim-peripherals</code>, <code>sim-mcu</code>, <code>sim-board</code>, <code>e200-core</code>, device definitions, scenarios</td></tr>
+<tr><th scope="row">IO_Signal_Description_and_Input_Multiplexing_Tables, workbook attached to MPC5748GRM</th><td>Rev. 6</td><td>MPC5748G pad and package definitions</td></tr>
+<tr><th scope="row">MPC5748G Data Sheet</th><td>Rev. 6, 11/2018</td><td>Pad levels in <code>sim-board</code>, tests of <code>sim-pads</code>, flash times in <code>sim-peripherals</code>. Also used for the MPC5744P, whose data sheet is not in the references</td></tr>
+<tr><th scope="row">MPC5607B Reference Manual</th><td>Rev. 7.1</td><td><code>sim-pads</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="boards">Boards</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Revision cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">DEVKIT-MPC5744P schematic SCH-29333</th><td>Rev E1</td><td><code>definitions/boards/devkit-mpc5744p-rev-e1.toml</code>, tests of <code>sim-board</code></td></tr>
+<tr><th scope="row">DEVKIT-MPC5748G schematic SCH-29030</th><td>Rev B and Rev D</td><td>One board definition for each revision, tests of <code>sim-board</code>. These are two boards, not a conflict</td></tr>
+</tbody>
+</table></div>
+<h2 id="architecture-and-instruction-sets">Architecture and instruction sets</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Revision cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">EREF 2.0</th><td>Rev. 0, 09/2011</td><td><code>e200-isa</code>, <code>e200-core</code>, <code>definitions/isa/booke.toml</code>, <code>vle32.toml</code></td></tr>
+<tr><th scope="row">VLEPEM</th><td>Rev. 0, 07/2007</td><td><code>e200-isa</code>, <code>definitions/isa/vle16.toml</code>, <code>vle32.toml</code>, <code>booke.toml</code></td></tr>
+<tr><th scope="row">SPEPEM</th><td>Rev. 0, 01/2008</td><td><code>definitions/isa/spe.toml</code>, <code>efpu.toml</code>, <code>e200-isa</code></td></tr>
+<tr><th scope="row">LSPAPURM</th><td>Rev. 3, 12/2012</td><td><code>definitions/isa/lsp.toml</code>, <code>e200-isa</code></td></tr>
+<tr><th scope="row">SPE2PIM</th><td>Rev. 1.0, 08/2013</td><td><code>definitions/isa/spe2.toml</code></td></tr>
+<tr><th scope="row">EB689</th><td>Rev. 0, 2/2008</td><td><code>definitions/isa/efpu.toml</code>, <code>e200-isa</code>, e200z3 and e200z6 core profiles</td></tr>
+<tr><th scope="row">EB696</th><td>Rev. 0, 07/2008</td><td><code>definitions/isa/vle32.toml</code>, <code>e200-isa</code>, e200z0, e200z0h, e200z1 and e200z335 core profiles</td></tr>
+<tr><th scope="row">Power ISA</th><td>2.07 B</td><td><code>e_sc</code> in <code>definitions/isa/vle32.toml</code>, encoding test of <code>e200-isa</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="cores">Cores</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Revision cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">AN4802</th><td>Rev. 0, 10/2013</td><td>Most files in <code>definitions/cores</code></td></tr>
+<tr><th scope="row">e200z0CORERM</th><td>Rev. 0, 4/2008</td><td><code>e200-core</code>, e200z0 profiles</td></tr>
+<tr><th scope="row">e200z1CORERM</th><td>Rev. 0, 09/2008</td><td><code>e200-core</code>, e200z1 profile</td></tr>
+<tr><th scope="row">e200z3CORERM</th><td>Rev. 2, 06/2008</td><td><code>e200-core</code>, e200z3 profiles</td></tr>
+<tr><th scope="row">e200z4RM</th><td>Rev. 0, 10/2009</td><td><code>e200-core</code>, <code>e200-isa</code>, <code>e200-memory</code>, instruction tables</td></tr>
+<tr><th scope="row">e200z6RM</th><td>Rev. 0, 6/2004</td><td><code>e200-core</code>, e200z6 profiles</td></tr>
+<tr><th scope="row">e200z759n3CRM</th><td>Rev. 2, 01/2015</td><td><code>e200-core</code>, e200z759n3 profile</td></tr>
+<tr><th scope="row">e200z760RM</th><td>Rev. 2, 06/2012</td><td><code>e200-core</code>, e200z760n3 profile</td></tr>
+</tbody>
+</table></div>
+<h2 id="other-devices-for-a-core-profile-or-a-comparison">Other devices, for a core profile or a comparison</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Revision cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">MPC5553_MPC5554_RM</th><td>Rev. 5</td><td><code>e200z6.toml</code>, <code>e200z6_8k.toml</code></td></tr>
+<tr><th scope="row">MPC5565RM</th><td>Rev. 1</td><td><code>e200z6_vle_8k.toml</code></td></tr>
+<tr><th scope="row">MPC5566RM</th><td>none</td><td><code>e200z6_vle.toml</code></td></tr>
+<tr><th scope="row">MPC5534RM</th><td>none</td><td><code>e200z3.toml</code></td></tr>
+<tr><th scope="row">RM0349</th><td>none</td><td><code>e200z0h.toml</code></td></tr>
+<tr><th scope="row">RM0387</th><td>Rev. 4, 06/2018</td><td>Note in <code>e200z420n3.toml</code></td></tr>
+<tr><th scope="row">S32R274RM</th><td>Rev. 5</td><td><code>tests/differential/known.toml</code>, <code>reqs/open-questions.toml</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="standards">Standards</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Document</th><th scope="col">Edition cited</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Power Architecture 32-bit ABI Supplement, Embedded</th><td>1.0</td><td><code>e200-debug</code></td></tr>
+<tr><th scope="row">ISO 11898-1</th><td>2015 in <code>sim-scenario</code>, none in <code>sim-protocol</code></td><td>CAN frame lengths</td></tr>
+<tr><th scope="row">IEEE 802.3, clause 22</th><td>none</td><td>PHY registers of the ENET model</td></tr>
+<tr><th scope="row">RFC 6455</th><td>-</td><td>WebSocket test of <code>sim-native</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="open-points">Open points</h2>
+<ul>
+<li>MPC5566RM, MPC5534RM and RM0349 are cited without a revision. The files in <code>e200_references</code> are Rev. 2.1, Rev. 2.1 and Rev 6. The citations do not confirm that these were used.</li>
+<li>Some places cite a manual by name only, although another place gives its revision. The table shows the revision given elsewhere.</li>
+<li>Some files carry a later number on the cover than the citation, because the manual was reissued together with an addendum: MPC5744PRM 6.1, MPC5607B 7.2, MPC5553_MPC5554_RM 5.1, MPC5565RM 1.1 and S32R274RM 5.1.</li>
+<li>The cover of SPE2PIM says 1.0-2. The covers of the e200z1 and e200z3 manuals say e200z1RM and e200z3coreRM.</li>
+<li>The MPC5744P data sheet is not in the references. Its pad levels and flash times are assumptions, see <a href="definitions.html#known-gaps">Device, package and board definitions</a>.</li>
+</ul>
+<h2 id="keeping-it-current">Keeping it current</h2>
+<p>A change that cites a new document or a new revision also changes this table. When a revision changes, check every citation of that document, because section numbers move.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
