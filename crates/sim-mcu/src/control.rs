@@ -340,7 +340,7 @@ pub trait SimControl {
     fn now(&self) -> SimTime;
     fn retired(&self, core: &CoreRef) -> Control<u64>;
     fn pending_events(&self) -> usize;
-    /// False once a debugger changed guest state (MODE-013).
+    /// False once a debugger changed guest state or something without a model was used (MODE-013).
     fn qualifying(&self) -> bool;
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;

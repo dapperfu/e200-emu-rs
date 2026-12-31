@@ -9,5 +9,5 @@ mod hits;
 mod network;
 mod snapshot;
 
-pub use assembly::board;
+pub use assembly::{board, board_names};
 pub use bench::Bench;

@@ -32,8 +32,12 @@ pub fn port_signal(slot: Slot, port: Port) -> SignalKey {
 fn trigger_signal(slot: Slot, source: u16) -> SignalKey {
     (slot as u32) << 16 | 0x8000 | u32::from(source)
 }
+/// Signal of a clock that a pad can put out.
+fn clock_signal(node: Node) -> SignalKey {
+    0xFFFE_0000 | node as u32
+}
 /// Signal of a function that no model drives.
-const DEAD: SignalKey = 0xFFFF_0000;
+pub const DEAD: SignalKey = 0xFFFF_0000;
 
 pub struct Window {
     pub first: u32,
@@ -77,6 +81,8 @@ pub struct Layout {
     pub inputs: BTreeMap<u16, (Slot, Port)>,
     pub direct: BTreeMap<u16, Vec<(Slot, Port)>>,
     pub analog: BTreeMap<u16, Vec<(Slot, Port)>>,
+    /// Clock nodes that a pad can put out, with their signals.
+    pub pad_clocks: BTreeMap<Node, SignalKey>,
     pub unconnected: Vec<String>,
 }
 
@@ -147,6 +153,11 @@ impl Layout {
                 self.clock_out.entry((s, output)).or_default().push(n);
             }
         }
+        for name in ["CLKOUT0", "CLKOUT1"] {
+            if let Some(n) = self.node(name) {
+                self.pad_clocks.insert(n, clock_signal(n));
+            }
+        }
         for d in &tree.divider {
             if let (Some(by), Some(a), Some(b)) = (d.fixed, self.node(&d.input), self.node(&d.name))
             {
@@ -156,30 +167,30 @@ impl Layout {
         let split = !is_p(device);
         for (s, p) in device.silicon.peripheral.iter().enumerate() {
             for (role, name) in &p.clock {
+                let what = format!("{} clock input {role} from {name}", p.name);
                 let Some(node) = self.node(name) else {
+                    self.unconnected.push(what);
                     continue;
                 };
                 match wiring::clock(&p.model, role, split) {
                     Some(input) => self.clock_in.entry(node).or_default().push((s, input)),
-                    None if unclocked(&p.model, role) => {}
-                    None => self
-                        .unconnected
-                        .push(format!("{} clock input {role}", p.name)),
+                    None if present(&p.model, role).is_some() => {}
+                    None => self.unconnected.push(what),
                 }
-                let present = match (p.model.as_str(), role.as_str()) {
-                    ("cmu", "crystal") => cmu::CRYSTAL_ON,
-                    ("cmu", "monitored") => cmu::MONITORED_ON,
-                    _ => continue,
-                };
-                self.clock_present
-                    .entry(node)
-                    .or_default()
-                    .push((s, present));
+                if let Some(sink) = present(&p.model, role) {
+                    let users = self.clock_present.entry(node).or_default();
+                    users.push((s, sink));
+                }
             }
         }
         for c in &device.silicon.core {
-            if let (true, Some(n)) = (c.programmable, self.node(&c.clock)) {
-                self.core_clock.entry(n).or_default().push(c.id);
+            match self.node(&c.clock) {
+                Some(n) if c.programmable => self.core_clock.entry(n).or_default().push(c.id),
+                Some(_) => {}
+                None => {
+                    let what = format!("core {} clock from {}", c.name, c.clock);
+                    self.unconnected.push(what);
+                }
             }
         }
         for (name, module, input) in clock_inputs(device) {
@@ -230,6 +241,10 @@ impl Layout {
         for r in &device.silicon.route {
             let (a, b) = (slot(device, &r.from.module), slot(device, &r.to.module));
             let (Some(a), Some(b)) = (a, b) else {
+                self.unconnected.push(format!(
+                    "{}.{} to {}.{}",
+                    r.from.module, r.from.signal, r.to.module, r.to.signal
+                ));
                 continue;
             };
             let p = &device.silicon.peripheral;
@@ -405,6 +420,13 @@ impl Layout {
     }
 
     fn pads(&mut self, device: &Device) {
+        // Functions without a driver, with the places that select them.
+        let mut dead: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut note = |from: &str, signal: &str, place: String| {
+            dead.entry(format!("{from}.{signal}"))
+                .or_default()
+                .push(place);
+        };
         for p in &device.pads.pad {
             for d in &p.direct {
                 let target = slot(device, &d.module).and_then(|s| {
@@ -420,6 +442,8 @@ impl Layout {
             }
             for a in &p.analog {
                 let (Some(s), Some(first)) = (slot(device, &a.module), a.channel) else {
+                    let what = format!("{} to an analog input of {}", p.name, a.module);
+                    self.unconnected.push(what);
                     continue;
                 };
                 for ch in first..=a.last_channel.unwrap_or(first) {
@@ -428,6 +452,9 @@ impl Layout {
             }
             for o in &p.out {
                 let key = self.output(device, &o.module, &o.signal);
+                if key == DEAD {
+                    note(&o.module, &o.signal, format!("{} SSS {}", p.name, o.sss));
+                }
                 self.signals.insert(key);
             }
         }
@@ -444,16 +471,29 @@ impl Layout {
                     .unconnected
                     .push(format!("IMCR{} to {}.{}", i.imcr, i.module, i.signal)),
             }
-            for s in i.select.iter().filter_map(|s| s.from.as_ref()) {
+            for (sss, s) in i
+                .select
+                .iter()
+                .filter_map(|s| Some((s.sss, s.from.as_ref()?)))
+            {
                 let key = self.internal(device, &s.module, &s.signal);
+                if key == DEAD {
+                    note(&s.module, &s.signal, format!("IMCR{} SSS {sss}", i.imcr));
+                }
                 self.signals.insert(key);
             }
         }
+        let places = dead.into_iter();
+        self.unconnected
+            .extend(places.map(|(signal, at)| format!("output {signal} at {}", at.join(", "))));
     }
 
     /// The signal behind an output function of a pad.
     pub fn output(&self, device: &Device, module: &str, signal: &str) -> SignalKey {
         let found = slot(device, module).and_then(|s| {
+            if let Some(name) = wiring::pad_clock(module, signal) {
+                return self.pad_clocks.get(&self.node(name)?).copied();
+            }
             let port = wiring::output(&device.silicon.peripheral[s].model, signal)?;
             Some(port_signal(s, port))
         });
@@ -490,9 +530,13 @@ pub fn slot(device: &Device, name: &str) -> Option<Slot> {
     all.position(|p| p.name == name)
 }
 
-/// Clock inputs that need no connection: the model has no clocked behavior behind them.
-fn unclocked(model: &str, role: &str) -> bool {
-    role == "bus" || (model, role) == ("enet", "timer")
+/// Input that tells a model whether a clock is present.
+fn present(model: &str, role: &str) -> Option<u16> {
+    match (model, role) {
+        ("cmu", "crystal") => Some(cmu::CRYSTAL_ON),
+        ("cmu", "monitored") => Some(cmu::MONITORED_ON),
+        _ => None,
+    }
 }
 
 type Output = (&'static str, u16, &'static str);

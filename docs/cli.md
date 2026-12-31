@@ -106,7 +106,7 @@ The report of `run`, `gdb` and `core` has the format `e200-sim-run`:
 | `firmware` | Path, SHA-256, entry point and boot mode |
 | `configuration`, `defaults` | The effective configuration, and the settings that were not given |
 | `machine` | Memory and clock of a bare core, otherwise null |
-| `qualifying` | False when a debugger changed the state |
+| `qualifying` | False when a debugger changed the state, or the program used something without a model |
 | `reproducible` | False with a live interface or after a debugger write |
 | `debugger`, `live_interfaces` | What took part from outside |
 | `limitations` | What the result does not show |

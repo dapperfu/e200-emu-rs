@@ -2,9 +2,9 @@
 //!
 //! Reference: Req: WEB-008, WEB-010, PAD-004, plans/20261230_215228_e200-sim-parallel-build.md
 
-use crate::backend::{BOARDS, packages};
+use crate::backend::packages;
 use serde::Serialize;
-use sim_board::definition::{Active, Board, Color, PACKAGE_PREFIX, Package, Pin, package};
+use sim_board::definition::{Active, Color, PACKAGE_PREFIX, Package, Pin, package};
 use sim_mcu::control::{Control, ControlError};
 use sim_mcu::definition::{DefinitionError, Device};
 use std::collections::BTreeMap;
@@ -76,13 +76,6 @@ fn definition(errors: Vec<DefinitionError>) -> ControlError {
     }
 }
 
-pub fn board(name: &str) -> Control<Board> {
-    let Some((_, load)) = BOARDS.iter().find(|(n, _)| *n == name) else {
-        return Err(ControlError::UnknownName { name: name.into() });
-    };
-    load().map_err(definition)
-}
-
 /// The silicon revision that a package definition describes.
 pub fn revision(package_name: &str) -> Control<String> {
     match package(package_name) {
@@ -145,7 +138,7 @@ fn package_group(package: &Package, device: &Device) -> Group {
 
 impl BoardView {
     pub fn of_board(name: &str) -> Control<Self> {
-        let b = board(name)?;
+        let b = sim_board::board(name)?;
         let mut groups: Vec<Group> = b
             .file
             .connector
@@ -223,6 +216,6 @@ impl BoardView {
 }
 
 /// The boards and packages a user can select.
-pub fn targets() -> (Vec<&'static str>, Vec<&'static str>) {
-    (BOARDS.iter().map(|b| b.0).collect(), packages().to_vec())
+pub fn targets() -> Control<(Vec<String>, Vec<&'static str>)> {
+    Ok((sim_board::board_names()?, packages().to_vec()))
 }

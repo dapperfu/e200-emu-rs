@@ -205,6 +205,8 @@ fn unmodified_firmware_runs_on_the_board() {
     let r = json(&line);
     assert_eq!(r["outcome"], "completed");
     assert_eq!(r["time_ps"], "2000000000");
+    let device = &r["configuration"]["devices"][0];
+    assert_eq!(device["board"], "DEVKIT-MPC5744P-rev-E1");
     assert_eq!(r["cores"][0]["profile"], "e200z4251n3");
     assert_ne!(r["cores"][0]["retired"], "0");
     assert_eq!(r["firmware"]["sha256"].as_str().unwrap(), BLINK5_SHA256);

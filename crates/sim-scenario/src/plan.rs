@@ -173,34 +173,6 @@ struct Planner<'a> {
     capture: Vec<String>,
 }
 
-/// Finds a board by its name, or by `<name>-rev-<revision>`. A name with several revisions is
-/// refused (CFG-009).
-fn board(wanted: &str) -> Result<boards::Board, String> {
-    let all = [
-        boards::devkit_mpc5744p(),
-        boards::devkit_mpc5748g_rev_b(),
-        boards::devkit_mpc5748g_rev_d(),
-    ];
-    let mut known = vec![];
-    let mut found = vec![];
-    for b in all.into_iter().flatten() {
-        let full = format!("{}-rev-{}", b.file.name, b.file.revision);
-        if full.eq_ignore_ascii_case(wanted) {
-            return Ok(b);
-        }
-        if b.file.name.eq_ignore_ascii_case(wanted) {
-            found.push(b);
-        }
-        known.push(full);
-    }
-    let known = known.join(", ");
-    match (found.pop(), found.is_empty()) {
-        (Some(b), true) => Ok(b),
-        (Some(_), false) => Err(format!("board `{wanted}` has several revisions: {known}")),
-        (None, _) => Err(format!("board `{wanted}` is not known: {known}")),
-    }
-}
-
 impl Scenario {
     /// Purpose: Check every reference, time and range before a simulation is built.
     /// Reference: Req: SCN-006, CFG-007, CFG-008, CFG-009, plans/20261230_215228_e200-sim-parallel-build.md
@@ -366,14 +338,20 @@ impl<'a> Planner<'a> {
         self.set(&format!("{path}.device"), &d.device);
         self.set(&format!("{path}.revision"), &d.revision);
         self.optional(&format!("{path}.package"), d.package.as_ref());
-        self.optional(&format!("{path}.board"), d.board.as_ref());
         for (jumper, pins) in &d.jumpers {
             self.set(&format!("{path}.jumpers.{jumper}"), pins.join(" "));
         }
-        match d.board.as_deref().map(board) {
+        let found = d.board.as_deref().map(sim_board::board);
+        // The record names the revision, whatever form the scenario used.
+        let full = match &found {
+            Some(Ok(b)) => Some(b.full_name()),
+            _ => d.board.clone(),
+        };
+        self.optional(&format!("{path}.board"), full.as_ref());
+        match found {
             None if !d.jumpers.is_empty() => self.fail("jumpers need a board"),
             None => {}
-            Some(Err(e)) => self.fail(e),
+            Some(Err(e)) => self.fail(e.to_string()),
             Some(Ok(b)) => {
                 if !b.file.device.eq_ignore_ascii_case(&d.device) {
                     self.fail(format!(
@@ -394,7 +372,7 @@ impl<'a> Planner<'a> {
             device: d.device.clone(),
             revision: d.revision.clone(),
             package: d.package.clone(),
-            board: d.board.clone(),
+            board: full,
             jumpers: d.jumpers.clone().into_iter().collect(),
         }
     }

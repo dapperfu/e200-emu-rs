@@ -840,6 +840,7 @@ dependencies = [
 name = "sim-wasm"
 version = "0.1.0"
 dependencies = [
+ "e200-debug",
  "e200-isa",
  "serde",
  "serde_json",
@@ -847,6 +848,8 @@ dependencies = [
  "sim-kernel",
  "sim-mcu",
  "sim-nets",
+ "sim-scenario",
+ "sim-trace",
  "wasm-bindgen",
 ]
 

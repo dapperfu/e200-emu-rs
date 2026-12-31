@@ -1406,7 +1406,7 @@
           "$ref": "#/$defs/Dec"
         },
         "qualifying": {
-          "description": "False once a debugger changed guest state.",
+          "description": "False once a debugger changed guest state or something without a model was used.",
           "type": "boolean"
         },
         "reproducible": {

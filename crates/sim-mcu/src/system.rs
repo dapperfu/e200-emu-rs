@@ -34,6 +34,11 @@ pub enum Outgoing {
         signal: u32,
         drive: Drive,
     },
+    /// The clock behind a signal changed. Its edges are left to the receiver.
+    Clock {
+        signal: u32,
+        rate: Option<Rate>,
+    },
     Pad {
         mscr: u16,
         config: PadSetting,
@@ -643,6 +648,10 @@ impl System {
         }
         self.st.rates[node] = rate;
         let layout = self.layout.clone();
+        if let Some(signal) = layout.pad_clocks.get(&node) {
+            let signal = *signal;
+            self.outbox.push(Outgoing::Clock { signal, rate });
+        }
         for c in layout.core_clock.get(&node).into_iter().flatten() {
             self.st.core_rate[usize::from(*c)] = rate;
             self.touched = true;

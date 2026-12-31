@@ -5,15 +5,16 @@
 //! Reference: Req: QUAL-005, plans/20261230_215228_e200-sim-parallel-build.md
 
 use crate::backend::{Line, Program, Symbol};
-use crate::board::{BoardView, board};
+use crate::board::BoardView;
 use crate::lab::DEVICE;
+use sim_board::board;
 use sim_board::definition::Endpoint;
 use sim_kernel::SimTime;
 use sim_mcu::control::*;
 use sim_mcu::fake::FakeSim;
 use sim_nets::{Drive, Level, Strength};
 
-pub const BOARD: &str = "DEVKIT-MPC5744P Rev E1";
+pub const BOARD: &str = "DEVKIT-MPC5744P-rev-E1";
 const BASE: u32 = 0x0100_0000;
 /// The script ends with a stop for unmodeled behavior.
 const END_US: u64 = 2_000_000;
@@ -65,6 +66,7 @@ fn program() -> Program {
             ],
             sha256: [0; 32],
         },
+        elf: None,
         symbols: vec![symbol("start", 0, 3), symbol("loop", 3, 3)],
         lines: (0u32..)
             .zip(CODE)

@@ -150,7 +150,7 @@ fn finish(
     let mut reasons: Vec<String> = vec![reason];
     if !sim.qualifying() {
         verdict = verdict.max(Verdict::Inconclusive);
-        reasons.push("a debugger changed guest state".into());
+        reasons.push("the run does not qualify: a debugger changed guest state, or the program used something without a model".into());
     }
     let mut overall = assertions
         .iter()
