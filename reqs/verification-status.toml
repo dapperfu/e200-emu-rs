@@ -89,7 +89,7 @@ reason = "The input voltage is given to the model. The way from the pad is not p
 
 [requirement.MCU-024]
 coverage = "partial"
-reason = "Frame level. CAN FD on the MPC5748G is not supported, and arbitration and matching take no time."
+reason = "Frame level, with CAN FD on the MPC5748G. Arbitration and matching take no time, and nothing was compared with a CAN FD device."
 
 [requirement.MCU-027]
 coverage = "partial"
