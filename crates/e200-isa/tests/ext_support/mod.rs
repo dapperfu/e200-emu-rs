@@ -3,6 +3,7 @@
 
 use e200_isa::*;
 use e200_memory::Width;
+use std::sync::LazyLock;
 
 const fn profile(name: &'static str, gpr_bits: u8, features: &'static [Feature]) -> CoreProfile {
     CoreProfile {
@@ -137,17 +138,20 @@ pub fn encode(id: &str, fields: &[u32]) -> u32 {
     w
 }
 
-/// Decodes and executes one word on `core`.
+/// Decodes and executes one word on `core`, which is one of `ALL`.
 pub fn run(
     core: &CoreProfile,
     cpu: &mut CpuState,
     ram: &mut Ram,
     word: u32,
 ) -> Result<Flow, Exception> {
-    let op = Decoder::new(core, true)
+    static DECODERS: LazyLock<Vec<Decoder>> =
+        LazyLock::new(|| ALL.iter().map(|c| Decoder::new(c, true)).collect());
+    let i = ALL.iter().position(|c| c.name == core.name).unwrap();
+    DECODERS[i]
         .decode(word, 0x100)
-        .unwrap_or_else(|e| panic!("{word:#010x} on {}: {e:?}", core.name));
-    op.def.handler.expect("decoded forms have a handler")(cpu, ram, &op)
+        .unwrap_or_else(|e| panic!("{word:#010x} on {}: {e:?}", core.name))
+        .execute(cpu, ram)
 }
 
 /// A state with MSR[SPE] set and the given 64-bit registers.
