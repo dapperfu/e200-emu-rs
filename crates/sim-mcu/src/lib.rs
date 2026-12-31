@@ -14,6 +14,7 @@ mod repeat;
 mod system;
 mod unit;
 pub mod wiring;
+mod words;
 
 pub use boot::BootInfo;
 pub use factory::Surroundings;

@@ -9,6 +9,7 @@ use crate::flash_port::{self, Buffers};
 use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
 use crate::repeat::{Outside, Seen};
 use crate::unit::{Block, FlashStore, Unit};
+use crate::words::Words;
 use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
 };
@@ -213,6 +214,8 @@ pub struct System {
     checkers: [Option<Slot>; 2],
     /// A checker injects errors, so each access must be shown to it.
     injecting: bool,
+    /// What the cores read from flash.
+    words: Words,
 }
 
 impl System {
@@ -336,6 +339,7 @@ impl System {
             one_port: crate::layout::is_p(&device),
             checkers: ["XBIC_0", "XBIC_1"].map(|name| slot(&device, name)),
             injecting: false,
+            words: Words::new(),
             device,
         };
         let layout = s.layout.clone();
@@ -452,6 +456,9 @@ impl System {
         slot: Slot,
         f: impl FnOnce(&mut dyn Peripheral, &mut Ctx) -> R,
     ) -> Option<R> {
+        if slot == self.flash || Some(slot) == self.smpu {
+            self.words.renew();
+        }
         let mut ctx = Ctx::new(self.now());
         let r = f(self.units[slot].model_mut()?, &mut ctx);
         let effects = ctx.into_effects();
@@ -939,6 +946,7 @@ impl System {
         }
     }
     pub fn flash_mut(&mut self) -> Option<&mut FlashStore> {
+        self.words.renew();
         match self.units[self.flash].block_mut() {
             Some(Block::Flash(f)) => Some(f.array_mut()),
             _ => None,
@@ -978,6 +986,7 @@ impl System {
 
     /// Rebuilds what follows from the state after a restore.
     pub fn renew(&mut self) {
+        self.words.renew();
         self.refresh_waits();
         self.refresh_injection();
     }
@@ -1124,11 +1133,14 @@ impl System {
             return None;
         }
         if let Some(target) = self.flash_address(addr) {
-            let Some(Block::Flash(f)) = self.units[self.flash].block_mut() else {
+            let Some(Block::Flash(f)) = self.units[self.flash].block() else {
                 return None;
             };
             if !f.idle() {
                 return None;
+            }
+            if let Some(data) = f.array().read_clean(target & !7, Width::Double) {
+                self.words.set(addr, data);
             }
             let data = f.array().read_clean(target, width)?;
             let wait_states = self.flash_wait(target, access, master);
@@ -1182,6 +1194,7 @@ impl System {
             return Err(BusErrorKind::Unmapped);
         };
         if access == Access::Write {
+            self.words.renew();
             self.changes += 1;
             return match f.interlock_write(addr, width, data) {
                 InterlockResult::Accepted => {
@@ -1585,21 +1598,28 @@ fn set(all: &mut BTreeSet<(usize, u16)>, key: (usize, u16), on: bool) {
     }
 }
 
-impl Bus for System {
-    fn read(
+impl System {
+    /// A read that is not a word of flash seen before, or that has wait states.
+    #[inline(never)]
+    fn read_slowly(
         &mut self,
         addr: u32,
         width: Width,
         access: Access,
         attrs: Attrs,
     ) -> Result<BusResponse, BusError> {
-        if !attrs.reservation
-            && !self.injecting
-            && self.stack.is_empty()
-            && self.outbox.is_empty()
-            && let Some(r) = self.read_memory(addr, width, access, attrs.master)
+        if !attrs.reservation && !self.injecting && self.stack.is_empty() && self.outbox.is_empty()
         {
-            return Ok(r);
+            if let Some(data) = self.words.get(addr, width) {
+                debug_assert_eq!(self.look(addr, width), Some(data), "flash at 0x{addr:08X}");
+                let target = self.flash_address(addr);
+                let wait_states =
+                    target.map_or(0, |target| self.flash_wait(target, access, attrs.master));
+                return Ok(BusResponse { data, wait_states });
+            }
+            if let Some(r) = self.read_memory(addr, width, access, attrs.master) {
+                return Ok(r);
+            }
         }
         let r = self.access(addr, width, access, 0, attrs);
         if r.is_err() {
@@ -1613,6 +1633,32 @@ impl Bus for System {
             self.st.reservations.insert(attrs.master.0, addr & !7);
         }
         r
+    }
+}
+
+impl Bus for System {
+    #[inline]
+    fn read(
+        &mut self,
+        addr: u32,
+        width: Width,
+        access: Access,
+        attrs: Attrs,
+    ) -> Result<BusResponse, BusError> {
+        if !attrs.reservation
+            && !self.injecting
+            && !self.timed
+            && self.stack.is_empty()
+            && self.outbox.is_empty()
+            && let Some(data) = self.words.get(addr, width)
+        {
+            debug_assert_eq!(self.look(addr, width), Some(data), "flash at 0x{addr:08X}");
+            return Ok(BusResponse {
+                data,
+                wait_states: 0,
+            });
+        }
+        self.read_slowly(addr, width, access, attrs)
     }
     fn write(
         &mut self,
