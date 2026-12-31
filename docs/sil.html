@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test embedded firmware with e200-rs</title>
+<meta name="description" content="Software-in-the-loop tests for e200 firmware: write a scenario in YAML, inject faults, drive the run from Python and use the result in CI.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html" aria-current="page">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<h1>Test firmware without the board</h1>
+<p class="lead">In a software-in-the-loop (SIL) test, the real firmware runs on a simulated chip, and simulated equipment stands around it. The equipment is built into e200-rs and shares the clock of the firmware.</p>
+
+<div class="scroll"><table>
+<thead><tr><th scope="col">On the bench</th><th scope="col">In a test</th></tr></thead>
+<tbody>
+<tr><th scope="row">Press a button, turn the potentiometer</th><td><code>press</code>, <code>turn</code></td></tr>
+<tr><th scope="row">Signal generator, voltage source</th><td><code>drive</code>, <code>periodic</code>, <code>waveform</code></td></tr>
+<tr><th scope="row">CAN adapter</th><td><code>can</code> to send, <code>can_frames</code> to check</td></tr>
+<tr><th scope="row">Logic analyzer</th><td><code>capture</code>, saved as a VCD file</td></tr>
+<tr><th scope="row">Cut a wire, short two pins</th><td><code>fault</code></td></tr>
+<tr><th scope="row">Read the result and decide</th><td><code>assertions</code></td></tr>
+</tbody></table></div>
+
+<h2 id="first">Write the first test</h2>
+<p>A test is one YAML file, called a scenario. This one runs an example program that switches the blue LED with button SW1 and answers XCP commands on CAN. Build the simulator <a href="emulate.html#build">as described</a>, then save this as <code>mine/button.yaml</code>:</p>
+<pre><code>schema: 1
+name: button
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    board: DEVKIT-MPC5744P
+    firmware: {path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf}
+duration: 400ms
+timing: instruction-timed
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 100%}}
+  - {id: button, at: 200ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: connect, at: 350ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
+
+assertions:
+  - id: blue-on
+    response: {after: {stimulus: button}, within: 21ms, signal: dut.LED_BLUE, edge: falling}
+  - id: xcp-answer
+    can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 05 01 08 00 08 01 01, between: [350ms, 400ms], count: 1}
+  - id: no-reset
+    resets: {device: dut, count: 0}</code></pre>
+<p>The LED is on while its pin is low, so the test waits for a falling edge. The program samples the button every 10 ms and wants two equal samples, which gives the limit of 21 ms.</p>
+<pre><code>target/release/e200-sim test mine/button.yaml</code></pre>
+<pre class="out"><code>button: pass</code></pre>
+
+<h3 id="fail">See it fail</h3>
+<p>A test that cannot fail proves nothing. Change <code>21ms</code> to <code>5ms</code> and run it again:</p>
+<pre class="out"><code>button: fail
+  run: the duration was reached
+  blue-on: fail: expected dut.LED_BLUE has a falling edge 5 ms after 200 ms, observed no response within 5 ms after 200 ms
+e200-sim: button: fail: 1 of 3 assertions did not pass</code></pre>
+<p>To see the signals, add <code>--capture mine/button.vcd</code> and open the file in a VCD viewer such as GTKWave.</p>
+
+<h2 id="own">Adapt it to your firmware</h2>
+<ol>
+<li>Change <code>path</code>, and <code>board</code> if needed. <code>e200-sim boards DEVKIT-MPC5744P</code> lists the names of all pins and parts.</li>
+<li>Connect what your test needs under <code>nets</code>, for example <code>wire: {connect: [dut.J1-4, dut.J1-6]}</code>.</li>
+<li>Take the expected values from your specification or a manual, not from a first run.</li>
+<li>Check the file with <code>--check</code>. It prints nothing when the file is correct.</li>
+</ol>
+<p>The checks cover levels, edges, pulse widths, periods, duty cycles, response times, CAN frames, UART text and resets. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/scenarios.md">Scenarios</a> describes each one, and the repository has <a href="https://github.com/dapperfu/e200-emu-rs/tree/main/scenarios">about 40 examples</a>.</p>
+
+<h2 id="faults">Inject faults</h2>
+<p>Faults are where a simulator helps most, because many of them are hard to cause on a board, or damage it.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Fault</th><th scope="col">Stimulus</th></tr></thead>
+<tbody>
+<tr><th scope="row">A broken wire</th><td><code>fault: {disconnect: dut.J1-6}</code></td></tr>
+<tr><th scope="row">A pin stuck low until 350 ms</th><td><code>fault: {stuck_low: dut.SW1, until: 350ms}</code></td></tr>
+<tr><th scope="row">Two pins shorted</th><td><code>fault: {short: [dut.J1-4, dut.J1-6]}</code></td></tr>
+<tr><th scope="row">A wrong bit in SRAM or flash</th><td><code>fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}</code></td></tr>
+<tr><th scope="row">A wrong bit inside the core</th><td><code>fault: {core: {device: dut, core: main, target: write_data, mask: 1}}</code></td></tr>
+</tbody></table></div>
+<p>The last one is for safety firmware on the MPC5744P. With <code>lockstep: on</code>, a checker core runs behind core 0. When they differ, the fault goes to the FCCU, and your firmware has to react. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/scenarios/lockstep-fault-reaction.yaml">lockstep-fault-reaction.yaml</a> checks that a program is reset once and then stays in its safe state.</p>
+<div class="note">
+<p>Both simulated cores run the same code. The share of faults that a test detects says nothing about the diagnostic coverage of the chip.</p>
+</div>
+
+<h2 id="python">React to the firmware from Python</h2>
+<p>A scenario has fixed inputs. A script can decide the next step from what it has seen, for example to simulate a motor. Start the simulator as a server:</p>
+<pre><code>target/release/e200-sim serve firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --board DEVKIT-MPC5744P --timing instruction-timed --tcp 127.0.0.1:5000 --once</code></pre>
+<p>Save this as <code>mine/press.py</code>:</p>
+<pre><code>from e200_sil import HIGH, LOW, MS, Client
+
+LED = "dut.LED_BLUE"
+
+with Client.tcp("127.0.0.1", 5000, timeout=300) as sim:
+    sim.capture(LED)
+    for expected in ("low", "high"):  # low is on
+        run = sim.run_for(100 * MS)
+        assert run.reason == "time_reached", run.stop
+        sim.drive("dut.SW1", HIGH)
+        sim.run_for(50 * MS)
+        sim.drive("dut.SW1", LOW)
+        assert sim.observe(LED)[0].state == expected
+    for edge in sim.edges():
+        print(f"{edge.time / MS:8.3f} ms {edge.endpoint} {edge.state}")</code></pre>
+<pre><code>PYTHONPATH=clients/python python3 mine/press.py</code></pre>
+<pre class="out"><code>  40.893 ms dut.LED_BLUE high
+ 110.955 ms dut.LED_BLUE low
+ 260.991 ms dut.LED_BLUE high</code></pre>
+<p>Time stands still between the calls, so the script may take as long as it wants. The client is one file without dependencies. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Its page</a> shows how to use it with pytest, and <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/protocol.md">SIL protocol</a> describes the messages for other languages.</p>
+
+<h2 id="ci">Run the tests in CI</h2>
+<p>The command takes many files, runs them on all processors and writes a JUnit report:</p>
+<pre><code>target/release/e200-sim test mine/*.yaml --junit results.xml</code></pre>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Exit status</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row">0</th><td>Every scenario passed</td></tr>
+<tr><th scope="row">1</th><td>A check failed</td></tr>
+<tr><th scope="row">2</th><td>The command or a file is wrong. Nothing was simulated</td></tr>
+<tr><th scope="row">3</th><td>The run stopped early, for example at a register without a model</td></tr>
+<tr><th scope="row">4</th><td>A check could not be decided, for example because a pin had no defined level</td></tr>
+</tbody></table></div>
+<p>The reports contain no date and no data of the computer. Equal runs give equal files, so you can compare them.</p>
+
+<h2 id="meaning">What a pass proves</h2>
+<ul>
+<li><strong>It can find</strong> wrong pins, wrong register values, missing frames, a fault that is not handled and an unexpected reset.</li>
+<li><strong>It cannot show</strong> electrical problems, real execution times or the behavior of parts without a model.</li>
+<li><strong>Nothing has been compared with hardware.</strong> Do not use the times to prove a deadline, and repeat important tests on the board.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
