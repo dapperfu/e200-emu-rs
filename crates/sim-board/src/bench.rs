@@ -935,7 +935,12 @@ impl Bench {
         // Between runs anyone may have changed anything, or set a breakpoint.
         for u in &mut self.units {
             u.mcu.sys.interfere();
+            (u.mcu.quiet, u.mcu.skip_idle) = (false, self.skip_idle);
         }
+        let free = goal.is_none() && budget == u64::MAX && !self.select.instructions;
+        // The next event stays the same while cores run without an effect outside them.
+        let mut known: Option<Option<(SimTime, Turn)>> = None;
+        let mut leapt = None;
         loop {
             if let Some(reason) = self.broken.clone() {
                 return reason;
@@ -945,7 +950,15 @@ impl Bench {
                     return self.failure(i, what);
                 }
             }
-            let event = self.next_event();
+            let event = known.take().unwrap_or_else(|| self.next_event());
+            debug_assert_eq!(event, self.next_event());
+            let goal_time = event.map_or(end, |e| e.0.min(end));
+            if !free || !self.units.iter().all(|u| u.mcu.looping()) {
+                leapt = None;
+            } else if leapt != Some(goal_time) {
+                self.leap(goal_time);
+                leapt = Some(goal_time);
+            }
             let core = self.next_core();
             let event_time = event.map_or(SimTime::MAX, |e| e.0);
             let core_time = core.as_ref().map_or(SimTime::MAX, |c| c.start);
@@ -972,6 +985,9 @@ impl Bench {
                 count = 1;
             }
             let (retired, pause) = self.run_core(&next, limit, count);
+            if self.units[next.device].mcu.quiet {
+                known = Some(event);
+            }
             budget = budget.saturating_sub(retired);
             if let Some(reason) = self.stopped(&next, pause) {
                 return reason;
@@ -994,6 +1010,9 @@ impl Bench {
     }
 
     fn stopped(&self, next: &Next, pause: Pause) -> Option<StopReason> {
+        if pause == Pause::Continue {
+            return None;
+        }
         let core = self.core_ref(next.device, next.core);
         Some(match pause {
             Pause::Continue => return None,
@@ -1012,6 +1031,15 @@ impl Bench {
         })
     }
 
+    /// Skips the rounds of the loops that all cores are in.
+    fn leap(&mut self, limit: SimTime) {
+        let wakes = self.units.iter().filter_map(|u| u.mcu.next_wake());
+        let limit = wakes.min().map_or(limit, |t| t.min(limit));
+        for (u, hits) in self.units.iter_mut().zip(&mut self.world.hits) {
+            u.mcu.leap(limit, &mut Probe { hits, taken: None });
+        }
+    }
+
     fn run_core(&mut self, next: &Next, limit: SimTime, count: u64) -> (u64, Pause) {
         let (i, n) = (next.device, next.core);
         let trace = self.select;
@@ -1021,7 +1049,6 @@ impl Bench {
             hits: &mut self.world.hits[i],
             taken: trace.interrupts.then(Vec::new),
         };
-        unit.mcu.skip_idle = self.skip_idle;
         let r = unit.mcu.run_core(n, next.start, limit, count, &mut probe);
         let taken = probe.taken.unwrap_or_default();
         let now = unit.mcu.sys.now();

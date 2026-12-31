@@ -120,6 +120,8 @@ pub struct Mcu {
     lanes: Vec<Lane>,
     /// The loop of each core. Not part of the state, because it changes no result.
     searches: Vec<Search>,
+    /// The last run of a core had no effect outside it.
+    pub quiet: bool,
     options: McuOptions,
     mode: BootMode,
     entry: u32,
@@ -215,6 +217,7 @@ impl Mcu {
             sys,
             searches: lanes.iter().map(|_| Search::default()).collect(),
             lanes,
+            quiet: false,
             options,
             mode: BootMode::BootHeader,
             entry: 0,
@@ -509,6 +512,44 @@ impl Mcu {
         }
     }
 
+    /// Whether every running core is in a known loop, and none has an interrupt to take.
+    pub fn looping(&self) -> bool {
+        self.skip_idle
+            && self.lanes.iter().zip(&self.searches).all(|(l, s)| {
+                let known = || s.round(self.sys.changes()).is_some();
+                let still = l.core.state() != RunState::Running || known();
+                l.clock.is_none() || still && !l.core.interrupt_pending()
+            })
+    }
+
+    /// Purpose: Let all cores skip rounds of their loops up to `limit`.
+    /// Rationale: No round changes anything that another core sees, so the order in which the
+    /// cores do them makes no difference. Without this, cores that run at the same time take
+    /// turns after each instruction.
+    /// Assumptions: [`Self::looping`] holds for all devices of the board.
+    /// Constraints: Each core still runs its last instructions one by one, in the right order.
+    /// Reference: Req: TIME-004, TIME-019, plans/20261231_111250_simulation-speed.md
+    pub fn leap(&mut self, limit: SimTime, observer: &mut dyn Observer) {
+        let Some(limit) = limit.0.checked_sub(1).map(SimTime) else {
+            return;
+        };
+        for (n, (lane, search)) in self.lanes.iter_mut().zip(&self.searches).enumerate() {
+            if let Some(clock) = lane.clock
+                && lane.core.state() == RunState::Running
+            {
+                let last = clock.ticks_at(limit);
+                lane.leap(n, search, last, u64::MAX, &mut self.sys, observer);
+            }
+        }
+    }
+
+    /// When the first core that waits has a timer event.
+    pub fn next_wake(&self) -> Option<SimTime> {
+        let waits = |n: &usize| self.lanes[*n].core.state() != RunState::Running;
+        let waiting = (0..self.lanes.len()).filter(waits);
+        waiting.filter_map(|n| self.next_start(n)).min()
+    }
+
     /// Purpose: Run one core from its next start for as long as nothing else can interfere.
     /// Constraints: Instructions start before `limit`. `now` is the time all events up to which
     /// are done. The run ends early when an access has an effect outside the core.
@@ -590,6 +631,7 @@ impl Mcu {
                 break;
             }
         }
+        self.quiet = !self.sys.touched && self.sys.outbox.is_empty();
         let time = self.sys.now();
         if let Some(what) = &self.sys.problem {
             pause = Pause::Problem(what.clone());
