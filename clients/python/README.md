@@ -1,6 +1,6 @@
 # Python client
 
-`e200_sil.py` is a client for the [SIL protocol](../../docs/protocol.md). It is one file, uses only the standard library and needs Python 3.10 or later. Copy it or add this folder to `PYTHONPATH`.
+`e200_sil.py` is a client for the [SIL protocol](https://dapperfu.github.io/e200-emu-rs/protocol.html). It is one file, uses only the standard library and needs Python 3.10 or later. Copy it or add this folder to `PYTHONPATH`.
 
 ```python
 from e200_sil import HIGH, MS, Client
