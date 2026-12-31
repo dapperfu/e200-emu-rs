@@ -1508,12 +1508,18 @@ impl SimControl for Bench {
 
     fn can_send(&mut self, network: &str, frame: CanFrame) -> Control<()> {
         let n = self.network(network)?;
-        if frame.fd {
+        let format = if !frame.fd {
+            can::CanFormat::Classic
+        } else if frame.remote {
+            return Err(invalid("CAN FD has no remote frames"));
+        } else if let Some(format) = self.world.networks[n].fd_format() {
+            format
+        } else {
             return Err(ControlError::Unsupported {
-                message: "CAN FD frames".into(),
+                message: "CAN FD frames, because no controller of the network has CAN FD on".into(),
             });
-        }
-        let mut f = can::CanFrame::data(frame.id, frame.extended, &frame.data)
+        };
+        let mut f = can::CanFrame::with_format(frame.id, frame.extended, format, &frame.data)
             .ok_or_else(|| invalid("the identifier or the length is out of range"))?;
         f.remote = frame.remote;
         let member = self.world.networks[n].members.first();
