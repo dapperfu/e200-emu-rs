@@ -1,0 +1,8 @@
+name = "e200z424"
+family = "e200z4"
+gpr_bits = 32
+features = ["vle", "isel", "volatile_context", "wait", "machine_check_apu", "debug_apu", "reservation", "reservation_subword", "performance_monitor", "efpu_scalar", "efpu2", "lsp", "mpu"]
+mpu_entries = 24
+issue_width = 2
+reference = "MPC5744PRM Rev. 6, 14.1 to 14.4; AN4802 Rev. 0, table 2"
+notes = "Lockstep checker of MPC5744P core 0. It is not independently programmable: it only repeats and compares core 0. A subset of e200z4251n3 with the same registers, without caches and local memories. Volatile-context, wait, isel and subword reservation are provisional, as for e200z4251n3."
