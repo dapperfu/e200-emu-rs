@@ -8,6 +8,7 @@ use serde_saphyr::Spanned;
 use sim_board::definition as boards;
 use sim_kernel::SimTime;
 use sim_mcu::control::{BootMode, CanFrame, DeviceConfig, FaultSpec, Fidelity, Limits, SimConfig};
+use sim_mcu::definition::{mpc5744p, mpc5748g};
 use sim_nets::{Drive, Level, Strength};
 use sim_trace::Setting;
 use std::collections::{BTreeMap, BTreeSet};
@@ -369,7 +370,7 @@ impl<'a> Planner<'a> {
                 self.boards.insert(name, b);
             }
         }
-        DeviceConfig {
+        let mut config = DeviceConfig {
             name: name.into(),
             device: d.device.clone(),
             revision: d.revision.clone(),
@@ -377,6 +378,41 @@ impl<'a> Planner<'a> {
             board: full,
             jumpers: d.jumpers.clone().into_iter().collect(),
             watchdog,
+            crystals: vec![],
+            environment: vec![],
+        };
+        self.surroundings(&path, d, &mut config);
+        config
+    }
+
+    /// Checks the crystals and voltages against the device definition. An unknown device is
+    /// reported when the simulation is built.
+    ///
+    /// Reference: Req: CFG-002, CFG-007, CFG-008, plans/20261230_215228_e200-sim-parallel-build.md
+    fn surroundings(&mut self, path: &str, d: &Device, config: &mut DeviceConfig) {
+        if d.crystals.is_empty() && d.environment.is_empty() {
+            return;
+        }
+        let mut all = [mpc5744p(), mpc5748g()].into_iter().flatten();
+        let device = all.find(|x| x.name().eq_ignore_ascii_case(&d.device));
+        for (clock, frequency) in &d.crystals {
+            self.set(&format!("{path}.crystals.{clock}"), frequency);
+            let hz = u32::try_from(frequency.0 / 1000);
+            let Some(hz) = hz.ok().filter(|_| frequency.0 % 1000 == 0) else {
+                self.fail(format!("the crystal {clock} needs a frequency in whole Hz"));
+                continue;
+            };
+            if let Some(Err(e)) = device.as_ref().map(|x| x.check_crystal(clock, hz)) {
+                self.fail(e);
+            }
+            config.crystals.push((clock.clone(), hz));
+        }
+        for (name, volts) in &d.environment {
+            self.set(&format!("{path}.environment.{name}"), volts);
+            if let Some(Err(e)) = device.as_ref().map(|x| x.check_environment(name, volts.0)) {
+                self.fail(e);
+            }
+            config.environment.push((name.clone(), volts.0));
         }
     }
 
@@ -594,6 +630,12 @@ impl<'a> Planner<'a> {
                     "jumper {jumper} changes the voltage of `{part}`. Drive its pin with a voltage"
                 ));
             }
+        }
+        let changed = &self.scenario.devices[device];
+        if board.device == "MPC5744P" && changed.environment.contains_key("adc_reference") {
+            return Err(format!(
+                "adc_reference changes the voltage of `{part}`. Drive its pin with a voltage"
+            ));
         }
         Ok(Part::Potentiometer {
             endpoint: name.into(),

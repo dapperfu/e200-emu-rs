@@ -391,6 +391,26 @@
       },
       "type": "object"
     },
+    "Crystal": {
+      "additionalProperties": false,
+      "description": "A crystal in place of the one on the board.",
+      "properties": {
+        "clock": {
+          "description": "Clock source of the device, such as `XOSC`.",
+          "type": "string"
+        },
+        "hz": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clock",
+        "hz"
+      ],
+      "type": "object"
+    },
     "Dec": {
       "description": "Unsigned 64-bit integer in decimal",
       "pattern": "^(0|[1-9][0-9]{0,19})$",
@@ -459,8 +479,20 @@
             "null"
           ]
         },
+        "crystals": {
+          "items": {
+            "$ref": "#/$defs/Crystal"
+          },
+          "type": "array"
+        },
         "device": {
           "type": "string"
+        },
+        "environment": {
+          "items": {
+            "$ref": "#/$defs/Environment"
+          },
+          "type": "array"
         },
         "jumpers": {
           "items": {
@@ -848,6 +880,24 @@
       },
       "required": [
         "endpoints"
+      ],
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "A voltage around the device in place of the one on the board.",
+      "properties": {
+        "microvolts": {
+          "$ref": "#/$defs/SDec"
+        },
+        "name": {
+          "description": "Name in the device definition, such as `adc_reference`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "microvolts"
       ],
       "type": "object"
     },

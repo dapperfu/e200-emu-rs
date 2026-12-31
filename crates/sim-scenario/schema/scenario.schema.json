@@ -300,6 +300,20 @@
           "type": "boolean",
           "description": "Whether SWT_0 runs after a reset. Default true. False stands for a chip with a DCF record that turns it off."
         },
+        "crystals": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Frequency"
+          },
+          "description": "Crystals in place of those on the board, by clock source, such as XOSC. Whole Hz."
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Volts"
+          },
+          "description": "Voltages in place of those of the board: adc_reference, and on the MPC5748G adc_supply."
+        },
         "firmware": {
           "$ref": "#/$defs/Firmware"
         },

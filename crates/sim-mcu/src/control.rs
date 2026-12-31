@@ -108,6 +108,16 @@ pub struct DeviceConfig {
     ///
     /// Reference: MPC5748GRM Rev. 7.1, 11.5.1 and 52.1; MPC5744PRM Rev. 6, 7.11.1.2
     pub watchdog: bool,
+    /// Crystals other than those of the board: clock source of the device definition, such as
+    /// `XOSC`, and Hz.
+    ///
+    /// Reference: Req: CFG-002, plans/20261230_215228_e200-sim-parallel-build.md
+    #[serde(default)]
+    pub crystals: Vec<(String, u32)>,
+    /// Voltages around the device other than those of the board, in microvolts, by the names in
+    /// the device definition: `adc_reference`, and on the MPC5748G `adc_supply`.
+    #[serde(default)]
+    pub environment: Vec<(String, i64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

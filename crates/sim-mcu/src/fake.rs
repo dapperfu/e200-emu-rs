@@ -96,6 +96,8 @@ impl FakeSim {
                 board: None,
                 jumpers: vec![],
                 watchdog: true,
+                crystals: vec![],
+                environment: vec![],
             }],
             fidelity: Fidelity::Functional,
             strict,

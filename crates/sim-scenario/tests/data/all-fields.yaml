@@ -10,6 +10,7 @@ devices:
     board: DEVKIT-MPC5744P-rev-E1
     jumpers: {J174: [3-5, 4-6]}
     watchdog: false
+    crystals: {XOSC: 20MHz}
     firmware:
       path: dut.elf
       sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
@@ -19,6 +20,7 @@ devices:
     revision: "1"
     firmware: {path: peer.elf}
     boot: entry
+    environment: {adc_reference: 5V}
 duration: 100ms
 timing: instruction-timed
 strict: false

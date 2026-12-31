@@ -254,6 +254,20 @@ wire! {
 
     pub struct Jumper { pub name: String, pub pins: Vec<String> }
 
+    /// A crystal in place of the one on the board.
+    pub struct Crystal {
+        /// Clock source of the device, such as `XOSC`.
+        pub clock: String,
+        pub hz: u32,
+    }
+
+    /// A voltage around the device in place of the one on the board.
+    pub struct Environment {
+        /// Name in the device definition, such as `adc_reference`.
+        pub name: String,
+        pub microvolts: SDec,
+    }
+
     pub struct Device {
         /// Instance name, the prefix of its endpoints.
         pub name: String,
@@ -269,6 +283,10 @@ wire! {
         /// turns it off.
         #[serde(default = "yes")]
         pub watchdog: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub crystals: Vec<Crystal>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub environment: Vec<Environment>,
     }
 
     /// First and last address, both included.
@@ -349,6 +367,10 @@ impl From<Config> for c::SimConfig {
                     board: d.board,
                     jumpers: d.jumpers.into_iter().map(|j| (j.name, j.pins)).collect(),
                     watchdog: d.watchdog,
+                    crystals: d.crystals.into_iter().map(|x| (x.clock, x.hz)).collect(),
+                    environment: (d.environment.into_iter())
+                        .map(|x| (x.name, x.microvolts.0))
+                        .collect(),
                 })
                 .collect(),
             fidelity: match w.fidelity {
@@ -383,6 +405,18 @@ impl From<&c::SimConfig> for Config {
                         })
                         .collect(),
                     watchdog: d.watchdog,
+                    crystals: (d.crystals.iter())
+                        .map(|(clock, hz)| Crystal {
+                            clock: clock.clone(),
+                            hz: *hz,
+                        })
+                        .collect(),
+                    environment: (d.environment.iter())
+                        .map(|(name, uv)| Environment {
+                            name: name.clone(),
+                            microvolts: SDec(*uv),
+                        })
+                        .collect(),
                 })
                 .collect(),
             fidelity: match s.fidelity {

@@ -1,6 +1,6 @@
 //! Options that choose a device, package, board and simulation settings.
 
-use crate::args::{Args, Opt, many, number, opt, pair, wrong};
+use crate::args::{Args, Opt, frequency, many, number, opt, pair, wrong};
 use crate::exit::{Result, config};
 use e200_isa::CoreProfile;
 use sim_board::definition::{
@@ -34,6 +34,16 @@ pub const TARGET: &[Opt] = &[
         "watchdog",
         "on|off",
         "SWT_0 after a reset: on (default), or off as on a chip whose DCF record turns it off.",
+    ),
+    many(
+        "crystal",
+        "CLOCK=HZ",
+        "Crystal in place of the one on the board, as in XOSC=20MHz.",
+    ),
+    many(
+        "environment",
+        "NAME=VOLTS",
+        "Voltage around the device in place of the one on the board, as in adc_reference=5V.",
     ),
 ];
 
@@ -133,7 +143,7 @@ pub struct Selection {
 }
 
 /// Purpose: Check the whole choice before anything is built.
-/// Reference: Req: CLI-002, CFG-001, CFG-007, CFG-008, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: CLI-002, CFG-001, CFG-002, CFG-007, CFG-008, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn target(args: &Args) -> Result<Selection> {
     let mut defaults = vec![];
     let board = args.get("board").map(board).transpose()?;
@@ -207,6 +217,29 @@ pub fn target(args: &Args) -> Result<Selection> {
         let pins = pins.split(',').filter(|p| !p.is_empty());
         jumpers.push((name.into(), pins.map(String::from).collect()));
     }
+    let mut crystals: Vec<(String, u32)> = vec![];
+    for text in args.all("crystal") {
+        let bad = |why: &str| wrong("crystal", text, why);
+        let (clock, value) = text.split_once('=').ok_or_else(|| bad("CLOCK=HZ"))?;
+        if crystals.iter().any(|c| c.0 == clock) {
+            return Err(bad("each crystal once"));
+        }
+        let hz = frequency(value).ok_or_else(|| bad("a frequency in whole Hz, such as 20MHz"))?;
+        device.check_crystal(clock, hz).map_err(config)?;
+        crystals.push((clock.into(), hz));
+    }
+    let mut environment: Vec<(String, i64)> = vec![];
+    for text in args.all("environment") {
+        let bad = |why: &str| wrong("environment", text, why);
+        let (name, value) = text.split_once('=').ok_or_else(|| bad("NAME=VOLTS"))?;
+        if environment.iter().any(|e| e.0 == name) {
+            return Err(bad("each name once"));
+        }
+        let volts = value.parse::<sim_scenario::Volts>();
+        let volts = volts.map_err(|_| bad("a voltage, such as 5V"))?;
+        device.check_environment(name, volts.0).map_err(config)?;
+        environment.push((name.into(), volts.0));
+    }
     let package = board
         .as_ref()
         .map(|b| b.file.package.clone())
@@ -223,6 +256,8 @@ pub fn target(args: &Args) -> Result<Selection> {
                 board: board.as_ref().map(board_name),
                 jumpers,
                 watchdog,
+                crystals,
+                environment,
             },
             &mut defaults,
         )?,

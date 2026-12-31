@@ -22,6 +22,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 board: Some("DEVKIT-MPC5744P-rev-E1".into()),
                 jumpers: vec![],
                 watchdog: true,
+                crystals: vec![],
+                environment: vec![],
             }],
             fidelity: Fidelity::InstructionTimed,
             strict: true,

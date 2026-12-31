@@ -157,6 +157,8 @@ pub fn core(args: &Args) -> Result<Outcome> {
         board: None,
         jumpers: vec![],
         watchdog: true,
+        crystals: vec![],
+        environment: vec![],
     };
     let settings = select::settings(args, device, &mut defaults)?;
     let mut extra = vec![];
