@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e200-sim against qemu-system-e200</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5b56;--rule:#d9d5cc;--code:#f1efe9;--accent:#2f5d8a}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#e8e6e0;--muted:#a09d95;--rule:#3a3833;--code:#22211e;--accent:#8fb6dc}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 18px 64px}
+h1{font-size:1.9rem;line-height:1.2}h2{margin-top:2.4em;font-size:1.3rem}
+p,li{max-width:75ch}a{color:var(--accent)}
+nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2em 1.2em;font-size:.93rem}
+.scroll{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{padding:7px 14px 7px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+thead th{color:var(--muted);font-weight:600;border-bottom-width:2px}
+tbody th{font-weight:500}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+code,pre{font:.9em/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:4px}
+code{padding:.08em .3em;overflow-wrap:anywhere}pre{padding:12px 14px;overflow-x:auto}pre code{padding:0;overflow-wrap:normal;font-size:1em}
+</style>
+</head>
+<body>
+<main>
+<h1>e200-sim against qemu-system-e200</h1>
+<p>Measured on 2026-12-31 with Hello_World_FreeRTOS on the DEVKIT-MPC5744P. These are results of one laptop on battery, not a promise. Reference: Req: RES-003, HW-003.</p>
+<nav aria-label="Contents"><ul><li><a href="#result">Result</a></li><li><a href="#full-speed">Full speed</a></li><li><a href="#stepping-with-one-led-reading-per-step">Stepping with one LED reading per step</a></li><li><a href="#from-reset-to-the-first-light">From reset to the first light</a></li><li><a href="#stepping-with-the-gdb-protocol">Stepping with the GDB protocol</a></li><li><a href="#how-much-the-processor-cores-matter">How much the processor cores matter</a></li><li><a href="#method">Method</a></li><li><a href="#repeat-it">Repeat it</a></li></ul></nav>
+<h2 id="result">Result</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Question</th><th scope="col" class="n">e200-sim</th><th scope="col" class="n">qemu-system-e200</th><th scope="col">Faster</th></tr></thead>
+<tbody>
+<tr><th scope="row">Run 10 virtual seconds as fast as possible</th><td class="n">0.18 s</td><td class="n">0.92 s (shift=4), 1.83 s (shift=3)</td><td>e200-sim, 5 to 10 times</td></tr>
+<tr><th scope="row">Execute every instruction, without skipping idle loops</th><td class="n">24 million/s</td><td class="n">680 million/s</td><td>QEMU, 28 times</td></tr>
+<tr><th scope="row">Step one instruction and read the LED, over SIL</th><td class="n">52,000 steps/s</td><td class="n">24,000 steps/s</td><td>e200-sim, 2.2 times</td></tr>
+<tr><th scope="row">Step one instruction and read the LED pin, over GDB</th><td class="n">81,000 steps/s</td><td class="n">25,000 steps/s</td><td>e200-sim, 3.2 times</td></tr>
+<tr><th scope="row">Single-step from reset until the LED is on</th><td class="n">1.8 s</td><td class="n">5.2 s (shift=4), 6.8 s (shift=3)</td><td>e200-sim, 2.9 to 3.7 times</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>e200-sim wins the full-speed run only because it skips idle loops.</strong> This firmware does almost nothing but wait. Firmware that keeps the core busy gets no such gain, and QEMU then executes far more instructions per second.</li>
+<li><strong>e200-sim steps faster</strong> at every step size that was measured.</li>
+</ul>
+<h2 id="full-speed">Full speed</h2>
+<p>One request runs the program from reset. The median of five rounds, with the range in brackets.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Simulator</th><th scope="col" class="n">Virtual time</th><th scope="col" class="n">Instructions</th><th scope="col" class="n">Wall time</th><th scope="col" class="n">Times real time</th><th scope="col" class="n">Million instructions/s</th></tr></thead>
+<tbody>
+<tr><th scope="row">e200-sim</th><td class="n">10 s</td><td class="n">1,599,207,789</td><td class="n">0.184 s (0.175 to 0.203)</td><td class="n">54</td><td class="n">8,716, most of them skipped</td></tr>
+<tr><th scope="row">QEMU, shift=4</th><td class="n">10 s</td><td class="n">625,000,000</td><td class="n">0.920 s (0.880 to 1.002)</td><td class="n">10.9</td><td class="n">680</td></tr>
+<tr><th scope="row">QEMU, shift=3</th><td class="n">10 s</td><td class="n">1,250,000,000</td><td class="n">1.833 s (1.751 to 1.882)</td><td class="n">5.5</td><td class="n">682</td></tr>
+<tr><th scope="row">e200-sim <code>--no-idle-skip</code></th><td class="n">1 s</td><td class="n">159,216,804</td><td class="n">6.565 s (6.228 to 9.451)</td><td class="n">0.15</td><td class="n">24</td></tr>
+</tbody></table></div>
+<p><code>shift=N</code> gives each instruction of QEMU 2^N ns of virtual time, which sets the speed of its core: 125 million instructions per second with 3, 62.5 million with 4. e200-sim executes 159 million per virtual second here. So <code>shift=3</code> is the closer match in work, and <code>shift=4</code> is what the QEMU documents use.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Simulator</th><th scope="col" class="n">Start of the process to the first answer</th><th scope="col" class="n">Peak memory</th></tr></thead>
+<tbody>
+<tr><th scope="row">e200-sim</th><td class="n">0.117 s</td><td class="n">16 MiB</td></tr>
+<tr><th scope="row">QEMU, shift=4</th><td class="n">0.017 s</td><td class="n">30 MiB</td></tr>
+<tr><th scope="row">QEMU, shift=3</th><td class="n">0.018 s</td><td class="n">30 MiB</td></tr>
+</tbody></table></div>
+<p>The start is not part of the wall time above.</p>
+<h2 id="stepping-with-one-led-reading-per-step">Stepping with one LED reading per step</h2>
+<p>The program first runs for 100 ms. Then each step is one request to advance and one to read the red LED, each with its answer. Microseconds of wall time per step, median of five rounds, everything on one processor core.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col" class="n">Step</th><th scope="col" class="n">e200-sim</th><th scope="col" class="n">QEMU, shift=3</th><th scope="col" class="n">QEMU, shift=4</th><th scope="col" class="n">e200-sim against the faster QEMU</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 instruction</th><td class="n">19.2</td><td class="n">42.2</td><td class="n">41.9</td><td class="n">2.2 times</td></tr>
+<tr><th scope="row">1 us</th><td class="n">22.1</td><td class="n">41.6</td><td class="n">41.9</td><td class="n">1.9 times</td></tr>
+<tr><th scope="row">10 us</th><td class="n">21.7</td><td class="n">43.5</td><td class="n">41.6</td><td class="n">1.9 times</td></tr>
+<tr><th scope="row">100 us</th><td class="n">24.0</td><td class="n">59.9</td><td class="n">50.2</td><td class="n">2.1 times</td></tr>
+<tr><th scope="row">1 ms</th><td class="n">34.4</td><td class="n">213</td><td class="n">132</td><td class="n">3.8 times</td></tr>
+<tr><th scope="row">10 ms</th><td class="n">165</td><td class="n">1,751</td><td class="n">941</td><td class="n">5.7 times</td></tr>
+</tbody></table></div>
+<p>Without the LED reading:</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col" class="n">Step</th><th scope="col" class="n">e200-sim</th><th scope="col" class="n">QEMU, shift=3</th><th scope="col" class="n">QEMU, shift=4</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 instruction</th><td class="n">9.4</td><td class="n">27.6</td><td class="n">27.8</td></tr>
+<tr><th scope="row">1 us</th><td class="n">12.2</td><td class="n">27.5</td><td class="n">27.7</td></tr>
+<tr><th scope="row">10 us</th><td class="n">12.4</td><td class="n">29.0</td><td class="n">27.9</td></tr>
+<tr><th scope="row">100 us</th><td class="n">13.6</td><td class="n">42.9</td><td class="n">35.5</td></tr>
+<tr><th scope="row">1 ms</th><td class="n">24.2</td><td class="n">197</td><td class="n">116</td></tr>
+<tr><th scope="row">10 ms</th><td class="n">152</td><td class="n">1,735</td><td class="n">927</td></tr>
+</tbody></table></div>
+<p>Up to 10 us the time hardly depends on the length of the step, so the exchange of messages dominates. In longer steps e200-sim also gains from skipping the idle loop, which firmware that is busy would not allow. In a loop with 1 ms steps and one reading, e200-sim runs 29 times faster than real time, and QEMU 4.7 or 7.6 times.</p>
+<h2 id="from-reset-to-the-first-light">From reset to the first light</h2>
+<p>The client steps from reset and reads the red LED after each step, until it is on.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col" class="n">Step</th><th scope="col">Simulator</th><th scope="col" class="n">Steps</th><th scope="col" class="n">Instructions</th><th scope="col" class="n">Virtual time</th><th scope="col" class="n">Wall time</th></tr></thead>
+<tbody>
+<tr><th scope="row">1 instruction</th><td>e200-sim</td><td class="n">94,549</td><td class="n">94,549</td><td class="n">5.480 ms</td><td class="n">1.823 s</td></tr>
+<tr><th scope="row">1 instruction</th><td>QEMU, shift=3</td><td class="n">161,694</td><td class="n">161,694</td><td class="n">1.294 ms</td><td class="n">6.787 s</td></tr>
+<tr><th scope="row">1 instruction</th><td>QEMU, shift=4</td><td class="n">123,194</td><td class="n">123,194</td><td class="n">1.971 ms</td><td class="n">5.215 s</td></tr>
+<tr><th scope="row">1 us</th><td>e200-sim</td><td class="n">5,480</td><td class="n">94,600</td><td class="n">5.480 ms</td><td class="n">0.119 s</td></tr>
+<tr><th scope="row">1 us</th><td>QEMU, shift=3</td><td class="n">1,294</td><td class="n">161,750</td><td class="n">1.294 ms</td><td class="n">0.059 s</td></tr>
+<tr><th scope="row">1 us</th><td>QEMU, shift=4</td><td class="n">1,956</td><td class="n">123,228</td><td class="n">1.972 ms</td><td class="n">0.085 s</td></tr>
+<tr><th scope="row">100 us</th><td>e200-sim</td><td class="n">55</td><td class="n">97,798</td><td class="n">5.500 ms</td><td class="n">0.011 s</td></tr>
+<tr><th scope="row">100 us</th><td>QEMU, shift=3</td><td class="n">13</td><td class="n">162,500</td><td class="n">1.300 ms</td><td class="n">0.006 s</td></tr>
+<tr><th scope="row">100 us</th><td>QEMU, shift=4</td><td class="n">20</td><td class="n">125,000</td><td class="n">2.000 ms</td><td class="n">0.005 s</td></tr>
+</tbody></table></div>
+<p>The start-up of the firmware takes a different virtual time in the two simulators. With steps of a fixed time, QEMU therefore needs fewer steps and arrives first, although each step takes longer. Neither time was compared with a board, and the cause of the difference was not looked into.</p>
+<h2 id="stepping-with-the-gdb-protocol">Stepping with the GDB protocol</h2>
+<p>20,000 single steps from reset. The LED reading is a read of SIUL2_GPDO43, the output register of the red LED. QEMU is set to let interrupts and timers run while it steps, as e200-sim does.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Test</th><th scope="col" class="n">e200-sim</th><th scope="col" class="n">QEMU, shift=3</th><th scope="col" class="n">QEMU, shift=4</th></tr></thead>
+<tbody>
+<tr><th scope="row">Step and read, us per step</th><td class="n">12.3</td><td class="n">39.4</td><td class="n">39.7</td></tr>
+<tr><th scope="row">Step only, us per step</th><td class="n">6.8</td><td class="n">26.8</td><td class="n">26.6</td></tr>
+<tr><th scope="row">Step and read, steps/s</th><td class="n">81,000</td><td class="n">25,400</td><td class="n">25,200</td></tr>
+<tr><th scope="row">Step only, steps/s</th><td class="n">148,000</td><td class="n">37,400</td><td class="n">37,700</td></tr>
+</tbody></table></div>
+<p>The client is a minimal one. GDB itself reads more after each step and is slower with both.</p>
+<h2 id="how-much-the-processor-cores-matter">How much the processor cores matter</h2>
+<p>The same tests, with client and simulator free to use the four fast cores. Microseconds per step with an LED reading, median and range.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Test</th><th scope="col">Simulator</th><th scope="col" class="n">One core</th><th scope="col" class="n">Four cores</th></tr></thead>
+<tbody>
+<tr><th scope="row">SIL, 1 instruction</th><td>e200-sim</td><td class="n">19.2 (18.6 to 24.1)</td><td class="n">18.6 (18.5 to 19.5)</td></tr>
+<tr><th scope="row">SIL, 1 instruction</th><td>QEMU, shift=3</td><td class="n">42.2 (40.6 to 44.7)</td><td class="n">63.9 (38.9 to 65.8)</td></tr>
+<tr><th scope="row">SIL, 1 instruction</th><td>QEMU, shift=4</td><td class="n">41.9 (41.3 to 45.1)</td><td class="n">67.9 (38.7 to 77.8)</td></tr>
+<tr><th scope="row">SIL, 1 us</th><td>e200-sim</td><td class="n">22.1 (21.4 to 27.5)</td><td class="n">42.4 (21.0 to 51.1)</td></tr>
+<tr><th scope="row">SIL, 1 us</th><td>QEMU, shift=3</td><td class="n">41.6 (40.0 to 45.7)</td><td class="n">67.1 (39.1 to 72.7)</td></tr>
+<tr><th scope="row">SIL, 1 us</th><td>QEMU, shift=4</td><td class="n">41.9 (41.1 to 46.3)</td><td class="n">64.1 (39.2 to 73.8)</td></tr>
+<tr><th scope="row">GDB, 1 instruction</th><td>e200-sim</td><td class="n">12.3 (11.9 to 12.7)</td><td class="n">36.8 (35.2 to 37.1)</td></tr>
+<tr><th scope="row">GDB, 1 instruction</th><td>QEMU, shift=3</td><td class="n">39.4 (38.6 to 40.5)</td><td class="n">67.0 (64.1 to 72.0)</td></tr>
+<tr><th scope="row">GDB, 1 instruction</th><td>QEMU, shift=4</td><td class="n">39.7 (38.8 to 40.2)</td><td class="n">65.9 (63.1 to 69.2)</td></tr>
+</tbody></table></div>
+<p>On several cores the results of one test differ by up to 2.4 times. On one core they are faster in most cases and steady. To step fast, start the client and the simulator with <code>taskset -c 1</code>.</p>
+<h2 id="method">Method</h2>
+<ul>
+<li><strong>Host.</strong> Intel Core Ultra 7 355, 54 GiB of memory, Linux 7.0.0-48. On battery, governor <code>powersave</code>, energy preference <code>balance_power</code>. With mains power the times may be shorter. A desktop session was running.</li>
+<li><strong>Firmware.</strong> <code>target/firmware/elf/Hello_World_FreeRTOS.elf</code>, SHA-256 <code>08b1141eba68...</code>, built by <code>tools/firmware/build.sh</code>. Both simulators load the same file.</li>
+<li><strong>e200-sim.</strong> 0.1.0, sources of commit 65e363c, <code>cargo build --release</code> with Rust 1.98.1, no PGO. Functional timing.</li>
+<li><strong>QEMU.</strong> 11.2.50, package <code>powerpc-vle-qemu 11.2.50~git20261228.917dceb0f7</code>, without TCG debug checks. <code>-icount shift=N,sleep=off</code>, lockstep with <code>sil-strict=on</code>. Without <code>-icount</code>, virtual time follows the wall clock, so that mode was not measured.</li>
+<li><strong>Client.</strong> <code>tools/speed/qemu_bench.rs</code> drives both over TCP on the loopback interface, one request at a time. Its own time is part of every step.</li>
+<li><strong>Checks.</strong> In each full-speed run the client checks that every LED changes at its period of 1, 2 or 4 s, within 0.1 ms. All runs passed, and the instruction counts were the same in all rounds.</li>
+<li><strong>Instructions.</strong> e200-sim reports them. For QEMU they are the virtual time divided by 2^N ns, which holds because this firmware never puts the core to sleep.</li>
+<li><strong>Rounds.</strong> Five of each test, one test at a time. The full-speed tests used the four fast cores.</li>
+</ul>
+<h2 id="repeat-it">Repeat it</h2>
+<p>You need the ELF, a release build of <code>e200-sim</code> and the QEMU package. <code>MAP_HASH</code> is the hash of the board's netlist in the QEMU sources, which strict mode asks for.</p>
+<pre><code>rustc --edition 2024 -O -o target/qemu_bench tools/speed/qemu_bench.rs
+export MAP_HASH=$(sha256sum ../qemu-powerpc-e200-eabi/plans/devkit-mpc5744p-nets.tsv | cut -c1-16)
+taskset -c 0-3 target/qemu_bench run 5
+taskset -c 1 target/qemu_bench step 5
+taskset -c 1 target/qemu_bench light 5
+taskset -c 1 target/qemu_bench gdb 5</code></pre>
+<p>The output is CSV. <code>E200_SIM</code>, <code>QEMU</code> and <code>ELF</code> name other files. The four commands take about four minutes.</p>
+</main>
+</body>
+</html>
