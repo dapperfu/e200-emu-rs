@@ -2,6 +2,7 @@
   "$defs": {
     "AddressRange": {
       "additionalProperties": false,
+      "description": "First and last address, both included.",
       "properties": {
         "end": {
           "format": "uint32",
@@ -111,13 +112,18 @@
           },
           "type": "array"
         },
+        "lost": {
+          "$ref": "#/$defs/Dec",
+          "description": "Frames that were dropped before they could be read."
+        },
         "next": {
           "$ref": "#/$defs/Dec"
         }
       },
       "required": [
         "frames",
-        "next"
+        "next",
+        "lost"
       ],
       "type": "object"
     },
@@ -2821,13 +2827,18 @@
           },
           "type": "array"
         },
+        "lost": {
+          "$ref": "#/$defs/Dec",
+          "description": "Events that were dropped before they could be read."
+        },
         "next": {
           "$ref": "#/$defs/Dec"
         }
       },
       "required": [
         "events",
-        "next"
+        "next",
+        "lost"
       ],
       "type": "object"
     },

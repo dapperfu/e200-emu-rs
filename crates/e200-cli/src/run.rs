@@ -268,7 +268,7 @@ mod tests {
             eprintln!("not run: there is no vcan0");
             return;
         }
-        let o = run_with("--time 1ms --can can0=vcan0", fake).unwrap();
+        let o = run_with("--time 1ms --can dut.CAN0=vcan0", fake).unwrap();
         let r = report(&o);
         assert_eq!(r["live_interfaces"], json!(["vcan0"]));
         assert_eq!(r["reproducible"], false);

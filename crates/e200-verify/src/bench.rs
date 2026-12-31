@@ -68,12 +68,18 @@ pub fn run(elf: &[u8], micros: u32) -> Result<String, String> {
         let reason = bench.run_until(SimTime(now)).map_err(fail)?;
         line(format_args!("{} {reason:?}", bench.now().0));
         loop {
-            let (events, next) = bench.trace(event, 1000);
-            if events.is_empty() {
+            let batch = bench.trace(event, 1000);
+            if batch.lost != 0 {
+                return Err(format!("{} trace events were lost", batch.lost));
+            }
+            if batch.events.is_empty() {
                 break;
             }
-            events.iter().for_each(|e| line(format_args!("{e:?}")));
-            event = next;
+            batch
+                .events
+                .iter()
+                .for_each(|e| line(format_args!("{e:?}")));
+            event = batch.next;
         }
         loop {
             let batch = bench.edges(edge, 1000);

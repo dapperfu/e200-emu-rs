@@ -1296,10 +1296,15 @@ impl SimControl for Bench {
         let at = frame.time.max(self.world.now);
         self.at(Some(at), Stimulus::Can(member, f, frame.source))
     }
-    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<(Vec<CanFrame>, u64)> {
+    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<CanBatch> {
         let n = &self.world.networks[self.network(network)?];
         let end = n.dropped + n.frames.len() as u64;
-        Ok(window(&n.frames, end, cursor, max))
+        let (frames, next) = window(&n.frames, end, cursor, max);
+        Ok(CanBatch {
+            frames,
+            next,
+            lost: n.dropped.saturating_sub(cursor),
+        })
     }
 
     fn snapshot(&self) -> Control<Vec<u8>> {
@@ -1343,8 +1348,15 @@ impl SimControl for Bench {
     fn set_trace(&mut self, select: TraceSelect) {
         self.select = select;
     }
-    fn trace(&self, cursor: u64, max: usize) -> (Vec<TraceEvent>, u64) {
-        window(&self.world.trace, self.world.next_trace, cursor, max)
+    fn trace(&self, cursor: u64, max: usize) -> TraceBatch {
+        let w = &self.world;
+        let (events, next) = window(&w.trace, w.next_trace, cursor, max);
+        let first = w.next_trace - w.trace.len() as u64;
+        TraceBatch {
+            events,
+            next,
+            lost: first.saturating_sub(cursor),
+        }
     }
 
     fn read_register(&self, core: &CoreRef, reg: Register) -> Control<u64> {

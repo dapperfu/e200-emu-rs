@@ -97,6 +97,7 @@ class Client:
         self._next_id = 0
         self.edge_cursor = 0
         self.lost_edges = 0
+        self.lost_frames = 0
         try:
             self.server = self.call("HELLO", versions=[VERSION], client="e200_sil.py")
         except BaseException:
@@ -281,8 +282,9 @@ class Client:
         self.call("CAN_SEND", network=network, id=id, data=data.hex(), at=when, **flags)
 
     def can_receive(self, network: str, cursor: int = 0) -> tuple[list[CanFrame], int]:
-        """Frames completed since `cursor`, and the next cursor."""
+        """Frames completed since `cursor`, and the next cursor. `lost_frames` counts dropped ones."""
         r = self.call("CAN_RECEIVE", network=network, cursor=str(cursor))
+        self.lost_frames += int(r["lost"])
         frames = [
             CanFrame(**{**f, "time": int(f["time"]), "data": bytes.fromhex(f["data"])})
             for f in r["frames"]

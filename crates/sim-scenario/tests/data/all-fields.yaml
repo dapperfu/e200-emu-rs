@@ -47,7 +47,7 @@ stimuli:
   - {at: 22ms, open: {part: door}}
   - {at: 23ms, turn: {part: dut.RV1, to: 50%}}
   - at: 24ms
-    can: {network: can0, id: 0x18DAF110, extended: true, fd: true, remote: false, data: 01 02, repeat: {period: 10ms, count: 3}}
+    can: {network: dut.CAN0, id: 0x18DAF110, extended: true, fd: true, remote: false, data: 01 02, repeat: {period: 10ms, count: 3}}
   - {id: open wire, at: 30ms, fault: {disconnect: dut.PA5, until: 40ms}}
   - {at: 31ms, fault: {short: [dut.PA6, dut.PA7]}}
   - {at: 32ms, fault: {stuck_high: dut.PA8}}
@@ -67,4 +67,4 @@ assertions:
   - {id: A11, response: {after: {time: 5ms}, within: 1ms, signal: link, edge: any}}
   - {id: A12, response: {after: {edge: {signal: link, edge: rising, between: [5ms, 6ms]}}, within: 1ms, signal: bus, edge: rising}}
   - {id: A13, never_together: {signals: [link, bus], level: high, between: [5ms, 6ms]}}
-  - {id: A14, can_frames: {network: can0, id: 0x120, extended: false, data: "0102", mask: "ff00", between: [5ms, 50ms], count: 4, period: 10ms, tolerance: 5%}}
+  - {id: A14, can_frames: {network: dut.CAN0, id: 0x120, extended: false, data: "0102", mask: "ff00", between: [5ms, 50ms], count: 4, period: 10ms, tolerance: 5%}}
