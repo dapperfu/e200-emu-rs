@@ -10,6 +10,9 @@ pub mod lsp;
 pub mod lsp_mem;
 pub mod lsp_mul;
 pub mod prim;
+pub mod spe;
+pub mod spe_mem;
+pub mod spe_mul;
 
 use crate::{CpuState, Exception, msr};
 
