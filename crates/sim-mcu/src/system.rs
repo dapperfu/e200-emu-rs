@@ -6,6 +6,7 @@
 use crate::definition::{Device, MemoryKind};
 use crate::factory::{self, Surroundings};
 use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
+use crate::repeat::Outside;
 use crate::unit::{Block, FlashStore, Unit};
 use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
@@ -157,6 +158,9 @@ pub struct System {
     pub core_ops: Vec<CoreOp>,
     /// An access changed something that a core or the outside must see before going on.
     pub touched: bool,
+    /// Counts everything that a core did or saw outside its own registers, except reads of memory
+    /// and writes that left it as it was.
+    changes: u64,
     /// The first behavior without a model. It stops the simulation.
     pub problem: Option<String>,
     /// An event of a device found no place in the queue. `problem` says which.
@@ -264,6 +268,7 @@ impl System {
             outbox: vec![],
             core_ops: vec![],
             touched: false,
+            changes: 0,
             problem: None,
             full: false,
             allow: vec![],
@@ -931,16 +936,21 @@ impl System {
                 pid: None,
             });
             if !decision.allowed {
+                self.changes += 1;
                 return Err(error(BusErrorKind::Denied));
             }
         }
         let len = width.bytes();
         if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
             let r = if access == Access::Write {
-                self.st
-                    .reservations
-                    .retain(|m, a| *m == attrs.master.0 || *a != addr & !7);
-                m.write(addr, width, data).map(|()| 0)
+                let mine = |m: &u8, a: &mut u32| *m == attrs.master.0 || *a != addr & !7;
+                let held = self.st.reservations.len();
+                self.st.reservations.retain(mine);
+                let r = m.replace(addr, width, data);
+                if r != Ok(false) || self.st.reservations.len() != held {
+                    self.changes += 1;
+                }
+                r.map(|_| 0)
             } else {
                 m.read(addr, width)
             };
@@ -949,6 +959,7 @@ impl System {
                 wait_states: 0,
             });
         }
+        self.changes += 1;
         if let Some(target) = self.flash_address(addr) {
             return self
                 .flash_access(target, width, access, data)
@@ -1212,6 +1223,20 @@ impl System {
             .collect()
     }
 
+    /// Notes that a core does something that is not repeatable.
+    pub fn interfere(&mut self) {
+        self.changes += 1;
+    }
+
+    /// What a core can see around it, for the search for idle loops.
+    pub fn outside(&self, tick: u64) -> Outside {
+        Outside {
+            changes: self.changes,
+            lines: self.st.lines,
+            tick,
+        }
+    }
+
     /// Reads without side effects.
     pub fn look(&self, addr: u32, width: Width) -> Option<u64> {
         let len = width.bytes();
@@ -1261,6 +1286,7 @@ impl Bus for System {
             self.settle();
         }
         if attrs.reservation && r.is_ok() {
+            self.changes += 1;
             self.st.reservations.insert(attrs.master.0, addr & !7);
         }
         r
@@ -1286,6 +1312,7 @@ impl Bus for System {
         data: u64,
         attrs: Attrs,
     ) -> Result<bool, BusError> {
+        self.changes += 1;
         if self.st.reservations.remove(&attrs.master.0) != Some(addr & !7) {
             return Ok(false);
         }

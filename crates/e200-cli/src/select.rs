@@ -47,6 +47,13 @@ pub const TARGET: &[Opt] = &[
     ),
 ];
 
+/// Reference: Req: TIME-004, plans/20261230_215228_e200-sim-parallel-build.md
+pub const NO_SKIP: Opt = opt(
+    "no-idle-skip",
+    "",
+    "Execute every round of an idle loop. Slower, with the same results.",
+);
+
 pub const SETTINGS: &[Opt] = &[
     opt(
         "timing",

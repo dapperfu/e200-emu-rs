@@ -127,6 +127,7 @@ pub struct Bench {
     resets: Vec<Option<NetId>>,
     world: World,
     select: TraceSelect,
+    skip_idle: bool,
     /// By device and core.
     decoders: Vec<Vec<Decoder>>,
     /// The first fault of the simulator itself.
@@ -206,6 +207,7 @@ impl Bench {
             banks: vec![],
             resets: vec![],
             select: TraceSelect::default(),
+            skip_idle: true,
             decoders: vec![],
             broken: None,
             config,
@@ -963,6 +965,7 @@ impl Bench {
             hits: &mut self.world.hits[i],
             taken: trace.interrupts.then(Vec::new),
         };
+        unit.mcu.skip_idle = self.skip_idle;
         let r = unit.mcu.run_core(n, next.start, limit, count, &mut probe);
         let taken = probe.taken.unwrap_or_default();
         let now = unit.mcu.sys.now();
@@ -1580,7 +1583,7 @@ impl SimControl for Bench {
                 }
             }
         }
-        new.select = self.select;
+        (new.select, new.skip_idle) = (self.select, self.skip_idle);
         *self = new;
         Ok(())
     }
@@ -1607,6 +1610,9 @@ impl SimControl for Bench {
     }
     fn set_trace(&mut self, select: TraceSelect) {
         self.select = select;
+    }
+    fn skip_idle(&mut self, on: bool) {
+        self.skip_idle = on;
     }
     fn trace(&self, cursor: u64, max: usize) -> TraceBatch {
         let w = &self.world;

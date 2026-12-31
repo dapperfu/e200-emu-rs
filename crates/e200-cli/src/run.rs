@@ -23,7 +23,7 @@ pub const RUN: Command = Command {
     about: "Run firmware on a device or board until a time or an instruction count.",
     notes: "Choose the target with --board, --package or --device, and the end with --time or\n\
             --instructions. With --halt-on-reset and no end, the run ends with the debugger.",
-    options: &[TARGET, BOOT, SETTINGS, GOAL, DEBUG, CAN],
+    options: &[TARGET, BOOT, SETTINGS, &[select::NO_SKIP], GOAL, DEBUG, CAN],
 };
 
 pub const GDB: Command = Command {
@@ -125,6 +125,7 @@ fn on_device(
     let mut sim = build(&target.config)?;
     sim.load(DEVICE, &fw.image, mode)
         .map_err(|e| config(format!("{path}: {e}")))?;
+    sim.skip_idle(!args.flag("no-idle-skip"));
     let mut outside = open(args)?;
     execute::attach(args, sim.as_mut())?;
     let end = execute::run(sim.as_mut(), &goal, &mut outside)?;
