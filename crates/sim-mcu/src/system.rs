@@ -61,6 +61,8 @@ pub enum Outgoing {
     },
 }
 
+mod errors;
+
 /// The fields of an MSCR with an electrical meaning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PadSetting {
@@ -115,6 +117,8 @@ pub struct State {
     reservations: BTreeMap<u8, u32>,
     pub external: Vec<bool>,
     pub critical: Vec<bool>,
+    /// Machine check outputs of the cores.
+    checks: Vec<bool>,
     pub core_on: Vec<bool>,
     pub core_rate: Vec<Option<Rate>>,
     mode: u32,
@@ -157,6 +161,8 @@ pub struct System {
     pub core_ops: Vec<CoreOp>,
     /// An access changed something that a core or the outside must see before going on.
     pub touched: bool,
+    /// The machine check syndrome of a core may have changed.
+    pub suspicious: bool,
     /// The first behavior without a model. It stops the simulation.
     pub problem: Option<String>,
     pub allow: Vec<(u32, u32)>,
@@ -240,6 +246,7 @@ impl System {
             reservations: BTreeMap::new(),
             external: vec![false; cores],
             critical: vec![false; cores],
+            checks: vec![false; cores],
             core_on: vec![false; cores],
             core_rate: vec![None; cores],
             mode: 0,
@@ -262,6 +269,7 @@ impl System {
             outbox: vec![],
             core_ops: vec![],
             touched: false,
+            suspicious: false,
             problem: None,
             allow: vec![],
             traced: None,
@@ -453,6 +461,11 @@ impl System {
             self.call(self.me, |m, c| m.trigger(mc_me::WAKEUP, any, c));
             self.settle();
         }
+    }
+
+    pub fn suspect(&mut self) {
+        self.suspicious = true;
+        self.touched = true;
     }
 
     pub fn fail(&mut self, message: String) {
@@ -932,6 +945,14 @@ impl System {
         }
         let len = width.bytes();
         if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
+            // A write of the whole doubleword does not read it, and repairs it.
+            let whole = access == Access::Write && len == 8 && addr.is_multiple_of(8);
+            let upset = !whole && m.is_upset(addr, width);
+            let mut found = if upset {
+                errors::errors(m, addr, width)
+            } else {
+                [None; 2]
+            };
             let r = if access == Access::Write {
                 self.st
                     .reservations
@@ -940,6 +961,12 @@ impl System {
             } else {
                 m.read(addr, width)
             };
+            if r.is_err() && !upset {
+                found = errors::errors(m, addr, width);
+            }
+            if upset || r.is_err() {
+                self.ram_errors(found, access, attrs.master);
+            }
             return r.map_err(error).map(|data| BusResponse {
                 data,
                 wait_states: 0,
@@ -947,7 +974,7 @@ impl System {
         }
         if let Some(target) = self.flash_address(addr) {
             return self
-                .flash_access(target, width, access, data)
+                .flash_access(addr, target, width, access, data, attrs.master)
                 .map_err(error);
         }
         match self.layout.at(addr) {
@@ -987,7 +1014,7 @@ impl System {
             let Some(Block::Flash(f)) = self.units[self.flash].block_mut() else {
                 return None;
             };
-            if !f.idle() {
+            if !f.idle() || f.array().is_upset(target, width) {
                 return None;
             }
             let data = f.array().read(target, width).ok()?;
@@ -999,6 +1026,9 @@ impl System {
         }
         let len = width.bytes();
         let ram = self.st.rams.iter().find(|m| m.contains(addr, len))?;
+        if ram.is_upset(addr, width) {
+            return None;
+        }
         let data = ram.read(addr, width).ok()?;
         Some(BusResponse {
             data,
@@ -1008,10 +1038,12 @@ impl System {
 
     fn flash_access(
         &mut self,
+        bus_addr: u32,
         addr: u32,
         width: Width,
         access: Access,
         data: u64,
+        master: MasterId,
     ) -> Result<BusResponse, BusErrorKind> {
         let slot = self.flash;
         let Some(Block::Flash(f)) = self.units[slot].block_mut() else {
@@ -1027,7 +1059,11 @@ impl System {
         if !f.read_allowed(addr) {
             return Err(BusErrorKind::Denied);
         }
-        let data = f.array().read(addr, width)?;
+        let data = if f.array().is_upset(addr, width) {
+            self.flash_errors(bus_addr, addr, width, access, master)?
+        } else {
+            f.array().read(addr, width)?
+        };
         let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
         let hit = *line == addr & LINE;
         *line = addr & LINE;
@@ -1182,16 +1218,25 @@ impl System {
     /// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
     fn silent_faults(&self) -> Vec<Capability> {
         let silicon = &self.device.silicon;
-        let source = |(slot, to): (Slot, &Dest)| match to {
+        let reports = |(slot, source, to): (Slot, u16, &Dest)| match to {
             Dest::Sink(s, n) if Some(*s) == self.fccu => {
-                // The memories do not report ECC errors to the MEMU.
-                (silicon.peripheral[slot].model != "memu").then_some(*n)
+                // No peripheral model reports errors of its memory to the MEMU.
+                let from_memu = silicon.peripheral[slot].model == "memu";
+                (!from_memu || !(3..6).contains(&source)).then_some(*n)
             }
             _ => None,
         };
         let live = self.layout.triggers.iter();
-        let live = live.flat_map(|((slot, _), to)| to.iter().map(|t| (*slot, t)));
-        let live: BTreeSet<u16> = live.filter_map(source).collect();
+        let live = live.flat_map(|((slot, n), to)| to.iter().map(|t| (*slot, *n, t)));
+        let mut live: BTreeSet<u16> = live.filter_map(reports).collect();
+        live.extend(self.layout.checks.values().filter_map(|to| match to {
+            Dest::Sink(_, n) => Some(*n),
+            _ => None,
+        }));
+        let error_input = |to: &&(Slot, Port)| Some(to.0) == self.fccu && to.1 == fccu::ERROR_INPUT;
+        if self.layout.inputs.values().any(|to| error_input(&to)) {
+            live.insert(fccu::ERROR_INPUT_FAULT);
+        }
         let mut faults: Vec<(u16, &String)> = silicon
             .fault
             .iter()
@@ -1253,6 +1298,9 @@ impl Bus for System {
             return Ok(r);
         }
         let r = self.access(addr, width, access, 0, attrs);
+        if r.is_err() {
+            self.suspect();
+        }
         if !self.stack.is_empty() || !self.outbox.is_empty() {
             self.settle();
         }
@@ -1269,6 +1317,9 @@ impl Bus for System {
         attrs: Attrs,
     ) -> Result<BusResponse, BusError> {
         let r = self.access(addr, width, Access::Write, data, attrs);
+        if r.is_err() {
+            self.suspect();
+        }
         if !self.stack.is_empty() || !self.outbox.is_empty() {
             self.settle();
         }
