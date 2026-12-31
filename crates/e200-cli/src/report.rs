@@ -18,7 +18,7 @@ pub struct Run<'a> {
     pub defaults: Vec<Default>,
     /// Facts about the simulated machine beyond the configuration.
     pub machine: Value,
-    pub limitations: Vec<String>,
+    pub limitation: Option<&'static str>,
     pub debugger: bool,
     pub live: Vec<String>,
     pub json: bool,
@@ -107,7 +107,10 @@ impl Run<'_> {
             "This is a simulation. It does not show equivalence to hardware or tool qualification.",
             timing,
         ];
-        out.extend(self.limitations.iter().map(String::as_str));
+        out.extend(self.limitation);
+        if sim.describe().capabilities.iter().any(|c| c.1 != "modeled") {
+            out.push("Some parts are not modeled completely. See capabilities.");
+        }
         if !sim.config().strict {
             out.push("The run was not strict.");
         }
@@ -137,6 +140,7 @@ impl Run<'_> {
             End::Killed | End::Debugged => json!({"reason": "debugger"}),
         };
         let default = |(name, value): &Default| json!({"setting": name, "value": value});
+        let capability = |(feature, status, note): &(String, String, String)| json!({"feature": feature, "status": status, "note": note});
         let coverage = sim.coverage();
         let form = |(id, n): &(String, u64)| json!({"form": id, "count": n.to_string()});
         let register = |(name, offset, reads, writes): &(String, u32, u64, u64)| {
@@ -182,6 +186,7 @@ impl Run<'_> {
             "reproducible": self.live.is_empty() && sim.qualifying(),
             "limitations": self.limits(sim),
             "coverage": coverage,
+            "capabilities": sim.describe().capabilities.iter().map(capability).collect::<Vec<_>>(),
         })
     }
 }

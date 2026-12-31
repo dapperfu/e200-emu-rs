@@ -127,11 +127,6 @@ fn on_device(
         .map_err(|e| config(format!("{path}: {e}")))?;
     let mut outside = open(args)?;
     execute::attach(args, sim.as_mut())?;
-    let capabilities = sim.describe().capabilities.into_iter();
-    let limitations = capabilities
-        .filter(|(_, status, _)| status == "partial" || status == "unsupported")
-        .map(|(feature, status, note)| format!("{feature}: {status}. {note}"))
-        .collect();
     let end = execute::run(sim.as_mut(), &goal, &mut outside)?;
     let report = Run {
         command,
@@ -140,7 +135,7 @@ fn on_device(
         boot,
         defaults: target.defaults,
         machine: Value::Null,
-        limitations,
+        limitation: None,
         debugger: outside.debugger.as_ref().is_some_and(|d| d.used),
         live: outside.live(),
         json: args.flag("json"),
@@ -196,7 +191,7 @@ pub fn core(args: &Args) -> Result<Outcome> {
         boot: "entry",
         defaults,
         machine: json!({"kind": "bare core", "clock_hz": hz.to_string(), "memory": memory}),
-        limitations: vec!["A bare core has no device. All its memory is writable RAM.".into()],
+        limitation: Some("A bare core has no device. All its memory is writable RAM."),
         debugger: outside.debugger.as_ref().is_some_and(|d| d.used),
         live: vec![],
         json: args.flag("json"),
