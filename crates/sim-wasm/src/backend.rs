@@ -37,6 +37,32 @@ pub struct Line {
     pub line: u32,
 }
 
+impl Program {
+    /// The symbol that covers an address.
+    pub fn symbol(&self, address: u32) -> Option<&Symbol> {
+        let covers = |s: &&Symbol| address.wrapping_sub(s.address) < s.size;
+        self.symbols.iter().find(covers)
+    }
+
+    /// The source lines of several addresses, so that debug information is opened only once.
+    pub fn source_lines(&self, addresses: &[u32]) -> Vec<Option<Line>> {
+        let one = |a: &u32| {
+            let after = self.lines.partition_point(|l| l.address <= *a);
+            self.lines.get(after.checked_sub(1)?).cloned()
+        };
+        addresses.iter().map(one).collect()
+    }
+
+    pub fn has_lines(&self) -> bool {
+        !self.lines.is_empty()
+    }
+
+    pub fn source_text(&self, file: &str) -> Option<&str> {
+        let found = self.sources.iter().find(|s| s.0 == file);
+        found.map(|s| s.1.as_str())
+    }
+}
+
 /// A finding of the scenario checker. `line` counts from 1 and is 0 when it is not known.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Problem {

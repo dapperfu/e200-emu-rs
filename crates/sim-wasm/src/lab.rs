@@ -410,16 +410,7 @@ impl Lab {
     }
 
     fn symbol(&self, address: u32) -> Option<&backend::Symbol> {
-        let symbols = &self.program.as_ref()?.symbols;
-        symbols
-            .iter()
-            .find(|s| address.wrapping_sub(s.address) < s.size)
-    }
-
-    fn line(&self, address: u32) -> Option<&backend::Line> {
-        let lines = &self.program.as_ref()?.lines;
-        let after = lines.partition_point(|l| l.address <= address);
-        lines.get(after.checked_sub(1)?)
+        self.program.as_ref()?.symbol(address)
     }
 
     /// Disassembles from `address`, or around the PC when it is `None`.
@@ -450,14 +441,11 @@ impl Lab {
         while rows.len() < count.saturating_add(pc_row) {
             let (size, bytes, text) = self.instruction(&core, &decoder, vle, at);
             let bytes_missing = bytes.is_empty();
-            let line = self.line(at);
             rows.push(json!({
                 "address": at,
                 "bytes": bytes,
                 "text": text,
                 "symbol": self.symbol(at).filter(|s| s.address == at).map(|s| &s.name),
-                "file": line.map(|l| &l.file),
-                "line": line.map(|l| l.line),
                 "breakpoint": self.breakpoints.iter().any(|b| b.0 == core && b.1 == BreakKind::Execute && b.2 == at),
             }));
             // The scan from the symbol to the PC is bounded by the 4096 bytes allowed above.
@@ -473,6 +461,16 @@ impl Lab {
         let first = pc_row.saturating_sub(count / 3);
         rows.drain(..first);
         rows.truncate(count);
+        if let Some(program) = &self.program {
+            let at: Vec<u32> = rows
+                .iter()
+                .filter_map(|r| r["address"].as_u64()?.try_into().ok())
+                .collect();
+            for (row, line) in rows.iter_mut().zip(program.source_lines(&at)) {
+                row["file"] = json!(line.as_ref().map(|l| &l.file));
+                row["line"] = json!(line.as_ref().map(|l| l.line));
+            }
+        }
         Ok(json!({"pc": pc, "rows": rows}))
     }
 
@@ -513,17 +511,18 @@ impl Lab {
     pub fn source(&self, core: usize) -> Control<Value> {
         let core = self.core(core)?.0;
         let pc = self.sim.read_register(&core, Register::Pc)? as u32;
-        let Some(program) = self.program.as_ref().filter(|p| !p.lines.is_empty()) else {
+        let Some(program) = self.program.as_ref().filter(|p| p.has_lines()) else {
             return Ok(json!({"available": false}));
         };
-        let at = self.line(pc);
-        let text = at.and_then(|l| program.sources.iter().find(|s| s.0 == l.file));
+        let at = program.source_lines(&[pc]).pop().flatten();
+        let at = at.as_ref();
+        let text = at.and_then(|l| program.source_text(&l.file));
         Ok(json!({
             "available": true,
             "file": at.map(|l| &l.file),
             "line": at.map(|l| l.line),
             "symbol": self.symbol(pc).map(|s| &s.name),
-            "text": text.map(|t| &t.1),
+            "text": text,
         }))
     }
 
