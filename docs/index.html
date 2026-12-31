@@ -15,7 +15,7 @@
 <a href="emulate.html">Emulate</a>
 <a href="sil.html">Test firmware</a>
 <a href="speed.html">Speed</a>
-<a href="https://github.com/dapperfu/e200-rs">GitHub</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
 </nav>
 </header>
 <main>
@@ -46,8 +46,8 @@
 
 <h2 id="get">Get it</h2>
 <p>You need Rust 1.98.1. The example programs are in a submodule and contain ELF files.</p>
-<pre><code>git clone https://github.com/dapperfu/e200-rs
-cd e200-rs
+<pre><code>git clone https://github.com/dapperfu/e200-emu-rs
+cd e200-emu-rs
 cargo build --release --locked -p e200-cli
 git submodule update --init firmware/DEVKIT-MPC5744P-Examples
 target/release/e200-sim test scenarios/blink5.yaml</code></pre>
@@ -64,10 +64,10 @@ target/release/e200-sim test scenarios/blink5.yaml</code></pre>
 <div class="note">
 <p><strong>What a result means.</strong> Nothing has been compared with hardware, and the timing is not qualified. A passed test finds errors in logic. It does not replace a test on the board.</p>
 </div>
-<p>The full documentation is <a href="https://github.com/dapperfu/e200-rs#where-to-go-next">in the repository</a>.</p>
+<p>The full documentation is <a href="https://github.com/dapperfu/e200-emu-rs#where-to-go-next">in the repository</a>.</p>
 </main>
 <footer>
-<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-rs/blob/main/LICENSE">License</a></p>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
 </footer>
 </body>
 </html>
