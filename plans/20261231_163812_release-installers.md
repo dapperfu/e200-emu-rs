@@ -22,7 +22,7 @@ Prompt: Add github actions to create both a Windows 10/11 install and an Ubuntu 
 - [x] Save this plan
 - [x] Name packages after the Git state, with tests
 - [x] Build the deb
-- [ ] Build the Windows installer
+- [x] Build the Windows installer
 - [ ] Add the release workflow, which keeps two releases
 - [ ] Link the releases from the README
 - [ ] Link the releases from GitHub Pages
