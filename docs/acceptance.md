@@ -16,7 +16,9 @@ cargo build --release -p e200-cli
 target/release/e200-sim test scenarios/fault-manager.yaml --capture fault.vcd
 ```
 
-The builds go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
+`tools/firmware/build-mpc5748g.sh` builds examples of `firmware/DEVKIT-MPC5748G-Examples` and joins the programs of the three cores into one ELF under `target/firmware/mpc5748g`. `crates/sim-board/tests/mpc5748g.rs` runs them and derives the expected pins.
+
+The builds of `build.sh` go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
 
 Scenarios cannot check UART text. `tools/firmware/uart_text.py` decodes it from the VCD file:
 
