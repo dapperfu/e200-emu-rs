@@ -127,6 +127,7 @@ fn brinc_clears_bits_outside_the_mask_and_needs_no_msr_spe() {
     assert_eq!(c.gpr64(3), 0x7777_7777_ABCD_0008);
 }
 
+/// Verifies QUAL-003.
 #[test]
 fn division_limits() {
     let c = exec(
@@ -155,6 +156,7 @@ fn division_limits() {
     assert_eq!((c.gpr64(3), c.spefscr), (0x0000_0000_FFFF_FFFF, OV_LOW));
 }
 
+/// Verifies CPU-002.
 #[test]
 fn accumulator_add_and_subtract() {
     let (acc, a) = (0x7FFF_FFFF_0000_0001, 0x0000_0001_0000_0002);
@@ -174,6 +176,7 @@ fn accumulator_add_and_subtract() {
     }
 }
 
+/// Verifies QUAL-003.
 #[test]
 fn multiply_boundaries() {
     let m1 = 0x8000_0000_8000_0000; // -1.0 in each word and each even halfword
@@ -378,6 +381,7 @@ fn multiplies_match_their_names() {
     assert_eq!(n, 86);
 }
 
+/// Verifies CPU-002.
 #[test]
 fn overflow_bits_are_sticky_per_element() {
     let mut c = state(&[(4, 0x0000_0001_0000_0000)]);

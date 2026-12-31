@@ -76,6 +76,7 @@ fn converter(config: AdcConfig, mcr: u32) -> Bench<Adc> {
     a
 }
 
+/// Verifies MCU-021.
 #[test]
 fn ctu_list_fills_a_fifo() {
     let a = converter(AdcConfig::mpc5744p(true, VREF, VREF), ADC_CTU);
@@ -101,6 +102,7 @@ fn ctu_list_fills_a_fifo() {
 }
 
 /// An OPWMT trigger of the eMIOS converts a channel through the BCTU, which clears the flag.
+/// Verifies MCU-021.
 #[test]
 fn emios_trigger_reaches_the_bctu_data_register() {
     let mut e = Bench::clocked(Emios::emios0(), HZ);

@@ -42,6 +42,7 @@ fn ana(uv: i64, s: Strength) -> NetState {
 }
 
 /// Req: PAD-012, PAD-013, PAD-014, PAD-015, PAD-016, PAD-024
+/// Verifies PAD-010.
 #[test]
 fn truth_table() {
     use Logic::{High, Low, Unknown};

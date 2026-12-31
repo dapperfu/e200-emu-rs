@@ -27,6 +27,7 @@ fn boundary_is_inclusive_and_later_events_stay() {
     assert_eq!(s.len(), 1);
 }
 
+/// Verifies INT-007, TIME-001, TIME-022.
 #[test]
 fn past_events_queue_limit_and_zero_time_loops_are_errors() {
     let mut s = Scheduler::new(1, 3);
@@ -52,6 +53,7 @@ fn past_events_queue_limit_and_zero_time_loops_are_errors() {
     ));
 }
 
+/// Verifies TIME-001.
 #[test]
 fn time_cannot_skip_a_queued_event() {
     let mut s = Scheduler::new(4, 4);

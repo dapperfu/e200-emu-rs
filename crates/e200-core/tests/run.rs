@@ -26,6 +26,7 @@ fn bounded_run_retires_the_requested_count() {
     assert_eq!(r.core.cpu.pc, START + 4);
 }
 
+/// Verifies SNAP-002.
 #[test]
 fn snapshot_resumes_identically() {
     let mut r = counting();
@@ -75,6 +76,7 @@ fn program_can_modify_itself() {
     assert_eq!(r.core.cpu.gpr(3), 17);
 }
 
+/// Verifies MEM-016, MODE-006.
 #[test]
 fn timed_mode_adds_latency_and_wait_states() {
     // MPC5744PRM 15.4: a load takes 2 cycles, an add 1, a taken branch at most 3.

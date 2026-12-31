@@ -75,6 +75,7 @@ fn level(rig: &Rig, i: usize, port: Port, t: u64) -> bool {
     edges.iter().rev().find(|e| e.0 <= t).unwrap().1
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut rig = Rig::default();
@@ -100,6 +101,7 @@ fn reset_values() {
 }
 
 /// All clock modes: edge times, data valid around the sampling edge, both directions.
+/// Verifies MCU-027.
 #[test]
 fn waveforms_of_all_clock_modes() {
     for (cpol, cpha) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
@@ -137,6 +139,7 @@ fn waveforms_of_all_clock_modes() {
 }
 
 /// CTAR 0x78021004 of the SPI example: 16 bits, 100 MHz / (5 * 16) = 1.25 MBd.
+/// Verifies MCU-027.
 #[test]
 fn example_firmware_exchange() {
     let (mut rig, m, s) = pair(0x7802_1004);
@@ -152,6 +155,7 @@ fn example_firmware_exchange() {
     assert_eq!(rig.rd(m, SR) & (TCF | EOQF | RFDF | TXRXS), TXRXS);
 }
 
+/// Verifies MCU-027.
 #[test]
 fn double_baud_rate_duty_cycle() {
     // PBR 5, BR 2, DBR: five cycles per bit, 40/60 or 60/40.
@@ -166,6 +170,7 @@ fn double_baud_rate_duty_cycle() {
     }
 }
 
+/// Verifies MCU-027.
 #[test]
 fn lsb_first_and_ctar_select() {
     let (mut rig, m, s) = pair(ctar(0, 0));
@@ -180,6 +185,7 @@ fn lsb_first_and_ctar_select() {
     assert_eq!(rig.unsupported.len(), 1);
 }
 
+/// Verifies MCU-027.
 #[test]
 fn chip_selects_and_continuous_format() {
     let (mut rig, m, _) = pair(ctar(0, 0));
@@ -202,6 +208,7 @@ fn chip_selects_and_continuous_format() {
     assert_eq!(trace(&rig, m, PORT_SCK, t0)[16].0, 760);
 }
 
+/// Verifies MCU-027.
 #[test]
 fn transmit_fifo_and_flags() {
     let (mut rig, m, _) = pair(ctar(0, 0));
@@ -236,6 +243,7 @@ fn transmit_fifo_and_flags() {
     assert_eq!(rig.rd(m, SR) >> 12 & 15, 1);
 }
 
+/// Verifies MCU-027.
 #[test]
 fn receive_overflow() {
     for (rooe, sixth) in [(0, 5), (1 << 24, 6)] {
@@ -254,6 +262,7 @@ fn receive_overflow() {
     }
 }
 
+/// Verifies MCU-027.
 #[test]
 fn slave_underflow_and_short_select() {
     let (mut rig, m, s) = pair(ctar(0, 1));
@@ -284,6 +293,7 @@ fn slave_underflow_and_short_select() {
     assert_eq!(rig.rd(s, POPR), 0xAA);
 }
 
+/// Verifies MCU-027.
 #[test]
 fn slave_streams_while_selected() {
     let (mut rig, m, s) = pair(ctar(1, 0));
@@ -300,6 +310,7 @@ fn slave_streams_while_selected() {
     assert_eq!(rig.rd(s, SR) & TFUF, 0);
 }
 
+/// Verifies MCU-010.
 #[test]
 fn interrupts_and_dma_requests() {
     let (mut rig, m, _) = pair(ctar(0, 0));
@@ -322,6 +333,7 @@ fn interrupts_and_dma_requests() {
     assert_eq!(rig.rd(m, SR) & RFDF, 0);
 }
 
+/// Verifies MCU-033.
 #[test]
 fn module_disable_and_unsupported_modes() {
     let mut rig = Rig::default();

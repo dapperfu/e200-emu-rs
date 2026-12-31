@@ -62,6 +62,7 @@ fn gnu_assembler_words_decode_to_their_source() {
 
 /// Forms GNU as does not know, encoded by hand from the bit layouts in EREF 2.0 Rev. 0,
 /// section 5.4 and Table B-4, and the e200z4RM Rev. 0, sections 3.11.1 and 3.14.
+/// Verifies ISA-021.
 #[test]
 fn hand_encoded_words() {
     let [booke, vle] = decoders();
@@ -89,6 +90,7 @@ fn hand_encoded_words() {
 }
 
 /// Every row of the VLE opcode map is decoded, or belongs to a category no e200 core has.
+/// Verifies ISA-001, ISA-021.
 #[test]
 fn vle_opcode_map_is_complete() {
     let [_, vle] = decoders();
