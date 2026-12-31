@@ -341,9 +341,12 @@ impl<A: FlashArray> C55fmc<A> {
     fn one_time(&self, b: &FlashBlock) -> bool {
         self.bit(usize::MAX, b)
     }
-    fn erased_blocks(&self) -> Vec<FlashBlock> {
+    fn chosen(&self) -> impl Iterator<Item = &FlashBlock> {
         let chosen = |b: &&FlashBlock| self.bit(SEL, b) && !self.bit(LOCK, b);
-        self.cfg.blocks.iter().filter(chosen).copied().collect()
+        self.cfg.blocks.iter().filter(chosen)
+    }
+    fn erased_blocks(&self) -> Vec<FlashBlock> {
+        self.chosen().copied().collect()
     }
     fn erasing(&self) -> bool {
         self.is(ERS) && !self.is(PGM)
@@ -420,9 +423,8 @@ impl<A: FlashArray> C55fmc<A> {
                 target.map_or(UTEST.partition, |b| b.partition) == partition
             })
         } else {
-            self.erased_blocks()
-                .iter()
-                .any(|b| b.partition == partition)
+            // The software may run from flash during an erase, so this must be quick.
+            self.chosen().any(|b| b.partition == partition)
         };
         if busy {
             self.change(RWE, true);
@@ -684,6 +686,10 @@ pub enum InterlockResult {
 
 impl<A: FlashArray> Block for C55fmc<A> {
     block_store!("C55FMC");
+
+    fn steady(&self, _: Hit) -> bool {
+        true
+    }
 
     fn set(&mut self, h: Hit, data: u32, lanes: u32, ctx: &mut Ctx) -> Result<(), Fault> {
         match h.reg.name {
