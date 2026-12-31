@@ -111,6 +111,7 @@ fn crc_and_stuffing_by_definition() {
     assert_eq!(stuff(&[false; 34]).iter().filter(|b| **b).count(), 6);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let m = FlexCan::new(FlexCanConfig::mpc5744p(CanFidelity::Frame));
@@ -136,6 +137,7 @@ fn reset_values() {
     assert_eq!(m.peek(0x50, Width::Word), Some(0));
 }
 
+/// Verifies MCU-008, MCU-024, MCU-033.
 #[test]
 fn access_rules() {
     let mut rig = Rig::default();
@@ -176,6 +178,7 @@ fn access_rules() {
     assert!(matches!(e.kind, BusErrorKind::Unsupported { .. }));
 }
 
+/// Verifies MCU-024.
 #[test]
 fn mode_handshakes() {
     let mut rig = Rig::default();
@@ -232,15 +235,18 @@ fn hello(fidelity: CanFidelity) {
     assert_eq!(stamps[0], stamps[1] + 20);
     assert!(t0 > 0);
 }
+/// Verifies MCU-024.
 #[test]
 fn hello_frame_level() {
     hello(CanFidelity::Frame);
 }
+/// Verifies BOARD-012, MCU-024.
 #[test]
 fn hello_bit_level() {
     hello(CanFidelity::Bit);
 }
 
+/// Verifies BOARD-014.
 #[test]
 fn frame_level_needs_few_events() {
     let mut rig = pair(CanFidelity::Frame, 0x3F);
@@ -255,6 +261,7 @@ fn frame_level_needs_few_events() {
 }
 
 /// Waveform of the zero frame: 34 zeros stuffed to 40 bits, acknowledged in bit 41.
+/// Verifies BOARD-012, BOARD-013.
 #[test]
 fn bit_level_waveform() {
     let mut rig = pair(CanFidelity::Bit, 0x3F);
@@ -308,11 +315,13 @@ fn arbitration(fidelity: CanFidelity) {
 fn arbitration_frame_level() {
     arbitration(CanFidelity::Frame);
 }
+/// Verifies BOARD-012.
 #[test]
 fn arbitration_bit_level() {
     arbitration(CanFidelity::Bit);
 }
 
+/// Verifies MCU-024.
 #[test]
 fn internal_arbitration_order() {
     // (CTRL1 extra, MCR extra, expected order of mailboxes)
@@ -353,6 +362,7 @@ fn internal_arbitration_order() {
     }
 }
 
+/// Verifies MCU-024.
 #[test]
 fn masks_and_reception_queue() {
     // IRMQ: two mailboxes with one identifier queue up, then the last one overruns.
@@ -385,6 +395,7 @@ fn masks_and_reception_queue() {
     assert_eq!(rig.rd(1, IFLAG1), 0, "0x128 is outside the mask");
 }
 
+/// Verifies MCU-024.
 #[test]
 fn lock_holds_a_new_frame_back() {
     let mut rig = pair(CanFidelity::Frame, 0x3F);
@@ -403,6 +414,7 @@ fn lock_holds_a_new_frame_back() {
     assert_eq!(rig.rd(1, mb(4)) >> 24, 2);
 }
 
+/// Verifies MCU-024.
 #[test]
 fn receive_fifo() {
     let mut rig = pair(CanFidelity::Frame, 0x5000_003F);
@@ -455,6 +467,7 @@ fn receive_fifo() {
     }
 }
 
+/// Verifies MCU-024.
 #[test]
 fn remote_request_is_answered() {
     let mut rig = pair(CanFidelity::Frame, 0x3F);
@@ -470,6 +483,7 @@ fn remote_request_is_answered() {
     assert_eq!(rig.rd(1, mb(3)) >> 24, 0xA);
 }
 
+/// Verifies MCU-024.
 #[test]
 fn abort() {
     let mut rig = pair(CanFidelity::Frame, 0x5000_003F);
@@ -521,15 +535,18 @@ fn lonely_node(fidelity: CanFidelity) {
     assert_eq!(rig.rd(i, ESR1) & 0x30, 0x10);
     assert_eq!(rig.rd(i, IFLAG1), 0);
 }
+/// Verifies MCU-024.
 #[test]
 fn lonely_node_frame_level() {
     lonely_node(CanFidelity::Frame);
 }
+/// Verifies BOARD-012, MCU-024.
 #[test]
 fn lonely_node_bit_level() {
     lonely_node(CanFidelity::Bit);
 }
 
+/// Verifies MCU-024.
 #[test]
 fn bus_off_and_recovery_frame_level() {
     let mut rig = pair(CanFidelity::Frame, 0x3F);
@@ -552,6 +569,7 @@ fn bus_off_and_recovery_frame_level() {
     assert_eq!(rig.rd(1, IFLAG1), 1 << 4);
 }
 
+/// Verifies BOARD-012, MCU-024.
 #[test]
 fn bus_off_and_recovery_bit_level() {
     let mut rig = pair(CanFidelity::Bit, 0x3F);
@@ -569,6 +587,7 @@ fn bus_off_and_recovery_bit_level() {
     assert_eq!(rig.rd(0, ESR1) & 0x30, 0);
 }
 
+/// Verifies BOARD-012.
 #[test]
 fn corrupted_bit_is_repeated() {
     let mut rig = pair(CanFidelity::Bit, 0x3F);
@@ -588,6 +607,7 @@ fn corrupted_bit_is_repeated() {
     assert_ne!(rig.rd(0, ESR1) & 0xC000, 0);
 }
 
+/// Verifies MCU-024.
 #[test]
 fn loopback_and_self_reception() {
     for fidelity in [CanFidelity::Frame, CanFidelity::Bit] {
@@ -608,6 +628,7 @@ fn loopback_and_self_reception() {
     }
 }
 
+/// Verifies MCU-024.
 #[test]
 fn listen_only_never_acknowledges() {
     for fidelity in [CanFidelity::Frame, CanFidelity::Bit] {
@@ -656,6 +677,7 @@ fn different_bit_rate_breaks_traffic() {
 }
 
 /// Oscillators 0.5 % apart: resynchronization keeps the frame readable.
+/// Verifies BOARD-012, BOARD-013.
 #[test]
 fn resynchronization_tolerates_drift() {
     let mut rig = Rig {
@@ -709,6 +731,7 @@ fn state_survives_save_and_load_mid_frame() {
     }
 }
 
+/// Verifies MCU-024.
 #[test]
 fn fifo_dma_request_mpc5748g() {
     let mut rig = Rig {
