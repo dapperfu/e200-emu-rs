@@ -11,7 +11,7 @@
 #   36.5.11), 80 clocks or 5 us. The CPU then needs at most 106 clocks, 6.63 us: a round of the loop that waits for the
 #   FIFO, if it has just been read as empty, and the code from there to the store to PA5. That is 29 clocks of
 #   instructions (15.4) and 11 doublewords of code at 7 wait states, because PFCR1 stays at its reset value and
-#   nothing is buffered with PFLIM = 0 (31.4.1, docs/timing.md). If BFEN alone were enough to buffer, it would be 29
+#   nothing is buffered with PFLIM = 0 (31.4.1, docs/timing.html). If BFEN alone were enough to buffer, it would be 29
 #   clocks, so the limit holds for both readings. The wait states of the peripherals are not given.
 # - Result: code = V * 4096 / 3.3 V, rounded down. The reference is 3.3 V (jumper J19 as delivered).
 #   Then on = 800 + 2048 - code counts, at least 80 and at most 1520 (main.c):

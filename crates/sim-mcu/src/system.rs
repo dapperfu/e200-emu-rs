@@ -1173,7 +1173,7 @@ impl System {
     /// Purpose: Give the wait states of a RAM access: one for a read while PRCR1[FT_DIS] is 1.
     /// Constraints: Only the Z4 cores have the clock of the RAM controller. The manuals do not
     /// say how a wait state appears to a master with a slower clock, and a store buffer hides
-    /// that of a small write from a Z4 core. docs/timing.md lists what is left out.
+    /// that of a small write from a Z4 core. docs/timing.html lists what is left out.
     /// Reference: MPC5744PRM Rev. 6, 30.3.1.2; MPC5748GRM Rev. 7.1, 72.4.1.2 and Table 9-5
     /// Reference: Req: MEM-016, MODE-008, plans/20261230_215228_e200-sim-parallel-build.md
     #[inline]

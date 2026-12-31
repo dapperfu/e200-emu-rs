@@ -1,4 +1,4 @@
-//! Access times that the manuals state for SRAM. docs/timing.md lists the sources and what they
+//! Access times that the manuals state for SRAM. docs/timing.html lists the sources and what they
 //! leave open. The words are worked out by hand from the instruction formats.
 //!
 //! Sources: MPC5744PRM Rev. 6, 14.4.8, 30.2.1 and 30.3.1.2; MPC5748GRM Rev. 7.1, 72.4.1.2

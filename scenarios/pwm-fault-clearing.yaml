@@ -19,7 +19,7 @@
 # - Manual clearing in safe mode needs both FFLAG1 clear and FFPIN1 clear (RM 40.3.30). Clearing the flag during
 #   the fault does not restart A1. FFLAG1 is set by a transition only (RM 40.3.31), so it stays clear, and A1
 #   comes back like A0 when the fault ends.
-# - The CPU loop. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so each
+# - The CPU loop. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.html), so each
 #   doubleword of code costs 7 clocks on top of the instructions (15.4). A round takes at most 45 clocks, and 55 with the
 #   store that clears the flags. If BFEN alone were enough to buffer, it would be 17 and 20.
 #   A flag that rises just after its read is copied within 2 rounds, 90 clocks or 5.6 us.

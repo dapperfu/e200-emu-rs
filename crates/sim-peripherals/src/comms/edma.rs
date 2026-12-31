@@ -194,7 +194,7 @@ impl State {
 /// Purpose: moves data between memory and peripherals without the core.
 /// Rationale: the example firmware feeds serial ports and converters by DMA.
 /// Assumptions: a bus access takes one cycle, without the wait states of the memory, because the
-/// manuals do not say how these appear at the slower clock of the DMA (docs/timing.md); resuming a preempted channel costs no extra cycle; data of a
+/// manuals do not say how these appear at the slower clock of the DMA (docs/timing.html); resuming a preempted channel costs no extra cycle; data of a
 /// failed read is zero.
 /// Constraints: master ID replication and ECC of the descriptor memory are not modeled.
 /// Reference: Req: MCU-029, plans/20261230_215228_e200-sim-parallel-build.md

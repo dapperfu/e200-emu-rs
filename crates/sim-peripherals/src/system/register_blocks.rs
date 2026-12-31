@@ -121,7 +121,7 @@ impl RegisterBlock {
         Self::words(
             regs,
             Rule::Flash,
-            "RWSC, the line buffers and prefetch set the time of instruction-timed runs. A prefetched line is assumed to be there at the next read. APC, ARBM and conflicts between ports take no time, and a buffer never returns outdated data (docs/timing.md). PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
+            "RWSC, the line buffers and prefetch set the time of instruction-timed runs. A prefetched line is assumed to be there at the next read. APC, ARBM and conflicts between ports take no time, and a buffer never returns outdated data (docs/timing.html). PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
         )
     }
     /// RAM controller, P 30.2 and G 72.2.
@@ -231,7 +231,7 @@ impl RegisterBlock {
         Self::words(
             regs,
             Rule::None,
-            "Access rights are not enforced. Register accesses take no extra time: the manuals give no usable number (docs/timing.md)",
+            "Access rights are not enforced. Register accesses take no extra time: the manuals give no usable number (docs/timing.html)",
         )
     }
     /// Crossbar switch, P chapter 17. The manual refers to a chip-specific CRS reset value but
@@ -257,7 +257,7 @@ impl RegisterBlock {
         )
     }
     fn crossbar(regs: Vec<Reg>, masters: u32) -> Self {
-        let note = "Arbitration, parking and waiting for another master take no time (docs/timing.md); locks and priority checks are modeled";
+        let note = "Arbitration, parking and waiting for another master take no time (docs/timing.html); locks and priority checks are modeled";
         Self::words(regs, Rule::Crossbar { masters }, note)
     }
     /// Power control unit, P chapter 58.

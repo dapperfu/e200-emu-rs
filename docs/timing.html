@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access times - e200-rs</title>
+<meta name="description" content="What the manuals state about the time of a memory or register access, and what the instruction-timed mode does with it. Functional timing takes one clock for each instruction and has no access times. Instruction-timed results are">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Judge a result</p>
+<h1>Access times</h1>
+<p>What the manuals state about the time of a memory or register access, and what the instruction-timed mode does with it. Functional timing takes one clock for each instruction and has no access times. Instruction-timed results are unqualified: they follow manuals and were never compared with a chip.</p>
+<p>&quot;P&quot; is the MPC5744P Reference Manual Rev. 6, &quot;PA&quot; its Addendum Rev. 2, and &quot;G&quot; the MPC5748G Reference Manual Rev. 7.1. Collected on 2026-12-31. A clock without a name is a clock of the bus. &quot;Wait state&quot; means a clock beyond an access that takes one address and one data clock.</p>
+<p><strong>Few numbers are stated.</strong> Complete and usable are flash, the optional wait state of SRAM reads, and the data memory of the core. For registers, for the way through crossbar and gaskets, and for two masters at one port, the manuals describe the mechanism without its duration.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#clocks">Clocks</a></li>
+<li><a href="#lockstep-checker">Lockstep checker</a></li>
+<li><a href="#stated-with-a-number">Stated with a number</a></li>
+<li><a href="#stated-without-enough-to-compute-it">Stated without enough to compute it</a></li>
+<li><a href="#flash-buffers">Flash buffers</a></li>
+</ul></nav>
+<h2 id="clocks">Clocks</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Part</th><th scope="col">MPC5744P (PA 2.9.1, Figure 2-8)</th><th scope="col">MPC5748G (G Table 9-5)</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Core</th><td>SYS_CLK, up to 200 MHz</td><td>Z4: S160. Z2: S80</td></tr>
+<tr><th scope="row">Crossbar</th><td>SYS_CLK</td><td>S160 at the ports of the Z4 cores, flash and SRAM</td></tr>
+<tr><th scope="row">Flash controller</th><td>SYS_CLK</td><td>S160</td></tr>
+<tr><th scope="row">SRAM controller</th><td>SYS_CLK</td><td>S160</td></tr>
+<tr><th scope="row">SRAM cells</th><td>HALFSYS_CLK, half of SYS_CLK</td><td>S160</td></tr>
+<tr><th scope="row">Peripheral bridges</th><td>PBRIDGEx_CLK, up to 50 MHz</td><td>FS80</td></tr>
+<tr><th scope="row">DMA</th><td>HALFSYS_CLK</td><td>FS80</td></tr>
+</tbody>
+</table></div>
+<h2 id="lockstep-checker">Lockstep checker</h2>
+<p>The checker core of the MPC5744P runs a fixed number of SYS_CLK cycles behind core 0. The manuals of the MPC5744P give a delay of 2 for the DMA checker and none for the core. The manuals of two related chips say 2 for the core, so the simulator takes 2, and <code>--lockstep-delay</code> changes it. Pipeline and caches are not modeled, so the time to a detection is an estimate. Its accesses take the time that those of core 0 took, because it gets their recorded answers. So it never changes the timing of core 0.</p>
+<h2 id="stated-with-a-number">Stated with a number</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Access</th><th scope="col">Time</th><th scope="col">Source</th><th scope="col">Instruction-timed mode</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Flash read, line not buffered</th><td>PFCR1[RWSC] + 1 wait states</td><td>P 31.5.8.1; G 73.6.10.1</td><td>Yes, see <a href="#flash-buffers">flash buffers</a></td></tr>
+<tr><th scope="row">Flash read, line buffered</th><td>No wait state</td><td>P 31.5; G 10.3.1</td><td>Yes</td></tr>
+<tr><th scope="row">SRAM read, PRCR1[FT_DIS] = 0</th><td>2 clocks, no wait state. On the MPC5744P 2 or 3, see below</td><td>P 30.3.1.2, Table 7-21; G 72.4.1.2</td><td>Yes, with 2 clocks</td></tr>
+<tr><th scope="row">SRAM read, PRCR1[FT_DIS] = 1</th><td>1 wait state more</td><td>The same</td><td>Yes, for the Z4 cores. A fetch pays once for each doubleword</td></tr>
+<tr><th scope="row">SRAM write, aligned 64 bits</th><td>No wait state</td><td>P 30.3.2.1; G 72.4.2.1</td><td>Yes</td></tr>
+<tr><th scope="row">SRAM write, smaller or unaligned</th><td>1 wait state, for read-modify-write</td><td>P 30.3.2.2, 30.3.2.3; G 72.4.2.2, 72.4.2.3</td><td>No, see store buffer</td></tr>
+<tr><th scope="row">Core data memory, own core</th><td>No wait state</td><td>P 14.4.8, 15.10.1</td><td>Yes</td></tr>
+<tr><th scope="row">Core data memory, other masters</th><td>1 wait state</td><td>P 14.4.8</td><td>No, see DMA</td></tr>
+</tbody>
+</table></div>
+<p>FT_DIS is 0 after a reset (P 30.2.1). At 160 MHz the MPC5748G needs FT_DIS = 1 (G 10.2.1 and Table 6-1). For the MPC5744P the wait state is only for debugging (P 7.6.1.1).</p>
+<h2 id="stated-without-enough-to-compute-it">Stated without enough to compute it</h2>
+<p><strong>SRAM of the MPC5744P, 2 or 3 clocks.</strong> The cells run at half the clock of the controller (PA Figure 2-8). With slower cells a first access &quot;may take 3 clock cycles&quot; (P 30.3.1.2), and Table 7-21 gives 2/3 clocks, or 3/4 with FT_DIS = 1. No rule says when it is the larger number. The mode uses the smaller one, so a read from SRAM can be one clock too fast.</p>
+<p><strong>Bursts.</strong> The sections disagree. With FT_DIS = 1 and optimized bursts, P 30.2.1 gives 2-1-1-1, 30.3.1.2 gives 3-2-2-2 and Table 7-21 gives 3/4-2-2-2. Bursts fill cache lines, and caches are not modeled.</p>
+<p><strong>Peripheral registers.</strong> P 2.3 gives a lower limit for the MPC5744P: at least 3 AMBA cycles for an unbuffered write and at least 2 clocks for a read. At full speed the bridge has a quarter of the core clock, and no section gives the clocks for the crossing or the wait states of the single blocks. Some blocks sit behind another clock bridge (PA Figure 2-8: FlexPWM, eTimer, SAR ADC). The DMA chapter calculates with 2 wait states for a read and 3 for a write, but as an assumption that not all devices meet (P 22.4.4.1). P chapter 19 and G chapter 17 describe the bridges without any time. The MPC5748G manual gives no number at all.</p>
+<p><strong>Crossbar.</strong> An access to a free slave port that is parked on the master passes without a wait state (P 17.3.1, G 16.4.1). A port that is parked elsewhere costs wait states, but their number is not given. In low-power parking, CRSn[PCTL] = 10, an unused port costs one extra clock (P 17.2.2, G 16.3.2). Whether a port is unused in a given clock depends on the pipeline of the core, which is not modeled.</p>
+<p><strong>Contention.</strong> Arbitration is by fixed priority or round robin (CRSn[ARB], PRSn), and in the SRAM controller by PRCR1[PRI]. The waiting master waits until the port can serve it (P 17.3.1, G 16.4.1). This depends on the clock in which each access begins. The mode knows only the clock in which an instruction begins, and the difference is as large as the effect.</p>
+<p><strong>Register wall of the MPC5748G.</strong> The gasket between the two crossbars lies between the cores and SRAM. It adds latency and can be bypassed (G 6.2), and it depends on the clock ratio (G chapter 20). No number is given.</p>
+<p><strong>Store buffer.</strong> The Z4 cores of both devices have 8 entries that separate the end of a store in the core from the end on the bus (P 15.7.1, G 58.3.6). So the wait state of a small SRAM write is not a delay of the core as long as the buffer has room. How it drains, and whether guarded stores wait, is not stated for these cores. The manual of another core, the e200z759n3, lets cache-inhibited guarded stores wait (11.9). The list of features of the Z2 core names no store buffer (G 58.2), but it does not say how the core handles a wait state at half the clock of the SRAM.</p>
+<p><strong>DMA.</strong> Its clock is slower than that of SRAM on both devices, by half at full speed. How one wait state of the memory appears in clocks of the DMA is not stated.</p>
+<p><strong>Caches.</strong> Hits need no bus access. The core models have no cache, so each access goes to memory. This makes a program slower than on the chip, while the missing times above make it faster.</p>
+<h2 id="flash-buffers">Flash buffers</h2>
+<p>Each port of the flash controller has eight buffers of 256 bits, in four sets of two ways (P 31.5.4, G 73.6.6). The MPC5744P has one port (P 31.2). On the MPC5748G, G Table 16-1 gives port 0 to the instructions of the Z4a and the data of the Z4b, port 1 to the data of the Z4a and the instructions of the Z4b, and port 2 to the Z2 and the DMA.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Rule</th><th scope="col">Source</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">A read from a buffer has no wait state</th><td>P 31.5, G 73.6</td></tr>
+<tr><th scope="row">A read from the array takes 1 + RWSC clocks for the access and one more for the controller, so it has RWSC + 1 wait states</th><td>P 31.4.1 and 31.5.8.1, G 73.5.1 and 73.6.10.1</td></tr>
+<tr><th scope="row">PFLIM = 0: no prefetch and no buffering</th><td>P 31.4.1, G 73.5.1</td></tr>
+<tr><th scope="row">PFLIM = 1: a miss loads its line. PFLIM = 2 or 3: a hit also loads the next line, if it is missing</th><td>The same</td></tr>
+<tr><th scope="row">That needs BFEN, IPFEN or DPFEN for the kind of read, and MnPFE for the logical master</th><td>P 31.5.4 to 31.5.6, G 73.6.6 to 73.6.8</td></tr>
+<tr><th scope="row">A new line replaces the one of its set that was used longest ago. A prefetched line counts as used after its first hit</th><td>P 31.5.4, G 73.6.6</td></tr>
+<tr><th scope="row">WCFG = 2: way 0 for instructions, way 1 for data</th><td>P 31.5.7, G 73.6.9</td></tr>
+<tr><th scope="row">BFEN = 0 clears the buffers of a port</th><td>P 31.4.1, G 73.5.1</td></tr>
+<tr><th scope="row">An interlock write clears the buffers of the port that it uses</th><td>P 31.5.8.1, G 73.5</td></tr>
+</tbody>
+</table></div>
+<p><strong>After a reset nothing is buffered</strong>, because PFLIM is 0, although BFEN is 1. A program that never writes PFCR1 pays for each 64 bits of code. This follows the words &quot;no prefetching or buffering is performed&quot;, the only direct statement of the manuals about PFLIM = 0. It is an <strong>unconfirmed reading</strong>: the description of BFEN alone could be read as if hits were possible, and nothing was compared with hardware.</p>
+<p>Of the 35 programs that the scenarios run, two write PFCR1. <code>Hello_World</code> stores 0x00152117 (RWSC = 1, PFLIM = 3, prefetch on) and <code>hello</code> of the MPC5748G does the same for its ports, both through a routine that they copy to RAM. From then on the simulator buffers and prefetches for them. The other 33 leave PFCR1 at its reset value and turn no cache on, so all their code comes from the array. The reading decides how fast these run: <code>RGB_LED_Blink</code> switches its LEDs on 10.1 ms after a reset, against 5.6 ms if BFEN alone were enough, and <code>ECM1</code> 50.2 ms against 16.1 ms. A measurement of one of these times on a board would settle the question.</p>
+<p>The manuals leave these points open. The simulator takes the simplest reading:</p>
+<ul>
+<li>A prefetched line is there at the next read. In fact its access begins one clock after the request and takes as long as any other. When the core reaches the line earlier, the simulator is too fast.</li>
+<li>Address bits 27 and 28 select the set, so that eight lines in sequence fill all buffers.</li>
+<li>A lookup searches both ways, also with WCFG = 2. The reserved values of WCFG do not split the ways.</li>
+<li>Every reset clears the buffers. During a program or erase operation nothing is prefetched.</li>
+<li>The second word of a doubleword costs nothing if the core fetched the first one just before.</li>
+<li>Wait states count in clocks of the core. At full speed the Z2 has half the clock of the flash controller, and no manual says how a wait state appears there.</li>
+<li>Overlapping accesses (APC), the arbitration between ports (ARBM) and its delays have no effect.</li>
+<li>The buffers hold no data. The chip can return an outdated line after a program or erase operation when software does not clear the buffers of the other port. The simulator always returns the array, so it does not show this error.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

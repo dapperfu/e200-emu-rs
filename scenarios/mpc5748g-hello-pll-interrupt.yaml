@@ -17,7 +17,7 @@
 #   vector 228, an endless loop.
 # - So all LEDs stay off after initGPIO() on core 0. The windows start at 20 ms:
 #   Core 0 fills its SRAM in 2048 rounds. The program never writes PFCR1, so a round takes 36 clocks of
-#   16 MHz, 7 wait states for each of its two doublewords of code included (docs/timing.md and
+#   16 MHz, 7 wait states for each of its two doublewords of code included (docs/timing.html and
 #   mpc5748g-hello-pll): 4.61 ms. The FXOSC and the PLL need 0.61 ms more (RM 29.3.1, 25.7.2).
 #   All other code up to the end of initGPIO() runs once and has less than 900 instructions. With at
 #   most 18 clocks each that is 1.0 ms. The sum is 6.3 ms.

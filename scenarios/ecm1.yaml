@@ -15,7 +15,7 @@
 #   RM Rev. 6, not read off a run:
 #   - The start-up code fills 384 KB of SRAM and 64 KB of local memory in 3584 rounds of e_stmw, e_addi and
 #     e_bdnz, 18 + 1 + 3 clocks (15.4), and clears 33 760 bytes of .bss with e_stbu and e_bdnz, 2 + 3 clocks, at
-#     16 MHz. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so
+#     16 MHz. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.html), so
 #     each doubleword of code costs 7 more clocks: a round takes 43 or 36 clocks and a byte 19. main() then
 #     starts after 49.6 ms. If BFEN alone were enough to buffer, it would start after 15.5 ms.
 #   - The XOSC counts 48 x 512 clocks of 40 MHz, 0.61 ms (chapters 13 and 29, EOCV = 0x30).
