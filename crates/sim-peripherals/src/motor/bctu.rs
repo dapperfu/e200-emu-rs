@@ -418,6 +418,9 @@ impl Peripheral for Bctu {
         self.finish(t, ctx);
     }
 
+    fn steady(&self, _: u32, _: Width) -> bool {
+        true
+    }
     fn read(&mut self, offset: u32, width: Width, ctx: &mut Ctx) -> Result<u32, BusError> {
         let t = self.advance(ctx);
         self.finish(t, ctx);
