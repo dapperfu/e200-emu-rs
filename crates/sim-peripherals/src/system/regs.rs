@@ -153,6 +153,11 @@ impl Map {
             ))
         })
     }
+    /// Name of the register at a value store index.
+    pub fn name(&self, slot: usize) -> &'static str {
+        let i = self.first.partition_point(|f| *f <= slot);
+        self.regs[i.saturating_sub(1)].name
+    }
     /// Value store index of a register that the model itself names.
     pub fn slot(&self, name: &str) -> usize {
         self.regs
