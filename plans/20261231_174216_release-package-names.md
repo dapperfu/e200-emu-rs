@@ -16,8 +16,8 @@ The prompt overrides `.rules/claude/packaging.md` in this project: the tag may b
 
 - [x] Save this plan
 - [x] Print the new names, with tests, and use them for the deb
-- [ ] Use the new names for the Windows installer
-- [ ] Give the workflow the history that the latest tag needs
+- [x] Use the new names for the Windows installer
+- [x] Give the workflow the history that the latest tag needs
 - [ ] Describe the names
 
 ## Questions

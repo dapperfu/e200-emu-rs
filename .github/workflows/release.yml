@@ -2,6 +2,7 @@
 # Rationale: One release holds both, so keeping two releases keeps two of each kind.
 # Constraints: Only the tag v<version> publishes. Any other start builds and tests the packages.
 # Reference: Req: PKG-003, PKG-008, LOG-001, plans/20261231_163812_release-installers.md
+# Reference: Req: PKG-008, plans/20261231_174216_release-package-names.md
 name: release
 
 on:
@@ -30,6 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The package name has the latest tag, which can be on an older commit.
+          fetch-depth: 0
           persist-credentials: false
       - name: Install Rust
         run: |
@@ -74,6 +77,8 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The package name has the latest tag, which can be on an older commit.
+          fetch-depth: 0
           persist-credentials: false
       - name: Install Rust
         shell: bash
@@ -84,7 +89,7 @@ jobs:
         shell: bash
         run: |
           id=$(packaging/build-id.sh)
-          echo "NAME=e200-sim${id//\~/-}-setup" >> "$GITHUB_ENV"
+          echo "NAME=e200-emu$id" >> "$GITHUB_ENV"
           echo "VERSION=$(cargo pkgid -p e200-cli | sed 's/.*[#@]//')" >> "$GITHUB_ENV"
       - name: Build the program
         run: cargo build --release --locked -p e200-cli
