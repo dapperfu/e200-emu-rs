@@ -6,6 +6,14 @@ use sim_peripherals::system::{cmu, fccu, mc_cgm, mc_me, mc_rgm, oscillators, pll
 use sim_peripherals::{ClockInput, Port};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Purpose: Give the number that MC_ME uses for a core in CCTLn, CADDRn and CS.
+/// Rationale: MPC5744P counts from 0. MPC5748G has CCTL1 and CADDR1 for core 0, the Z4A.
+/// Reference: MPC5744PRM Rev. 6, 59.3; MPC5748GRM Rev. 7.1, 38.3.90 to 38.3.95
+/// Reference: Req: MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn me_core(device: &Device, core: u8) -> u32 {
+    u32::from(core) + u32::from(device.name() != "MPC5744P")
+}
+
 /// Index of a peripheral in the definition.
 pub type Slot = usize;
 /// Index of a clock node.
@@ -402,9 +410,10 @@ impl Layout {
         };
         for c in device.silicon.core.iter().filter(|c| c.programmable) {
             let n = u16::from(c.id);
+            let me_core = me_core(device, c.id) as u16;
             for (s, source, to) in [
-                (me, mc_me::CORE_CLOCK + n, Dest::CoreClock(c.id)),
-                (me, mc_me::CORE_RESET + n, Dest::CoreReset(c.id)),
+                (me, mc_me::CORE_CLOCK + me_core, Dest::CoreClock(c.id)),
+                (me, mc_me::CORE_RESET + me_core, Dest::CoreReset(c.id)),
                 (wkpu_slot, wkpu::TO_NMI + n, Dest::Nmi(c.id)),
                 (wkpu_slot, wkpu::TO_CRITICAL + n, Dest::Critical(c.id)),
                 (

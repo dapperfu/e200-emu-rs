@@ -295,7 +295,16 @@ impl Mcu {
         self.restart(now, ResetKind::PowerOn, info);
     }
 
+    /// Address of the boot code, on a device that starts with it instead of the program.
+    fn boot_code_entry(&self) -> Option<u32> {
+        let entry = self.sys.device.silicon.boot.entry;
+        entry.filter(|_| self.mode == BootMode::BootHeader)
+    }
+
     fn start_address(&self, info: &BootInfo) -> u32 {
+        if let Some(entry) = self.boot_code_entry() {
+            return entry;
+        }
         let boot = self.sys.device.silicon.core.iter().find(|c| c.boot);
         let starts = info.starts.iter();
         let of = |id| starts.clone().find(|s| Some(s.0) == id).map(|s| s.1);
@@ -320,6 +329,9 @@ impl Mcu {
                 _ => e200_core::ResetKind::External,
             });
             lane.core.clear_decoded();
+        }
+        if self.boot_code_entry().is_some() {
+            self.sys.boot_code(&info.starts);
         }
         self.boot = Some(info);
         self.sync(now);

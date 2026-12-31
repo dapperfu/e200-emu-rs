@@ -5,7 +5,7 @@
 //! returns, all effects of that instant are done. What leaves the device waits in the outbox.
 use crate::definition::{Device, MemoryKind};
 use crate::factory::{self, Surroundings};
-use crate::layout::{Dest, Layout, Node, Slot, port_signal, slot};
+use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_memory::{
     Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
@@ -214,7 +214,7 @@ impl System {
         }
         let boot_core = device.silicon.core.iter().find(|c| c.boot);
         if let (Some(c), Some(Block::McMe(m))) = (boot_core, units[me].block_mut()) {
-            m.set_core_address(c.id.into(), boot);
+            m.set_core_address(me_core(&device, c.id), boot);
         }
         let cores = device
             .silicon
@@ -334,7 +334,7 @@ impl System {
                 let boot_core = device.silicon.core.iter().find(|c| c.boot);
                 self.call(s, |m, c| m.reset(kind, c));
                 if let (Some(c), Some(Block::McMe(m))) = (boot_core, self.units[s].block_mut()) {
-                    m.set_core_address(c.id.into(), boot);
+                    m.set_core_address(me_core(&device, c.id), boot);
                 }
             } else if self.is_reset_by(s, kind) {
                 self.call(s, |m, c| m.reset(kind, c));
@@ -656,16 +656,27 @@ impl System {
             self.st.core_rate[usize::from(*c)] = rate;
             self.touched = true;
         }
-        for (slot, sink) in layout.clock_present.get(&node).into_iter().flatten() {
-            self.call(*slot, |m, c| m.trigger(*sink, rate.is_some(), c));
+        // A monitor must never see a clock that is on but has no rate, or it reports a failure.
+        if rate.is_none() {
+            self.clock_present(node, false);
         }
         for (slot, input) in layout.clock_in.get(&node).into_iter().flatten() {
             if !self.st.gated[*slot] {
                 self.call(*slot, |m, c| m.clock_changed(*input, rate, c));
             }
         }
+        if rate.is_some() {
+            self.clock_present(node, true);
+        }
         for (_, by, to) in layout.derived.iter().filter(|d| d.0 == node) {
             self.clock(*to, rate.and_then(|r| r.divided_by((*by).into())));
+        }
+    }
+
+    fn clock_present(&mut self, node: Node, on: bool) {
+        let layout = self.layout.clone();
+        for (slot, sink) in layout.clock_present.get(&node).into_iter().flatten() {
+            self.call(*slot, |m, c| m.trigger(*sink, on, c));
         }
     }
 
@@ -777,9 +788,48 @@ impl System {
         vector.map(|v| 4 * u32::from(v))
     }
 
+    /// Purpose: Do what the boot code in the BAF does after it found a header: service the
+    /// watchdog, disable the BAF, give MC_ME the enabled cores and their start addresses, and
+    /// change from DRUN to DRUN, which resets the cores into the program.
+    /// Rationale: The BAF contents are not published, so its effects on registers are applied
+    /// through the bus instead of running it.
+    /// Assumptions: The boot code takes no time. Its RAM from 0x400BFD00 stays without contents.
+    /// Reference: MPC5748GRM Rev. 7.1, 57.1.3, 57.1.5 and 57.1.7
+    /// Reference: Req: FW-004, MCU-007, MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn boot_code(&mut self, starts: &[(u8, u32)]) {
+        const DRUN: u64 = 1 << 3;
+        let device = self.device.clone();
+        let base = |name| {
+            slot(&device, name)
+                .and_then(|s| device.silicon.peripheral[s].base)
+                .unwrap_or(0)
+        };
+        let (flash, watchdog, me) = (base("PFLASH"), base("SWT_0"), base("MC_ME"));
+        let mut writes = vec![
+            (flash + 8, Width::Word, 0x0001_0000),
+            (watchdog + 0x10, Width::Word, 0xA602),
+            (watchdog + 0x10, Width::Word, 0xB480),
+        ];
+        for c in device.silicon.core.iter().filter(|c| c.programmable) {
+            let n = me_core(&device, c.id);
+            let start = starts.iter().find(|s| s.0 == c.id).map(|s| s.1);
+            let run = if start.is_some() { DRUN } else { 0 };
+            writes.push((me + 0x1C4 + 2 * n, Width::Half, run));
+            if let Some(start) = start {
+                writes.push((me + 0x1E0 + 4 * n, Width::Word, u64::from(start | 1)));
+            }
+        }
+        writes.extend([0x3000_5AF0, 0x3000_A50F].map(|key| (me + 4, Width::Word, key)));
+        for (addr, width, data) in writes {
+            if let Err(e) = self.write(addr, width, data, Attrs::supervisor(MasterId(0))) {
+                self.fail(format!("the emulated boot code failed: {e}"));
+            }
+        }
+    }
+
     pub fn core_address(&self, core: u8) -> u32 {
         match self.units[self.me].block() {
-            Some(Block::McMe(m)) => m.core_address(core.into()).unwrap_or(0),
+            Some(Block::McMe(m)) => m.core_address(me_core(&self.device, core)).unwrap_or(0),
             _ => 0,
         }
     }
