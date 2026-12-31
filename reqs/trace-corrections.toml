@@ -22,3 +22,8 @@ requirements = ["MCU-014", "TIME-015", "TIME-016"]
 id = "735898ca580aac918bb8794c4fd9a2adb91434b8"
 reason = "MCU-015 was cited instead of MCU-014."
 requirements = ["MCU-014", "TIME-015"]
+
+[[commit]]
+id = "9f4da5758fab215995a464f517d5cb842fc10eb7"
+reason = "MCU-031 was cited by mistake."
+requirements = ["MEM-016"]
