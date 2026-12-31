@@ -1,0 +1,252 @@
+use crate::{BusErrorKind, Width};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const PAGE: u32 = 4096;
+const GRANULE: u32 = 8;
+/// Largest single region. It bounds host memory for a hostile image or snapshot.
+pub const MAX_REGION: u32 = 256 << 20;
+
+/// Reset classes that decide what memory keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResetKind {
+    PowerOn,
+    Destructive,
+    Functional,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MemoryKind {
+    /// Bus writes are refused. Programming goes through `program` and `erase`.
+    Flash,
+    Sram {
+        /// Track the ECC state of each 64-bit granule. A granule is invalid until a full
+        /// 64-bit write reaches it.
+        ecc: bool,
+        /// Whether contents survive a destructive and a functional reset.
+        keep_destructive: bool,
+        keep_functional: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MemoryError {
+    /// Zero length, above `MAX_REGION`, not 8-byte aligned, or past the end of the 32-bit space.
+    BadRegion,
+    /// The range is not inside the region.
+    OutOfRange,
+    /// The operation does not apply to this kind of memory.
+    WrongKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Page {
+    data: Vec<u8>,
+    /// One bit for each granule with a valid ECC code word.
+    valid: Vec<u64>,
+}
+
+/// One flash or SRAM array. Pages exist only once written, so a snapshot stays small.
+///
+/// Purpose: Hold guest memory with overflow-safe ranges and per-reset retention.
+/// Assumptions: Lost SRAM reads as zero when ECC is not tracked. Hardware leaves it undefined.
+/// Constraints: MPC5744PRM Rev. 6, 30.4: a location must be written before it is read, and a
+/// write below 64 bits reads the granule first, so both report a data error on lost SRAM.
+/// Reference: Req: MEM-001, MEM-002, MEM-003, MEM-010, MEM-012, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Memory {
+    kind: MemoryKind,
+    base: u32,
+    size: u32,
+    pages: BTreeMap<u32, Page>,
+}
+
+impl Memory {
+    pub fn new(kind: MemoryKind, base: u32, size: u32) -> Result<Self, MemoryError> {
+        let end = u64::from(base) + u64::from(size);
+        if size == 0 || size > MAX_REGION || end > 1 << 32 || !(base | size).is_multiple_of(GRANULE)
+        {
+            return Err(MemoryError::BadRegion);
+        }
+        Ok(Memory {
+            kind,
+            base,
+            size,
+            pages: BTreeMap::new(),
+        })
+    }
+    pub fn base(&self) -> u32 {
+        self.base
+    }
+    pub fn size(&self) -> u32 {
+        self.size
+    }
+    pub fn kind(&self) -> MemoryKind {
+        self.kind
+    }
+    /// Host pages in use, for resource reports.
+    pub fn resident_pages(&self) -> usize {
+        self.pages.len()
+    }
+
+    pub fn contains(&self, addr: u32, len: u32) -> bool {
+        self.offset(addr, u64::from(len)).is_some()
+    }
+    fn offset(&self, addr: u32, len: u64) -> Option<u32> {
+        let off = addr.checked_sub(self.base)?;
+        (u64::from(off) + len <= u64::from(self.size)).then_some(off)
+    }
+
+    fn fill(&self) -> u8 {
+        match self.kind {
+            MemoryKind::Flash => 0xFF,
+            MemoryKind::Sram { .. } => 0,
+        }
+    }
+    fn tracks_ecc(&self) -> bool {
+        matches!(self.kind, MemoryKind::Sram { ecc: true, .. })
+    }
+    fn byte(&self, off: u32) -> u8 {
+        self.pages
+            .get(&(off / PAGE))
+            .and_then(|p| p.data.get((off % PAGE) as usize))
+            .copied()
+            .unwrap_or_else(|| self.fill())
+    }
+    fn granule_valid(&self, off: u32) -> bool {
+        let g = off % PAGE / GRANULE;
+        self.pages
+            .get(&(off / PAGE))
+            .and_then(|p| p.valid.get((g / 64) as usize))
+            .is_some_and(|w| w >> (g % 64) & 1 == 1)
+    }
+    fn page(&mut self, off: u32) -> &mut Page {
+        let fill = self.fill();
+        self.pages.entry(off / PAGE).or_insert_with(|| Page {
+            data: vec![fill; PAGE as usize],
+            valid: vec![0; (PAGE / GRANULE / 64) as usize],
+        })
+    }
+    fn put(&mut self, off: u32, v: u8) {
+        if let Some(b) = self.page(off).data.get_mut((off % PAGE) as usize) {
+            *b = v;
+        }
+    }
+    fn mark_valid(&mut self, off: u32) {
+        let g = off % PAGE / GRANULE;
+        if let Some(w) = self.page(off).valid.get_mut((g / 64) as usize) {
+            *w |= 1 << (g % 64);
+        }
+    }
+    /// First and last granule offsets of an access.
+    fn granules(off: u32, len: u32) -> impl Iterator<Item = u32> {
+        (off / GRANULE..=(off + len - 1) / GRANULE).map(|g| g * GRANULE)
+    }
+
+    pub fn read(&self, addr: u32, width: Width) -> Result<u64, BusErrorKind> {
+        let len = width.bytes();
+        let off = self
+            .offset(addr, u64::from(len))
+            .ok_or(BusErrorKind::Unmapped)?;
+        if self.tracks_ecc() && !Self::granules(off, len).all(|g| self.granule_valid(g)) {
+            return Err(BusErrorKind::DataError);
+        }
+        Ok(self.assemble(off, len))
+    }
+    fn assemble(&self, off: u32, len: u32) -> u64 {
+        (0..len).fold(0, |v, i| v << 8 | u64::from(self.byte(off + i)))
+    }
+
+    pub fn write(&mut self, addr: u32, width: Width, data: u64) -> Result<(), BusErrorKind> {
+        let len = width.bytes();
+        let off = self
+            .offset(addr, u64::from(len))
+            .ok_or(BusErrorKind::Unmapped)?;
+        if self.kind == MemoryKind::Flash {
+            return Err(BusErrorKind::Denied);
+        }
+        let full = len == GRANULE && off.is_multiple_of(GRANULE);
+        if self.tracks_ecc() && !full && !Self::granules(off, len).all(|g| self.granule_valid(g)) {
+            return Err(BusErrorKind::DataError);
+        }
+        for i in 0..len {
+            self.put(off + i, (data >> (8 * (len - 1 - i))) as u8);
+        }
+        for g in Self::granules(off, len) {
+            self.mark_valid(g);
+        }
+        Ok(())
+    }
+
+    /// Debugger read: no ECC check, no side effect.
+    pub fn peek(&self, addr: u32, width: Width) -> Option<u64> {
+        let len = width.bytes();
+        self.offset(addr, u64::from(len))
+            .map(|off| self.assemble(off, len))
+    }
+
+    /// Places an image before the run. It bypasses flash rules and leaves valid ECC behind.
+    pub fn load(&mut self, addr: u32, bytes: &[u8]) -> Result<(), MemoryError> {
+        let off = self
+            .offset(addr, bytes.len() as u64)
+            .ok_or(MemoryError::OutOfRange)?;
+        for (o, b) in (off..).zip(bytes) {
+            self.put(o, *b);
+            self.mark_valid(o);
+        }
+        Ok(())
+    }
+
+    /// Clears flash bits: programming can only turn ones into zeros.
+    pub fn program(&mut self, addr: u32, bytes: &[u8]) -> Result<(), MemoryError> {
+        if self.kind != MemoryKind::Flash {
+            return Err(MemoryError::WrongKind);
+        }
+        let off = self
+            .offset(addr, bytes.len() as u64)
+            .ok_or(MemoryError::OutOfRange)?;
+        for (o, b) in (off..).zip(bytes) {
+            self.put(o, self.byte(o) & b);
+        }
+        Ok(())
+    }
+
+    /// Erases a flash range to ones.
+    pub fn erase(&mut self, addr: u32, len: u32) -> Result<(), MemoryError> {
+        if self.kind != MemoryKind::Flash {
+            return Err(MemoryError::WrongKind);
+        }
+        let off = self
+            .offset(addr, u64::from(len))
+            .ok_or(MemoryError::OutOfRange)?;
+        for o in off..off + len {
+            if self.pages.contains_key(&(o / PAGE)) {
+                self.put(o, 0xFF);
+            }
+        }
+        Ok(())
+    }
+
+    /// Applies the retention rule of a reset. Flash always keeps its contents.
+    pub fn reset(&mut self, kind: ResetKind) {
+        let keep = match (self.kind, kind) {
+            (MemoryKind::Flash, _) => true,
+            (MemoryKind::Sram { .. }, ResetKind::PowerOn) => false,
+            (
+                MemoryKind::Sram {
+                    keep_destructive, ..
+                },
+                ResetKind::Destructive,
+            ) => keep_destructive,
+            (
+                MemoryKind::Sram {
+                    keep_functional, ..
+                },
+                ResetKind::Functional,
+            ) => keep_functional,
+        };
+        if !keep {
+            self.pages.clear();
+        }
+    }
+}
