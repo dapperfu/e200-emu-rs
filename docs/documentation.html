@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation of e200-rs</title>
+<meta name="description" content="All pages about e200-rs by topic: use, tests, results, extension and migration.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<h1>Documentation</h1>
+<p class="lead">New here? Start with <a href="emulate.html">Emulate</a> and <a href="sil.html">Test firmware</a>. These pages have the details.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#use-the-simulator">Use the simulator</a></li>
+<li><a href="#test-firmware">Test firmware</a></li>
+<li><a href="#judge-a-result">Judge a result</a></li>
+<li><a href="#extend-and-maintain">Extend and maintain</a></li>
+<li><a href="#move-to-a-new-version">Move to a new version</a></li>
+</ul></nav>
+
+<section class="group" id="use-the-simulator">
+<div><h2>Use the simulator</h2>
+<p>From the first run to a debugger.</p></div>
+<dl>
+<dt><a href="examples.html">Examples</a></dt><dd>Eleven worked examples with their output, from a first run to an unexpected reset</dd>
+<dt><a href="cli.html">Command line</a></dt><dd>All commands, options, exit codes and the JSON report</dd>
+<dt><a href="debugging.html">Debugging firmware</a></dt><dd>GDB and LLDB, breakpoints, registers and faults inside a core</dd>
+<dt><a href="browser-lab.html">Browser laboratory</a></dt><dd>Build the web page and use its pins, wiring and logic analyzer</dd>
+<dt><a href="ecosystem.html">The two projects</a></dt><dd>How this simulator and the board window DEVKIT-MPC5744P-SIL fit together</dd>
+</dl>
+</section>
+
+<section class="group" id="test-firmware">
+<div><h2>Test firmware</h2>
+<p>The two ways to describe a test.</p></div>
+<dl>
+<dt><a href="scenarios.html">Scenarios</a></dt><dd>The YAML format: stimuli, faults, checks and verdicts</dd>
+<dt><a href="protocol.html">SIL protocol</a></dt><dd>Control a run from a program over a socket</dd>
+<dt><a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Python client</a></dt><dd>Drive a run from Python or pytest</dd>
+</dl>
+</section>
+
+<section class="group" id="judge-a-result">
+<div><h2>Judge a result</h2>
+<p>What is modeled, measured and still open.</p></div>
+<dl>
+<dt><a href="acceptance.html">Acceptance of real firmware</a></dt><dd>The firmware that was run, and how to build it</dd>
+<dt><a href="timing.html">Access times</a></dt><dd>What the manuals state about access times, and what is modeled</dd>
+<dt><a href="performance.html">Performance</a></dt><dd>All measurements, and what limits the speed</dd>
+<dt><a href="tested-environments.html">Tested environments</a></dt><dd>Systems and versions that were tried</dd>
+<dt><a href="open-requirements.html">Open requirements</a></dt><dd>What is not done or not tested</dd>
+<dt><a href="references.html">Reference documents</a></dt><dd>The manuals that the models follow</dd>
+<dt><a href="qemu-benchmark.html">e200-sim against qemu-system-e200</a></dt><dd>The full benchmark with its method</dd>
+</dl>
+</section>
+
+<section class="group" id="extend-and-maintain">
+<div><h2>Extend and maintain</h2>
+<p>For work on the simulator itself.</p></div>
+<dl>
+<dt><a href="extending.html">Adding a core, a board or a device</a></dt><dd>Add a processor core, a board or a chip</dd>
+<dt><a href="definitions.html">Device, package and board definitions</a></dt><dd>The files that describe chips, packages and boards</dd>
+<dt><a href="interfaces.html">Internal interfaces</a></dt><dd>The parts of the simulator and their contracts</dd>
+<dt><a href="verification.html">Verification tools</a></dt><dd>The checks of the project, and the comparison with QEMU</dd>
+<dt><a href="dependencies.html">Reviewed dependencies</a></dt><dd>Every library with its license and its unsafe code</dd>
+<dt><a href="e200-sim-architecture/index.html">Architecture proposal</a></dt><dd>The design from before the first line of code</dd>
+<dt><a href="https://github.com/dapperfu/e200-emu-rs/blob/main/packaging/README.md">Packages and releases</a></dt><dd>Build the installers and publish a version</dd>
+</dl>
+</section>
+
+<section class="group" id="move-to-a-new-version">
+<div><h2>Move to a new version</h2>
+<p>When something that worked needs a change.</p></div>
+<dl>
+<dt><a href="migration.html">Versions and migration</a></dt><dd>Versions of the formats, and how to update</dd>
+<dt><a href="protocol-migration.html">Moving from qemu-eabivle-sil</a></dt><dd>From the QEMU bridge to the SIL protocol</dd>
+</dl>
+</section>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
