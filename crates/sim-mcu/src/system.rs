@@ -1,0 +1,1128 @@
+//! Memories, peripherals and their connections: everything in a device except the cores.
+//!
+//! A peripheral answers a call with effects. The system carries them out one after the other,
+//! and the effects of a receiver come before the rest of the sender's. When a public function
+//! returns, all effects of that instant are done. What leaves the device waits in the outbox.
+use crate::definition::{Device, MemoryKind};
+use crate::factory::{self, Surroundings};
+use crate::layout::{Dest, Layout, Node, Slot, port_signal, slot};
+use crate::unit::{Block, FlashStore, Unit};
+use e200_memory::{
+    Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Memory, Width,
+};
+use serde::{Deserialize, Serialize};
+use sim_kernel::{EventKey, Phase, Rate, Scheduler, SimTime, TickClock};
+use sim_nets::{Drive, Logic};
+use sim_peripherals::system::{
+    InterlockResult, SmpuAccess, SmpuAccessKind, fccu, mc_me, oscillators,
+};
+use sim_peripherals::system::{PadConfig, PadUpdate};
+use sim_peripherals::{
+    Capability, CapabilityStatus, Ctx, DmaLine, Effect, Peripheral, Port, ResetKind, Token,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+/// Effects at one instant before the system assumes an endless loop.
+const LOOP_LIMIT: u32 = 1_000_000;
+
+/// A change that leaves the device.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Outgoing {
+    /// Drive of a signal behind the output multiplexers.
+    Signal {
+        signal: u32,
+        drive: Drive,
+    },
+    Pad {
+        mscr: u16,
+        config: PadSetting,
+    },
+    Input {
+        imcr: u16,
+        select: u8,
+        invert: bool,
+    },
+    SafeMode(bool),
+    /// A message to the CAN bus of a controller.
+    Can {
+        slot: usize,
+        bytes: Vec<u8>,
+    },
+}
+
+/// The fields of an MSCR with an electrical meaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PadSetting {
+    pub source: u8,
+    pub invert: bool,
+    pub output_enable: bool,
+    pub open_drain: bool,
+    pub input_enable: bool,
+    pub hysteresis: bool,
+    pub analog: bool,
+    pub pull: Option<bool>,
+    pub drive: u8,
+}
+
+impl From<PadConfig> for PadSetting {
+    fn from(c: PadConfig) -> Self {
+        PadSetting {
+            source: c.source,
+            invert: c.invert,
+            output_enable: c.output_enable,
+            open_drain: c.open_drain,
+            input_enable: c.input_enable,
+            hysteresis: c.hysteresis,
+            analog: c.analog,
+            pull: c.pull,
+            drive: c.drive,
+        }
+    }
+}
+
+/// A signal from the system to a core.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CoreOp {
+    Nmi(u8),
+    MachineCheck(u8),
+    Reset(u8),
+}
+
+/// State outside the peripheral models. A snapshot contains it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct State {
+    pub events: Scheduler<(usize, Token)>,
+    keys: BTreeMap<(usize, Token), EventKey>,
+    rates: Vec<Option<Rate>>,
+    gated: Vec<bool>,
+    irqs: BTreeSet<(usize, u16)>,
+    triggers: BTreeSet<(usize, u16)>,
+    ports: BTreeSet<(usize, u16)>,
+    dma: BTreeSet<(usize, u16)>,
+    rams: Vec<Memory>,
+    /// Doubleword address that each master has reserved.
+    reservations: BTreeMap<u8, u32>,
+    pub external: Vec<bool>,
+    pub critical: Vec<bool>,
+    pub core_on: Vec<bool>,
+    pub core_rate: Vec<Option<Rate>>,
+    mode: u32,
+    woken: bool,
+    /// An unmodeled register was read as zero.
+    pub guessed: bool,
+    /// Reads and writes of each register.
+    pub coverage: BTreeMap<(usize, u32), (u64, u64)>,
+    pub reset: Option<(ResetKind, String)>,
+    /// Last flash line read by instruction fetches and by data accesses.
+    lines: [u32; 2],
+}
+
+/// Device time of the access in progress. It costs a division, so it is worked out only for a
+/// peripheral.
+#[derive(Clone, Copy)]
+enum Now {
+    At(SimTime),
+    Tick(TickClock, u64),
+}
+
+/// One peripheral access, for a trace.
+#[derive(Clone, Debug)]
+pub struct Touch {
+    pub slot: usize,
+    pub offset: u32,
+    pub width: Width,
+    pub write: Option<u32>,
+    pub read: Option<u32>,
+}
+
+pub struct System {
+    pub device: Arc<Device>,
+    pub layout: Arc<Layout>,
+    pub units: Vec<Unit>,
+    pub st: State,
+    now: Now,
+    stack: Vec<(Slot, Effect)>,
+    pub outbox: Vec<Outgoing>,
+    pub core_ops: Vec<CoreOp>,
+    /// An access changed something that a core or the outside must see before going on.
+    pub touched: bool,
+    /// The first behavior without a model. It stops the simulation.
+    pub problem: Option<String>,
+    pub allow: Vec<(u32, u32)>,
+    pub traced: Option<Vec<Touch>>,
+    traps: Vec<(Slot, u32, &'static str)>,
+    /// First address, last address and distance to the array of each flash window.
+    flash_map: Vec<(u32, u32, u32)>,
+    flash: Slot,
+    siul2: Option<Slot>,
+    me: Slot,
+    intc: Slot,
+    smpu: Option<Slot>,
+    fccu: Option<Slot>,
+    pflash: Option<Slot>,
+    flash_waits: u32,
+}
+
+/// Assumption: the flash port holds one 256-bit line for instructions and one for data. The
+/// buffers of the real port have more entries and prefetch.
+const LINE: u32 = !31;
+
+impl System {
+    pub fn new(
+        device: Arc<Device>,
+        env: &Surroundings,
+        queue_limit: usize,
+        flash_contents: Option<FlashStore>,
+        boot: u32,
+    ) -> Self {
+        let p = &device.silicon.peripheral;
+        let mut units: Vec<Unit> = p.iter().map(|x| factory::build(&device, x, env)).collect();
+        let layout = Arc::new(Layout::new(&device, &units));
+        let find = |model: &str| p.iter().position(|x| x.model == model);
+        let traps = (p.iter().enumerate())
+            .flat_map(|(s, x)| {
+                let all = factory::traps(&device, x).into_iter();
+                all.map(move |(offset, why)| (s, offset, why))
+            })
+            .collect();
+        let flash_map = (device.silicon.memory.iter())
+            .filter(|m| {
+                use MemoryKind::*;
+                matches!(m.kind, Flash | DataFlash | Utest)
+            })
+            .map(|m| {
+                let target = m
+                    .mirror_of
+                    .as_ref()
+                    .and_then(|name| device.silicon.memory.iter().find(|x| x.name == *name));
+                let back = target.map_or(0, |t| m.base - t.base);
+                (m.base, m.base + (m.size - 1), back)
+            })
+            .collect();
+        // The definition check guarantees these blocks. Slot 0 keeps the function total.
+        let flash = find("c55fmc").unwrap_or(0);
+        let me = find("mc_me").unwrap_or(0);
+        let intc = find("intc").unwrap_or(0);
+        if let (Some(store), Some(Block::Flash(f))) = (flash_contents, units[flash].block_mut()) {
+            *f.array_mut() = store;
+        }
+        let boot_core = device.silicon.core.iter().find(|c| c.boot);
+        if let (Some(c), Some(Block::McMe(m))) = (boot_core, units[me].block_mut()) {
+            m.set_core_address(c.id.into(), boot);
+        }
+        let cores = device
+            .silicon
+            .core
+            .iter()
+            .filter(|c| c.programmable)
+            .count();
+        let st = State {
+            events: Scheduler::new(queue_limit, 1_000_000),
+            keys: BTreeMap::new(),
+            rates: vec![None; layout.nodes.len()],
+            gated: p.iter().map(|_| false).collect(),
+            irqs: BTreeSet::new(),
+            triggers: BTreeSet::new(),
+            ports: BTreeSet::new(),
+            dma: BTreeSet::new(),
+            rams: factory::rams(&device),
+            reservations: BTreeMap::new(),
+            external: vec![false; cores],
+            critical: vec![false; cores],
+            core_on: vec![false; cores],
+            core_rate: vec![None; cores],
+            mode: 0,
+            woken: false,
+            guessed: false,
+            coverage: BTreeMap::new(),
+            reset: None,
+            lines: [1; 2],
+        };
+        let mut s = System {
+            siul2: find("siul2"),
+            smpu: find("smpu"),
+            fccu: find("fccu"),
+            pflash: find("pflash"),
+            layout,
+            units,
+            st,
+            now: Now::At(SimTime::ZERO),
+            stack: vec![],
+            outbox: vec![],
+            core_ops: vec![],
+            touched: false,
+            problem: None,
+            allow: vec![],
+            traced: None,
+            traps,
+            flash_map,
+            flash,
+            me,
+            intc,
+            flash_waits: 0,
+            device,
+        };
+        let layout = s.layout.clone();
+        for slots in layout.gates.values() {
+            for slot in slots {
+                s.st.gated[*slot] = true;
+            }
+        }
+        s
+    }
+
+    pub fn set_now(&mut self, now: SimTime) {
+        self.now = Now::At(now);
+    }
+    pub fn set_tick(&mut self, clock: TickClock, tick: u64) {
+        self.now = Now::Tick(clock, tick);
+    }
+    pub fn now(&mut self) -> SimTime {
+        match self.now {
+            Now::At(t) => t,
+            Now::Tick(clock, tick) => {
+                let t = clock.edge(tick).unwrap_or(SimTime::MAX);
+                self.now = Now::At(t);
+                t
+            }
+        }
+    }
+
+    /// Purpose: Reset the memories and all blocks, the clock sources first and the mode control
+    /// last, because it starts the clocks and the core.
+    /// Reference: Req: MCU-007, TIME-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn reset(&mut self, now: SimTime, kind: ResetKind, boot: u32, crystals: &[(String, u32)]) {
+        self.set_now(now);
+        for m in &mut self.st.rams {
+            m.reset(match kind {
+                ResetKind::PowerOn => e200_memory::ResetKind::PowerOn,
+                ResetKind::Destructive => e200_memory::ResetKind::Destructive,
+                ResetKind::Functional => e200_memory::ResetKind::Functional,
+            });
+        }
+        self.st.reservations.clear();
+        if kind == ResetKind::PowerOn {
+            for (name, hz) in crystals {
+                if let Some(s) = slot(&self.device, name) {
+                    let rate = Rate::hz((*hz).into());
+                    self.call(s, |m, c| {
+                        m.clock_changed(oscillators::CLOCK_CRYSTAL, rate, c)
+                    });
+                    self.settle();
+                }
+            }
+        }
+        let rank = |model: &str| match model {
+            "ircosc" => 0,
+            "xosc" => 1,
+            "plldig" => 2,
+            "mc_cgm" => 3,
+            "mc_me" => 5,
+            _ => 4,
+        };
+        let device = self.device.clone();
+        let mut order: Vec<Slot> = (0..self.units.len()).collect();
+        order.sort_by_key(|s| rank(&device.silicon.peripheral[*s].model));
+        for s in order {
+            if s == self.me {
+                let boot_core = device.silicon.core.iter().find(|c| c.boot);
+                self.call(s, |m, c| m.reset(kind, c));
+                if let (Some(c), Some(Block::McMe(m))) = (boot_core, self.units[s].block_mut()) {
+                    m.set_core_address(c.id.into(), boot);
+                }
+            } else if self.is_reset_by(s, kind) {
+                self.call(s, |m, c| m.reset(kind, c));
+            }
+            self.settle();
+        }
+        self.refresh_waits();
+        self.touched = true;
+    }
+
+    /// Assumption: a functional reset counts as a long one, because the request does not say.
+    fn is_reset_by(&self, slot: Slot, kind: ResetKind) -> bool {
+        use crate::definition::ResetCause::*;
+        let cause = match kind {
+            ResetKind::PowerOn => PowerOn,
+            ResetKind::Destructive => Destructive,
+            ResetKind::Functional => FunctionalLong,
+        };
+        let silicon = &self.device.silicon;
+        let p = &silicon.peripheral[slot];
+        let domain = p.reset.as_ref();
+        let domain = domain.and_then(|n| silicon.reset_domain.iter().find(|d| d.name == *n));
+        // The reset generation module keeps its own record of the cause.
+        p.model == "mc_rgm" || domain.is_none_or(|d| d.cleared_by.contains(&cause))
+    }
+
+    fn call<R>(
+        &mut self,
+        slot: Slot,
+        f: impl FnOnce(&mut dyn Peripheral, &mut Ctx) -> R,
+    ) -> Option<R> {
+        let mut ctx = Ctx::new(self.now());
+        let r = f(self.units[slot].model_mut()?, &mut ctx);
+        let effects = ctx.into_effects();
+        self.stack
+            .extend(effects.into_iter().rev().map(|e| (slot, e)));
+        if Some(slot) == self.siul2 {
+            self.pad_updates(slot);
+        } else if slot == self.me {
+            self.mode_change();
+        }
+        Some(r)
+    }
+
+    fn pad_updates(&mut self, slot: Slot) {
+        if let Some(Block::Siul2(s)) = self.units[slot].block_mut() {
+            let updates = s.take_pad_updates();
+            self.outbox.extend(updates.into_iter().map(|u| match u {
+                PadUpdate::Pad { pad, config } => Outgoing::Pad {
+                    mscr: pad,
+                    config: config.into(),
+                },
+                PadUpdate::Input { imcr, mux } => Outgoing::Input {
+                    imcr,
+                    select: mux.source,
+                    invert: mux.invert,
+                },
+            }));
+        }
+    }
+
+    fn mode_change(&mut self) {
+        let Some(Block::McMe(m)) = self.units[self.me].block() else {
+            return;
+        };
+        let (new, old) = (m.mode(), self.st.mode);
+        if new == old {
+            return;
+        }
+        self.st.mode = new;
+        const SAFE: u32 = 2;
+        if (new == SAFE) != (old == SAFE) {
+            self.outbox.push(Outgoing::SafeMode(new == SAFE));
+        }
+        if let Some(f) = self.fccu {
+            let sink = fccu::CHIP_MODE + new as u16;
+            self.call(f, |m, c| m.trigger(sink, true, c));
+        }
+    }
+
+    /// Carries out effects until none is left.
+    fn settle(&mut self) {
+        let mut count = 0;
+        while let Some((slot, effect)) = self.stack.pop() {
+            count += 1;
+            if count > LOOP_LIMIT {
+                self.stack.clear();
+                let name = &self.device.silicon.peripheral[slot].name;
+                self.fail(format!(
+                    "endless exchange of signals at one instant near {name}"
+                ));
+                return;
+            }
+            self.apply(slot, effect);
+        }
+        if count > 0 || !self.outbox.is_empty() {
+            self.touched = true;
+        }
+        let Some(Block::Intc(i)) = self.units[self.intc].block() else {
+            return;
+        };
+        let mut any = false;
+        for (c, line) in self.st.external.iter_mut().enumerate() {
+            let level = i.irq(c);
+            self.touched |= level != *line;
+            *line = level;
+            any |= level;
+        }
+        if any != self.st.woken {
+            self.st.woken = any;
+            self.call(self.me, |m, c| m.trigger(mc_me::WAKEUP, any, c));
+            self.settle();
+        }
+    }
+
+    pub fn fail(&mut self, message: String) {
+        self.problem.get_or_insert(message);
+        self.touched = true;
+    }
+
+    fn apply(&mut self, slot: Slot, effect: Effect) {
+        let layout = self.layout.clone();
+        match effect {
+            Effect::Schedule { at, token } => {
+                if let Some(key) = self.st.keys.remove(&(slot, token)) {
+                    self.st.events.cancel(key);
+                }
+                match self.st.events.schedule(at, Phase::Device, (slot, token)) {
+                    Ok(key) => {
+                        self.st.keys.insert((slot, token), key);
+                    }
+                    Err(e) => {
+                        let name = &self.device.silicon.peripheral[slot].name;
+                        self.fail(format!("event of {name} cannot be scheduled: {e}"));
+                    }
+                }
+            }
+            Effect::Cancel { token } => {
+                if let Some(key) = self.st.keys.remove(&(slot, token)) {
+                    self.st.events.cancel(key);
+                }
+            }
+            Effect::Output { port, drive } => {
+                let signal = port_signal(slot, port);
+                if Some(slot) == self.siul2 || layout.signals.contains(&signal) {
+                    self.outbox.push(Outgoing::Signal { signal, drive });
+                }
+                if let Some(dests) = layout.port_sinks.get(&(slot, port.0)) {
+                    let level = matches!(
+                        drive,
+                        Drive::Active {
+                            level: sim_nets::Level::High,
+                            ..
+                        }
+                    );
+                    set(&mut self.st.ports, (slot, port.0), level);
+                    for d in dests {
+                        self.deliver(*d, level);
+                    }
+                }
+            }
+            Effect::Irq { line, asserted } => {
+                set(&mut self.st.irqs, (slot, line.0), asserted);
+                for v in layout.irqs.get(&(slot, line.0)).into_iter().flatten() {
+                    let lines = &layout.vectors[v];
+                    let level = lines.iter().any(|l| self.st.irqs.contains(l));
+                    self.source(*v, level);
+                }
+            }
+            Effect::DmaRequest { line, asserted } => {
+                set(&mut self.st.dma, (slot, line.0), asserted);
+                for (mux, sink) in layout.dma.get(&(slot, line.0)).into_iter().flatten() {
+                    self.call(*mux, |m, c| m.trigger(*sink, asserted, c));
+                }
+            }
+            Effect::BusRead { id, addr, width } => {
+                let attrs = Attrs::supervisor(self.master(slot));
+                let r = self.access(addr, width, Access::Read, 0, attrs);
+                self.call(slot, |m, c| m.bus_complete(id, r.map(|x| x.data), c));
+            }
+            Effect::BusWrite {
+                id,
+                addr,
+                width,
+                data,
+            } => {
+                let attrs = Attrs::supervisor(self.master(slot));
+                let r = self.access(addr, width, Access::Write, data, attrs);
+                self.call(slot, |m, c| m.bus_complete(id, r.map(|_| 0), c));
+            }
+            Effect::Trigger { source, level } => self.trigger(slot, source, level),
+            Effect::RequestReset { kind, reason } => {
+                let weight = |k| match k {
+                    ResetKind::Functional => 0,
+                    ResetKind::Destructive => 1,
+                    ResetKind::PowerOn => 2,
+                };
+                let old = self.st.reset.as_ref().map(|r| weight(r.0));
+                if old.is_none_or(|o| weight(kind) > o) {
+                    self.st.reset = Some((kind, reason));
+                }
+            }
+            Effect::ClockOutput { output, rate } => {
+                for n in layout.clock_out.get(&(slot, output)).into_iter().flatten() {
+                    self.clock(*n, rate);
+                }
+            }
+            Effect::Frame { channel, bytes } => {
+                if self.device.silicon.peripheral[slot].model == "flexcan" {
+                    self.outbox.push(Outgoing::Can { slot, bytes });
+                } else if let Some((to, port)) = layout.frames.get(&(slot, channel)) {
+                    self.call(*to, |m, c| m.frame(*port, &bytes, c));
+                }
+                // Without a receiver the message ends at the edge of the device, as an Ethernet
+                // frame does on a board without a PHY.
+            }
+            Effect::Unsupported { what } => {
+                let p = &self.device.silicon.peripheral[slot];
+                if p.start().is_some_and(|a| self.allowed(a)) {
+                    self.st.guessed = true;
+                } else {
+                    self.fail(format!("{}: {what}", p.name));
+                }
+            }
+        }
+    }
+
+    fn source(&mut self, vector: u16, level: bool) {
+        let mut ctx = Ctx::new(self.now());
+        if let Some(Block::Intc(i)) = self.units[self.intc].block_mut() {
+            i.set_source(vector, level, &mut ctx);
+        }
+        let slot = self.intc;
+        let effects = ctx.into_effects();
+        self.stack
+            .extend(effects.into_iter().rev().map(|e| (slot, e)));
+    }
+
+    fn trigger(&mut self, slot: Slot, source: u16, level: bool) {
+        let layout = self.layout.clone();
+        set(&mut self.st.triggers, (slot, source), level);
+        if let Some(signal) = layout.trigger_key(slot, source) {
+            let drive = Drive::strong(level);
+            self.outbox.push(Outgoing::Signal { signal, drive });
+        }
+        if slot == self.me
+            && let Some(slots) = source
+                .checked_sub(mc_me::PERIPHERAL_CLOCK)
+                .and_then(|n| layout.gates.get(&n))
+        {
+            for s in slots {
+                self.gate(*s, !level);
+            }
+        }
+        if let Some((to, line)) = layout.dma_done.get(&(slot, source))
+            && level
+        {
+            self.call(*to, |m, c| m.dma_done(DmaLine(*line), c));
+        }
+        // Later sinks first, because each delivery puts its effects on the stack.
+        for d in layout
+            .triggers
+            .get(&(slot, source))
+            .into_iter()
+            .flatten()
+            .rev()
+        {
+            self.deliver(*d, level);
+        }
+    }
+
+    /// Gives a sink the OR of its sources.
+    fn deliver(&mut self, to: Dest, level: bool) {
+        let layout = self.layout.clone();
+        let sources = layout.sources.get(&to).map_or(&[][..], |v| v);
+        let level = level
+            || sources.len() > 1
+                && sources.iter().any(|(s, n)| {
+                    let key = (*s, *n);
+                    let trigger = layout.triggers.get(&key).is_some_and(|d| d.contains(&to));
+                    if trigger {
+                        self.st.triggers.contains(&key)
+                    } else {
+                        self.st.ports.contains(&key)
+                    }
+                });
+        match to {
+            Dest::Sink(slot, sink) => {
+                self.call(slot, |m, c| m.trigger(sink, level, c));
+            }
+            Dest::CoreClock(c) => {
+                self.st.core_on[usize::from(c)] = level;
+                self.touched = true;
+            }
+            Dest::CoreReset(c) if level => self.core_ops.push(CoreOp::Reset(c)),
+            Dest::Nmi(c) if level => self.core_ops.push(CoreOp::Nmi(c)),
+            Dest::MachineCheck(c) if level => self.core_ops.push(CoreOp::MachineCheck(c)),
+            Dest::Critical(c) => {
+                self.st.critical[usize::from(c)] = level;
+                self.touched = true;
+            }
+            _ => {}
+        }
+    }
+
+    /// Purpose: Pass a changed clock to its users.
+    /// Reference: Req: MCU-013, TIME-013, TIME-014, plans/20261230_215228_e200-sim-parallel-build.md
+    fn clock(&mut self, node: Node, rate: Option<Rate>) {
+        if self.st.rates[node] == rate {
+            return;
+        }
+        self.st.rates[node] = rate;
+        let layout = self.layout.clone();
+        for c in layout.core_clock.get(&node).into_iter().flatten() {
+            self.st.core_rate[usize::from(*c)] = rate;
+            self.touched = true;
+        }
+        for (slot, sink) in layout.clock_present.get(&node).into_iter().flatten() {
+            self.call(*slot, |m, c| m.trigger(*sink, rate.is_some(), c));
+        }
+        for (slot, input) in layout.clock_in.get(&node).into_iter().flatten() {
+            if !self.st.gated[*slot] {
+                self.call(*slot, |m, c| m.clock_changed(*input, rate, c));
+            }
+        }
+        for (_, by, to) in layout.derived.iter().filter(|d| d.0 == node) {
+            self.clock(*to, rate.and_then(|r| r.divided_by((*by).into())));
+        }
+    }
+
+    fn gate(&mut self, slot: Slot, off: bool) {
+        if self.st.gated[slot] == off {
+            return;
+        }
+        self.st.gated[slot] = off;
+        let layout = self.layout.clone();
+        for (node, users) in &layout.clock_in {
+            for (_, input) in users.iter().filter(|u| u.0 == slot) {
+                let rate = self.st.rates[*node].filter(|_| !off);
+                self.call(slot, |m, c| m.clock_changed(*input, rate, c));
+            }
+        }
+    }
+
+    /// Logical bus master number.
+    ///
+    /// Reference: MPC5744PRM Rev. 6, Table 7-8; MPC5748GRM Rev. 7.1, Table 21-1
+    fn master(&self, slot: Slot) -> MasterId {
+        let p = crate::layout::is_p(&self.device);
+        let block = &self.device.silicon.peripheral[slot];
+        MasterId(match (block.model.as_str(), p) {
+            ("edma", true) => 2,
+            ("edma", false) => 4,
+            _ if block.name == "ENET_1" => 14,
+            _ => 5,
+        })
+    }
+
+    pub fn next_event(&self) -> Option<SimTime> {
+        self.st.events.peek().map(|(k, _)| k.time)
+    }
+    /// Handles the next event, which is due at `now`.
+    pub fn run_event(&mut self, now: SimTime) {
+        self.set_now(now);
+        match self.st.events.pop_due(now) {
+            Ok(Some((_, (slot, token)))) => {
+                self.st.keys.remove(&(slot, token));
+                self.call(slot, |m, c| m.event(token, c));
+                self.settle();
+            }
+            Ok(None) => {}
+            Err(e) => self.fail(e.to_string()),
+        }
+    }
+
+    /// GPIO input data of a pad, and the inputs wired to the pad without a multiplexer.
+    pub fn pad_level(&mut self, now: SimTime, mscr: u16, level: Logic) {
+        self.set_now(now);
+        if let Some(s) = self.siul2 {
+            self.call(s, |m, c| m.input(Port(mscr), level, c));
+        }
+        let layout = self.layout.clone();
+        for (slot, port) in layout.direct.get(&mscr).into_iter().flatten() {
+            self.call(*slot, |m, c| m.input(*port, level, c));
+        }
+        self.settle();
+    }
+    pub fn input(&mut self, now: SimTime, imcr: u16, level: Logic) {
+        self.set_now(now);
+        if let Some((slot, port)) = self.layout.inputs.get(&imcr).copied() {
+            self.call(slot, |m, c| m.input(port, level, c));
+            self.settle();
+        }
+    }
+    pub fn analog(&mut self, now: SimTime, mscr: u16, microvolts: Option<i64>) {
+        self.set_now(now);
+        let layout = self.layout.clone();
+        for (slot, port) in layout.analog.get(&mscr).into_iter().flatten() {
+            self.call(*slot, |m, c| m.analog_input(*port, microvolts, c));
+        }
+        self.settle();
+    }
+    pub fn can(&mut self, now: SimTime, slot: usize, bytes: &[u8]) {
+        self.set_now(now);
+        self.call(slot, |m, c| m.frame(0, bytes, c));
+        self.settle();
+    }
+
+    /// Vector offset of the interrupt that `core` accepts, in hardware vector mode.
+    ///
+    /// Reference: MPC5744PRM Rev. 6, 21.4; MPC5748GRM Rev. 7.1, chapter 19
+    /// Reference: Req: CPU-024, MCU-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn acknowledge(&mut self, core: usize) -> Option<u32> {
+        let mut ctx = Ctx::new(self.now());
+        let vector = match self.units[self.intc].block_mut() {
+            Some(Block::Intc(i)) => i.acknowledge(core, &mut ctx),
+            _ => None,
+        };
+        let slot = self.intc;
+        let effects = ctx.into_effects();
+        self.stack
+            .extend(effects.into_iter().rev().map(|e| (slot, e)));
+        self.settle();
+        vector.map(|v| 4 * u32::from(v))
+    }
+
+    pub fn core_address(&self, core: u8) -> u32 {
+        match self.units[self.me].block() {
+            Some(Block::McMe(m)) => m.core_address(core.into()).unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    pub fn flash(&self) -> Option<&FlashStore> {
+        match self.units[self.flash].block() {
+            Some(Block::Flash(f)) => Some(f.array()),
+            _ => None,
+        }
+    }
+    pub fn flash_mut(&mut self) -> Option<&mut FlashStore> {
+        match self.units[self.flash].block_mut() {
+            Some(Block::Flash(f)) => Some(f.array_mut()),
+            _ => None,
+        }
+    }
+    /// Array address behind a flash window.
+    fn flash_address(&self, addr: u32) -> Option<u32> {
+        let window = self.flash_map.iter().find(|w| w.0 <= addr && addr <= w.1)?;
+        Some(addr - window.2)
+    }
+
+    /// Writes memory as a programmer or debugger does.
+    pub fn poke(&mut self, addr: u32, bytes: &[u8]) -> Result<(), String> {
+        let Ok(len) = u32::try_from(bytes.len()) else {
+            return Err("too many bytes".into());
+        };
+        if len == 0 {
+            return Ok(());
+        }
+        if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
+            return m.load(addr, bytes).map_err(|e| format!("{e:?}"));
+        }
+        let target = self.flash_address(addr);
+        let region = target.and_then(|a| Some((a, self.flash_mut()?.region(a, len)?)));
+        match region {
+            Some((a, m)) => m.load(a, bytes).map_err(|e| format!("{e:?}")),
+            None => Err(format!(
+                "no memory holds {len} bytes at 0x{addr:08X} on {}",
+                self.device.name()
+            )),
+        }
+    }
+
+    fn allowed(&self, addr: u32) -> bool {
+        self.allow.iter().any(|(a, b)| (*a..=*b).contains(&addr))
+    }
+
+    /// Rebuilds what follows from the state after a restore.
+    pub fn renew(&mut self) {
+        self.refresh_waits();
+    }
+
+    fn refresh_waits(&mut self) {
+        // PFCR1[RWSC], bits 19 to 23.
+        let waits = self.pflash.and_then(|s| {
+            let v = self.units[s].model()?.peek(0, Width::Word)?;
+            Some(v >> 8 & 0x1F)
+        });
+        self.flash_waits = waits.unwrap_or(0);
+    }
+
+    fn access(
+        &mut self,
+        addr: u32,
+        width: Width,
+        access: Access,
+        data: u64,
+        attrs: Attrs,
+    ) -> Result<BusResponse, BusError> {
+        let error = |kind| BusError {
+            addr,
+            access,
+            width,
+            kind,
+        };
+        if let Some(s) = self.smpu
+            && let Some(Block::Smpu(p)) = self.units[s].block_mut()
+        {
+            let kind = match access {
+                Access::Fetch => SmpuAccessKind::Fetch,
+                Access::Read => SmpuAccessKind::Read,
+                Access::Write => SmpuAccessKind::Write,
+            };
+            let decision = p.check(SmpuAccess {
+                addr,
+                master: attrs.master.0,
+                supervisor: attrs.supervisor,
+                kind,
+                pid: None,
+            });
+            if !decision.allowed {
+                return Err(error(BusErrorKind::Denied));
+            }
+        }
+        let len = width.bytes();
+        if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
+            let r = if access == Access::Write {
+                self.st
+                    .reservations
+                    .retain(|m, a| *m == attrs.master.0 || *a != addr & !7);
+                m.write(addr, width, data).map(|()| 0)
+            } else {
+                m.read(addr, width)
+            };
+            return r.map_err(error).map(|data| BusResponse {
+                data,
+                wait_states: 0,
+            });
+        }
+        if let Some(target) = self.flash_address(addr) {
+            return self
+                .flash_access(target, width, access, data)
+                .map_err(error);
+        }
+        match self.layout.at(addr) {
+            Some(slot) => {
+                let r = self.register(slot, addr, width, access, data, attrs);
+                let r = r.map_err(|e| BusError { addr, width, ..e });
+                r.map(|data| BusResponse {
+                    data,
+                    wait_states: 0,
+                })
+            }
+            None => {
+                let rom = self.device.memory_at(addr);
+                if let Some(m) = rom {
+                    let what = format!("the contents of {} are not in the manual", m.name);
+                    self.fail(format!("{access:?} at 0x{addr:08X}: {what}"));
+                    return Err(error(BusErrorKind::Unsupported { what }));
+                }
+                Err(error(BusErrorKind::Unmapped))
+            }
+        }
+    }
+
+    fn flash_access(
+        &mut self,
+        addr: u32,
+        width: Width,
+        access: Access,
+        data: u64,
+    ) -> Result<BusResponse, BusErrorKind> {
+        let slot = self.flash;
+        let Some(Block::Flash(f)) = self.units[slot].block_mut() else {
+            return Err(BusErrorKind::Unmapped);
+        };
+        if access == Access::Write {
+            self.st.lines = [1; 2];
+            return match f.interlock_write(addr, width, data) {
+                InterlockResult::Accepted | InterlockResult::Ignored => Ok(BusResponse::default()),
+                InterlockResult::Error => Err(BusErrorKind::Denied),
+            };
+        }
+        if !f.read_allowed(addr) {
+            return Err(BusErrorKind::Denied);
+        }
+        let data = f.array().read(addr, width)?;
+        let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
+        let hit = *line == addr & LINE;
+        *line = addr & LINE;
+        Ok(BusResponse {
+            data,
+            wait_states: if hit { 0 } else { self.flash_waits },
+        })
+    }
+
+    /// Purpose: Run one register access, or stop with a diagnostic when no model covers it.
+    /// Constraints: A register in an allowed range reads as zero instead, and the run no longer
+    /// qualifies as evidence.
+    /// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+    fn register(
+        &mut self,
+        slot: Slot,
+        addr: u32,
+        width: Width,
+        access: Access,
+        data: u64,
+        attrs: Attrs,
+    ) -> Result<u64, BusError> {
+        if width == Width::Double {
+            let (hi, lo) = ((data >> 32), data & 0xFFFF_FFFF);
+            let hi = self.register(slot, addr, Width::Word, access, hi, attrs)?;
+            let lo = self.register(slot, addr + 4, Width::Word, access, lo, attrs)?;
+            return Ok(hi << 32 | lo);
+        }
+        let device = self.device.clone();
+        let p = &device.silicon.peripheral[slot];
+        let offset = addr - p.base.unwrap_or(0);
+        let write = access == Access::Write;
+        let missing = match &self.units[slot] {
+            Unit::Missing(why) => Some(why.clone()),
+            _ if self.st.gated[slot] => Some(
+                "the peripheral clock is off, and the manual does not define the access".into(),
+            ),
+            _ => {
+                let traps = self.traps.iter();
+                let hit = traps
+                    .filter(|t| !write && t.0 == slot)
+                    .find(|t| offset < t.1 + 4 && t.1 < offset + width.bytes());
+                hit.map(|t| t.2.to_owned())
+            }
+        };
+        let result = match missing {
+            Some(what) => Err(BusErrorKind::Unsupported { what }),
+            None => {
+                self.units[slot].set_access(attrs.master.0, attrs.supervisor);
+                let r = if write {
+                    self.call(slot, |m, c| {
+                        m.write(offset, width, data as u32, c).map(|()| 0)
+                    })
+                } else {
+                    self.call(slot, |m, c| m.read(offset, width, c))
+                };
+                if write && Some(slot) == self.pflash {
+                    self.refresh_waits();
+                }
+                r.unwrap_or(Ok(0)).map_err(|e| e.kind)
+            }
+        };
+        let count = self.st.coverage.entry((slot, offset)).or_default();
+        if write {
+            count.1 += 1;
+        } else {
+            count.0 += 1;
+        }
+        let result = match result {
+            Err(BusErrorKind::Unsupported { .. }) if self.allowed(addr) => {
+                self.st.guessed = true;
+                Ok(0)
+            }
+            Err(BusErrorKind::Unsupported { what }) => {
+                let direction = if write { "write" } else { "read" };
+                let bits = 8 * width.bytes();
+                let what = format!("{}+0x{offset:X}, {bits}-bit {direction}: {what}", p.name);
+                self.fail(what.clone());
+                Err(BusErrorKind::Unsupported { what })
+            }
+            r => r,
+        };
+        if let Some(t) = &mut self.traced {
+            t.push(Touch {
+                slot,
+                offset,
+                width,
+                write: write.then_some(data as u32),
+                read: result.as_ref().ok().filter(|_| !write).copied(),
+            });
+        }
+        result.map(u64::from).map_err(|kind| BusError {
+            addr,
+            access,
+            width,
+            kind,
+        })
+    }
+
+    pub fn capabilities(&self) -> Vec<Capability> {
+        let mut out = vec![];
+        for (p, u) in self.device.silicon.peripheral.iter().zip(&self.units) {
+            match u {
+                Unit::Missing(why) => out.push(Capability {
+                    feature: p.name.clone(),
+                    status: CapabilityStatus::Unsupported,
+                    note: why.clone(),
+                }),
+                _ => {
+                    let list = u.model().map(|m| m.capabilities()).unwrap_or_default();
+                    out.extend(list.into_iter().map(|c| Capability {
+                        feature: format!("{}: {}", p.name, c.feature),
+                        ..c
+                    }));
+                }
+            }
+        }
+        for (slot, offset, why) in &self.traps {
+            let name = &self.device.silicon.peripheral[*slot].name;
+            out.push(Capability {
+                feature: format!("{name}: reads of the register at 0x{offset:X}"),
+                status: CapabilityStatus::Unsupported,
+                note: (*why).to_owned(),
+            });
+        }
+        out.extend(self.layout.unconnected.iter().map(|what| Capability {
+            feature: what.clone(),
+            status: CapabilityStatus::Unsupported,
+            note: "no model drives or receives this connection".into(),
+        }));
+        out
+    }
+
+    /// Reads without side effects.
+    pub fn look(&self, addr: u32, width: Width) -> Option<u64> {
+        let len = width.bytes();
+        if let Some(m) = self.st.rams.iter().find(|m| m.contains(addr, len)) {
+            return m.peek(addr, width);
+        }
+        if let Some(a) = self.flash_address(addr) {
+            return self.flash()?.peek(a, width);
+        }
+        let slot = self.layout.at(addr)?;
+        let offset = addr - self.device.silicon.peripheral[slot].base?;
+        let model = self.units[slot].model()?;
+        if width == Width::Double {
+            let hi = model.peek(offset, Width::Word)?;
+            let lo = model.peek(offset + 4, Width::Word)?;
+            return Some(u64::from(hi) << 32 | u64::from(lo));
+        }
+        model.peek(offset, width).map(u64::from)
+    }
+}
+
+fn set(all: &mut BTreeSet<(usize, u16)>, key: (usize, u16), on: bool) {
+    if on {
+        all.insert(key);
+    } else {
+        all.remove(&key);
+    }
+}
+
+impl Bus for System {
+    fn read(
+        &mut self,
+        addr: u32,
+        width: Width,
+        access: Access,
+        attrs: Attrs,
+    ) -> Result<BusResponse, BusError> {
+        let r = self.access(addr, width, access, 0, attrs);
+        if !self.stack.is_empty() || !self.outbox.is_empty() {
+            self.settle();
+        }
+        if attrs.reservation && r.is_ok() {
+            self.st.reservations.insert(attrs.master.0, addr & !7);
+        }
+        r
+    }
+    fn write(
+        &mut self,
+        addr: u32,
+        width: Width,
+        data: u64,
+        attrs: Attrs,
+    ) -> Result<BusResponse, BusError> {
+        let r = self.access(addr, width, Access::Write, data, attrs);
+        if !self.stack.is_empty() || !self.outbox.is_empty() {
+            self.settle();
+        }
+        r
+    }
+    /// The store is done when no other master wrote the reserved doubleword.
+    fn write_conditional(
+        &mut self,
+        addr: u32,
+        width: Width,
+        data: u64,
+        attrs: Attrs,
+    ) -> Result<bool, BusError> {
+        if self.st.reservations.remove(&attrs.master.0) != Some(addr & !7) {
+            return Ok(false);
+        }
+        self.write(addr, width, data, attrs).map(|_| true)
+    }
+    fn peek(&self, addr: u32, width: Width) -> Option<u64> {
+        self.look(addr, width)
+    }
+}

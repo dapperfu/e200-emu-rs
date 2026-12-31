@@ -1,0 +1,533 @@
+//! One device: its cores on virtual time around the [`System`].
+//!
+//! # Order of execution
+//!
+//! An instruction acts at the clock edge where it starts and takes its cycles from there. At one
+//! instant, events come before instructions, and instructions of several cores run in the order
+//! of the core numbers. So an event at `t` happens before an instruction that starts at `t`,
+//! and a run to `t` includes the events at `t` but not the instructions that start there. An
+//! instruction that has started is not undone: the core continues after its last cycle.
+//!
+//! A clock change does not cut the running instruction short. The core takes up the new rate at
+//! the end of that instruction, or at the time of the change if that is later.
+//!
+//! Reference: Req: TIME-004, TIME-005, TIME-010, TIME-011, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
+use crate::boot::{self, BootInfo};
+use crate::control::{BootMode, Fidelity, Image};
+use crate::definition::Device;
+use crate::factory::{self, Surroundings};
+use crate::layout::slot;
+use crate::system::{CoreOp, State, System};
+use crate::unit::{Block, FlashStore, Unit};
+use e200_core::{
+    Autovector, Core, CoreConfig, Interrupt, InterruptAck, RunState, StepResult, StopReason, Taken,
+    TimingMode,
+};
+use e200_isa::CoreProfile;
+use e200_memory::{Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Width};
+use serde::{Deserialize, Serialize};
+use sim_kernel::{Rate, SimTime, TickClock};
+use sim_peripherals::ResetKind;
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+pub struct McuOptions {
+    pub env: Surroundings,
+    pub fidelity: Fidelity,
+    pub queue_limit: usize,
+    /// Ranges, first and last address, where registers without a model read as zero.
+    pub allow_unmodeled: Vec<(u32, u32)>,
+}
+
+/// A core and its place in time.
+#[derive(Clone, Serialize, Deserialize)]
+struct Lane {
+    core: Core,
+    clock: Option<TickClock>,
+    /// Clock edge where the next instruction starts.
+    tick: u64,
+}
+
+impl Lane {
+    fn end(&self) -> Option<SimTime> {
+        self.clock?.edge(self.tick).ok()
+    }
+}
+
+/// Why [`Mcu::run_core`] returned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pause {
+    /// The limit is reached, the core sleeps, or its surroundings changed.
+    Continue,
+    Breakpoint {
+        pc: u32,
+    },
+    Watchpoint {
+        ea: u32,
+    },
+    Problem(String),
+}
+
+/// What a run of one core reports for traces and coverage.
+pub trait Observer {
+    /// Called before each instruction with its address and the clock edge where it starts.
+    fn instruction(&mut self, _core: u8, _pc: u32, _clock: &TickClock, _tick: u64) {}
+    fn interrupt(&mut self, _core: u8, _taken: &Taken, _time: SimTime) {}
+}
+/// Records nothing.
+pub struct Silent;
+impl Observer for Silent {}
+
+/// Purpose: One microcontroller with its cores, memories and peripherals.
+/// Constraints: Pads and nets are outside. The owner passes [`System::outbox`] on to them after
+/// each call and brings pin levels back.
+/// Reference: Req: MCU-001, MCU-007, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md
+pub struct Mcu {
+    pub sys: System,
+    lanes: Vec<Lane>,
+    options: McuOptions,
+    mode: BootMode,
+    entry: u32,
+    pub boot: Option<BootInfo>,
+}
+
+/// Bus of a step that takes an interrupt. The step makes no access.
+struct NoBus;
+impl Bus for NoBus {
+    fn read(&mut self, addr: u32, w: Width, a: Access, _: Attrs) -> Result<BusResponse, BusError> {
+        Err(unmapped(addr, w, a))
+    }
+    fn write(&mut self, addr: u32, w: Width, _: u64, _: Attrs) -> Result<BusResponse, BusError> {
+        Err(unmapped(addr, w, Access::Write))
+    }
+    fn write_conditional(
+        &mut self,
+        addr: u32,
+        w: Width,
+        _: u64,
+        _: Attrs,
+    ) -> Result<bool, BusError> {
+        Err(unmapped(addr, w, Access::Write))
+    }
+    fn peek(&self, _: u32, _: Width) -> Option<u64> {
+        None
+    }
+}
+fn unmapped(addr: u32, width: Width, access: Access) -> BusError {
+    BusError {
+        addr,
+        access,
+        width,
+        kind: BusErrorKind::Unmapped,
+    }
+}
+
+struct FromIntc<'a>(&'a mut System, usize);
+impl InterruptAck for FromIntc<'_> {
+    fn acknowledge(&mut self, kind: Interrupt) -> Option<u32> {
+        (kind == Interrupt::External)
+            .then(|| self.0.acknowledge(self.1))
+            .flatten()
+    }
+}
+
+impl Mcu {
+    pub fn new(device: Arc<Device>, options: McuOptions) -> Result<Self, String> {
+        let timing = match options.fidelity {
+            Fidelity::Functional => TimingMode::Functional,
+            Fidelity::InstructionTimed => TimingMode::InstructionTimed,
+            Fidelity::CycleAccurate => TimingMode::CycleAccurate,
+        };
+        let mut lanes = vec![];
+        for c in device.silicon.core.iter().filter(|c| c.programmable) {
+            let profile = CoreProfile::by_name(&c.profile)
+                .ok_or_else(|| format!("no core profile {}", c.profile))?;
+            let config = CoreConfig {
+                reset_vector: 0,
+                vle: true,
+                cpu_id: c.id,
+                master: MasterId(c.id),
+                timing,
+                svr: None,
+            };
+            let core = Core::new(profile, config).map_err(|e| e.to_string())?;
+            lanes.push(Lane {
+                core,
+                clock: None,
+                tick: 0,
+            });
+        }
+        let mut sys = System::new(device, &options.env, options.queue_limit, None, 0);
+        sys.allow = options.allow_unmodeled.clone();
+        Ok(Mcu {
+            sys,
+            lanes,
+            options,
+            mode: BootMode::BootHeader,
+            entry: 0,
+            boot: None,
+        })
+    }
+
+    pub fn device(&self) -> &Device {
+        &self.sys.device
+    }
+    pub fn cores(&self) -> usize {
+        self.lanes.len()
+    }
+    pub fn core(&self, n: usize) -> Option<&Core> {
+        self.lanes.get(n).map(|l| &l.core)
+    }
+    pub fn core_mut(&mut self, n: usize) -> Option<&mut Core> {
+        self.lanes.get_mut(n).map(|l| &mut l.core)
+    }
+
+    /// Purpose: Put a program into flash and RAM and start the device from power-on.
+    /// Constraints: On an error the device is as before. RAM segments are written after the
+    /// reset, as a debugger does it, because RAM has no contents before power-on.
+    /// Reference: Req: FW-003, FW-004, FW-005, FW-006, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn load(&mut self, now: SimTime, image: &Image, mode: BootMode) -> Result<(), String> {
+        let mut store = self.sys.flash().cloned().unwrap_or_default();
+        let blank: Vec<_> = store.0.iter().map(|m| (m.base(), m.size())).collect();
+        for (base, size) in blank {
+            use sim_peripherals::system::FlashArray;
+            store.erase(base, size);
+        }
+        let mut fresh = System::new(
+            self.sys.device.clone(),
+            &self.options.env,
+            self.options.queue_limit,
+            Some(store),
+            0,
+        );
+        let mut spans: Vec<(u64, u64)> = vec![];
+        for s in &image.segments {
+            let start = u64::from(s.address);
+            let end = start + s.data.len() as u64 + u64::from(s.zero_fill);
+            if end > 1 << 32 || spans.iter().any(|(a, b)| start < *b && *a < end) {
+                return Err(format!(
+                    "segment at 0x{:08X} overlaps another one or the end of the address space",
+                    s.address
+                ));
+            }
+            if start < end {
+                spans.push((start, end));
+            }
+            fresh.poke(s.address, &s.data)?;
+            let tail = s.address.wrapping_add(s.data.len() as u32);
+            fresh.poke(tail, &vec![0; s.zero_fill as usize])?;
+        }
+        let info = Self::plan(&fresh, mode, image.entry)?;
+        let store = fresh.flash().cloned().unwrap_or_default();
+        (self.mode, self.entry) = (mode, image.entry);
+        self.power_on(now, store, info);
+        let ram = |a: u32| {
+            let m = self.sys.device.memory_at(a);
+            m.is_some_and(|m| {
+                use crate::definition::MemoryKind::*;
+                matches!(m.kind, Sram | LocalData)
+            })
+        };
+        let segments: Vec<_> = image.segments.iter().filter(|s| ram(s.address)).collect();
+        for s in segments {
+            self.sys.poke(s.address, &s.data)?;
+            let tail = s.address.wrapping_add(s.data.len() as u32);
+            self.sys.poke(tail, &vec![0; s.zero_fill as usize])?;
+        }
+        Ok(())
+    }
+
+    fn plan(sys: &System, mode: BootMode, entry: u32) -> Result<BootInfo, String> {
+        let device = &sys.device;
+        if mode == BootMode::Entry {
+            let core = device
+                .silicon
+                .core
+                .iter()
+                .find(|c| c.boot)
+                .map_or(0, |c| c.id);
+            return Ok(BootInfo {
+                header: 0,
+                vle: true,
+                starts: vec![(core, entry)],
+            });
+        }
+        let found = sys.flash().and_then(|f| boot::search(device, f));
+        let info = found.ok_or_else(|| boot::missing(device))?;
+        if !info.vle {
+            return Err(format!(
+                "the boot header at 0x{:08X} asks for Book E code, which the {} cannot run",
+                info.header,
+                device.name()
+            ));
+        }
+        Ok(info)
+    }
+
+    /// Power-on reset. Flash keeps its contents.
+    pub fn reset(&mut self, now: SimTime) -> Result<(), String> {
+        let info = Self::plan(&self.sys, self.mode, self.entry)?;
+        let store = self.sys.flash().cloned().unwrap_or_default();
+        self.power_on(now, store, info);
+        Ok(())
+    }
+
+    fn power_on(&mut self, now: SimTime, store: FlashStore, info: BootInfo) {
+        let start = self.start_address(&info);
+        let queue = self.options.queue_limit;
+        let mut sys = System::new(
+            self.sys.device.clone(),
+            &self.options.env,
+            queue,
+            Some(store),
+            start,
+        );
+        sys.allow = self.options.allow_unmodeled.clone();
+        sys.traced = self.sys.traced.take().map(|_| vec![]);
+        // Bring the queue to the present, so that nothing can be scheduled in the past.
+        if let Err(e) = sys.st.events.advance_to(now) {
+            sys.fail(e.to_string());
+        }
+        self.sys = sys;
+        for lane in &mut self.lanes {
+            (lane.clock, lane.tick) = (None, 0);
+        }
+        self.restart(now, ResetKind::PowerOn, info);
+    }
+
+    fn start_address(&self, info: &BootInfo) -> u32 {
+        let boot = self.sys.device.silicon.core.iter().find(|c| c.boot);
+        let starts = info.starts.iter();
+        let of = |id| starts.clone().find(|s| Some(s.0) == id).map(|s| s.1);
+        of(boot.map(|c| c.id))
+            .or(info.starts.first().map(|s| s.1))
+            .unwrap_or(0)
+    }
+
+    fn restart(&mut self, now: SimTime, kind: ResetKind, info: BootInfo) {
+        let start = self.start_address(&info);
+        self.sys.st.core_on.fill(false);
+        if let Some(s) = slot(&self.sys.device, "SSCM") {
+            let block = factory::sscm(&self.sys.device, start, info.vle);
+            self.sys.units[s] = Unit::Plain(Block::other(block));
+        }
+        let crystals = self.options.env.crystals.clone();
+        self.sys.reset(now, kind, start, &crystals);
+        for lane in &mut self.lanes {
+            lane.core.set_reset_vector(start);
+            lane.core.reset(match kind {
+                ResetKind::PowerOn => e200_core::ResetKind::PowerOn,
+                _ => e200_core::ResetKind::External,
+            });
+            lane.core.clear_decoded();
+        }
+        self.boot = Some(info);
+        self.sync(now);
+    }
+
+    /// Purpose: Carry what the system tells the cores over to them.
+    /// Reference: Req: TIME-011, TIME-014, MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
+    fn sync(&mut self, now: SimTime) {
+        self.sys.touched = false;
+        for op in std::mem::take(&mut self.sys.core_ops) {
+            match op {
+                CoreOp::Nmi(c) => self.lanes[usize::from(c)].core.nmi(),
+                CoreOp::MachineCheck(c) => self.lanes[usize::from(c)].core.machine_check(),
+                CoreOp::Reset(c) => {
+                    let address = self.sys.core_address(c);
+                    let core = &mut self.lanes[usize::from(c)].core;
+                    core.set_reset_vector(address);
+                    core.reset(e200_core::ResetKind::External);
+                }
+            }
+        }
+        for (n, lane) in self.lanes.iter_mut().enumerate() {
+            lane.core.set_external(self.sys.st.external[n]);
+            lane.core.set_critical(self.sys.st.critical[n]);
+            let rate: Option<Rate> = self.sys.st.core_rate[n].filter(|_| self.sys.st.core_on[n]);
+            if lane.clock.map(|c| c.rate()) != rate {
+                let from = lane.end().unwrap_or(now).max(now);
+                lane.clock = rate.map(|r| TickClock::new(from, r));
+                lane.tick = 0;
+            }
+        }
+        if let Some((kind, _)) = self.sys.st.reset.take() {
+            match Self::plan(&self.sys, self.mode, self.entry) {
+                Ok(info) => self.restart(now, kind, info),
+                Err(e) => self.sys.fail(e),
+            }
+        }
+    }
+
+    pub fn next_event(&self) -> Option<SimTime> {
+        self.sys.next_event()
+    }
+    pub fn run_event(&mut self, now: SimTime) {
+        self.sys.run_event(now);
+        self.settle(now);
+    }
+    /// Must follow every change from outside, such as a pad level.
+    pub fn settle(&mut self, now: SimTime) {
+        if self.sys.touched {
+            self.sync(now);
+        }
+    }
+
+    /// Start time of the next instruction, or of the timer event that ends a wait.
+    pub fn next_start(&self, core: usize) -> Option<SimTime> {
+        let lane = self.lanes.get(core)?;
+        let c = &lane.core;
+        if c.state() == RunState::Running || c.interrupt_pending() {
+            return lane.end();
+        }
+        let ticks = c.ticks_to_timer_event()?;
+        lane.clock?.edge(lane.tick.checked_add(ticks)?).ok()
+    }
+
+    /// Lets a waiting core catch up with the time of its next step.
+    fn wake(&mut self, core: usize, now: SimTime) {
+        let lane = &mut self.lanes[core];
+        let Some(clock) = lane.clock else {
+            return;
+        };
+        let mut tick = clock.ticks_at(now);
+        if clock.edge(tick).is_ok_and(|t| t < now) {
+            tick += 1;
+        }
+        if tick > lane.tick {
+            lane.core.idle(tick - lane.tick);
+            lane.tick = tick;
+        }
+    }
+
+    /// Purpose: Run one core from its next start for as long as nothing else can interfere.
+    /// Constraints: Instructions start before `limit`. `now` is the time all events up to which
+    /// are done. The run ends early when an access has an effect outside the core.
+    /// Reference: Req: TIME-004, TIME-009, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn run_core(
+        &mut self,
+        n: usize,
+        now: SimTime,
+        limit: SimTime,
+        instructions: u64,
+        observer: &mut dyn Observer,
+    ) -> (u64, Pause) {
+        if self.lanes[n].core.state() != RunState::Running {
+            self.wake(n, now);
+        }
+        let lane = &mut self.lanes[n];
+        let Some(clock) = lane.clock else {
+            return (0, Pause::Continue);
+        };
+        if limit == SimTime::ZERO {
+            return (0, Pause::Continue);
+        }
+        let last = clock.ticks_at(SimTime(limit.0 - 1));
+        let mut retired = 0;
+        let mut pause = Pause::Continue;
+        while lane.tick <= last && retired < instructions {
+            self.sys.set_tick(clock, lane.tick);
+            let r: StepResult = if lane.core.interrupt_pending() {
+                lane.core
+                    .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
+            } else {
+                observer.instruction(n as u8, lane.core.cpu.pc, &clock, lane.tick);
+                lane.core.step_with(&mut self.sys, &mut Autovector)
+            };
+            lane.tick += u64::from(r.cycles);
+            retired += u64::from(r.retired);
+            if let Some(t) = &r.interrupt {
+                observer.interrupt(n as u8, t, self.sys.now());
+            }
+            if let Some(stop) = r.stop {
+                pause = match stop.reason {
+                    StopReason::Breakpoint => Pause::Breakpoint { pc: stop.pc },
+                    StopReason::Watchpoint { ea } => Pause::Watchpoint { ea },
+                    StopReason::UnimplementedForm { id } => {
+                        Pause::Problem(format!("instruction {id} is not implemented"))
+                    }
+                    StopReason::Unsupported { what } => Pause::Problem(what),
+                };
+                break;
+            }
+            if let Some(request) = r.reset {
+                pause = Pause::Problem(format!(
+                    "the core asks for a reset ({request:?}), which the manuals do not route"
+                ));
+                break;
+            }
+            if self.sys.touched || r.state != RunState::Running {
+                break;
+            }
+        }
+        let time = self.sys.now();
+        if let Some(what) = &self.sys.problem {
+            pause = Pause::Problem(what.clone());
+        }
+        self.settle(time);
+        (retired, pause)
+    }
+
+    pub fn save(&self) -> Saved {
+        Saved {
+            st: self.sys.st.clone(),
+            flash: self.sys.flash().cloned().unwrap_or_default(),
+            units: (self.sys.units.iter())
+                .map(|u| u.model().map(|m| m.save()))
+                .collect(),
+            lanes: self.lanes.clone(),
+            mode: self.mode,
+            entry: self.entry,
+            start: self
+                .boot
+                .as_ref()
+                .map(|b| (b.header, b.vle, b.starts.clone())),
+        }
+    }
+
+    /// Replaces the state. `self` must be fresh from [`Mcu::new`] with the same options.
+    ///
+    /// Reference: Req: SNAP-001, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn restore(&mut self, saved: Saved) -> Result<(), String> {
+        let boot = saved.start.map(|(header, vle, starts)| BootInfo {
+            header,
+            vle,
+            starts,
+        });
+        if let (Some(info), Some(s)) = (&boot, slot(&self.sys.device, "SSCM")) {
+            let start = self.start_address(info);
+            let block = factory::sscm(&self.sys.device, start, info.vle);
+            self.sys.units[s] = Unit::Plain(Block::other(block));
+        }
+        if saved.units.len() != self.sys.units.len() || saved.lanes.len() != self.lanes.len() {
+            return Err("the snapshot is from another device".into());
+        }
+        for (u, bytes) in self.sys.units.iter_mut().zip(&saved.units) {
+            match (u.model_mut(), bytes) {
+                (Some(m), Some(b)) => m.load(b).map_err(|e| e.to_string())?,
+                (None, None) => {}
+                _ => return Err("the snapshot is from another device".into()),
+            }
+        }
+        if let Some(f) = self.sys.flash_mut() {
+            *f = saved.flash;
+        }
+        self.sys.st = saved.st;
+        self.sys.renew();
+        self.lanes = saved.lanes;
+        (self.mode, self.entry, self.boot) = (saved.mode, saved.entry, boot);
+        Ok(())
+    }
+}
+
+/// The complete state of a device.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Saved {
+    st: State,
+    flash: FlashStore,
+    units: Vec<Option<Vec<u8>>>,
+    lanes: Vec<Lane>,
+    mode: BootMode,
+    entry: u32,
+    start: Option<(u32, bool, Vec<(u8, u32)>)>,
+}

@@ -5,7 +5,7 @@
 //!
 //! Purpose: Keep the names of the manuals in the definitions and the numbering in the models.
 //! Reference: Req: MCU-002, MCU-010, plans/20261230_215228_e200-sim-parallel-build.md
-use sim_peripherals::comms::{dmamux, dspi, edma, flexcan, linflexd};
+use sim_peripherals::comms::{dmamux, dspi, edma, enet, flexcan, i2c, linflexd};
 use sim_peripherals::motor::{adc, bctu, ctu, emios, etimer, flexpwm, sgen};
 use sim_peripherals::system::{self, cmu, fccu, mc_rgm, plldig, siul2, wkpu};
 use sim_peripherals::{ClockInput, DmaLine, IrqLine, Port};
@@ -39,6 +39,7 @@ pub fn output(model: &str, signal: &str) -> Option<Port> {
         "flexcan" if signal.ends_with("TXD") || signal.ends_with("TX") => flexcan::PORT_TX,
         "linflexd" if signal.ends_with("TXD") || signal.ends_with("TX") => linflexd::PORT_TX,
         "emios" => emios_pin(signal)?,
+        "i2c" => i2c_port(signal, i2c::PORT_SCL, i2c::PORT_SDA)?,
         "ctu" if signal == "EXT_TGR" => ctu::EXT_TRG,
         "fccu" => Port(num(signal, "EOUT")?),
         _ => return None,
@@ -49,6 +50,13 @@ pub fn output(model: &str, signal: &str) -> Option<Port> {
 fn emios_pin(signal: &str) -> Option<Port> {
     let channel = signal.split('_').nth(1)?;
     channel.parse().ok().map(emios::pin)
+}
+
+fn i2c_port(signal: &str, scl: Port, sda: Port) -> Option<Port> {
+    let is = |n| signal.split('_').any(|s| s.starts_with(n));
+    is("SCL")
+        .then_some(scl)
+        .or_else(|| is("SDA").then_some(sda))
 }
 
 /// Input signal of a model, behind the input multiplexer or directly at a pad.
@@ -70,6 +78,7 @@ pub fn input(model: &str, signal: &str) -> Option<Port> {
         },
         "flexcan" if signal.ends_with("RXD") || signal.ends_with("RX") => flexcan::PORT_RX,
         "linflexd" if signal.ends_with("RXD") || signal.ends_with("RX") => linflexd::PORT_RX,
+        "i2c" => i2c_port(signal, i2c::PORT_SCL_IN, i2c::PORT_SDA_IN)?,
         "ctu" if signal == "EXT_IN" => ctu::EXT_IN,
         "siul2" => Port(siul2::EIRQ + num(signal, "EIRQ").or_else(|| num(signal, "REQ"))?),
         "wkpu" => match signal {
@@ -103,6 +112,10 @@ pub fn irq(model: &str, signal: &str) -> Option<Vec<IrqLine>> {
         ("dspi", "tcf") => one(dspi::IRQ_TCF),
         ("dspi", "rfdf") => one(dspi::IRQ_RFDF),
         ("edma", "error") => one(edma::IRQ_ERROR),
+        ("enet", "error") => one(enet::IRQ_ERROR),
+        ("enet", "rx") => one(enet::IRQ_RX),
+        ("enet", "tx") => one(enet::IRQ_TX),
+        ("i2c", _) => one(i2c::IRQ_I2C),
         ("etimer", "watchdog") => one(etimer::IRQ_WATCHDOG),
         ("etimer", "rcf") => one(etimer::IRQ_REDUNDANT),
         ("fccu", "alarm") => one(IrqLine(fccu::IRQ_ALARM as u16)),
@@ -163,6 +176,8 @@ pub fn dma(model: &str, signal: &str) -> Option<DmaLine> {
         ("flexpwm", "comp_val") => Some(flexpwm::DMA_VALUES),
         ("flexpwm", "capt") => Some(flexpwm::DMA_CAPTURE),
         ("flexcan", "dma") => Some(flexcan::DMA_FIFO),
+        ("i2c", "tx") => Some(i2c::DMA_TX),
+        ("i2c", "rx") => Some(i2c::DMA_RX),
         ("linflexd", "tx") => Some(linflexd::DMA_TX),
         ("linflexd", "rx") => Some(linflexd::DMA_RX),
         ("siul2" | "bctu", _) => num(signal, "req").map(DmaLine),
@@ -184,6 +199,9 @@ pub fn clock(model: &str, role: &str, split: bool) -> Option<ClockInput> {
         ("dspi", "baud") => Some(dspi::CLOCK_PROTOCOL),
         ("dspi", "bus") if !split => Some(dspi::CLOCK_PROTOCOL),
         ("edma", "bus") => Some(edma::CLOCK_BUS),
+        ("enet", "protocol") => Some(enet::CLOCK_LINE),
+        ("enet", "bus") => Some(enet::CLOCK_MODULE),
+        ("i2c", "bus") => Some(i2c::CLOCK_MODULE),
         ("emios", "bus") => Some(emios::CLOCK),
         ("etimer", "motor") => Some(etimer::CLOCK),
         ("fccu", "safe") => Some(fccu::CLOCK_SAFE),
@@ -332,7 +350,7 @@ mod tests {
     #[test]
     fn unconnected_names_are_known() {
         let quiet = [
-            "enet", "xbar", "sent", "i2c", "stcu", "sscm", "mc_cgm", "pflash", "pram", "smpu", "aips",
+            "enet", "xbar", "sent", "stcu", "sscm", "mc_cgm", "pflash", "pram", "smpu", "aips",
             "tsens", "intc", "adc", "c55fmc",
         ];
         for (device, expected) in [
