@@ -1,4 +1,4 @@
-version 4
+version 5
 crates/e200-core/src/core.rs Core 9d628cb928ef02aa
 crates/e200-core/src/core.rs CoreConfig 40136f6b8e3bba58
 crates/e200-core/src/core.rs ResetKind 9c12eaaf58b7acf7
@@ -24,17 +24,19 @@ crates/e200-memory/src/mmu.rs PageSizes 76a9fb52ad0735c1
 crates/e200-memory/src/mmu.rs Tlb ff2f7af617c0e8f1
 crates/e200-memory/src/mpu.rs Entry bf1c98e67a2cbaa8
 crates/e200-memory/src/mpu.rs Mpu 6fe3ecb261b8b619
-crates/e200-memory/src/phys.rs Memory 1f15314de2abdf86
+crates/e200-memory/src/phys.rs Ecc a98c1226f3ac8ffb
+crates/e200-memory/src/phys.rs Memory 75d576e122410264
 crates/e200-memory/src/phys.rs MemoryError 7e9f538e4f6dd91d
 crates/e200-memory/src/phys.rs MemoryKind 074372e28a87cbc9
 crates/e200-memory/src/phys.rs Page a6544fbbde519524
 crates/e200-memory/src/phys.rs Pages cb6a2454c0c81d60
 crates/e200-memory/src/phys.rs Pages d28eceff9ae6e3ed
 crates/e200-memory/src/phys.rs ResetKind 63338c4c25039730
+crates/sim-board/src/bench.rs CellFault cead81363d243152
 crates/sim-board/src/bench.rs PinClock d5fefe88ed99a7c0
-crates/sim-board/src/bench.rs Stimulus c9651a6b8fdfeb7b
+crates/sim-board/src/bench.rs Stimulus 299893a7c95c3ff5
 crates/sim-board/src/bench.rs Target 75695c5964147a19
-crates/sim-board/src/bench.rs World 5a384f92cf709c8c
+crates/sim-board/src/bench.rs World 9eddf731d3326f25
 crates/sim-board/src/hits.rs Hits 2889bcb71a64892a
 crates/sim-board/src/network.rs Network 01b331e53c402638
 crates/sim-kernel/src/rate.rs Rate cd064f02fbb8755f
@@ -77,7 +79,7 @@ crates/sim-mcu/src/mcu.rs Saved 10bd4d94efc43095
 crates/sim-mcu/src/system.rs CoreOp f5d0a68aa19c9205
 crates/sim-mcu/src/system.rs Outgoing dbd412b96675ea48
 crates/sim-mcu/src/system.rs PadSetting 107b30963ee108e1
-crates/sim-mcu/src/system.rs State baf4f557b57a3464
+crates/sim-mcu/src/system.rs State 474a8532a6104f1e
 crates/sim-mcu/src/unit.rs FlashStore 2b69c782ffffa0ab
 crates/sim-nets/src/graph.rs $ df46323d5c5df4c5
 crates/sim-nets/src/graph.rs Change 097265c11c19ed20
@@ -242,7 +244,7 @@ crates/sim-peripherals/src/system/siul2.rs Eirq 23c961cb79ba9717
 crates/sim-peripherals/src/system/siul2.rs InputMux 66c9eff685ba06c9
 crates/sim-peripherals/src/system/siul2.rs PadConfig 59347b9c598cf290
 crates/sim-peripherals/src/system/siul2.rs PadUpdate 21f3f3c7f2965cad
-crates/sim-peripherals/src/system/siul2.rs St 163e85c13217b60c
+crates/sim-peripherals/src/system/siul2.rs St d0a039f09541aa4a
 crates/sim-peripherals/src/system/smpu.rs St 500526cd67e50712
 crates/sim-peripherals/src/system/stm.rs St 1c498f612033a521
 crates/sim-peripherals/src/system/swt.rs St d51ec10ee9997e72

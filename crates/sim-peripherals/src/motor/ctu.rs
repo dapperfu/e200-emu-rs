@@ -268,7 +268,7 @@ impl State {
 
 /// Purpose: A CTU of the MPC5744P.
 /// Assumptions: See the module documentation. Self-test commands are refused.
-/// Reference: Req: MCU-008, MCU-009, MCU-018, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-008, MCU-009, MCU-021, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug)]
 pub struct Ctu {
     shared: u16,

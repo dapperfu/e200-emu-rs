@@ -103,7 +103,7 @@ struct State {
 
 /// Purpose: The BCTU of the MPC5748G.
 /// Assumptions: See the module documentation.
-/// Reference: Req: MCU-008, MCU-009, MCU-018, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-008, MCU-009, MCU-021, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug)]
 pub struct Bctu {
     s: State,

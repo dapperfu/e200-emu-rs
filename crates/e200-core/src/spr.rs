@@ -65,6 +65,12 @@ const fn needs(num: u16, name: &'static str, models: u8, rule: Rule, f: Feature)
 
 use Rule::*;
 const RW: Rule = Store(u32::MAX);
+/// Families with an NMI bit in MCSR, though only the z0h and the z335 have it.
+const MCSR_NMI: u8 = Z0 | Z3;
+/// The bits that MCSR has on the cores that clear it by writing ones.
+const MCSR_Z4: u32 = bits(&[0, 1, 4, 5, 7, 11, 12, 13, 15, 16, 17, 18, 27, 28, 29]);
+const MCSR_Z7: u32 = MCSR_Z4 | bits(&[2, 3, 6, 8, 26]);
+const MCSR_57XX: u32 = MCSR_Z4 | bits(&[3, 6, 8, 14, 21, 22, 23, 24, 30]);
 const DBCR0_BASE: u32 = bits(&[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 22, 25, 26, 31,
 ]);
@@ -165,8 +171,17 @@ static TABLE: &[SprDef] = &[
     row(569, "DBERC0", Z4 | Z7, ReadOnly),
     row(570, "MCSRR0", NEW, RW),
     row(571, "MCSRR1", NEW, RW),
-    row(572, "MCSR", Z6, Store(bits(&[0, 2, 3, 4, 29]))),
-    row(572, "MCSR", ALL, Store(bits(&[0, 2, 3, 4, 11, 27, 28, 29]))),
+    // The cores with MCSRR0 clear the bits written as one, status bits included. The older ones
+    // store the value. The z6 bits 27 and 28 come from its errata.
+    // Reference: e200z4RM Rev. 0, 2.4.7; e200z759n3CRM Rev. 2, 2.4.7; e200z760RM Rev. 2, 2.4.7
+    // Reference: MPC5744PRM Rev. 6, 15.8.3; MPC5748GRM Rev. 7.1, 59.5.3 and 62.8.3
+    // Reference: e200z0CORERM Rev. 0, 2.3.7; e200z1CORERM Rev. 0, 2.4.7; e200z3CORERM Rev. 2, 2.9.4.3
+    // Reference: e200z6RMAD Rev. 0, 2.7.2.3
+    row(572, "MCSR", N, Store(MCSR_57XX)),
+    row(572, "MCSR", Z7, Store(MCSR_Z7)),
+    row(572, "MCSR", Z4, Store(MCSR_Z4)),
+    row(572, "MCSR", MCSR_NMI, Store(bits(&[0, 2, 3, 4, 11, 27, 28, 29]))),
+    row(572, "MCSR", ALL, Store(bits(&[0, 2, 3, 4, 27, 28, 29]))),
     row(573, "MCAR", NEW, RW),
     row(574, "DSRR0", ALL, RW),
     row(575, "DSRR1", ALL, RW),
@@ -301,6 +316,7 @@ pub fn find(p: &CoreProfile, m: Model, num: u16) -> Option<&'static SprDef> {
             && d.needs.is_none_or(|f| p.has(f))
             // The data value compares of the z3 exist on the e200z335 only.
             && (m != Model::Z3 || !matches!(num, 318 | 319 | 563) || p.tlb_entries == 8)
+            && (num != 572 || d.models != MCSR_NMI || matches!(p.name, "e200z0h" | "e200z335"))
             // The z210 has no floating point, protection or cache registers.
             && (p.name != "e200z210n3" || !matches!(num, 959 | 1016))
     };

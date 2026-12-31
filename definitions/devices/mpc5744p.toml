@@ -4,7 +4,7 @@ name = "MPC5744P"
 revision = "2"
 missing = [
   "Data sheet: the references do not hold it. No electrical limits, pull currents or flash timing are given.",
-  "FCCU faults 10 to 13, 40 to 45, 59 to 69 come from cores, caches, test logic and debug logic, which have no peripheral entry. They have no route.",
+  "FCCU faults 10 to 13, 40 to 43, 45 and 59 to 69 come from caches, checkers, test logic and debug logic, which have no peripheral entry. They have no route. Fault 44 comes from the core and is connected without one.",
   "External pin routes to the CTU, FlexPWM, eTimer and SGEN are input multiplexers in the pad file.",
   "The clocks of the PCM, XBIC and EIM blocks are not stated.",
 ]

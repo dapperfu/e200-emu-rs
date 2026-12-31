@@ -133,7 +133,7 @@ reason = "The controller and the array are tested. Programming by firmware that 
 
 [requirement.MEM-012]
 coverage = "partial"
-reason = "Uninitialized SRAM gives a data error. No memory error reaches the MEMU or the FCCU, and none can be injected."
+reason = "Injected errors of one and two bits in SRAM and flash reach the core, the MEMU and the FCCU, and uninitialized SRAM gives a data error. Errors of the peripheral RAMs, the caches and the memory self-test are not modeled. A double error in core data memory is refused."
 
 [requirement.MEM-014]
 coverage = "partial"

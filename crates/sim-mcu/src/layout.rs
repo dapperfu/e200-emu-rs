@@ -81,6 +81,8 @@ pub struct Layout {
     /// All sources of a sink, which are ORed.
     pub sources: BTreeMap<Dest, Vec<(Slot, u16)>>,
     pub frames: BTreeMap<(Slot, u16), (Slot, u16)>,
+    /// Receiver of the machine check output of each core.
+    pub checks: BTreeMap<u8, Dest>,
     /// Ports and trigger outputs that the pads or the input multiplexer can select.
     pub signals: BTreeSet<SignalKey>,
     /// Port outputs with receivers inside the chip.
@@ -329,6 +331,14 @@ impl Layout {
     /// chapters 9, 31, 32, 55 and 74
     fn control(&mut self, device: &Device) {
         let p = is_p(device);
+        if let Some(fccu) = slot(device, "FCCU") {
+            // MPC5744PRM Addendum Rev. 2, Table 2-22; MPC5748GRM Rev. 7.1, Table 76-2
+            let first = if p { 44 } else { 51 };
+            for c in device.silicon.core.iter().filter(|c| c.programmable) {
+                let to = Dest::Sink(fccu, first + u16::from(c.id));
+                self.checks.insert(c.id, to);
+            }
+        }
         let mut link = |from: &str, source: u16, to: &str, sink: u16| {
             if let (Some(a), Some(b)) = (slot(device, from), slot(device, to)) {
                 self.connect((a, Source::Trigger(source)), Dest::Sink(b, sink));

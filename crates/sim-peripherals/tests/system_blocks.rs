@@ -150,7 +150,7 @@ fn smpu_descriptors_of_the_mpc5748g() {
     assert_eq!(b.r(0x414), 0);
 }
 
-fn memory_error(kind: MemoryKind, addr: u32, corrected: Option<u8>) -> MemoryError {
+fn memory_error(kind: MemoryKind, addr: u32, corrected: bool) -> MemoryError {
     MemoryError {
         kind,
         source: 3,
@@ -165,31 +165,31 @@ fn memu_tables_and_overflow() {
     use MemoryKind::*;
     let mut b = Bench::new(Memu::new(MemuConfig::MPC5744P));
     let report = |b: &mut Bench<Memu>, e| b.call(|d, c| d.report(e, c));
-    report(&mut b, memory_error(Flash, 0x0100_0000, None));
+    report(&mut b, memory_error(Flash, 0x0100_0000, false));
     // RM 7.12.2: the entry and F_UCE.
     assert_eq!([b.r(0xCC0), b.r(0xCC4)], [1 << 31, 0x0100_0000]);
     assert_eq!(b.r(4), 0x800);
     assert!(signal(&b, 7));
     b.w(4, 0x800);
     assert!(!signal(&b, 7));
-    report(&mut b, memory_error(Flash, 0x0100_0000, None));
+    report(&mut b, memory_error(Flash, 0x0100_0000, false));
     assert_eq!(b.r(4), 0, "known address");
-    report(&mut b, memory_error(Flash, 0x0100_0008, None));
+    report(&mut b, memory_error(Flash, 0x0100_0008, false));
     assert_eq!([b.r(4), b.r(0xCC8)], [0x200, 1 << 28]);
     assert!(signal(&b, 8));
 
     for n in 0..10 {
-        report(&mut b, memory_error(SystemRam, 0x4000_0000 + n, Some(5)));
+        report(&mut b, memory_error(SystemRam, 0x4000_0000 + n, true));
     }
-    assert_eq!([b.r(0x68), b.r(0x6C)], [0x8000_0005, 0x4000_0009]);
+    assert_eq!([b.r(0x68), b.r(0x6C)], [0x8000_00FF, 0x4000_0009]);
     assert_eq!(b.r(4) & 0x1F, 0x10);
     b.reload(Memu::new(MemuConfig::MPC5744P));
-    report(&mut b, memory_error(SystemRam, 0x4000_0100, Some(5)));
+    report(&mut b, memory_error(SystemRam, 0x4000_0100, true));
     assert_eq!([b.r(4) & 0x1F, b.r(0x78)], [0x14, 1 << 28]);
     // The software reset keeps the tables.
     b.w(0, 0x8000);
     assert_eq!([b.r(0), b.r(4), b.r(0x78)], [0, 0, 0]);
-    assert_eq!(b.r(0x68), 0x8000_0005);
+    assert_eq!(b.r(0x68), 0x8000_00FF);
     // A software entry and a forced flag report as well.
     b.w(0x620, 1 << 31);
     assert_eq!(b.r(4), 0x10_0000);
@@ -202,7 +202,15 @@ fn memu_tables_and_overflow() {
     assert!(b.write_denied(0x10, Width::Word, 0));
 
     let mut g = Bench::new(Memu::new(MemuConfig::MPC5748G_1));
-    assert!(g.denied(0x38, Width::Word) && g.denied(0xC20, Width::Word));
+    // MPC5748GRM Rev. 7.1, Table 75-11 and the note below it.
+    report(&mut g, memory_error(SystemRam, 0x4000_0000, false));
+    report(&mut g, memory_error(SystemRam, 0x4000_0008, false));
+    let system = [0x38, 0x3C, 0x40].map(|off| g.r(off));
+    assert_eq!(system, [1 << 31, 0x4000_0000, 1 << 28]);
+    report(&mut g, memory_error(PeripheralRam, 0x20, false));
+    assert_eq!([g.r(0x628), g.r(0x62C), g.r(0x630)], [1 << 31, 0x20, 0]);
+    assert_eq!((g.r(0xC20), g.r(0xC30)), (0, 0));
+    assert!(g.denied(0x44, Width::Word) && g.denied(0xC34, Width::Word));
 }
 
 /// Verifies MCU-010.

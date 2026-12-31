@@ -710,6 +710,8 @@ fn capabilities_name_silent_faults_and_ethernet_pins() {
     let reported: Vec<u32> = (0..=74).filter(|n| !silent(*n)).collect();
     assert_eq!(
         reported,
-        [1, 14, 24, 25, 26, 27, 28, 29, 30, 31, 46, 55, 72]
+        [
+            1, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 44, 46, 55, 72
+        ]
     );
 }
