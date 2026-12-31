@@ -1,0 +1,60 @@
+# The program firmware/acceptance/pwm-adc-loop with fixed input voltages: where in the PWM cycle the ADC
+# is triggered, how long a conversion takes and which duty cycle follows from its result. The input does
+# not depend on the output here. tools/firmware/pwm_adc_loop.py closes the loop with a plant.
+#
+# Expected values. All clocks are 16 MHz, so a count is 62.5 ns. "RM" is the MPC5744P RM Rev. 6.
+# - Carrier: VAL1 + 1 = 1600 counts, 100 us. The clock is ideal, so the tolerance is that of the resolution.
+# - Trigger: the master reload at the end of a cycle starts the CTU counter, and trigger 0 comes when it
+#   reaches T0CR = 400 (RM 41.6.2), 25 us after the rising edge. The RM does not say whether the reload
+#   or the first count is counted, nor how many clocks the CTU needs, so 399 to 404 counts pass.
+# - Conversion: trigger processing 2, sampling 20, comparison (13 + 1) * 4 and data processing 2 clocks (RM
+#   36.5.11), 80 clocks or 5 us. The CPU then needs some 30 instructions, below 5 us.
+# - Result: code = V * 4096 / 3.3 V, rounded down. The reference is 3.3 V (jumper J19 as delivered).
+#   Then on = 800 + 2048 - code counts, at least 80 and at most 1520 (main.c):
+#     1.65 V  2048   800  50 us          2.0 V  2482   366  22.875 us
+#     1.2 V   1489  1359  84.9375 us     0.5 V   620  2228 -> 1520  95 us
+#     2.4 V   2978  -130 -> 80  5 us
+#   The RM does not say how the ADC rounds. The tolerance is one code, one count.
+# - A new voltage is sampled in the next cycle and acts in the one after it. 300 us leave a cycle more.
+# - The PWM starts after the calibration of the ADC, about 30 ms. That time is known only from our own model
+#   (see ecm1.yaml). The checks need it to be below 45 ms.
+schema: 1
+name: pwm_adc_trigger
+description: The CTU triggers the ADC inside each PWM cycle, and the result sets the duty cycle.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware: {path: target/firmware/elf/pwm-adc-loop.elf}
+
+duration: 85ms
+timing: instruction-timed
+strict: true
+
+nets:
+  pwm: {connect: [dut.J1-1]}
+  sense: {connect: [dut.J4-11]}
+  trigger: {connect: [dut.J2-4]}
+  updated: {connect: [dut.J1-6]}
+
+stimuli:
+  - {at: 0ms, drive: {signal: sense, value: 1650mV}}
+  - {at: 60ms, drive: {signal: sense, value: 2.0V}}
+  - {at: 65ms, drive: {signal: sense, value: 1.2V}}
+  - {at: 70ms, drive: {signal: sense, value: 0.5V}}
+  - {at: 75ms, drive: {signal: sense, value: 2.4V}}
+
+assertions:
+  - {id: carrier, requirements: [ACC-010], period: {signal: pwm, between: [50ms, 85ms], equals: 100us, tolerance: 1ns}}
+  - {id: trigger-time, requirements: [ACC-010], response: {after: {edge: {signal: pwm, edge: rising, between: [50ms, 80ms]}}, not_before: 24937ns, within: 25250ns, signal: trigger, edge: any}}
+  - {id: one-trigger-per-cycle, requirements: [ACC-010], edge_count: {signal: trigger, between: [50ms, 80ms], edge: any, count: 300}}
+  - {id: conversion-time, requirements: [ACC-010], response: {after: {edge: {signal: trigger, edge: any, between: [50ms, 80ms]}}, not_before: 5us, within: 10us, signal: updated, edge: any}}
+  - {id: one-result-per-cycle, requirements: [ACC-010], edge_count: {signal: updated, between: [50ms, 80ms], edge: any, count: 300}}
+  - {id: half-scale, requirements: [ACC-010], pulse_width: {signal: pwm, between: [50ms, 60ms], level: high, equals: 50us, tolerance: 63ns}}
+  - {id: above-setpoint, requirements: [ACC-010], pulse_width: {signal: pwm, between: [60300us, 65ms], level: high, equals: 22875ns, tolerance: 63ns}}
+  - {id: below-setpoint, requirements: [ACC-010], pulse_width: {signal: pwm, between: [65300us, 70ms], level: high, equals: 84937500ps, tolerance: 63ns}}
+  - {id: upper-limit, requirements: [ACC-010], pulse_width: {signal: pwm, between: [70300us, 75ms], level: high, equals: 95us, tolerance: 63ns}}
+  - {id: lower-limit, requirements: [ACC-010], pulse_width: {signal: pwm, between: [75300us, 85ms], level: high, equals: 5us, tolerance: 63ns}}
