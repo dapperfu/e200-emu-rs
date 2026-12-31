@@ -26,10 +26,10 @@ timing: functional
 strict: true
 
 assertions:
-  - {id: core-0, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [2ms, 19ms], equals: low}}
-  - {id: core-1, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [2ms, 19ms], equals: low}}
-  - {id: core-2, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [2ms, 19ms], equals: low}}
-  - {id: clkout, requirements: [ACC-012], period: {signal: dut.PG7, between: [2ms, 2100us], equals: 625ns, tolerance: 1ns}}
-  - {id: lit-again, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [22ms, 39ms], equals: low}}
-  - {id: watchdog, requirements: [ACC-012, MCU-007], resets: {device: dut, cause: time-out of SWT_0, count: 2}}
-  - {id: no-other-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 2}}
+  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [2ms, 19ms], equals: low}}
+  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [2ms, 19ms], equals: low}}
+  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [2ms, 19ms], equals: low}}
+  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [2ms, 2100us], equals: 625ns, tolerance: 1ns}}
+  - {id: lit-again, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [22ms, 39ms], equals: low}}
+  - {id: watchdog, requirements: [MCU-007, MCU-015], resets: {device: dut, cause: time-out of SWT_0, count: 2}}
+  - {id: no-other-reset, requirements: [MCU-007], resets: {device: dut, count: 2}}
