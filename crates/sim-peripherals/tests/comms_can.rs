@@ -173,7 +173,7 @@ fn access_rules() {
         CanFidelity::Frame,
     ))));
     let e = rig
-        .call(i, |m, c| m.read(0xC00, Width::Word, c))
+        .call(i, |m, c| m.read(0xB00, Width::Word, c))
         .unwrap_err();
     assert!(matches!(e.kind, BusErrorKind::Unsupported { .. }));
 }

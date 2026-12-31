@@ -1,4 +1,4 @@
-version 3
+version 4
 crates/e200-core/src/core.rs Core 9d628cb928ef02aa
 crates/e200-core/src/core.rs CoreConfig 40136f6b8e3bba58
 crates/e200-core/src/core.rs ResetKind 9c12eaaf58b7acf7
@@ -36,7 +36,7 @@ crates/sim-board/src/bench.rs Stimulus c9651a6b8fdfeb7b
 crates/sim-board/src/bench.rs Target 75695c5964147a19
 crates/sim-board/src/bench.rs World 5a384f92cf709c8c
 crates/sim-board/src/hits.rs Hits 2889bcb71a64892a
-crates/sim-board/src/network.rs Network a4475a73c04f5287
+crates/sim-board/src/network.rs Network 01b331e53c402638
 crates/sim-kernel/src/rate.rs Rate cd064f02fbb8755f
 crates/sim-kernel/src/rate.rs TickClock 7bef4e7ebf780947
 crates/sim-kernel/src/sched.rs EventKey d69311323cff9897
@@ -126,19 +126,26 @@ crates/sim-pads/src/fabric.rs Fabric 0dcfc0d36bcc8397
 crates/sim-pads/src/fabric.rs FabricUpdate dc9b5082f1b2fcdc
 crates/sim-pads/src/pad.rs Line 4952cb859edc81ea
 crates/sim-pads/src/pad.rs Pad 87e2a356e03a43b7
-crates/sim-peripherals/src/comms/can/bus.rs Active 086f5103d56033f7
+crates/sim-peripherals/src/comms/can/bus.rs Active c2ad9c57e2ee803a
 crates/sim-peripherals/src/comms/can/bus.rs CanBus 9b8715216ac22744
 crates/sim-peripherals/src/comms/can/bus.rs CanFault 487ac5a3021314b0
-crates/sim-peripherals/src/comms/can/bus.rs CanIndication 6bc1f9f61810e53f
+crates/sim-peripherals/src/comms/can/bus.rs CanIndication 924de85dd39b63a0
+crates/sim-peripherals/src/comms/can/bus.rs CanLink bac12504d1920a85
 crates/sim-peripherals/src/comms/can/bus.rs CanObservation 5baf129e8dc3001b
-crates/sim-peripherals/src/comms/can/bus.rs CanRequest 78cd81f0b631f3d4
-crates/sim-peripherals/src/comms/can/bus.rs Node b0b4ab06f2dc81dd
+crates/sim-peripherals/src/comms/can/bus.rs CanRequest f74aedae18acd49d
+crates/sim-peripherals/src/comms/can/bus.rs FdLink d1645c9f2ef08c3b
+crates/sim-peripherals/src/comms/can/bus.rs Node d98da6fd56a1f416
+crates/sim-peripherals/src/comms/can/clock.rs BitCycles 5f33bd95d8faca1c
+crates/sim-peripherals/src/comms/can/clock.rs DataPhase 04706a49887e6232
+crates/sim-peripherals/src/comms/can/clock.rs FdTiming 855a96f966e8fa1b
+crates/sim-peripherals/src/comms/can/clock.rs FrameClock 39d551d0a49e78bd
 crates/sim-peripherals/src/comms/can/engine.rs BitEngine 38708b749b9bf64c
 crates/sim-peripherals/src/comms/can/engine.rs BitTiming 7c4315d0bafdff4e
 crates/sim-peripherals/src/comms/can/engine.rs EngineMode 0efbc84a676f5014
 crates/sim-peripherals/src/comms/can/engine.rs Phase 893d07070296a1ed
 crates/sim-peripherals/src/comms/can/frame.rs CanError 941cd611c52051d0
-crates/sim-peripherals/src/comms/can/frame.rs CanFrame 0648145cc6b1d175
+crates/sim-peripherals/src/comms/can/frame.rs CanFormat e769f4bc20c03998
+crates/sim-peripherals/src/comms/can/frame.rs CanFrame fb02b5dbf3182bac
 crates/sim-peripherals/src/comms/can/frame.rs Confinement 5920d6130155be34
 crates/sim-peripherals/src/comms/can/wire.rs CanWire aa7fee5e816b2495
 crates/sim-peripherals/src/comms/can/wire.rs Change 92796aad43b6ad24
@@ -163,7 +170,7 @@ crates/sim-peripherals/src/comms/flexcan.rs Destination b4b201d0bcbf23c8
 crates/sim-peripherals/src/comms/flexcan.rs Flight 556084c3880452ee
 crates/sim-peripherals/src/comms/flexcan.rs Mode 11434efde3f61ee1
 crates/sim-peripherals/src/comms/flexcan.rs Move 8b924af17c00519c
-crates/sim-peripherals/src/comms/flexcan.rs State a199d6b6531f7b6c
+crates/sim-peripherals/src/comms/flexcan.rs State 527b121af1bd9dbf
 crates/sim-peripherals/src/comms/i2c.rs After e90bcf27ae9550de
 crates/sim-peripherals/src/comms/i2c.rs Role cfb9b89e81cbdeab
 crates/sim-peripherals/src/comms/i2c.rs Scl 19435f1a926ef2b5
