@@ -27,7 +27,7 @@ UninstallDisplayName=e200-sim {#Version}
 [Files]
 Source: "{#Program}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-Source: "..\..\docs\dependencies.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\docs\dependencies.html"; DestDir: "{app}"; Flags: ignoreversion
 
 [Code]
 function EnvironmentKey: String;

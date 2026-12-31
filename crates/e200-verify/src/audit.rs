@@ -10,12 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
-pub const DOCUMENT: &str = "docs/dependencies.md";
+pub const DOCUMENT: &str = "docs/dependencies.html";
 /// The part of the document between these lines is written by the tool.
 const BEGIN: &str = "<!-- e200-verify audit: begin -->";
 const END: &str = "<!-- e200-verify audit: end -->";
 /// Reviewed crates for portable code are the tables before this text.
-const NATIVE: &str = "`sim-native` is not portable";
+const NATIVE: &str = "<code>sim-native</code> is not portable";
+/// The start of a table row, up to the name of its crate.
+const ROW: &str = "<tr><th scope=\"row\"><code>";
 /// Workspace crates that use the operating system. All others must stay portable.
 pub const NATIVE_CRATES: &[&str] = &["e200-cli", "e200-verify", "sim-native"];
 
@@ -249,10 +251,20 @@ pub fn inventory(meta: &Metadata) -> Result<Vec<Row>> {
     Ok(rows)
 }
 
+/// Text from a foreign manifest, as HTML.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 /// The generated part of the document.
 pub fn table(rows: &[Row]) -> String {
     let mut t = String::from(
-        "| Crate | Version | License | `unsafe` in `src` | Used by |\n|---|---|---|---|---|\n",
+        "<div class=\"scroll\"><table>\n<thead>\n<tr><th scope=\"col\">Crate</th>\
+         <th scope=\"col\">Version</th><th scope=\"col\">License</th>\
+         <th scope=\"col\"><code>unsafe</code> in <code>src</code></th>\
+         <th scope=\"col\">Used by</th></tr>\n</thead>\n<tbody>\n",
     );
     for r in rows {
         let uses = r
@@ -265,14 +277,14 @@ pub fn table(rows: &[Row]) -> String {
             ""
         };
         t += &format!(
-            "| `{}` | {} | {} | {uses} | {kind}{} |\n",
+            "{ROW}{}</code></th><td>{}</td><td>{}</td><td>{uses}</td><td>{kind}{}</td></tr>\n",
             r.name,
             r.version,
-            r.license,
+            escaped(&r.license),
             users.join(", ")
         );
     }
-    t
+    t + "</tbody>\n</table></div>\n"
 }
 
 /// The document with its generated part replaced, or added at the end.
@@ -290,7 +302,7 @@ pub fn updated(document: &str, rows: &[Row]) -> String {
 pub fn reviewed(document: &str) -> BTreeSet<String> {
     let end = document.find(NATIVE).unwrap_or(document.len());
     let row = |l: &str| {
-        let name = l.strip_prefix("| `")?.split('`').next()?;
+        let name = l.strip_prefix(ROW)?.split('<').next()?;
         Some(name.to_string())
     };
     document[..end].lines().filter_map(row).collect()

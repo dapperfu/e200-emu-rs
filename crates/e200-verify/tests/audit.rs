@@ -30,19 +30,30 @@ fn row(name: &str, uses: usize) -> audit::Row {
 }
 
 #[test]
+fn a_license_cannot_add_markup() {
+    let mut odd = row("a", 0);
+    odd.license = "<b>&".into();
+    assert!(audit::table(&[odd]).contains("<td>&lt;b&gt;&amp;</td>"));
+}
+
+#[test]
 fn an_update_replaces_only_the_generated_part() {
     let first = audit::updated("# Title\n\ntext\n", &[row("a", 1)]);
     assert!(first.starts_with("# Title\n\ntext\n"));
     let second = audit::updated(&(first + "\nafter\n"), &[row("b", 0)]);
-    assert!(second.contains("| `b` | 1.0.0 | MIT | 0 | sim-a |"));
-    assert!(!second.contains("`a`") && second.ends_with("\nafter\n"));
+    assert!(
+        second.contains("<code>b</code></th><td>1.0.0</td><td>MIT</td><td>0</td><td>sim-a</td>")
+    );
+    assert!(!second.contains("<code>a</code>") && second.ends_with("\nafter\n"));
 }
 
 #[test]
 fn reviewed_crates_end_where_the_native_list_starts() {
-    let text = "| `a` | x |\n| `b` 1.0 | x |\n`sim-native` is not portable\n| `c` | x |\n";
+    let row = |name| format!("<tr><th scope=\"row\"><code>{name}</code> 1.0</th><td>x</td></tr>\n");
+    let native = "<p><code>sim-native</code> is not portable.</p>\n";
+    let text = row("a") + &row("b") + native + &row("c");
     let expected = BTreeSet::from(["a".to_string(), "b".to_string()]);
-    assert_eq!(audit::reviewed(text), expected);
+    assert_eq!(audit::reviewed(&text), expected);
 }
 
 #[test]

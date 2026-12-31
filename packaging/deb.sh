@@ -28,7 +28,7 @@ doc=$root/usr/share/doc/e200-sim
 install -Dm755 "${CARGO_TARGET_DIR:-target}/release/e200-sim" "$root/usr/bin/e200-sim"
 strip "$root/usr/bin/e200-sim"
 install -Dm644 LICENSE "$doc/copyright"
-install -Dm644 docs/dependencies.md "$doc/dependencies.md"
+install -Dm644 docs/dependencies.html "$doc/dependencies.html"
 
 mkdir "$tmp/debian"
 printf 'Source: e200-sim\n\nPackage: e200-sim\nArchitecture: any\n' > "$tmp/debian/control"
