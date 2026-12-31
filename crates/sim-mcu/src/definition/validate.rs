@@ -304,7 +304,15 @@ fn clock_tree<'a>(
             break;
         }
     }
-    if let Some(name) = open.keys().next() {
+    // What is left also holds the nodes behind the loop, so walk upstream to reach it.
+    if let Some(mut name) = open.keys().next().copied() {
+        for _ in 0..open.len() {
+            name = open[name]
+                .iter()
+                .find(|i| open.contains_key(*i))
+                .copied()
+                .unwrap_or(name);
+        }
         r.add(format!("clock {name}"), "the clock tree has a loop");
     }
     names
