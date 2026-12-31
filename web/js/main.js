@@ -6,7 +6,7 @@ import { board } from "./board.js";
 import { Engine } from "./client.js";
 import { cpu } from "./cpu.js";
 import { $, el, onSubmit } from "./dom.js";
-import { MAX_TIME, formatTime, parseTime, resetText } from "./format.js";
+import { MAX_TIME, formatTime, hex, parseTime, resetText } from "./format.js";
 import { can, exports, memory, scenario, scope, wiring } from "./panels.js";
 
 const REFRESH_MS = 150;
@@ -102,6 +102,9 @@ function showStatus() {
   set("s-fidelity", s.demo ? "None: scripted" : s.fidelity);
   set("s-strict", s.strict ? "On" : "Off");
   set("s-evidence", s.demo ? "Not qualifying: scripted demo" : s.flaws.length ? `Not qualifying: ${s.flaws.join(", ")}` : s.qualifying ? "Qualifying" : "Not qualifying");
+  const cells = s.memoryCellFaults;
+  if (cells.length) $("s-evidence").textContent += `, with ${cells.length} injected memory fault${cells.length > 1 ? "s" : ""}`;
+  $("cell-faults").replaceChildren(...cells.map((f) => el("li", { textContent: `Injected at ${formatTime(BigInt(f.time))}: ${f.wrongBits} wrong bit${f.wrongBits > 1 ? "s" : ""} at ${hex(f.address)}. A write repairs it.` })));
   set("s-resets", resetText(s.resets));
   set("s-retired", s.cores.map((c) => c.retired ?? "-").join(" / "));
   set("s-program", s.demo ? "None: scripted" : program ?? "None");

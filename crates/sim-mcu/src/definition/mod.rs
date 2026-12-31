@@ -121,6 +121,28 @@ impl Device {
             .find(|m| address.wrapping_sub(m.base) < m.size)
     }
 
+    /// Purpose: Check whether a doubleword can have wrong bits.
+    /// Constraints: Two wrong bits in the data memory of a core are refused, because the core
+    /// model has no syndrome bits for them.
+    /// Reference: Req: MEM-012, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn check_cells(&self, address: u32, wrong_bits: u8) -> Result<(), String> {
+        if !matches!(wrong_bits, 1 | 2) {
+            return Err(format!(
+                "{wrong_bits} wrong bits: the ECC defines the result of 1 or 2 in a doubleword"
+            ));
+        }
+        match self.memory_at(address).map(|m| m.kind) {
+            Some(MemoryKind::LocalData) if wrong_bits == 2 => Err(format!(
+                "an uncorrectable error in the core data memory at 0x{address:08X} is not modeled"
+            )),
+            None | Some(MemoryKind::BootCode) => Err(self.no_cells(address)),
+            Some(_) => Ok(()),
+        }
+    }
+    pub(crate) fn no_cells(&self, address: u32) -> String {
+        format!("no memory with ECC at 0x{address:08X} on {}", self.name())
+    }
+
     pub fn dedicated(&self, name: &str) -> Option<&Dedicated> {
         self.silicon.dedicated.iter().find(|d| d.name == name)
     }

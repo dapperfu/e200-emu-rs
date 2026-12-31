@@ -180,6 +180,14 @@ fn summary(out: &mut String, r: &Report) {
         let text = format!("{} {} resets: {}", r.device, r.kind, r.count);
         let _ = writeln!(out, "  {text}, first at {} ps, by {}", r.first_ps, r.cause);
     }
+    for f in &r.memory_cell_faults {
+        let (device, bits, time) = (&f.device, f.wrong_bits, &f.time_ps);
+        let _ = writeln!(
+            out,
+            "  injected memory cell fault: {device} at 0x{:08X}, {bits} wrong bits, from {time} ps on",
+            f.address
+        );
+    }
     if r.completion.verdict != Verdict::Pass || r.verdict != Verdict::Pass {
         let _ = writeln!(
             out,

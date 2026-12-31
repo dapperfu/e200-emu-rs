@@ -10,7 +10,7 @@ use crate::report::{EvidenceItem, Verdict};
 use crate::uart::{Pattern, receive};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
-use sim_mcu::control::{CanFrame, LedState, ResetCount};
+use sim_mcu::control::{CanFrame, CellFault, LedState, ResetCount};
 use sim_nets::Logic;
 use sim_trace::{EdgeKind, Level, Run, Span, State, Trace, Wave, hex};
 use std::collections::BTreeMap;
@@ -22,6 +22,7 @@ pub struct Record {
     pub frames: BTreeMap<String, Vec<CanFrame>>,
     pub end: SimTime,
     pub resets: Vec<ResetCount>,
+    pub cells: Vec<CellFault>,
     /// The run reached its duration.
     pub complete: bool,
 }

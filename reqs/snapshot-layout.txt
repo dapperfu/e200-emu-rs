@@ -33,7 +33,6 @@ crates/e200-memory/src/phys.rs Page a6544fbbde519524
 crates/e200-memory/src/phys.rs Pages cb6a2454c0c81d60
 crates/e200-memory/src/phys.rs Pages d28eceff9ae6e3ed
 crates/e200-memory/src/phys.rs ResetKind 63338c4c25039730
-crates/sim-board/src/bench.rs CellFault cead81363d243152
 crates/sim-board/src/bench.rs PinClock d5fefe88ed99a7c0
 crates/sim-board/src/bench.rs Stimulus 299893a7c95c3ff5
 crates/sim-board/src/bench.rs Target 75695c5964147a19
@@ -50,6 +49,7 @@ crates/sim-mcu/src/control.rs BootMode b014e0a799d5e2b4
 crates/sim-mcu/src/control.rs BreakKind 05eae7733f682753
 crates/sim-mcu/src/control.rs CanBatch ed199ef48188e370
 crates/sim-mcu/src/control.rs CanFrame d92d86b2948f78d8
+crates/sim-mcu/src/control.rs CellFault cead81363d243152
 crates/sim-mcu/src/control.rs ControlError e355f0923b4cf048
 crates/sim-mcu/src/control.rs CoreRef 698064fa41f9bacf
 crates/sim-mcu/src/control.rs Coverage f68128335439e16f
@@ -58,7 +58,7 @@ crates/sim-mcu/src/control.rs DeviceConfig d4a0db226b6cd957
 crates/sim-mcu/src/control.rs Edge 79e99a8a3c73f7c5
 crates/sim-mcu/src/control.rs EdgeBatch 37b0819ce260d6b3
 crates/sim-mcu/src/control.rs EndpointInfo 30d3da8cc94722a9
-crates/sim-mcu/src/control.rs FaultSpec 04ae18103bdd0afa
+crates/sim-mcu/src/control.rs FaultSpec 4e7ad4a33201b6fa
 crates/sim-mcu/src/control.rs Fidelity 212136f9936484a4
 crates/sim-mcu/src/control.rs Image e1c92ba5d3f48e03
 crates/sim-mcu/src/control.rs LedState 5696a1b96165f8ea
@@ -75,7 +75,7 @@ crates/sim-mcu/src/control.rs TraceEvent 7f0a833c79c16fb4
 crates/sim-mcu/src/control.rs TraceSelect 30666d9818ef620a
 crates/sim-mcu/src/fake.rs Core d00340fb12a61913
 crates/sim-mcu/src/fake.rs Event 656f46a3d340b88c
-crates/sim-mcu/src/fake.rs FakeSim 6f990a15b61c195d
+crates/sim-mcu/src/fake.rs FakeSim 714ade8b2e71d3f3
 crates/sim-mcu/src/mcu.rs Lane 538ebadc016ff686
 crates/sim-mcu/src/mcu.rs Saved 10bd4d94efc43095
 crates/sim-mcu/src/system.rs CoreOp f5d0a68aa19c9205

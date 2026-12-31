@@ -55,6 +55,7 @@ stimuli:
   - {at: 31ms, fault: {short: [dut.PA6, dut.PA7]}}
   - {at: 32ms, fault: {stuck_high: dut.PA8}}
   - {at: 33ms, fault: {stuck_low: dut.PA9}}
+  - {at: 34ms, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
 capture: [link, dut.LED_RED]
 assertions:
   - {id: A1, requirements: [SYS-1, SYS-2], level_at: {signal: dut.PB9, at: 5ms, equals: 1.2V, tolerance: 1%}}

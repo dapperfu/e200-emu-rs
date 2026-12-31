@@ -44,6 +44,7 @@ pub struct FakeSim {
     sched: Scheduler<Event>,
     drives: BTreeMap<String, BTreeMap<String, Drive>>,
     faults: BTreeMap<String, FaultSpec>,
+    cells: Vec<CellFault>,
     channels: Vec<String>,
     edges: Vec<Edge>,
     frames: BTreeMap<String, Vec<CanFrame>>,
@@ -73,6 +74,7 @@ impl FakeSim {
                 .map(|e| (e.to_string(), BTreeMap::new()))
                 .collect(),
             faults: BTreeMap::new(),
+            cells: vec![],
             channels: vec![],
             edges: vec![],
             frames: BTreeMap::from([(network, vec![])]),
@@ -178,6 +180,20 @@ impl FakeSim {
                     self.edge(ch as u32, &a);
                 }
             }
+            Event::Fault {
+                fault:
+                    Some(FaultSpec::MemoryCell {
+                        device,
+                        address,
+                        wrong_bits,
+                    }),
+                ..
+            } => self.cells.push(CellFault {
+                time: self.sched.now(),
+                device,
+                address,
+                wrong_bits,
+            }),
             Event::Fault {
                 name,
                 fault: Some(f),
@@ -303,7 +319,11 @@ impl SimControl for FakeSim {
         self.core.regs.insert("Pc".into(), image.entry.into());
         self.state = SimState::Ready;
         self.stop = None;
+        self.cells.clear();
         Ok(())
+    }
+    fn cell_faults(&self) -> &[CellFault] {
+        &self.cells
     }
     fn reset(&mut self, _device: Option<&str>) -> Control<()> {
         if self.state == SimState::Unconfigured {
@@ -398,6 +418,19 @@ impl SimControl for FakeSim {
         self.queue(at, Phase::Stimulus, event).map(|_| ())
     }
     fn fault(&mut self, name: &str, fault: Option<FaultSpec>, at: Option<SimTime>) -> Control<()> {
+        if let Some(FaultSpec::MemoryCell {
+            device, wrong_bits, ..
+        }) = &fault
+        {
+            self.core0(&CoreRef {
+                device: device.clone(),
+                core: 0,
+            })?;
+            if !matches!(wrong_bits, 1 | 2) {
+                let message = format!("{wrong_bits} wrong bits: only 1 or 2 are possible");
+                return Err(ControlError::Invalid { message });
+            }
+        }
         self.queue(
             at,
             Phase::Stimulus,

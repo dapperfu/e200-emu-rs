@@ -235,6 +235,36 @@
       ],
       "type": "string"
     },
+    "CellFault": {
+      "additionalProperties": false,
+      "description": "A memory cell that a test made faulty.",
+      "properties": {
+        "address": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "device": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/Dec"
+        },
+        "wrong_bits": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "time",
+        "device",
+        "address",
+        "wrong_bits"
+      ],
+      "type": "object"
+    },
     "Channel": {
       "additionalProperties": false,
       "properties": {
@@ -1115,6 +1145,37 @@
             "endpoint"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A faulty memory cell: one or two wrong bits in the doubleword of SRAM or flash at\n`address`. This is no write. `clear` does not end it, a write by the guest does.",
+          "properties": {
+            "address": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "device": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "memory_cell",
+              "type": "string"
+            },
+            "wrong_bits": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "device",
+            "address",
+            "wrong_bits"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1492,6 +1553,13 @@
         "instructions": {
           "items": {
             "$ref": "#/$defs/CoreCount"
+          },
+          "type": "array"
+        },
+        "memory_cell_faults": {
+          "description": "Memory cells that a test made faulty since the program was loaded.",
+          "items": {
+            "$ref": "#/$defs/CellFault"
           },
           "type": "array"
         },

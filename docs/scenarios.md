@@ -100,7 +100,13 @@ Each entry has `at`, optionally `id`, and one action.
 | `press`, `open` | `part`. `press` takes `for`, after which the switch opens |
 | `turn` | `part`, `to`: a percentage of the travel |
 | `can` | `network`, `id`, `extended`, `fd`, `brs` and `esi` (only with `fd`), `remote`, `data` (hexadecimal), `repeat: {period, count}` |
-| `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until` |
+| `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until`. Or `memory_cell: {device, address, wrong_bits}`, without `until` |
+
+`memory_cell` makes one or two bits (`wrong_bits`) wrong in the doubleword of SRAM or flash at `address`. It is a faulty cell and not a write: only a read shows it, and a write by the firmware repairs it. The ECC corrects one wrong bit and detects two. Then the MEMU and the FCCU answer as the firmware configured them.
+
+```yaml
+- {id: upset, at: 100us, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
+```
 
 A CAN network is named `<device>.<controller>`, with the controller name of the board definition, such as `dut.CAN0`.
 
@@ -136,7 +142,7 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `uart_text` | A UART sends the `lines` on the pin. See below |
 | `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
 
-The report lists all resets under `resets`, whether checked or not.
+The report lists all resets under `resets`, whether checked or not. It lists faulty memory cells under `memory_cell_faults`, a field that is absent in a run without them.
 
 `equals` for a level is `low`, `high`, `high-z` or a voltage. For an LED of a board, such as `dut.LED_RED`, it can also be `lit` or `dark`, from the level and the polarity in the board definition. An LED without a driver is dark. With an unknown or analog level it is neither, and the assertion is inconclusive. `becomes` takes the same values except a voltage. Unknown cannot be expected.
 

@@ -54,13 +54,14 @@ These rules hold for every `SimControl`.
 
 ### Memory cell faults
 
-`Bench` in `sim-board` injects ECC errors. These two methods are not part of `SimControl`.
+`fault` with `FaultSpec::MemoryCell { device, address, wrong_bits }` injects an ECC error. `Bench::fault_cells` does the same.
 
-- `fault_cells(device, address, wrong_bits, at)` makes one or two bits wrong in the doubleword that holds `address`, at time `at` or now. It takes SRAM, core data memory and flash. It refuses any other address or number of bits, and two wrong bits in core data memory.
+- It makes one or two bits wrong in the doubleword that holds `address`, at the given time or now. It takes SRAM, core data memory and flash. It refuses any other address or number of bits, and two wrong bits in core data memory.
 - The fault is a physical one, like a stuck pin. It changes no memory content or register, and it shows only when a master reads the doubleword. A strict run allows it.
 - One wrong bit is corrected and reported. Two wrong bits give the master a bus error. Both reach the MEMU and the FCCU as on the chip.
 - A write to the doubleword repairs it, also a write of equal data. An erase of the flash block, a loss of the SRAM contents and a `load` do so too. A new fault replaces the one in the same doubleword.
-- `cell_faults()` returns the faults that took place since the last `load`, as `CellFault { time, device, address, wrong_bits }`. They are also in the trace, and `describe` and the run report list them as injected.
+- The name given to `fault` has no effect here, and `fault` with `None` does not repair the cell.
+- `cell_faults()` returns the faults that took place since the last `load`, as `CellFault { time, device, address, wrong_bits }`. They are also in the trace. The reports, `READY` and the browser status list them in a field of their own.
 
 ## States
 

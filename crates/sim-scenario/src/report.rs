@@ -134,6 +134,26 @@ impl From<&sim_mcu::control::ResetCount> for Resets {
     }
 }
 
+/// A memory cell that a stimulus made faulty (MEM-012, SAFE-002).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct FaultyCell {
+    pub time_ps: String,
+    pub device: String,
+    pub address: u32,
+    pub wrong_bits: u8,
+}
+
+impl From<&sim_mcu::control::CellFault> for FaultyCell {
+    fn from(f: &sim_mcu::control::CellFault) -> Self {
+        FaultyCell {
+            time_ps: f.time.0.to_string(),
+            device: f.device.clone(),
+            address: f.address,
+            wrong_bits: f.wrong_bits,
+        }
+    }
+}
+
 /// The result of one scenario.
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
@@ -147,6 +167,9 @@ pub struct Report {
     /// Changes that the simulator dropped before the runner read them.
     pub lost_edges: String,
     pub resets: Vec<Resets>,
+    /// Absent in a run without such a fault.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub memory_cell_faults: Vec<FaultyCell>,
     /// Absent when the scenario was refused.
     pub evidence: Option<Evidence>,
     /// The recorded signals, for [`Report::to_vcd`] and the exports of `sim-trace`.
@@ -179,6 +202,7 @@ impl Report {
                 end_time_ps: "0".into(),
             },
             resets: vec![],
+            memory_cell_faults: vec![],
             assertions: assertions.map(not_run).collect(),
             contention: vec![],
             lost_edges: "0".into(),

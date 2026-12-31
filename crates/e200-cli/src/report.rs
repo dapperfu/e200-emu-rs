@@ -79,6 +79,9 @@ impl Run<'_> {
                 r.device, r.kind, r.cause
             );
         }
+        for f in sim.cell_faults() {
+            let _ = writeln!(out, "{f}");
+        }
         for (core, profile) in sim.describe().cores {
             let _ = write!(out, "{}.{} {profile}", core.device, core.core);
             if let Ok(n) = sim.retired(&core) {
@@ -169,7 +172,7 @@ impl Run<'_> {
                 "registers": coverage.registers.iter().map(register).collect::<Vec<_>>(),
             })
         });
-        json!({
+        let mut report = json!({
             "format": "e200-sim-run",
             "schema": 1,
             "simulator": "e200-sim",
@@ -199,6 +202,15 @@ impl Run<'_> {
             "limitations": self.limits(sim),
             "coverage": coverage,
             "capabilities": sim.describe().capabilities.iter().map(capability).collect::<Vec<_>>(),
-        })
+        });
+        let cells: Vec<_> = sim
+            .cell_faults()
+            .iter()
+            .map(wire::CellFault::from)
+            .collect();
+        if !cells.is_empty() {
+            report["memory_cell_faults"] = json!(cells);
+        }
+        report
     }
 }

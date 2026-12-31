@@ -452,6 +452,30 @@ fn signals_of_assertions_are_captured_once() {
     assert_eq!(p.capture, ["net:n", "dut.LED_RED"]);
 }
 
+/// Verifies MEM-012, CFG-007.
+#[test]
+fn a_faulty_memory_cell_is_checked_against_the_device() {
+    let text = |device: &str, address: &str, bits: u8, more: &str| {
+        let cell = format!("{{device: {device}, address: {address}, wrong_bits: {bits}}}");
+        format!("stimuli: [{{at: 1ms, fault: {{memory_cell: {cell}{more}}}}}]\n")
+    };
+    let p = plan(&text("dut", "0x40000004", 2, ""));
+    let Action::Fault { fault, .. } = &p.actions[0].action else {
+        panic!("{:?}", p.actions);
+    };
+    let want = FaultSpec::MemoryCell {
+        device: "dut".into(),
+        address: 0x4000_0004,
+        wrong_bits: 2,
+    };
+    assert_eq!((p.actions.len(), fault), (1, &Some(want)));
+    let nothing = "no memory with ECC at 0xFFF50000 on MPC5744P";
+    refused(&text("dut", "0xFFF50000", 1, ""), nothing);
+    refused(&text("dut", "0x40000000", 3, ""), "3 wrong bits");
+    refused(&text("ecu", "0x40000000", 1, ""), "no device `ecu`");
+    refused(&text("dut", "0x40000000", 1, ", until: 2ms"), "no `until`");
+}
+
 /// Verifies BOARD-005.
 #[test]
 fn lit_takes_the_polarity_of_the_board() {
