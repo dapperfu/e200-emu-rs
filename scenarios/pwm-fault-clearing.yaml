@@ -69,36 +69,36 @@ stimuli:
   - {id: healthy1, at: 85ms, drive: {signal: fault1, value: high}}
 
 assertions:
-  - {id: running-auto, requirements: [SCN-015], pulse_width: {signal: auto, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: running-manual, requirements: [SCN-015], pulse_width: {signal: manual, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: running-auto, requirements: [MCU-017], pulse_width: {signal: auto, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: running-manual, requirements: [MCU-017], pulse_width: {signal: manual, between: [10ms, 20ms], level: high, equals: 400us, tolerance: 1ns}}
 
-  - {id: glitch-in-pulse-auto, requirements: [SCN-015], level_at: {signal: auto, at: 20099us, equals: high}}
-  - {id: glitch-in-pulse-manual, requirements: [SCN-015], level_at: {signal: manual, at: 20099us, equals: high}}
-  - {id: glitch-cuts-auto, requirements: [SCN-015], response: {after: {stimulus: glitch0}, within: 1us, signal: auto, becomes: low}}
-  - {id: glitch-cuts-manual, requirements: [SCN-015], response: {after: {stimulus: glitch1}, within: 1us, signal: manual, becomes: low}}
-  - {id: glitch-no-flag0, requirements: [SCN-015], level_throughout: {signal: flag0, between: [10ms, 40ms], equals: low}}
-  - {id: glitch-no-flag1, requirements: [SCN-015], level_throughout: {signal: flag1, between: [10ms, 40ms], equals: low}}
-  - {id: glitch-restart-auto, requirements: [SCN-015], pulse_width: {signal: auto, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: glitch-restart-manual, requirements: [SCN-015], pulse_width: {signal: manual, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: glitch-one-cycle-auto, requirements: [SCN-015], period: {signal: auto, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
-  - {id: glitch-one-cycle-manual, requirements: [SCN-015], period: {signal: manual, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
+  - {id: glitch-in-pulse-auto, requirements: [MCU-019], level_at: {signal: auto, at: 20099us, equals: high}}
+  - {id: glitch-in-pulse-manual, requirements: [MCU-019], level_at: {signal: manual, at: 20099us, equals: high}}
+  - {id: glitch-cuts-auto, requirements: [MCU-019], response: {after: {stimulus: glitch0}, within: 1us, signal: auto, becomes: low}}
+  - {id: glitch-cuts-manual, requirements: [MCU-019], response: {after: {stimulus: glitch1}, within: 1us, signal: manual, becomes: low}}
+  - {id: glitch-no-flag0, requirements: [MCU-019], level_throughout: {signal: flag0, between: [10ms, 40ms], equals: low}}
+  - {id: glitch-no-flag1, requirements: [MCU-019], level_throughout: {signal: flag1, between: [10ms, 40ms], equals: low}}
+  - {id: glitch-restart-auto, requirements: [MCU-019], pulse_width: {signal: auto, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: glitch-restart-manual, requirements: [MCU-019], pulse_width: {signal: manual, between: [20102us, 40ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: glitch-one-cycle-auto, requirements: [MCU-019], period: {signal: auto, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
+  - {id: glitch-one-cycle-manual, requirements: [MCU-019], period: {signal: manual, between: [10ms, 40ms], equals: 1ms, tolerance: 1ns}}
 
-  - {id: first-flag0, requirements: [SCN-015], response: {after: {stimulus: first0}, not_before: 75us, within: 105us, signal: flag0, edge: rising}}
-  - {id: first-flag1, requirements: [SCN-015], response: {after: {stimulus: first1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
-  - {id: first-off-auto, requirements: [SCN-015], level_throughout: {signal: auto, between: [40001us, 45075us], equals: low}}
-  - {id: auto-restarts, requirements: [SCN-015], response: {after: {stimulus: healthy0}, not_before: 75us, within: 1100us, signal: auto, edge: rising}}
-  - {id: auto-whole-pulses, requirements: [SCN-015], pulse_width: {signal: auto, between: [45ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: auto-goes-on, requirements: [SCN-015], period: {signal: auto, between: [46100us, 110ms], equals: 1ms, tolerance: 1ns}}
-  - {id: auto-keeps-flag, requirements: [SCN-015], level_throughout: {signal: flag0, between: [40105us, 55ms], equals: high}}
+  - {id: first-flag0, requirements: [MCU-019], response: {after: {stimulus: first0}, not_before: 75us, within: 105us, signal: flag0, edge: rising}}
+  - {id: first-flag1, requirements: [MCU-019], response: {after: {stimulus: first1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
+  - {id: first-off-auto, requirements: [MCU-019], level_throughout: {signal: auto, between: [40001us, 45075us], equals: low}}
+  - {id: auto-restarts, requirements: [MCU-019], response: {after: {stimulus: healthy0}, not_before: 75us, within: 1100us, signal: auto, edge: rising}}
+  - {id: auto-whole-pulses, requirements: [MCU-019], pulse_width: {signal: auto, between: [45ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: auto-goes-on, requirements: [MCU-019], period: {signal: auto, between: [46100us, 110ms], equals: 1ms, tolerance: 1ns}}
+  - {id: auto-keeps-flag, requirements: [MCU-019], level_throughout: {signal: flag0, between: [40105us, 55ms], equals: high}}
 
-  - {id: manual-stays-off, requirements: [SCN-015], level_throughout: {signal: manual, between: [40001us, 55ms], equals: low}}
-  - {id: clear-first-flag, requirements: [SCN-015], response: {after: {stimulus: clear first}, within: 5us, signal: flag1, becomes: low, stays_until: 70ms}}
-  - {id: manual-restarts, requirements: [SCN-015], response: {after: {stimulus: clear first}, within: 1005us, signal: manual, edge: rising}}
-  - {id: manual-whole-pulses, requirements: [SCN-015], pulse_width: {signal: manual, between: [55ms, 69ms], level: high, equals: 400us, tolerance: 1ns}}
-  - {id: manual-on-the-grid, requirements: [SCN-015], response: {after: {edge: {signal: manual, edge: rising, between: [55ms, 69ms]}}, within: 1ns, signal: auto, edge: rising}}
+  - {id: manual-stays-off, requirements: [MCU-019], level_throughout: {signal: manual, between: [40001us, 55ms], equals: low}}
+  - {id: clear-first-flag, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 5us, signal: flag1, becomes: low, stays_until: 70ms}}
+  - {id: manual-restarts, requirements: [MCU-019], response: {after: {stimulus: clear first}, within: 1005us, signal: manual, edge: rising}}
+  - {id: manual-whole-pulses, requirements: [MCU-019], pulse_width: {signal: manual, between: [55ms, 69ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: manual-on-the-grid, requirements: [MCU-019], response: {after: {edge: {signal: manual, edge: rising, between: [55ms, 69ms]}}, within: 1ns, signal: auto, edge: rising}}
 
-  - {id: second-flag1, requirements: [SCN-015], response: {after: {stimulus: second1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
-  - {id: clear-second-flag, requirements: [SCN-015], response: {after: {stimulus: clear second}, within: 5us, signal: flag1, becomes: low, stays_until: 110ms}}
-  - {id: safe-mode-holds, requirements: [SCN-015], level_throughout: {signal: manual, between: [70001us, 85075us], equals: low}}
-  - {id: safe-mode-restarts, requirements: [SCN-015], response: {after: {stimulus: healthy1}, not_before: 75us, within: 1100us, signal: manual, edge: rising}}
-  - {id: safe-mode-whole-pulses, requirements: [SCN-015], pulse_width: {signal: manual, between: [85ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
+  - {id: second-flag1, requirements: [MCU-019], response: {after: {stimulus: second1}, not_before: 75us, within: 105us, signal: flag1, edge: rising}}
+  - {id: clear-second-flag, requirements: [MCU-019], response: {after: {stimulus: clear second}, within: 5us, signal: flag1, becomes: low, stays_until: 110ms}}
+  - {id: safe-mode-holds, requirements: [MCU-019], level_throughout: {signal: manual, between: [70001us, 85075us], equals: low}}
+  - {id: safe-mode-restarts, requirements: [MCU-019], response: {after: {stimulus: healthy1}, not_before: 75us, within: 1100us, signal: manual, edge: rising}}
+  - {id: safe-mode-whole-pulses, requirements: [MCU-019], pulse_width: {signal: manual, between: [85ms, 110ms], level: high, equals: 400us, tolerance: 1ns}}
