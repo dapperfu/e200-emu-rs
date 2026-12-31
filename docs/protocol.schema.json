@@ -1378,7 +1378,7 @@
               "default": "flip"
             },
             "target": {
-              "description": "`r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr`, `sprN`, or\n`address`, `write_data` or `read_data` of the next access that has the bits.",
+              "description": "`r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `spefscr`, `sprN`, or\n`address`, `write_data` or `read_data` of the next access that has the bits.",
               "type": "string"
             }
           },

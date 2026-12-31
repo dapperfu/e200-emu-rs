@@ -511,6 +511,7 @@ impl fmt::Display for CoreTarget {
     }
 }
 
+/// The accumulator is no target: only SPE instructions use it, and no core with a checker has them.
 impl std::str::FromStr for CoreTarget {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, String> {
@@ -525,7 +526,6 @@ impl std::str::FromStr for CoreTarget {
             "cr" => Cr,
             "xer" => Xer,
             "msr" => Msr,
-            "acc" => Acc,
             "spefscr" => Spefscr,
             _ => {
                 let number = |prefix| s.strip_prefix(prefix)?.parse().ok();
@@ -533,7 +533,7 @@ impl std::str::FromStr for CoreTarget {
                 gpr.or_else(|| number("spr").map(Spr)).ok_or_else(|| {
                     format!(
                         "no fault target '{s}'. There are r0 to r31, pc, lr, ctr, cr, xer, msr, \
-                         acc, spefscr, sprN, address, write_data and read_data"
+                         spefscr, sprN, address, write_data and read_data"
                     )
                 })?
             }

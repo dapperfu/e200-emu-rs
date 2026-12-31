@@ -741,7 +741,7 @@ wire! {
         Core {
             device: String,
             core: CoreSide,
-            /// `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr`, `sprN`, or
+            /// `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `spefscr`, `sprN`, or
             /// `address`, `write_data` or `read_data` of the next access that has the bits.
             target: String,
             mask: Dec,
