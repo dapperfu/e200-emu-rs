@@ -50,6 +50,7 @@ fn imm(mnemonic: &str, a: u32, uimm: u32) -> (u32, bool) {
     ((v >> 32) as u32, ov)
 }
 
+/// Verifies QUAL-003.
 #[test]
 fn primitives_at_their_boundaries() {
     assert_eq!(prim::mul16(0x8000, 0x8000, Ty::Sf), 0x8000_0000);
@@ -629,6 +630,7 @@ fn halfword_lanes_are_independent() {
 }
 
 /// A saturating result is the modulo result, or a range limit when OV is set.
+/// Verifies QUAL-003.
 #[test]
 fn saturating_forms_agree_with_modulo_forms() {
     let mut r = Rng(12);
