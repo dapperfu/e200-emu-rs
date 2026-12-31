@@ -69,7 +69,11 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | edma (MPC5748G) | `mpc5748g-edma` | 4 of 4 | DS4 written by the eDMA. Rust test: the copied text |
 | smpu (MPC5748G) | Rust test | passes | A refused write: see Findings |
 | reg_protection (MPC5748G) | Rust test | passes | Value and lock of SIUL2_IFER0 at the end |
-| i2c (MPC5748G) | `mpc5748g-i2c` | **1 of 4** | Fails on the pull-ups of the bus: see below |
+| i2c (MPC5748G) | `mpc5748g-i2c` | 4 of 4 | A byte without acknowledge on external pull-ups |
+| flexcan_dma_receive (MPC5748G) | Rust test | passes | Frame 0x555 in the RAM, once |
+| spi_dma (MPC5748G) | `mpc5748g-spi-dma` | 6 of 6 | 256 frames at 20 MHz. Rust test: the 256 received bytes |
+| flash_rw (MPC5748G) | Rust test | passes | A page programmed, then the 32 KB block erased |
+| linflexd_lin (MPC5748G) | `mpc5748g-linflexd-lin` | 2 of 2 | LIN frame 0x35 at 5208 baud: see Findings. Rust test: all 124 bits |
 
 `hello` is reset every 20 ms. It neither services nor disables SWT_0, which runs after reset with that time-out (MPC5748G RM Rev. 7.1, 52.1.1). The programs were built from DEVKIT-MPC5748G-Examples 31437b2e.
 
@@ -77,7 +81,7 @@ SWT_0 resets none of the other programs with a row above. They switch to 160 MHz
 
 The Rust tests are in `crates/sim-board/tests/mpc5748g.rs`. They read results that have no effect on a pin. The expectations of all of these were committed before the first run. Those of `hello_pll_interrupt`, `edma` and `smpu` were corrected after it, for the reasons in the files.
 
-`mpc5748g-i2c` fails because of the simulator. The program turns on the weak pull-downs of the pads (PUS = 0), and its README asks for external pull-ups of 10 kOhm, which win on a board. The nets know only one weak strength, so the level is unknown. In an experiment in which the external pull wins, all four checks passed.
+`mpc5748g-i2c` needs the external pull-ups of 10 kOhm that its README asks for. The program turns on the weak pull-downs of the pads (PUS = 0). A resistor outside the chip wins against them, see [scenarios.md](scenarios.md).
 
 ### Other examples of the MPC5748G
 
@@ -85,10 +89,6 @@ Not modeled among the blocks that the examples use: the RTC, and the MDIO pins o
 
 | Program | Blocks | State |
 |---|---|---|
-| flexcan_dma_receive | FlexCAN Rx FIFO, DMAMUX, eDMA, INTC | Not run. All blocks are modeled |
-| linflexd_lin | LINFlexD_0 | Not run. Modeled. Its divider assumes 80 MHz, but the baud clock is F40 (RM Rev. 7.1, table 9-6), so the source gives 5208 baud, half of what it wants |
-| spi_dma | DSPI_3, SPI_0, DMAMUX, eDMA | Not run. All blocks are modeled |
-| flash_rw | C55FMC | Not run. Modeled |
 | lp_stop | MC_ME, WKPU, RTC | Core 0 stops when the program enters RUN3, and SWT_0 resets the chip about 21 ms after each start. ME_CCTL1 is 0x0018 after reset (RM Rev. 7.1, 38.3.90), so core 0 runs only in DRUN and RUN0, and the program does not change that. The text of 38.3.90 also speaks of a value from the device configuration, so only hardware can tell. After that it would need the RTC |
 | enet_rmii_udp | ENET_0, PHY of the board | Stops at the pad PF14: the MDIO output has no model |
 
@@ -152,6 +152,10 @@ The programs of the MPC5748G come from DEVKIT-MPC5748G-Examples 31437b2e775b and
 | smpu | 5d897fa833e9004b57472656dc944f0641b6bf67111ef814f57035e6dc178633 |
 | reg_protection | 2ac14adfc10f3ec372c5b3b297bdbe4ca28dddd08ff167f1bd5b05cb189bc2cb |
 | i2c | 55f14e5d60604dd3607145f5081e47a74d15dbe3b0a9ea2fd083f84441b28181 |
+| flexcan_dma_receive | 0626493029184221ee6879761043efcf76858a297167af99e7a2bad73d01e542 |
+| spi_dma | 8a9e2c038d2bd95ae66fa81a9b55256e746fe524165a15036f4e3f986613f2e1 |
+| flash_rw | 05c76d98bdbb86b38d0ef3217c8e6a3c5ea68c7b528d0bc309cbab2cf5852916 |
+| linflexd_lin | 6f01267a68f864292158b1f57d256db21ce061487545b2ce0fb68b7923e8b6ae |
 
 The tracked ELFs are used unchanged. Their scenarios pin the SHA-256 of the file.
 
@@ -189,6 +193,12 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 **Transmit buffer written while active (flexcan_transmit, MPC5748G).** The loop never waits for the end of a frame, against RM Rev. 7.1, 43.5.1. The content is always the same, so nothing shows.
 
 **No acknowledge (i2c, MPC5748G).** The line that turns on the output of PE8 (SDA of the slave) is commented out, so the slave cannot acknowledge. The program checks RXAK before the address is sent and does not notice.
+
+**Half the bit rate (linflexd_lin, MPC5748G).** The source wants 10417 baud and divides an assumed 80 MHz by 16 * 480. The baud clock of LINFlexD_0 is F40, 40 MHz (RM Rev. 7.1, table 9-6), so the program sends 5208 baud. LINFlexD_1 to 17 have the 80 MHz. The test and the scenario expect what the program does. The comment at IMCR200 names PC6, but the value 2 selects PB3.
+
+**Interrupt that never comes (flexcan_dma_receive, MPC5748G).** `main` leaves out the call that turns interrupts on, so `DMA_0_ISR` does not run and DMA_INT keeps its flag. The frame is in `RxDATA` anyway. The program also sets RXMGMASK, but the filter table of the Rx FIFO uses RXFGMASK, which is undefined after reset (RM Rev. 7.1, 43.4.17). On a chip it may accept other identifiers than 0x555, so the test sends only that one.
+
+**Transmit table (spi_dma, MPC5748G).** Three of the 256 values are not the number of their place: 120 at 129, 154 at 164 and 201 at 202. The receive buffer shows the same.
 
 **Comments (adc, bctu_pit_adc, emios, spi; MPC5748G).** The LEDs light for a 1, not for a 0. A = 19 is the low part of the PWM signal, not the duty cycle. The names of the two receive variables in `spi.c` are swapped.
 
