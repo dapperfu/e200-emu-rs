@@ -1,0 +1,292 @@
+//! Options that choose a device, package, board and simulation settings.
+
+use crate::args::{Args, Opt, many, number, opt, pair, wrong};
+use crate::exit::{Result, config};
+use e200_isa::CoreProfile;
+use sim_board::definition::{
+    Board, PACKAGES, devkit_mpc5744p, devkit_mpc5748g_rev_b, devkit_mpc5748g_rev_d, package,
+};
+use sim_mcu::control::{DeviceConfig, Fidelity, Limits, SimConfig};
+use sim_mcu::definition::{DefinitionError, Device, mpc5744p, mpc5748g};
+
+/// Instance name of the only device, and the prefix of its endpoints.
+pub const DEVICE: &str = "dut";
+
+pub const TARGET: &[Opt] = &[
+    opt(
+        "board",
+        "NAME",
+        "Board, such as DEVKIT-MPC5744P-rev-E1. Implies device and package.",
+    ),
+    opt("device", "NAME", "Device, such as MPC5744P."),
+    opt(
+        "revision",
+        "TEXT",
+        "Silicon revision. Default: the one that is defined.",
+    ),
+    opt("package", "NAME", "Package, such as MPC5744P-LQFP144."),
+    many(
+        "jumper",
+        "NAME=PINS",
+        "Joined pins of a board jumper, as in J19=2-3. No pins: open.",
+    ),
+];
+
+pub const SETTINGS: &[Opt] = &[
+    opt(
+        "timing",
+        "MODE",
+        "functional (default) or instruction-timed.",
+    ),
+    opt(
+        "strict",
+        "",
+        "Stop on everything that is not modeled, refuse debugger writes. The default.",
+    ),
+    opt(
+        "no-strict",
+        "",
+        "Allow debugger writes and --allow-unmodeled. The run is no evidence then.",
+    ),
+    many(
+        "allow-unmodeled",
+        "FIRST-LAST",
+        "Registers without a model read as zero here. LAST is included.",
+    ),
+    opt("max-events", "N", "Limit of queued events."),
+    opt("max-edges", "N", "Limit of captured edges."),
+    opt("max-memory", "BYTES", "Limit of guest memory."),
+];
+
+type Loaded<T> = std::result::Result<T, Vec<DefinitionError>>;
+
+fn loaded<T>(definition: Loaded<T>) -> Result<T> {
+    definition.map_err(|e| {
+        let all: Vec<_> = e.iter().map(ToString::to_string).collect();
+        config(all.join("\n"))
+    })
+}
+
+pub fn devices() -> Result<Vec<Device>> {
+    [mpc5744p(), mpc5748g()].into_iter().map(loaded).collect()
+}
+
+pub fn boards() -> Result<Vec<Board>> {
+    let all = [
+        devkit_mpc5744p(),
+        devkit_mpc5748g_rev_b(),
+        devkit_mpc5748g_rev_d(),
+    ];
+    all.into_iter().map(loaded).collect()
+}
+
+pub fn board_name(b: &Board) -> String {
+    format!("{}-rev-{}", b.file.name, b.file.revision)
+}
+
+pub fn device(name: &str) -> Result<Device> {
+    let all = devices()?;
+    let known: Vec<_> = all.iter().map(|d| d.name().to_owned()).collect();
+    all.into_iter()
+        .find(|d| d.name().eq_ignore_ascii_case(name))
+        .ok_or_else(|| {
+            config(format!(
+                "unknown device '{name}'. Known: {}",
+                known.join(", ")
+            ))
+        })
+}
+
+/// A board by its full name, or without the revision when there is only one.
+pub fn board(name: &str) -> Result<Board> {
+    let all = boards()?;
+    let known: Vec<_> = all.iter().map(board_name).collect();
+    let mut found: Vec<_> = all
+        .into_iter()
+        .filter(|b| {
+            board_name(b).eq_ignore_ascii_case(name) || b.file.name.eq_ignore_ascii_case(name)
+        })
+        .collect();
+    let what = match found.len() {
+        1 => return Ok(found.remove(0)),
+        0 => "unknown board",
+        _ => "several revisions of board",
+    };
+    Err(config(format!(
+        "{what} '{name}'. Known: {}",
+        known.join(", ")
+    )))
+}
+
+pub fn profile(name: &str) -> Result<&'static CoreProfile> {
+    CoreProfile::by_name(name).ok_or_else(|| {
+        let known: Vec<_> = e200_isa::PROFILES.iter().map(|p| p.name).collect();
+        config(format!(
+            "unknown core profile '{name}'. Known: {}",
+            known.join(", ")
+        ))
+    })
+}
+
+/// The core that starts after reset.
+pub fn boot_profile(d: &Device) -> Result<&'static CoreProfile> {
+    let core = d.silicon.core.iter().find(|c| c.boot);
+    let core = core.ok_or_else(|| config(format!("{} has no boot core", d.name())))?;
+    profile(&core.profile)
+}
+
+/// A setting that the user did not give, for the report (CFG-008).
+pub type Default = (&'static str, String);
+
+pub struct Selection {
+    pub config: SimConfig,
+    pub profile: &'static CoreProfile,
+    pub defaults: Vec<Default>,
+}
+
+/// Purpose: Check the whole choice before anything is built.
+/// Reference: Req: CLI-002, CFG-001, CFG-007, CFG-008, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn target(args: &Args) -> Result<Selection> {
+    let mut defaults = vec![];
+    let board = args.get("board").map(board).transpose()?;
+    let mut chosen_package = None;
+    if let Some(wanted) = args.get("package") {
+        let name = PACKAGES.iter().find(|p| p.eq_ignore_ascii_case(wanted));
+        let found = name.and_then(|n| package(n)).ok_or_else(|| {
+            config(format!(
+                "unknown package '{wanted}'. Known: {}",
+                PACKAGES.join(", ")
+            ))
+        })?;
+        chosen_package = Some(loaded(found)?.1.file);
+    }
+    if let (Some(b), Some(p)) = (&board, &chosen_package)
+        && b.file.package != p.name
+    {
+        return Err(config(format!(
+            "the board carries {}, not {}",
+            b.file.package, p.name
+        )));
+    }
+    let implied = board
+        .as_ref()
+        .map(|b| b.file.device.as_str())
+        .or(chosen_package.as_ref().map(|p| p.device.as_str()));
+    let device = match (args.get("device"), implied) {
+        (None, None) => {
+            return Err(config(
+                "choose a target with --board, --package or --device",
+            ));
+        }
+        (Some(d), Some(i)) if !d.eq_ignore_ascii_case(i) => {
+            return Err(config(format!(
+                "the board or package belongs to {i}, not {d}"
+            )));
+        }
+        (Some(d), _) | (None, Some(d)) => device(d)?,
+    };
+    let revision = device.silicon.revision.clone();
+    match args.get("revision") {
+        None => defaults.push(("revision", revision.clone())),
+        Some(r) if r.eq_ignore_ascii_case(&revision) => {}
+        Some(r) => {
+            return Err(config(format!(
+                "{} revision '{r}' is not defined, only '{revision}'",
+                device.name()
+            )));
+        }
+    }
+    let mut jumpers: Vec<(String, Vec<String>)> = vec![];
+    for text in args.all("jumper") {
+        let bad = |why: &str| wrong("jumper", text, why);
+        let (name, pins) = text.split_once('=').ok_or_else(|| bad("NAME=PINS"))?;
+        let b = board.as_ref().ok_or_else(|| bad("a board with jumpers"))?;
+        if !b.file.jumper.iter().any(|j| j.name == name) {
+            return Err(bad(&format!("a jumper of {}", board_name(b))));
+        }
+        if jumpers.iter().any(|j| j.0 == name) {
+            return Err(bad("each jumper once"));
+        }
+        let pins = pins.split(',').filter(|p| !p.is_empty());
+        jumpers.push((name.into(), pins.map(String::from).collect()));
+    }
+    let package = board
+        .as_ref()
+        .map(|b| b.file.package.clone())
+        .or(chosen_package.map(|p| p.name));
+    Ok(Selection {
+        profile: boot_profile(&device)?,
+        config: settings(
+            args,
+            DeviceConfig {
+                name: DEVICE.into(),
+                device: device.name().into(),
+                revision,
+                package,
+                board: board.as_ref().map(board_name),
+                jumpers,
+            },
+            &mut defaults,
+        )?,
+        defaults,
+    })
+}
+
+/// Reference: Req: CLI-002, CFG-004, CFG-005, MODE-009, MODE-012, RES-001, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn settings(
+    args: &Args,
+    device: DeviceConfig,
+    defaults: &mut Vec<Default>,
+) -> Result<SimConfig> {
+    let fidelity = match args.get("timing") {
+        None => {
+            defaults.push(("timing", "functional".into()));
+            Fidelity::Functional
+        }
+        Some("functional") => Fidelity::Functional,
+        Some("instruction-timed") => Fidelity::InstructionTimed,
+        Some("cycle-accurate") => {
+            return Err(config(
+                "cycle-accurate timing is not available for any core",
+            ));
+        }
+        Some(t) => return Err(wrong("timing", t, "functional or instruction-timed")),
+    };
+    let strict = match (args.flag("strict"), args.flag("no-strict")) {
+        (true, true) => return Err(config("--strict and --no-strict exclude each other")),
+        (false, false) => {
+            defaults.push(("strict", "true".into()));
+            true
+        }
+        (strict, _) => strict,
+    };
+    let mut allow_unmodeled = vec![];
+    for text in args.all("allow-unmodeled") {
+        if strict {
+            return Err(config("--allow-unmodeled needs --no-strict"));
+        }
+        let range = pair(text, '-').filter(|(first, last)| first <= last);
+        allow_unmodeled.push(
+            range.ok_or_else(|| wrong("allow-unmodeled", text, "FIRST-LAST, both included"))?,
+        );
+    }
+    let mut limits = Limits::default();
+    let mut limit = |name: &'static str, default: u64| {
+        let given = args.read(name, "a number above 0", |t| number(t).filter(|n| *n > 0))?;
+        if given.is_none() {
+            defaults.push((name, default.to_string()));
+        }
+        Ok(given.unwrap_or(default))
+    };
+    let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
+    limits.queued_events = size(limit("max-events", limits.queued_events as u64)?);
+    limits.captured_edges = size(limit("max-edges", limits.captured_edges as u64)?);
+    limits.guest_memory = limit("max-memory", limits.guest_memory)?;
+    Ok(SimConfig {
+        devices: vec![device],
+        fidelity,
+        strict,
+        allow_unmodeled,
+        limits,
+    })
+}
