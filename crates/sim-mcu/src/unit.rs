@@ -115,6 +115,9 @@ impl Peripheral for Block {
     fn peek(&self, offset: u32, width: Width) -> Option<u32> {
         self.get().peek(offset, width)
     }
+    fn steady(&self, offset: u32, width: Width) -> bool {
+        self.get().steady(offset, width)
+    }
     fn event(&mut self, token: Token, ctx: &mut Ctx) {
         self.get_mut().event(token, ctx);
     }
