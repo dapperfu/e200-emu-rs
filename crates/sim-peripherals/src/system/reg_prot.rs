@@ -231,6 +231,9 @@ impl<P: Peripheral> Peripheral for Protected<P> {
         }
         Err(denied(offset, Access::Write, width))
     }
+    fn steady(&self, offset: u32, width: Width) -> bool {
+        module_area(offset) && self.inner.steady(offset % MIRROR, width)
+    }
     fn peek(&self, offset: u32, width: Width) -> Option<u32> {
         if !valid(offset, width) {
             None
