@@ -319,9 +319,9 @@ fn cores_share_memory_and_interrupt_each_other() {
 
 /// A program of DEVKIT-MPC5748G-Examples, built by `tools/firmware/build-mpc5748g.sh`.
 fn example(name: &str) -> Option<Bench> {
-    example_with(name, true)
+    example_with(name, |_| ())
 }
-fn example_with(name: &str, watchdog: bool) -> Option<Bench> {
+fn example_with(name: &str, change: impl FnOnce(&mut SimConfig)) -> Option<Bench> {
     let root = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../target/firmware/mpc5748g"
@@ -333,7 +333,7 @@ fn example_with(name: &str, watchdog: bool) -> Option<Bench> {
     }
     let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
     (config.strict, config.fidelity) = (true, Fidelity::Functional);
-    config.devices[0].watchdog = watchdog;
+    change(&mut config);
     Some(loaded(config, &program(&path)))
 }
 /// The LEDs that are on. All of them are active low (DEVKIT-MPC5748G schematic, SCH-29030).
@@ -381,7 +381,7 @@ fn hello() {
 /// Verifies MCU-007. A chip with UTEST_MISC[SWT_0_DIS] = 0 in a DCF record has no such reset.
 #[test]
 fn hello_without_a_watchdog() {
-    let Some(mut b) = example_with("hello", false) else {
+    let Some(mut b) = example_with("hello", |c| c.devices[0].watchdog = false) else {
         return;
     };
     run(&mut b, ms(50));
@@ -496,8 +496,12 @@ fn edma_copies_a_text() {
     }
 }
 
-/// Verifies ACC-012. smpu.c lets core 0 only read the last 4 KiB of the RAM. The first write comes
-/// before that, the second one after it: a machine check, whose handler skips the instruction.
+/// Verifies ACC-012. smpu.c lets core 0 only read the last 4 KiB of the RAM, writes 0xAAAAAAAA there
+/// before that and 0x55555555 after it, and expects to read the first value.
+/// It cannot: the word belongs to core 2, whose start-up has not written it yet. The RAM has ECC
+/// over 64 bits (RM 57.4.8.5), so the first write already ends in a machine check, and core 2
+/// clears the word later.
+/// The second run gives the word a valid ECC first. Then only the SMPU can refuse the second write.
 #[test]
 fn smpu_refuses_a_write() {
     let Some(mut b) = example("smpu") else {
@@ -505,8 +509,21 @@ fn smpu_refuses_a_write() {
     };
     run(&mut b, ms(30));
     assert!(b.resets().is_empty());
-    let word = b.read_memory(&core(0), 0x400B_F000, 4).unwrap();
-    assert_eq!(word, [0xAA; 4]);
+    assert_eq!(b.read_memory(&core(0), 0x400B_F000, 4).unwrap(), [0; 4]);
+
+    let mut b = example_with("smpu", |c| c.strict = false).unwrap();
+    // After the call of initSMPU(), and after the second write. The failed store is an asynchronous
+    // machine check (e200z4 core manual, 5.7.2), so MCSRR0 is at the next instruction, and the
+    // handler skips that one too.
+    for (at, word) in [(0x0100_2CDA, [0; 4]), (0x0100_2CEC, [0xAA; 4])] {
+        b.set_breakpoint(&core(0), BreakKind::Execute, at, 2)
+            .unwrap();
+        let stop = b.run_until(ms(30)).unwrap();
+        assert!(matches!(stop, StopReason::Breakpoint { .. }), "{stop:?}");
+        assert_eq!(b.read_memory(&core(0), 0x400B_F000, 4).unwrap(), word);
+        b.write_memory(&core(0), 0x400B_F000, &[0xAA; 8]).unwrap();
+    }
+    assert_eq!(gpr(&b, 0, 3), 0x5555_5555);
 }
 
 /// Verifies ACC-012. IFER0 of the SIUL2 gets 0x55555555 through the mirror area, which locks it,
