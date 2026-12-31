@@ -118,6 +118,7 @@ fn writes(rig: &Rig) -> Vec<u32> {
     log.map(|e| e.2).collect()
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn reset_values() {
     let (mut rig, i) = dma();
@@ -142,6 +143,7 @@ fn reset_values() {
     ));
 }
 
+/// Verifies MCU-008.
 #[test]
 fn command_registers() {
     let (mut rig, i) = dma();
@@ -158,6 +160,7 @@ fn command_registers() {
 }
 
 /// RM 22.5.4.1: sixteen bytes, byte source, word destination.
+/// Verifies MCU-029.
 #[test]
 fn single_request_example() {
     let (mut rig, i) = dma();
@@ -197,6 +200,7 @@ fn single_request_example() {
 }
 
 /// RM 22.5.4.2: two requests; and 12 cycles from a cold hardware start.
+/// Verifies MCU-029.
 #[test]
 fn hardware_requests_and_timing() {
     let (mut rig, i) = dma();
@@ -261,6 +265,7 @@ fn hardware_requests_and_timing() {
     }
 }
 
+/// Verifies MCU-029.
 #[test]
 fn half_interrupt_and_linking_counts() {
     let (mut rig, i) = dma();
@@ -280,6 +285,7 @@ fn half_interrupt_and_linking_counts() {
 }
 
 /// RM table 22-9: a 16-byte circular source queue.
+/// Verifies MCU-029.
 #[test]
 fn modulo() {
     let (mut rig, i) = dma();
@@ -295,6 +301,7 @@ fn modulo() {
     assert_eq!(reads, [0x1070, 0x1074, 0x1078, 0x107C, 0x1070, 0x1074]);
 }
 
+/// Verifies MCU-029.
 #[test]
 fn sizes_and_bursts() {
     // 32-byte burst to 16-bit destination.
@@ -319,6 +326,7 @@ fn sizes_and_bursts() {
     assert_eq!(rig.rd(i, tcd(0)), 0x1020);
 }
 
+/// Verifies MCU-029.
 #[test]
 fn minor_loop_offsets() {
     let (mut rig, i) = dma();
@@ -344,6 +352,7 @@ fn minor_loop_offsets() {
 }
 
 /// RM 22.5.6: CITER 4 with minor links to channel 12 and a major link to channel 7.
+/// Verifies MCU-029.
 #[test]
 fn channel_linking() {
     let (mut rig, i) = dma();
@@ -388,6 +397,7 @@ fn channel_linking() {
     assert_eq!(rig.rd_w(i, tcd(1) + 0x14, Width::Half), iter);
 }
 
+/// Verifies MCU-029.
 #[test]
 fn continuous_link_runs_the_whole_major_loop() {
     for (cr, gap) in [(0x400, 9 + 2), (0x440, 9)] {
@@ -414,6 +424,7 @@ fn continuous_link_runs_the_whole_major_loop() {
     }
 }
 
+/// Verifies MCU-029.
 #[test]
 fn scatter_gather() {
     let (mut rig, i) = dma();
@@ -458,6 +469,7 @@ fn scatter_gather() {
     assert_eq!(rig.rd(i, ES), 0x8000_0000 | 5 << 8 | 4, "SGE");
 }
 
+/// Verifies MCU-029.
 #[test]
 fn configuration_errors() {
     let good = Tcd::copy(2);
@@ -505,6 +517,7 @@ fn configuration_errors() {
     }
 }
 
+/// Verifies MCU-029.
 #[test]
 fn bus_errors_stop_after_the_next_access() {
     // Destination fails: the write at 0x9000 and one more read happen.
@@ -582,6 +595,7 @@ fn order(rig: &Rig) -> Vec<u32> {
     writes(rig).iter().map(|a| (a - 0x2000) / 0x10).collect()
 }
 
+/// Verifies MCU-029.
 #[test]
 fn arbitration() {
     let (mut rig, i) = dma();
@@ -616,6 +630,7 @@ fn arbitration() {
     assert_eq!(rig.rd(i, ES), 0x8000_8000);
 }
 
+/// Verifies MCU-029.
 #[test]
 fn preemption() {
     for (ecp, dpa, preempts) in [(0x80, 0, true), (0, 0, false), (0x80, 0x40, false)] {
@@ -648,6 +663,7 @@ fn preemption() {
     }
 }
 
+/// Verifies MCU-029.
 #[test]
 fn cancel() {
     for (bit, es) in [(1 << 17, 0), (1 << 16, 0x8001_0000)] {
@@ -668,6 +684,7 @@ fn cancel() {
     }
 }
 
+/// Verifies MCU-029.
 #[test]
 fn bandwidth_control_and_debug_halt() {
     let (mut rig, i) = dma();
@@ -754,6 +771,7 @@ fn with_mux(cfg: DmaMuxConfig) -> (Rig, usize, usize) {
     (rig, d, m)
 }
 
+/// Verifies MCU-029.
 #[test]
 fn always_on_source_and_periodic_trigger() {
     let (mut rig, d, m) = with_mux(DmaMuxConfig::mpc5744p());
@@ -794,6 +812,7 @@ fn always_on_source_and_periodic_trigger() {
 }
 
 /// A LINFlexD in UART mode with a transmit FIFO is fed by the eDMA through the multiplexer.
+/// Verifies MCU-029.
 #[test]
 fn uart_transmit_by_dma() {
     let (mut rig, d, m) = with_mux(DmaMuxConfig::mpc5744p());
