@@ -10,7 +10,7 @@
 //! Each step settles all nets and all signals between blocks before the next one starts.
 //!
 //! Reference: Req: TIME-001, TIME-004, TIME-005, TIME-006, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
-use crate::assembly::{Place, RESET, STOPPED, Unit};
+use crate::assembly::{Place, RESET, STOPPED, Unit, board};
 use crate::hits::{Hits, Probe};
 use crate::network::{Member, Network};
 use crate::snapshot;
@@ -159,7 +159,14 @@ fn odd(e: impl Debug) -> ControlError {
 }
 
 impl Bench {
-    pub fn new(config: SimConfig) -> Control<Self> {
+    /// Purpose: Build the devices, boards and nets of a configuration.
+    /// Constraints: `config` afterwards returns each board with its revision, whatever form the
+    /// caller used, so that every record of a run names the revision.
+    /// Reference: Req: BOARD-004, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn new(mut config: SimConfig) -> Control<Self> {
+        for name in config.devices.iter_mut().filter_map(|d| d.board.as_mut()) {
+            *name = board(name)?.full_name();
+        }
         if config.strict && !config.allow_unmodeled.is_empty() {
             return Err(ControlError::Strict {
                 operation: "ranges where unmodeled registers read as zero".into(),
