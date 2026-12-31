@@ -31,8 +31,8 @@ Prompt: There should be 3 run modes, wall clock, as fast as possible, and steps,
 - [x] Connect every CAN network with one option
 - [x] Add the run modes wall, fast and step
 - [x] Exchange CAN frames while a debugger is connected
-- [ ] Test against vcan interfaces and against a real broker
-- [ ] Update the documents
+- [x] Test against vcan interfaces and against a real broker
+- [x] Update the documents
 
 ## Questions
 
