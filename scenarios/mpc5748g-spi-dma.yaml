@@ -1,0 +1,49 @@
+# spi_dma: DSPI_3 as master sends 256 bytes to SPI_0 as slave. The eDMA fills and empties the FIFOs.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - CTAR0 = 0xB8001111 with F80 (RM table 9-6): 80 MHz / 2 * 2 / 4 = 20 MHz, 8 bits, CPOL = CPHA = 0.
+# - PCS0 is low from tCSC = 4 clocks = 50 ns before the first edge to tASC = 4 clocks = 50 ns after the
+#   last one. 8 bits have 16 edges, so 375 ns between them: 475 ns (RM 40.5.6.1).
+# - The last of the 256 commands has EOQ, which ends the transfer: 256 frames, 2048 clocks, then silence.
+# - The wires for that are part of the instructions in the source: PG2-PI14, PG5-PG12, PG4-PF7, PG3-PI15.
+# - The pull-ups and pull-downs give the lines their rest level before the program turns the pads on.
+# - crates/sim-board/tests/mpc5748g.rs reads the 256 received bytes from the RAM.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_spi_dma
+description: DSPI_3 as master sends 256 bytes to SPI_0 as slave with the eDMA.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/spi_dma.elf
+
+duration: 25ms
+timing: functional
+strict: true
+
+nets:
+  mosi: {connect: [dut.PG2, dut.PI14]}
+  miso: {connect: [dut.PG5, dut.PG12]}
+  sck: {connect: [dut.PG4, dut.PF7]}
+  pcs: {connect: [dut.PG3, dut.PI15]}
+
+components:
+  sck_rest: {pull: {signal: sck, to: low}}
+  pcs_rest: {pull: {signal: pcs, to: high}}
+
+assertions:
+  - {id: sck-high, requirements: [ACC-012], pulse_width: {signal: dut.PG4, level: high, between: [0ms, 25ms], equals: 25ns, tolerance: 1ns}}
+  - {id: pcs-low, requirements: [ACC-012], pulse_width: {signal: dut.PG3, level: low, between: [0ms, 25ms], equals: 475ns, tolerance: 1ns}}
+  - {id: frames, requirements: [ACC-012], edge_count: {signal: dut.PG3, between: [0ms, 25ms], edge: falling, count: 256}}
+  - {id: clocks, requirements: [ACC-012], edge_count: {signal: dut.PG4, between: [0ms, 25ms], edge: rising, count: 2048}}
+  - {id: silent-after-the-queue, requirements: [ACC-012], no_edge: {signal: dut.PG4, between: [20ms, 25ms]}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
