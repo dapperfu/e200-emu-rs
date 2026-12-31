@@ -29,7 +29,8 @@
     <label class="check"><input type="checkbox" id="strict"> Strict (off by default)</label>
     <label class="check"><input type="checkbox" id="watchdog" checked> SWT_0 runs after reset</label>
     <button id="create">Create</button>
-    <label class="file button">Load ELF<input type="file" id="elf"></label>
+    <label class="file button" title="The build folder. The source view takes the text of the sources from it.">Select Folder...<input type="file" id="folder" webkitdirectory></label>
+    <label class="file button" title="The ELF file, and other files such as A2L and DBC">Select files...<input type="file" id="files" multiple></label>
     <button type="button" id="demo">Scripted demo</button>
   </form>
   <div class="bar" role="toolbar" aria-label="Execution">
@@ -61,6 +62,8 @@
   <div class="wide"><dt>Resets</dt><dd id="s-resets">-</dd></div>
   <div><dt>Instructions</dt><dd id="s-retired">-</dd></div>
   <div><dt>Program</dt><dd id="s-program">None</dd></div>
+  <div><dt>Build folder</dt><dd id="s-folder">None</dd></div>
+  <div class="wide"><dt>Other files</dt><dd id="s-files">None</dd></div>
 </dl>
 
 <p id="demo-banner" class="banner" hidden><strong>Scripted demo.</strong> The activity on this page is made-up data, not a simulation. No firmware runs, wiring and faults have no effect, and nothing here is evidence.</p>
@@ -252,6 +255,6 @@
     <div class="bar"><button value="no" id="confirm-no">Cancel</button><button value="yes" class="danger">Change it and give up evidence</button></div>
   </form>
 </dialog>
-<div id="drop" hidden>Drop the ELF file to load it</div>
+<div id="drop" hidden>Drop the ELF file and other files to select them</div>
 </body>
 </html>

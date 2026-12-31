@@ -1,11 +1,13 @@
 // Connects the page to the engine: set-up, execution controls, status and errors.
 // Reference: Req: WEB-003, WEB-004, WEB-005, USER-003, USER-004, SEC-007, plans/20261230_215228_e200-sim-parallel-build.md
+// Reference: Req: WEB-016, WEB-017, plans/20261231_184647_select-folder-and-files.md
 
 import { analyzer } from "./analyzer.js";
 import { board } from "./board.js";
 import { Engine } from "./client.js";
 import { cpu } from "./cpu.js";
 import { $, el, onSubmit } from "./dom.js";
+import { Files, isElf } from "./files.js";
 import { MAX_TIME, formatTime, hex, parseTime, resetText } from "./format.js";
 import { can, exports, memory, scenario, scope, wiring } from "./panels.js";
 
@@ -25,6 +27,12 @@ const ctx = {
   engine,
   status: null,
   running: false,
+  files: new Files(),
+  addFiles(list) {
+    ctx.files.add(list);
+    showFiles();
+    return refresh();
+  },
   /** Calls the engine. An error goes to the error panel, and the result is then null. */
   async call(method, ...args) {
     try {
@@ -115,6 +123,14 @@ function showStatus() {
   shownStop = bad;
 }
 
+/** Shows the selected folder and files. */
+function showFiles() {
+  const { folder, inFolder, single } = ctx.files;
+  $("s-folder").textContent = folder ? `${folder}, ${inFolder.size} files` : "None";
+  // No view reads these two kinds yet, and the page must not suggest that one does.
+  $("s-files").textContent = [...single.keys()].map((n) => (/\.(a2l|dbc)$/i.test(n) ? `${n} (not used yet)` : n)).join(", ") || "None";
+}
+
 /** Updates the visible views. Requests during an update lead to one more. */
 async function refresh() {
   if (refreshing) {
@@ -171,7 +187,6 @@ $("demo").onclick = async () => {
 
 /** Reads the file in this browser and hands it to the worker. */
 async function loadElf(file) {
-  if (!file) return;
   if ((!ctx.status || ctx.status.demo) && !await create()) return;
   const data = new Uint8Array(await file.arrayBuffer());
   if (await ctx.call("loadElf", data, $("boot").value === "entry") === null) return;
@@ -180,10 +195,27 @@ async function loadElf(file) {
   showStatus();
   await refresh();
 }
-$("elf").onchange = (e) => {
-  const file = e.target.files[0];
+/** Loads the ELF file of a selection as the program and keeps the other files. */
+const select = (list) => ctx.guard(async () => {
+  const programs = [], others = [];
+  for (const file of list) (await isElf(file) ? programs : others).push(file);
+  if (programs.length > 1) throw new Error(`Only one program can be loaded. The selection has ${programs.map((f) => f.name).join(", ")}.`);
+  if (others.length) await ctx.addFiles(others);
+  if (programs.length) await loadElf(programs[0]);
+});
+$("files").onchange = (e) => {
+  // Clearing the input empties its list, and lets the same file be selected again.
+  const list = [...e.target.files];
   e.target.value = "";
-  loadElf(file);
+  select(list);
+};
+$("folder").onchange = (e) => {
+  const list = [...e.target.files];
+  e.target.value = "";
+  if (!list.length) return;
+  ctx.files.setFolder(list);
+  showFiles();
+  refresh();
 };
 const files = (e) => e.dataTransfer?.types.includes("Files");
 addEventListener("dragover", (e) => { if (files(e)) { e.preventDefault(); $("drop").hidden = false; } });
@@ -192,7 +224,7 @@ addEventListener("drop", (e) => {
   if (!files(e)) return;
   e.preventDefault();
   $("drop").hidden = true;
-  loadElf(e.dataTransfer.files[0]);
+  select([...e.dataTransfer.files]);
 });
 
 const pace = () => Number($("pace").value);

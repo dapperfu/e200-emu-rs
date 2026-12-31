@@ -1,13 +1,12 @@
 // Registers, disassembly, source and breakpoints of the selected core.
 // Reference: Req: WEB-006, WEB-007, USER-004, plans/20261230_215228_e200-sim-parallel-build.md
+// Reference: Req: WEB-016, plans/20261231_184647_select-folder-and-files.md
 
 import { $, el, onSubmit } from "./dom.js";
 import { hex, parseNumber } from "./format.js";
 
 export function cpu(ctx) {
   let core = 0, address = null, before = new Map(), last = "", breaks = [];
-  /** Source files the user added, by name without the folder. */
-  const files = new Map();
   const base = (path) => path.split(/[\\/]/).pop();
 
   async function editRegister(name, value) {
@@ -61,7 +60,15 @@ export function cpu(ctx) {
     ].filter(Boolean));
   }
 
-  function sourceRows(s) {
+  /** Why the text of a source file cannot be shown. */
+  function noText(name, { matches, error }) {
+    if (error) return `${name} cannot be read: ${error} Select the folder or the file again.`;
+    if (matches) return `The build folder has ${matches} files that fit ${name} equally well. Add the right one to show it.`;
+    if (ctx.files.folder) return `The folder ${ctx.files.folder} has no ${name}. Select a folder that holds the sources, or add the file.`;
+    return `The ELF file names the source but does not hold its text. Select the build folder, or add ${name}.`;
+  }
+
+  function sourceRows(s, found) {
     if (!s.available) {
       $("code-place").textContent = "The program has no line information.";
       return [];
@@ -70,11 +77,9 @@ export function cpu(ctx) {
       $("code-place").textContent = "The PC is outside the code with line information.";
       return [];
     }
-    $("code-place").textContent = `${s.file}:${s.line}${s.symbol ? ` in ${s.symbol}` : ""}`;
-    const text = s.text ?? files.get(base(s.file));
-    if (text === undefined) {
-      return [el("p", { className: "dim", textContent: `The ELF file names the source but does not hold its text. Add ${base(s.file)} to show it.` })];
-    }
+    $("code-place").textContent = `${s.file}:${s.line}${s.symbol ? ` in ${s.symbol}` : ""}${found?.path ? `, text from ${found.path}` : ""}`;
+    const text = s.text ?? found.text;
+    if (text === undefined) return [el("p", { className: "dim", textContent: noText(base(s.file), found) })];
     return text.split("\n").map((t, i) => el("div", { className: i + 1 === s.line ? "row text at" : "row text" },
       el("span", { textContent: i + 1 === s.line ? "▶" : "" }), el("span", { className: "dim", textContent: i + 1 }), el("span", { textContent: t })));
   }
@@ -92,12 +97,14 @@ export function cpu(ctx) {
     $("source-label").hidden = !source;
     const data = source ? await ctx.call("source", core) : await ctx.call("disassembly", core, address ?? undefined, 40);
     if (!data) return;
+    const version = ctx.files.version;
+    const found = source && data.file && data.text == null ? await ctx.files.source(data.file) : null;
     // The list is rebuilt only when it changed, so that focus and scrolling stay.
-    const key = JSON.stringify([source, data, files.size]);
+    const key = JSON.stringify([source, data, version]);
     if (key === last) return;
     last = key;
     const box = $("code"), focus = document.activeElement?.ariaLabel;
-    box.replaceChildren(...(source ? sourceRows(data) : listing(data)));
+    box.replaceChildren(...(source ? sourceRows(data, found) : listing(data)));
     if (focus && document.activeElement === document.body) box.querySelector(`[aria-label="${CSS.escape(focus)}"]`)?.focus();
     const at = box.querySelector(".at");
     if (at && address === null && (at.offsetTop - box.offsetTop < box.scrollTop || at.offsetTop - box.offsetTop > box.scrollTop + box.clientHeight - 40)) {
@@ -114,10 +121,9 @@ export function cpu(ctx) {
     return refresh();
   }));
   onSubmit("break", () => ctx.guard(() => toggle(parseNumber($("break-address").value), $("break-kind").value, true, parseNumber($("break-length").value))));
-  $("source-files").onchange = async (e) => {
-    for (const f of e.target.files) files.set(f.name, await f.text());
+  $("source-files").onchange = (e) => {
+    ctx.addFiles([...e.target.files]);
     e.target.value = "";
-    refresh();
   };
 
   return {
