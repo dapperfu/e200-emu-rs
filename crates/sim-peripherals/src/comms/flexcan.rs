@@ -1,7 +1,8 @@
-//! FlexCAN controller of the MPC5744P and MPC5748G, in classic CAN operation.
+//! FlexCAN controller of the MPC5744P (classic CAN) and the MPC5748G (classic CAN and CAN FD).
 
 use super::can::{
-    BitEngine, BitTiming, CanError, CanFrame, CanIndication, CanRequest, EngineEvent, EngineMode,
+    BitCycles, BitEngine, BitTiming, CanError, CanFormat, CanFrame, CanIndication, CanLink,
+    CanRequest, Confinement, EngineEvent, EngineMode, FdLink, FdTiming, FrameClock,
     INTERMISSION_BITS,
 };
 use super::regs::{Fault, merge, set_dma, set_irq, unsupported, word_registers};
@@ -21,6 +22,7 @@ pub const PORT_RX: Port = Port(1);
 pub const CLOCK_OSCILLATOR: ClockInput = ClockInput(0);
 /// Peripheral clock, selected by CTRL1[CLKSRC] = 1.
 pub const CLOCK_PERIPHERAL: ClockInput = ClockInput(1);
+/// Errors, also those of the CAN FD data phase.
 pub const IRQ_ERROR: IrqLine = IrqLine(0);
 pub const IRQ_BUS_OFF: IrqLine = IrqLine(1);
 pub const IRQ_TX_WARNING: IrqLine = IrqLine(2);
@@ -76,6 +78,7 @@ const LBUF: u32 = 1 << 4;
 const LOM: u32 = 1 << 3;
 
 // CTRL2
+const ERRMSK_FAST: u32 = 1 << 31;
 const BOFFDONEMSK: u32 = 1 << 30;
 const ECRWRE: u32 = 1 << 29;
 const WRMFRZ: u32 = 1 << 28;
@@ -83,14 +86,18 @@ const MRP: u32 = 1 << 18;
 const RRS: u32 = 1 << 17;
 const EACEN: u32 = 1 << 16;
 const TIMER_SRC: u32 = 1 << 15;
+const PREXCEN: u32 = 1 << 14;
+const ISOCANFDEN: u32 = 1 << 12;
 
 // ESR1
 const ERROVR: u32 = 1 << 21;
+const ERRINT_FAST: u32 = 1 << 20;
 const BOFFDONEINT: u32 = 1 << 19;
 const SYNCH: u32 = 1 << 18;
 const TWRNINT: u32 = 1 << 17;
 const RWRNINT: u32 = 1 << 16;
-const ERROR_BITS: u32 = 0xFC00;
+/// BIT1ERR to STFERR, and the same flags for the data phase of CAN FD frames with BRS.
+const ERROR_BITS: u32 = 0xDC00_FC00;
 const TXWRN: u32 = 1 << 9;
 const RXWRN: u32 = 1 << 8;
 const IDLE: u32 = 1 << 7;
@@ -98,6 +105,15 @@ const TX: u32 = 1 << 6;
 const RX: u32 = 1 << 3;
 const BOFFINT: u32 = 1 << 2;
 const ERRINT: u32 = 1 << 1;
+
+// FDCTRL
+const FDRATE: u32 = 1 << 31;
+const TDCEN: u32 = 1 << 15;
+const FDCTRL_RESET: u32 = FDRATE | 1 << 8;
+/// MBDSR2, MBDSR1, MBDSR0, TDCEN and TDCOFF.
+const FDCTRL_FREEZE_ONLY: u32 = 0x00DB_9F00;
+const TDCVAL: u32 = 0x3F;
+const FDCBT_FIELDS: u32 = 0x3FF7_7CE7;
 
 // Message buffer codes
 const RX_INACTIVE: u32 = 0x0;
@@ -109,12 +125,22 @@ const ABORT: u32 = 0x9;
 const RANSWER: u32 = 0xA;
 const TX_DATA: u32 = 0xC;
 const TANSWER: u32 = 0xE;
+const CS_EDL: u32 = 1 << 31;
+const CS_BRS: u32 = 1 << 30;
+const CS_ESI: u32 = 1 << 29;
 const CS_IDE: u32 = 1 << 21;
 const CS_RTR: u32 = 1 << 20;
 const CS_SRR: u32 = 1 << 22;
 
 const RAM_BASE: u32 = 0x80;
 const RAM_WORDS: usize = (0xAE0 - 0x80) / 4;
+/// With CAN FD the message buffers fill three blocks. Each has its own payload size.
+const BLOCKS: u32 = 3;
+const BLOCK_SIZE: u32 = 512;
+const BLOCKS_END: u32 = RAM_BASE + BLOCKS * BLOCK_SIZE;
+/// Fills data bytes that the length code asks for and the message buffer does not have.
+const PADDING: u8 = 0xCC;
+const GAP: &str = "FlexCAN memory between the message buffers of two CAN FD blocks";
 const RXIMR_BASE: u32 = 0x880;
 const FIFO_DEPTH: usize = 6;
 const FIFO_AVAILABLE: u128 = 1 << 5;
@@ -133,7 +159,7 @@ pub enum CanFidelity {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Family {
-    /// ECC registers, no CAN FD.
+    /// ECC registers. The manual describes no CAN FD.
     Mpc5744p,
     /// CAN FD registers. `pretended_networking` is true for FlexCAN_0.
     Mpc5748g { pretended_networking: bool },
@@ -218,7 +244,10 @@ struct State {
     cbt: u32,
     esr1: u32,
     esr2: u32,
-    crcr: u32,
+    fdctrl: u32,
+    fdcbt: u32,
+    /// Mailbox and CRC of the last transmission. `None` when the CRC is not known.
+    crc: (u16, Option<u32>),
     rxfir: u32,
     iflag: u128,
     imask: u128,
@@ -242,6 +271,8 @@ struct State {
     flight: Option<Flight>,
     /// Error counters live here for both fidelities.
     engine: BitEngine,
+    /// Frame level: errors in data phases with the data bit rate.
+    fast_errors: Confinement,
     engine_at: Option<SimTime>,
     /// Frame level: whether a frame is on the bus, and if this node sends it.
     busy: Option<bool>,
@@ -285,7 +316,9 @@ impl FlexCan {
                 cbt: 0,
                 esr1: 0,
                 esr2: 0,
-                crcr: 0,
+                fdctrl: FDCTRL_RESET,
+                fdcbt: 0,
+                crc: (0, Some(0)),
                 rxfir: 0,
                 iflag: 0,
                 imask: 0,
@@ -304,6 +337,7 @@ impl FlexCan {
                 offered: None,
                 flight: None,
                 engine: BitEngine::default(),
+                fast_errors: Confinement::default(),
                 engine_at: None,
                 busy: None,
                 synced: false,
@@ -344,13 +378,22 @@ impl FlexCan {
         matches!(self.cfg.family, Family::Mpc5748g { .. })
     }
 
+    fn fd_enabled(&self) -> bool {
+        self.has(FDEN)
+    }
+
+    /// Protocol engine clock.
+    fn engine_clock(&self) -> Option<Rate> {
+        if self.st.ctrl1 & CLKSRC != 0 {
+            self.st.peripheral
+        } else {
+            self.st.oscillator
+        }
+    }
+
+    /// Bit timing of the nominal bit rate.
     fn timing(&self) -> Option<BitTiming> {
         let s = &self.st;
-        let source = if s.ctrl1 & CLKSRC != 0 {
-            s.peripheral
-        } else {
-            s.oscillator
-        }?;
         let (prescaler, jump, prop, seg1, seg2) = if s.cbt >> 31 != 0 {
             let c = s.cbt;
             (
@@ -365,7 +408,7 @@ impl FlexCan {
             (c >> 24, c >> 22 & 3, c & 7, c >> 19 & 7, c >> 16 & 7)
         };
         Some(BitTiming {
-            quantum: source.divided_by(u64::from(prescaler) + 1)?,
+            quantum: self.engine_clock()?.divided_by(u64::from(prescaler) + 1)?,
             segment1: prop + seg1 + 2,
             segment2: seg2 + 1,
             jump_width: jump + 1,
@@ -375,6 +418,41 @@ impl FlexCan {
 
     fn bit_rate(&self) -> Option<Rate> {
         self.timing()?.bit_rate()
+    }
+
+    /// Bit timing of both bit rates. `None` while CAN FD is off.
+    fn fd_link(&self) -> Option<FdLink> {
+        if !self.fd_enabled() {
+            return None;
+        }
+        let nominal = self.timing()?;
+        let cbt = self.st.cbt >> 31 != 0;
+        let prescaler = if cbt {
+            self.st.cbt >> 21 & 0x3FF
+        } else {
+            self.st.ctrl1 >> 24
+        };
+        let cycles = |prescaler: u32, before: u32, after: u32| BitCycles {
+            bit: (prescaler + 1) * (before + after),
+            sample: (prescaler + 1) * before,
+        };
+        let c = self.st.fdcbt;
+        // Synchronization segment, FPROPSEG and FPSEG1. FPROPSEG counts without an offset.
+        let before = 1 + (c >> 10 & 0x1F) + (c >> 5 & 7) + 1;
+        Some(FdLink {
+            timing: FdTiming {
+                clock: self.engine_clock()?,
+                nominal: cycles(prescaler, 1 + nominal.segment1, nominal.segment2),
+                data: cycles(c >> 20 & 0x3FF, before, (c & 7) + 1),
+            },
+            iso: self.st.ctrl2 & ISOCANFDEN != 0,
+        })
+    }
+
+    /// Times of the bits of a frame that starts at `sof`.
+    fn frame_clock(&self, sof: SimTime, frame: &CanFrame) -> Option<FrameClock> {
+        let fd = self.fd_link().map(|l| l.timing);
+        Some(FrameClock::new(sof, self.bit_rate()?, fd, frame))
     }
 
     fn after_bits(&self, from: SimTime, bits: u64) -> SimTime {
@@ -399,13 +477,48 @@ impl FlexCan {
         (self.st.ctrl2 >> 24 & 0xF) as u16
     }
     fn end_mailbox(&self) -> u16 {
-        ((self.st.mcr & 0x7F) as u16 + 1).min(self.cfg.mailboxes)
+        ((self.st.mcr & 0x7F) as u16 + 1).min(self.buffer_count())
     }
     fn mailboxes(&self) -> std::ops::Range<u16> {
         self.first_mailbox()..self.end_mailbox()
     }
 
     // ----- message buffer memory -----
+
+    /// Payload bytes of a message buffer in each RAM block, and buffers per block.
+    fn blocks(&self) -> [(u32, u16); BLOCKS as usize] {
+        [16, 19, 22].map(|shift| {
+            let payload = if self.fd_enabled() {
+                8 << (self.st.fdctrl >> shift & 3)
+            } else {
+                8
+            };
+            (payload, (BLOCK_SIZE / (payload + 8)) as u16)
+        })
+    }
+    fn buffer_count(&self) -> u16 {
+        let in_blocks = self.blocks().iter().map(|b| b.1).sum();
+        self.cfg.mailboxes.min(in_blocks)
+    }
+
+    /// Index of the first word of a message buffer in the RAM array, and its payload in bytes.
+    /// A buffer that does not exist lies behind the array and has no payload.
+    ///
+    /// Reference: MPC5748G Reference Manual Rev. 7.1, 43.4.41 and 43.4.42
+    fn place(&self, mb: u16) -> (usize, usize) {
+        let mut left = mb;
+        for (block, (payload, count)) in self.blocks().into_iter().enumerate() {
+            if left < count {
+                let base = block * BLOCK_SIZE as usize + usize::from(left) * (payload as usize + 8);
+                return (base / 4, payload as usize);
+            }
+            left -= count;
+        }
+        (RAM_WORDS, 0)
+    }
+    fn base(&self, mb: u16) -> usize {
+        self.place(mb).0
+    }
 
     fn word(&self, index: usize) -> u32 {
         self.st.ram.get(index).copied().unwrap_or(0)
@@ -416,27 +529,34 @@ impl FlexCan {
         }
     }
     fn cs(&self, mb: u16) -> u32 {
-        self.word(usize::from(mb) * 4)
+        self.word(self.base(mb))
     }
     fn code(&self, mb: u16) -> u32 {
         self.cs(mb) >> 24 & 0xF
     }
     fn set_code(&mut self, mb: u16, code: u32) {
         let cs = merge(self.cs(mb), code << 24, 0x0F00_0000);
-        self.set_word(usize::from(mb) * 4, cs);
+        self.set_word(self.base(mb), cs);
     }
     fn individual_mask(&self, i: usize) -> u32 {
         self.word((RXIMR_BASE - RAM_BASE) as usize / 4 + i)
     }
 
+    /// The frame that a transmit mailbox describes. A remote frame is always classic.
     fn frame_in(&self, mb: u16) -> CanFrame {
-        let base = usize::from(mb) * 4;
+        let (base, payload) = self.place(mb);
         let (cs, id) = (self.word(base), self.word(base + 1));
         let extended = cs & CS_IDE != 0;
-        let mut data = [0; 8];
-        data[..4].copy_from_slice(&self.word(base + 2).to_be_bytes());
-        data[4..].copy_from_slice(&self.word(base + 3).to_be_bytes());
-        CanFrame {
+        let mut data = [PADDING; 64];
+        for (i, bytes) in data[..payload]
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            *bytes = self.word(base + 2 + i).to_be_bytes();
+        }
+        let mut frame = CanFrame {
             id: if extended {
                 id & 0x1FFF_FFFF
             } else {
@@ -444,12 +564,26 @@ impl FlexCan {
             },
             extended,
             remote: cs & CS_RTR != 0,
+            format: if self.fd_enabled() && cs & CS_EDL != 0 && cs & CS_RTR == 0 {
+                CanFormat::Fd {
+                    iso: self.st.ctrl2 & ISOCANFDEN != 0,
+                    brs: cs & CS_BRS != 0 && self.st.fdctrl & FDRATE != 0,
+                    esi: cs & CS_ESI != 0 || self.st.engine.errors.passive(),
+                }
+            } else {
+                CanFormat::Classic
+            },
             dlc: (cs >> 16 & 0xF) as u8,
             data,
-        }
+        };
+        // Bytes after the data field are not part of the frame.
+        let sent = if frame.is_fd() { frame.data_len() } else { 8 };
+        frame.data[sent..].fill(0);
+        frame
     }
 
-    fn store(&mut self, base: usize, frame: &CanFrame, stamp: u16, code: u32) {
+    /// Stores a received frame. Data bytes that do not fit are lost.
+    fn store(&mut self, (base, payload): (usize, usize), frame: &CanFrame, stamp: u16, code: u32) {
         let mut cs = code << 24 | u32::from(frame.dlc) << 16 | u32::from(stamp);
         if frame.extended {
             cs |= CS_IDE | CS_SRR;
@@ -457,12 +591,21 @@ impl FlexCan {
         if frame.remote {
             cs |= CS_RTR;
         }
+        if let CanFormat::Fd { brs, esi, .. } = frame.format {
+            cs |= CS_EDL;
+            for (on, bit) in [(brs, CS_BRS), (esi, CS_ESI)] {
+                if on {
+                    cs |= bit;
+                }
+            }
+        }
         self.set_word(base, cs);
         self.set_word(base + 1, id_field(frame));
         if !frame.remote {
-            let [a, b, c, d, e, f, g, h] = frame.data;
-            self.set_word(base + 2, u32::from_be_bytes([a, b, c, d]));
-            self.set_word(base + 3, u32::from_be_bytes([e, f, g, h]));
+            let stored = frame.data_len().max(8).min(payload);
+            for (i, bytes) in frame.data[..stored].as_chunks::<4>().0.iter().enumerate() {
+                self.set_word(base + 2 + i, u32::from_be_bytes(*bytes));
+            }
         }
     }
 
@@ -589,14 +732,12 @@ impl FlexCan {
 
     fn attach(&self, synced: bool, ctx: &mut Ctx) {
         if let (true, Some(bit_rate)) = (self.on_frame_bus(), self.bit_rate()) {
-            let acknowledge = synced && self.st.ctrl1 & LOM == 0;
-            send(
-                CanRequest::Attach {
-                    bit_rate,
-                    acknowledge,
-                },
-                ctx,
-            );
+            let link = CanLink {
+                bit_rate,
+                acknowledge: synced && self.st.ctrl1 & LOM == 0,
+                fd: self.fd_link(),
+            };
+            send(CanRequest::Attach(link), ctx);
         }
     }
 
@@ -606,8 +747,9 @@ impl FlexCan {
         s.mcr = s.mcr & MDIS | MCR_RESET & !MDIS;
         s.mode = Mode::Frozen;
         s.engine.errors = Default::default();
+        s.fast_errors = Default::default();
         s.timer = 0;
-        (s.esr1, s.esr2, s.crcr) = (0, 0, 0);
+        (s.esr1, s.esr2, s.crc) = (0, 0, (0, Some(0)));
         (s.iflag, s.imask) = (0, 0);
         (s.mecr, s.injection) = (0x800C_0080, [0; 3]);
         s.fifo.clear();
@@ -664,7 +806,7 @@ impl FlexCan {
             f.id << 21 | rtr << 20
         };
         let priority = if self.has(LPRIOEN) {
-            self.word(usize::from(mb) * 4 + 1) >> 29
+            self.word(self.base(mb) + 1) >> 29
         } else {
             0
         };
@@ -697,7 +839,8 @@ impl FlexCan {
             if let (Some(f), true) = (frame, self.st.idle && self.st.busy.is_none()) {
                 // Loopback acknowledges itself, so the frame always completes.
                 self.frame_started(true, ctx.now());
-                let end = self.after_bits(ctx.now(), u64::from(f.wire_bits()));
+                let clock = self.frame_clock(ctx.now(), &f);
+                let end = clock.map_or(SimTime::MAX, |c| c.after(f.wire_bits()));
                 ctx.schedule(end, T_LOCAL_END);
             }
             return;
@@ -730,6 +873,12 @@ impl FlexCan {
                 orphaned: false,
                 abort: false,
             });
+            // No transceiver delays the frame-level bus, so the measured loop delay is zero.
+            let compensated = self.st.fdctrl & TDCEN != 0 && self.on_frame_bus();
+            if frame.switches_rate() && compensated {
+                let offset = self.st.fdctrl >> 8 & 0x1F;
+                self.st.fdctrl = merge(self.st.fdctrl, offset, TDCVAL);
+            }
         }
     }
 
@@ -747,7 +896,7 @@ impl FlexCan {
         let Some(f) = self.st.flight.take() else {
             return;
         };
-        self.st.crcr = u32::from(f.mailbox) << 16 | u32::from(f.frame.crc());
+        self.st.crc = (f.mailbox, f.frame.sent_crc());
         if f.orphaned {
             return;
         }
@@ -757,7 +906,7 @@ impl FlexCan {
             _ => TX_INACTIVE,
         };
         self.set_code(f.mailbox, code);
-        let base = usize::from(f.mailbox) * 4;
+        let base = self.base(f.mailbox);
         let cs = merge(self.word(base), u32::from(self.st.stamp), 0xFFFF);
         self.set_word(base, cs);
         self.raise(f.mailbox, ctx);
@@ -797,7 +946,7 @@ impl FlexCan {
         } else {
             0x1FFC_0000
         };
-        let id_diff = (self.word(usize::from(mb) * 4 + 1) ^ id_field(frame)) & id_bits;
+        let id_diff = (self.word(self.base(mb) + 1) ^ id_field(frame)) & id_bits;
         let answer = frame.remote && self.st.ctrl2 & RRS == 0;
         if answer {
             return code == RANSWER && ide == frame.extended && id_diff == 0;
@@ -929,7 +1078,7 @@ impl FlexCan {
                     FULL | OVERRUN | EMPTY => FULL,
                     _ => return,
                 };
-                self.store(usize::from(mb) * 4, &m.frame, m.stamp, code);
+                self.store(self.place(mb), &m.frame, m.stamp, code);
                 self.st.serviced &= !bit;
                 if self.st.ctrl1 & TSYN != 0 && mb == self.first_mailbox() {
                     self.set_timer(ctx.now(), 0);
@@ -945,7 +1094,7 @@ impl FlexCan {
 
     fn show_fifo_head(&mut self) {
         if let Some(&(frame, stamp, hit)) = self.st.fifo.first() {
-            self.store(0, &frame, stamp, 0);
+            self.store((0, 8), &frame, stamp, 0);
             if self.is_fd_family() {
                 let cs = self.word(0) | u32::from(hit) << 23;
                 self.set_word(0, cs);
@@ -1031,7 +1180,7 @@ impl FlexCan {
         if self.st.locked == Some(mb) {
             self.st.locked = None;
         }
-        self.set_word(usize::from(mb) * 4, new);
+        self.set_word(self.base(mb), new);
         self.st.serviced &= !(1u128 << (mb & 127));
         if aborts && was_tx && code == ABORT {
             self.raise(mb, ctx);
@@ -1042,19 +1191,24 @@ impl FlexCan {
 
     // ----- errors -----
 
-    fn error_seen(&mut self, error: CanError, transmitter: bool, ctx: &mut Ctx) {
+    /// Sets the error flags. `fast` marks the data phase of a CAN FD frame with BRS, which has
+    /// flags of its own beside the common ones.
+    fn error_seen(&mut self, error: CanError, transmitter: bool, fast: bool, ctx: &mut Ctx) {
         if self.st.esr1 & ERROR_BITS != 0 && self.is_fd_family() {
             self.st.esr1 |= ERROVR;
         }
-        self.st.esr1 |= ERRINT
-            | match error {
-                CanError::Bit1 => 1 << 15,
-                CanError::Bit0 => 1 << 14,
-                CanError::Ack => 1 << 13,
-                CanError::Crc => 1 << 12,
-                CanError::Form => 1 << 11,
-                CanError::Stuff => 1 << 10,
-            };
+        let flag = match error {
+            CanError::Bit1 => 1 << 15,
+            CanError::Bit0 => 1 << 14,
+            CanError::Ack => 1 << 13,
+            CanError::Crc => 1 << 12,
+            CanError::Form => 1 << 11,
+            CanError::Stuff => 1 << 10,
+        };
+        self.st.esr1 |= ERRINT | flag;
+        if fast {
+            self.st.esr1 |= ERRINT_FAST | flag << 16;
+        }
         if transmitter {
             self.release_flight(ctx);
         }
@@ -1102,7 +1256,13 @@ impl FlexCan {
                 frame,
                 transmitter,
                 error,
-            } => self.frame_ended(frame, transmitter, error, ctx),
+                fast,
+            } => {
+                if frame.is_fd() && !self.fd_enabled() && self.st.ctrl2 & PREXCEN != 0 {
+                    ctx.unsupported("FlexCAN protocol exception (CTRL2[PREXCEN]) without CAN FD");
+                }
+                self.frame_ended(frame, transmitter, error, fast, ctx);
+            }
         }
     }
 
@@ -1111,6 +1271,7 @@ impl FlexCan {
         frame: CanFrame,
         transmitter: bool,
         error: Option<CanError>,
+        fast: bool,
         ctx: &mut Ctx,
     ) {
         let now = ctx.now();
@@ -1125,6 +1286,13 @@ impl FlexCan {
         if took_part {
             match error {
                 None => {
+                    self.count_data_phase(&frame, now);
+                    let fast_errors = &mut self.st.fast_errors;
+                    match (transmitter, frame.switches_rate()) {
+                        (true, true) => fast_errors.tx_ok(),
+                        (false, true) if !listen_only => fast_errors.rx_ok(),
+                        _ => {}
+                    }
                     if transmitter {
                         self.st.engine.errors.tx_ok();
                         self.transmitted(ctx);
@@ -1134,7 +1302,7 @@ impl FlexCan {
                     let move_in = self.after_bits(now, 1);
                     self.received(frame, transmitter, move_in, ctx);
                 }
-                Some(error) => self.frame_failed(error, transmitter, listen_only, ctx),
+                Some(error) => self.frame_failed(error, transmitter, listen_only, fast, ctx),
             }
             self.counters_changed(before, ctx);
         }
@@ -1151,11 +1319,32 @@ impl FlexCan {
         self.negotiate(ctx);
     }
 
+    /// The timer counts every bit of a frame, also the short ones of a data phase. It is
+    /// corrected at the end of the frame.
+    fn count_data_phase(&mut self, frame: &CanFrame, end: SimTime) {
+        if !frame.switches_rate() {
+            return;
+        }
+        let bits = frame.wire_bits();
+        let length = self
+            .frame_clock(SimTime::ZERO, frame)
+            .map(|c| c.after(bits));
+        // A timer that software set during the frame keeps its value.
+        let started = self.st.timer_clock.map(|c| c.epoch());
+        if let (Some(length), Some(started)) = (length, started)
+            && started.as_ps().saturating_add(length.as_ps()) <= end.as_ps()
+        {
+            let at_start = self.st.stamp.wrapping_sub(2);
+            self.set_timer(end, at_start.wrapping_add(bits as u16));
+        }
+    }
+
     fn frame_failed(
         &mut self,
         error: CanError,
         transmitter: bool,
         listen_only: bool,
+        fast: bool,
         ctx: &mut Ctx,
     ) {
         // Receivers do not see ACK errors, but listen-only reports the missing dominant bit.
@@ -1168,7 +1357,13 @@ impl FlexCan {
             _ => Some(error),
         };
         if let Some(seen) = seen {
-            self.error_seen(seen, transmitter, ctx);
+            self.error_seen(seen, transmitter, fast, ctx);
+        }
+        if fast && transmitter {
+            let tec = &mut self.st.fast_errors.tec;
+            *tec = (*tec + 8).min(255);
+        } else if fast && !listen_only && seen.is_some() {
+            self.st.fast_errors.rx_error(1);
         }
         let errors = &mut self.st.engine.errors;
         if transmitter {
@@ -1216,6 +1411,7 @@ impl FlexCan {
 
     fn recovered(&mut self, ctx: &mut Ctx) {
         self.st.engine.errors = Default::default();
+        self.st.fast_errors = Default::default();
         self.st.recovery = 0;
         self.st.recovery_held = false;
         self.update_lines(ctx);
@@ -1286,7 +1482,7 @@ impl FlexCan {
             }
             EngineEvent::Error { error, transmitter } => {
                 self.st.busy = None;
-                self.error_seen(error, transmitter, ctx);
+                self.error_seen(error, transmitter, false, ctx);
                 self.offer_next(ctx);
             }
             EngineEvent::BusOff => {
@@ -1332,7 +1528,11 @@ impl FlexCan {
             set_irq(&mut s.irq, IRQ_BUFFERS.0 + group, level, ctx);
         }
         for (line, level) in [
-            (IRQ_ERROR, esr & ERRINT != 0 && c1 & ERRMSK != 0),
+            (
+                IRQ_ERROR,
+                esr & ERRINT != 0 && c1 & ERRMSK != 0
+                    || esr & ERRINT_FAST != 0 && c2 & ERRMSK_FAST != 0,
+            ),
             (IRQ_BUS_OFF, esr & BOFFINT != 0 && c1 & BOFFMSK != 0),
             (
                 IRQ_TX_WARNING,
@@ -1397,12 +1597,30 @@ impl FlexCan {
     fn ecr_value(&self, recovery: u16) -> u32 {
         let e = self.st.engine.errors;
         let tec = if e.bus_off { recovery } else { e.tec };
-        u32::from(e.rec.min(255)) << 8 | u32::from(tec.min(255))
+        let fast = self.st.fast_errors;
+        u32::from(fast.rec) << 24
+            | u32::from(fast.tec) << 16
+            | u32::from(e.rec.min(255)) << 8
+            | u32::from(tec.min(255))
     }
 
-    fn mailbox_at(&self, word: u32) -> Option<u16> {
-        let mb = (word.checked_sub(RAM_BASE)? / 16) as u16;
-        (mb < self.cfg.mailboxes).then_some(mb)
+    /// The message buffer at a memory offset, and the byte offset in it.
+    fn buffer_at(&self, word: u32) -> Option<(u16, u32)> {
+        let offset = word.checked_sub(RAM_BASE)?;
+        let (block, inside) = (offset / BLOCK_SIZE, offset % BLOCK_SIZE);
+        let blocks = self.blocks();
+        let (payload, count) = *blocks.get(block as usize)?;
+        let before: u16 = blocks[..block as usize].iter().map(|b| b.1).sum();
+        let in_block = (inside / (payload + 8)) as u16;
+        let mb = before + in_block;
+        (in_block < count && mb < self.cfg.mailboxes).then_some((mb, inside % (payload + 8)))
+    }
+
+    /// Whether a memory offset is behind the last message buffer of a CAN FD block.
+    fn is_gap(&self, word: u32) -> bool {
+        self.fd_enabled()
+            && (RAM_BASE..BLOCKS_END).contains(&word)
+            && self.buffer_at(word).is_none()
     }
 
     /// Index into the RAM array of a memory offset that software may use.
@@ -1412,7 +1630,7 @@ impl FlexCan {
             && self.st.mode == Mode::Frozen
             && self.cfg.family == Family::Mpc5744p
             && (RAM_BASE..0xAE0).contains(&word);
-        (self.mailbox_at(word).is_some() || masks.contains(&word) || open)
+        (self.buffer_at(word).is_some() || masks.contains(&word) || open)
             .then_some((word.checked_sub(RAM_BASE)? / 4) as usize)
     }
 
@@ -1439,7 +1657,16 @@ impl FlexCan {
             0x30 => s.iflag as u32,
             0x34 => s.ctrl2,
             0x38 => s.esr2,
-            0x44 => s.crcr,
+            0x44 | 0xC08 if fd || word == 0x44 => {
+                let (mb, Some(crc)) = s.crc else {
+                    return unsupported("FlexCAN CRC of an ISO CAN FD frame");
+                };
+                if word == 0x44 {
+                    u32::from(mb) << 16 | crc & 0x7FFF
+                } else {
+                    u32::from(mb) << 24 | crc
+                }
+            }
             0x48 => s.masks[3],
             0x4C => s.rxfir,
             0x50 if fd => s.cbt,
@@ -1454,7 +1681,9 @@ impl FlexCan {
             0xB00..=0xB7C if self.has_pretended_networking() => {
                 return unsupported("FlexCAN pretended networking registers");
             }
-            0xC00..=0xC08 if fd => return unsupported("FlexCAN CAN FD registers"),
+            0xC00 if fd => s.fdctrl,
+            0xC04 if fd => s.fdcbt,
+            _ if self.is_gap(word) => return unsupported(GAP),
             _ => match self.ram_index(word) {
                 Some(i) => self.word(i),
                 None => return Err(Fault::Denied),
@@ -1483,9 +1712,8 @@ impl FlexCan {
             CanFidelity::Frame => self.recovery_at(ctx.now()),
             CanFidelity::Bit => self.st.engine.recovery_count(),
         };
-        if let Some(mb) = self.mailbox_at(word)
+        if let Some((mb, 0)) = self.buffer_at(word)
             && self.st.mode != Mode::Disabled
-            && word & 0xF == 0
         {
             self.read_cs(mb, ctx);
         }
@@ -1524,11 +1752,18 @@ impl FlexCan {
                 let v = merge(self.ecr_value(0), value, mask);
                 self.st.engine.errors.tec = (v & 0xFF) as u16;
                 self.st.engine.errors.rec = (v >> 8 & 0xFF) as u16;
+                // Software can only clear the counters of the data phase.
+                if v >> 24 == 0 {
+                    self.st.fast_errors.rec = 0;
+                }
+                if v >> 16 & 0xFF == 0 {
+                    self.st.fast_errors.tec = 0;
+                }
             }
             0x20 => {
                 let mut flags = TWRNINT | RWRNINT | BOFFINT | ERRINT;
                 if fd {
-                    flags |= BOFFDONEINT | ERROVR;
+                    flags |= BOFFDONEINT | ERROVR | ERRINT_FAST;
                 }
                 self.st.esr1 &= !(value & flags);
                 self.update_lines(ctx);
@@ -1542,14 +1777,25 @@ impl FlexCan {
             0x2C | 0x30 | 0x74 if word != 0x74 || fd => {
                 self.clear_flags(upper(value, bank(word)), ctx);
             }
-            0x34 => return self.write_ctrl2(value, mask),
+            0x34 => {
+                self.write_ctrl2(value, mask)?;
+                self.update_lines(ctx);
+            }
             0x50 if fd => {
                 if frozen {
                     self.st.cbt = merge(self.st.cbt, value, mask);
                 }
             }
+            0xC00 if fd => self.write_fdctrl(value, mask, ctx),
+            0xC04 if fd => {
+                if frozen {
+                    self.st.fdcbt = merge(self.st.fdcbt, value, mask & FDCBT_FIELDS);
+                }
+            }
+            // Read-only.
+            0xC08 if fd => {}
             0xAE0..=0xAFC if !fd => return self.write_ecc(word, value, mask),
-            0xB00..=0xB7C | 0xC00..=0xC08 => return self.peek_word(word, 0).map(|_| ()),
+            0xB00..=0xB7C => return self.peek_word(word, 0).map(|_| ()),
             _ => return self.write_ram(word, value, mask, ctx),
         }
         Ok(())
@@ -1578,9 +1824,9 @@ impl FlexCan {
         if self.st.mode == Mode::Frozen {
             writable |= MCR_FREEZE_ONLY;
             if self.is_fd_family() {
-                writable |= DMA;
-                if value & FDEN != 0 {
-                    return unsupported("FlexCAN CAN FD operation (MCR[FDEN])");
+                writable |= DMA | FDEN;
+                if value & mask & FDEN != 0 && self.cfg.fidelity == CanFidelity::Bit {
+                    return unsupported("FlexCAN CAN FD operation (MCR[FDEN]) at bit level");
                 }
                 if value & PNET_EN != 0 {
                     return unsupported("FlexCAN pretended networking (MCR[PNET_EN])");
@@ -1589,6 +1835,11 @@ impl FlexCan {
         }
         let old = self.st.mcr;
         self.st.mcr = merge(old, value, mask & writable);
+        if self.fd_enabled() {
+            // Neither the FIFO nor triple sampling can be on together with CAN FD.
+            self.st.mcr &= !RFEN;
+            self.st.ctrl1 &= !SMP;
+        }
         if (old ^ self.st.mcr) & RFEN != 0 {
             self.st.fifo.clear();
         }
@@ -1621,6 +1872,9 @@ impl FlexCan {
         }
         let old = self.st.ctrl1;
         self.st.ctrl1 = merge(old, value, mask & writable);
+        if self.fd_enabled() {
+            self.st.ctrl1 &= !SMP;
+        }
         let manual = self.st.ctrl1 & BOFFREC != 0;
         if old & BOFFREC != 0 && !manual {
             self.release_bus_off(ctx);
@@ -1655,12 +1909,21 @@ impl FlexCan {
                 if frozen && value & TIMER_SRC != 0 {
                     return unsupported("FlexCAN external time tick (CTRL2[TIMER_SRC])");
                 }
-                // PREXCEN, ISOCANFDEN and EDFLTDIS act on CAN FD traffic only.
+                // EDFLTDIS acts on single dominant pulses, which no bus model here has.
                 0xC000_0000 | if frozen { common | 0x5800 } else { 0 }
             }
         };
         self.st.ctrl2 = merge(self.st.ctrl2, value, mask & writable);
         Ok(())
+    }
+
+    /// FDRATE takes effect with the next frame. The other fields need freeze mode.
+    fn write_fdctrl(&mut self, value: u32, mask: u32, ctx: &mut Ctx) {
+        let frozen = self.st.mode == Mode::Frozen;
+        let writable = FDRATE | if frozen { FDCTRL_FREEZE_ONLY } else { 0 };
+        // TDCFAIL never sets, because no loop delay is out of range.
+        self.st.fdctrl = merge(self.st.fdctrl, value, mask & writable);
+        self.offer_next(ctx);
     }
 
     /// ECC control. Errors cannot be injected and never occur.
@@ -1696,9 +1959,13 @@ impl FlexCan {
             .ram_index(word)
             .filter(|_| self.st.mode != Mode::Disabled)
         else {
-            return Err(Fault::Denied);
+            return if self.is_gap(word) {
+                unsupported(GAP)
+            } else {
+                Err(Fault::Denied)
+            };
         };
-        let Some(mb) = self.mailbox_at(word) else {
+        let Some((mb, offset)) = self.buffer_at(word) else {
             if self.st.mode != Mode::Frozen {
                 return Err(Fault::Denied);
             }
@@ -1706,7 +1973,7 @@ impl FlexCan {
             return Ok(());
         };
         if mb >= self.first_mailbox() {
-            if word & 0xF == 0 {
+            if offset == 0 {
                 self.write_cs(mb, value, mask, ctx);
                 return Ok(());
             }
@@ -1720,6 +1987,40 @@ impl FlexCan {
         Ok(())
     }
 }
+
+/// What the CAN FD model leaves open.
+const FD_CAPABILITIES: [(&str, CapabilityStatus, &str); 6] = [
+    (
+        "CAN FD",
+        CapabilityStatus::Modeled,
+        "MPC5748G RM 43.4.37 to 43.4.42 and 43.5.9.2, on the frame-level bus",
+    ),
+    (
+        "CAN FD stuff count of the ISO format",
+        CapabilityStatus::Partial,
+        "Assumed: its 4 bits open the CRC sequence and one more fixed stuff bit follows them. RM 43.5.9.1 names the bits but not their place",
+    ),
+    (
+        "CAN FD CRC value",
+        CapabilityStatus::Partial,
+        "The ISO calculation is in no manual, so CRCR and FDCRC refuse a read after such a frame. The original format is assumed to start at zero",
+    ),
+    (
+        "CAN FD transceiver delay compensation",
+        CapabilityStatus::Partial,
+        "The frame-level bus has no loop delay: TDCVAL shows TDCOFF and TDCFAIL never sets",
+    ),
+    (
+        "CAN FD frame at a classic node",
+        CapabilityStatus::Partial,
+        "Assumed: the node sends an error flag 6 bits after the EDL bit. MPC5777C RM 41.5.1.3 describes this for another controller",
+    ),
+    (
+        "FlexCAN protocol exception (CTRL2[PREXCEN])",
+        CapabilityStatus::Unsupported,
+        "The manual does not define it. A CAN FD frame at a node with PREXCEN and without FDEN is reported",
+    ),
+];
 
 /// Bit position of a 32-buffer register bank in the 128-bit flag words.
 fn bank(word: u32) -> u32 {
@@ -1779,7 +2080,7 @@ impl Peripheral for FlexCan {
             T_RECOVER => self.recovery_counted(ctx),
             T_LOCAL_END => {
                 if let Some(f) = self.st.flight {
-                    self.frame_ended(f.frame, true, None, ctx);
+                    self.frame_ended(f.frame, true, None, false, ctx);
                 }
             }
             T_MOVE => {
@@ -1866,9 +2167,9 @@ impl Peripheral for FlexCan {
                 "Assumed: a receiver destroys a frame when its bit rate differs by more than 0.5 %",
             ));
             list.push((
-                "CAN FD bit rate switch in recorded frames",
-                Unsupported,
-                "A record says that a frame is CAN FD, but not whether it switched the bit rate",
+                "CAN FD flags in recorded frames",
+                Partial,
+                "The bus log has the bit rate switch and the error state. The record of a front end only says that a frame is CAN FD",
             ));
         }
         list.push(match self.cfg.fidelity {
@@ -1884,7 +2185,15 @@ impl Peripheral for FlexCan {
             Family::Mpc5748g {
                 pretended_networking,
             } => {
-                list.push(("CAN FD", Unsupported, "MPC5748G RM 43.4.37 to 43.4.39"));
+                if self.cfg.fidelity == CanFidelity::Bit {
+                    list.push((
+                        "CAN FD",
+                        Unsupported,
+                        "Only the frame-level bus carries CAN FD",
+                    ));
+                } else {
+                    list.extend(FD_CAPABILITIES);
+                }
                 list.push((
                     "FlexCAN external time tick",
                     Unsupported,

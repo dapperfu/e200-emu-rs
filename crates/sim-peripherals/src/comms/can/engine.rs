@@ -666,7 +666,7 @@ impl BitEngine {
             extended,
             remote: self.rx.get(rtr) == Some(&true),
             dlc: field(header - 4, header) as u8,
-            data: [0; 8],
+            ..Default::default()
         };
         for i in 0..frame.data_len() {
             frame.data[i] = field(header + 8 * i, header + 8 * i + 8) as u8;
