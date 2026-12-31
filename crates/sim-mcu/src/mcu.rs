@@ -351,6 +351,12 @@ impl Mcu {
                 lane.tick = 0;
             }
         }
+        for n in 0..self.lanes.len() {
+            let core = &self.lanes[n].core;
+            if core.state() != RunState::Running && core.interrupt_pending() {
+                self.wake(n, now);
+            }
+        }
         if let Some((kind, _)) = self.sys.st.reset.take() {
             match Self::plan(&self.sys, self.mode, self.entry) {
                 Ok(info) => self.restart(now, kind, info),
