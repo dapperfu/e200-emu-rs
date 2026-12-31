@@ -1,6 +1,7 @@
 //! System peripherals: SIUL2, INTC, clocking, reset, timers, watchdog, flash control and FCCU.
 //!
 //! A model covers both devices. Its `*Config` holds the differences between the instances.
+pub mod c55fmc;
 pub mod cmu;
 pub mod fccu;
 mod intc;
@@ -17,6 +18,7 @@ pub mod siul2;
 mod stm;
 mod swt;
 
+pub use c55fmc::{C55fmc, C55fmcConfig, FlashArray, InterlockResult};
 pub use cmu::{Cmu, CmuConfig};
 pub use fccu::{Fccu, FccuConfig, FccuState};
 pub use intc::{Intc, IntcConfig, REQUEST_LATENCY_CLOCKS};
