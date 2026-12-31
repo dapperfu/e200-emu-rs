@@ -79,6 +79,17 @@ Writes to registers and memory go through `SimControl`, which marks the run as n
 
 `monitor help` in GDB, or `process plugin packet monitor help` in LLDB, lists them: `time`, `state`, `reset`, `reset all` and `pads [text]`. After a reset, GDB still shows old registers until `maintenance flush register-cache`.
 
+### Faults inside a core
+
+`monitor inject CORE TARGET MASK [MODE]` makes bits wrong in core 0 (`main`) or its `checker`, as a hardware fault does. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `MODE` is `flip`, `stuck_high` or `stuck_low`. `monitor inject clear` ends the faults that stick. `monitor lockstep` shows whether the cores are still equal and what became of each fault.
+
+```
+monitor inject main r3 0x10
+monitor inject checker write_data 1 stuck_high
+```
+
+This needs a simulation with [`--lockstep on`](cli.md) for the checker and for a comparison. It is allowed in strict mode, unlike `set $r3 = 5`. A register that the debugger writes goes to both cores, so it causes no mismatch. The comparison goes on while a debugger is attached. On the chip it does not in debug mode.
+
 ## Limits
 
 - All cores stop together, and all cores run together. While one core steps, the others run on in virtual time. The stub says so once when the debugger asks to hold them.
