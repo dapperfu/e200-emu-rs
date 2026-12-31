@@ -7,7 +7,7 @@ Each format has its own version number. A reader accepts exactly the version it 
 | Scenario | 1 | `schema: 1` in the YAML or JSON file | [scenarios.md](scenarios.md), [scenario.schema.json](../crates/sim-scenario/schema/scenario.schema.json) |
 | Device, package and board definitions | 1 | `schema = 1` in each TOML file | [definitions.md](definitions.md) |
 | SIL protocol | 1 | `v` in each message, `versions` in `HELLO` | [protocol.md](protocol.md), [protocol.schema.json](protocol.schema.json) |
-| Snapshot | 3 | Bytes 4 to 7 of the file, after `E2SN` | `crates/sim-board/src/snapshot.rs` |
+| Snapshot | `VERSION` in the source | Bytes 4 to 7 of the file, after `E2SN` | `crates/sim-board/src/snapshot.rs` |
 | JSON reports of the command line | 1 | `format` and `schema` in the report | [cli.md](cli.md) |
 
 The program version is separate. `e200-sim --version` prints it, and each report holds it. Core profiles in `definitions/cores` and instruction tables in `definitions/isa` have no version number. They are compiled in and must match the source tree they belong to.

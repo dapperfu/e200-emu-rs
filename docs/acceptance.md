@@ -134,7 +134,7 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 
 | ID | State |
 | --- | --- |
-| ACC-001 | Evidence from Hello_World_PLL_Interrupt, from Hello_World, and from RGB_LED_Blink with direct entry |
+| ACC-001 | Evidence from Hello_World_PLL_Interrupt, and from RGB_LED_Blink with direct entry |
 | ACC-002 | Evidence from Blink5 |
 | ACC-003 | Evidence from Hello_World_FreeRTOS |
 | ACC-004 | Evidence from HeartBeatCAN on the simulated network |

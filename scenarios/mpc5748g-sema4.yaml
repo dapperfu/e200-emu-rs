@@ -29,11 +29,11 @@ stimuli:
   - {at: 11ms, press: {part: dut.SW4, for: 10ms}}
 
 assertions:
-  - {id: off-0, requirements: [ACC-012], level_at: {signal: dut.DS4, at: 5ms, equals: high}}
-  - {id: off-1, requirements: [ACC-012], level_at: {signal: dut.DS11, at: 5ms, equals: high}}
-  - {id: core-0-holds, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [7ms, 16ms], equals: low}}
-  - {id: core-1-waits, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [7ms, 16ms], equals: high}}
-  - {id: core-1-holds, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [17ms, 21ms], equals: low}}
-  - {id: core-0-released, requirements: [ACC-012], level_at: {signal: dut.DS4, at: 17ms, equals: high}}
-  - {id: core-1-released, requirements: [ACC-012], level_at: {signal: dut.DS11, at: 22ms, equals: high}}
-  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
+  - {id: off-0, requirements: [MEM-015], level_at: {signal: dut.DS4, at: 5ms, equals: high}}
+  - {id: off-1, requirements: [MEM-015], level_at: {signal: dut.DS11, at: 5ms, equals: high}}
+  - {id: core-0-holds, requirements: [MEM-015], level_throughout: {signal: dut.DS4, between: [7ms, 16ms], equals: low}}
+  - {id: core-1-waits, requirements: [MEM-015], level_throughout: {signal: dut.DS11, between: [7ms, 16ms], equals: high}}
+  - {id: core-1-holds, requirements: [MEM-015], level_throughout: {signal: dut.DS11, between: [17ms, 21ms], equals: low}}
+  - {id: core-0-released, requirements: [MEM-015], level_at: {signal: dut.DS4, at: 17ms, equals: high}}
+  - {id: core-1-released, requirements: [MEM-015], level_at: {signal: dut.DS11, at: 22ms, equals: high}}
+  - {id: no-reset, requirements: [MCU-007], resets: {device: dut, count: 0}}
