@@ -19,6 +19,15 @@ pub trait CanPort {
     fn send(&mut self, frame: &CanFrame) -> io::Result<()>;
 }
 
+impl<P: CanPort + ?Sized> CanPort for Box<P> {
+    fn receive(&mut self) -> io::Result<Option<CanFrame>> {
+        (**self).receive()
+    }
+    fn send(&mut self, frame: &CanFrame) -> io::Result<()> {
+        (**self).send(frame)
+    }
+}
+
 /// Counts of a bridge. A dropped frame was not delivered and is not in the recording.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CanStats {
@@ -226,6 +235,14 @@ mod linux {
             && !link.join("device").exists()
     }
 
+    fn is_up(interface: &str) -> bool {
+        // IFF_UP, linux/if.h
+        std::fs::read_to_string(Path::new("/sys/class/net").join(interface).join("flags"))
+            .ok()
+            .and_then(|t| u32::from_str_radix(t.trim().trim_start_matches("0x"), 16).ok())
+            .is_some_and(|flags| flags & 1 != 0)
+    }
+
     fn is_can(interface: &str) -> bool {
         // ARPHRD_CAN, linux/if_arp.h
         std::fs::read_to_string(Path::new("/sys/class/net").join(interface).join("type"))
@@ -249,6 +266,9 @@ mod linux {
                     io::ErrorKind::PermissionDenied,
                     "can reach real hardware, which needs an explicit option",
                 );
+            }
+            if !is_up(interface) {
+                return refuse(io::ErrorKind::NetworkDown, "is down");
             }
             let socket = CanFdSocket::open(interface)?;
             socket.set_nonblocking(true)?;
