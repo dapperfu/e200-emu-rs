@@ -1,0 +1,17 @@
+[package]
+name = "e200-verify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Requirement tracing, capability manifest, audits and equivalence checks"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = "1"
+toml.workspace = true
