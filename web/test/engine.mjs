@@ -5,7 +5,7 @@ import test from "node:test";
 
 const pkg = new URL("../pkg/", import.meta.url);
 const built = existsSync(new URL("sim_wasm_bg.wasm", pkg));
-if (!built) console.log("NOT RUN: web/pkg is missing. Build it as docs/browser-lab.md describes.");
+if (!built) console.log("NOT RUN: web/pkg is missing. Build it as docs/browser-lab.html describes.");
 
 test("the demo in WebAssembly", { skip: !built }, async () => {
   const { initSync, Lab, catalog, takePanic } = await import(new URL("sim_wasm.js", pkg));

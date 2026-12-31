@@ -1,4 +1,4 @@
-//! WebAssembly bindings for the browser laboratory. See `docs/browser-lab.md`.
+//! WebAssembly bindings for the browser laboratory. See `docs/browser-lab.html`.
 #![forbid(unsafe_code)]
 
 pub mod backend;

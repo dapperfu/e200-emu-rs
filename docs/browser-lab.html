@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser laboratory - e200-rs</title>
+<meta name="description" content="A page that runs the simulator in the browser. The engine is the same Rust code as in the native build, compiled to WebAssembly. There is no server part.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Use the simulator</p>
+<h1>Browser laboratory</h1>
+<p>A page that runs the simulator in the browser. The engine is the same Rust code as in the native build, compiled to WebAssembly. There is no server part.</p>
+<p>The scripted demo needs no firmware. A board or a bare package runs your own ELF file.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#build-and-open">Build and open</a></li>
+<li><a href="#use">Use</a></li>
+<li><a href="#privacy">Privacy</a></li>
+<li><a href="#structure">Structure</a></li>
+<li><a href="#tests">Tests</a></li>
+</ul></nav>
+<h2 id="build-and-open">Build and open</h2>
+<p>You need the <code>wasm32-unknown-unknown</code> target, <code>wasm-pack</code> and <code>wasm-bindgen</code> 0.2.129.</p>
+<pre><code class="language-sh">wasm-pack build crates/sim-wasm --mode no-install --target web --out-dir ../../web/pkg
+python3 -m http.server 8080 --bind 127.0.0.1 --directory web
+</code></pre>
+<p>Then open <code>http://127.0.0.1:8080/</code>. A file URL does not work, because browsers do not start module workers from files.</p>
+<p><code>wasm-pack</code> itself looks online for a newer version of itself. It is not needed at run time.</p>
+<h2 id="use">Use</h2>
+<ol>
+<li>Select a board or a bare package, the fidelity, strict mode and the watchdog, then <strong>Create</strong>. Strict mode is off at first, unlike on the command line. <strong>SWT_0 runs after reset</strong> is on. Turn it off for a chip whose DCF record disables the watchdog.</li>
+<li><strong>Load ELF</strong>, or drop the file on the page. Loading creates the simulation if there is none.</li>
+<li><strong>Run</strong>, <strong>Pause</strong>, <strong>Step</strong>, <strong>Reset</strong>, or <strong>Run for duration</strong> with a time such as <code>1.5 us</code>.</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">View</th><th scope="col">Content</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Core</th><td>Registers, disassembly or source, breakpoints and watchpoints. Select a register to change it.</td></tr>
+<tr><th scope="row">Board</th><td>Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive, pull or record it. A pull is a resistor outside the chip and wins against the pull inside the pad. A potentiometer starts in the middle, and the page shows its voltage in the simulation.</td></tr>
+<tr><th scope="row">Wiring</th><td>Connections between endpoints, and faults, also of memory cells</td></tr>
+<tr><th scope="row">CAN</th><td>Frames of one network, filter by identifier, send a frame</td></tr>
+<tr><th scope="row">Memory</th><td>Hexadecimal view and write</td></tr>
+<tr><th scope="row">Scenario</th><td>Text with checking while you type, run and results</td></tr>
+<tr><th scope="row">Export</th><td>VCD, results as JSON, snapshots</td></tr>
+<tr><th scope="row">Model scope</th><td>What the model covers, jumpers, gaps in the references</td></tr>
+<tr><th scope="row">Logic analyzer</th><td>Recorded channels, two cursors, measurements</td></tr>
+</tbody>
+</table></div>
+<p>Pin states are <code>0 low</code>, <code>1 high</code>, <code>Z open</code>, <code>X unknown</code>, a voltage, or <code>CONFLICT</code> when drivers disagree. Endpoint names omit the device prefix <code>dut.</code> where that is clear.</p>
+<p><strong>Resets</strong> in the status line lists the resets since the program was loaded, with their number and cause. A reset does not stop a run.</p>
+<p><strong>Pace</strong> limits a run to real time or a fraction of it. It changes only how long you wait, not the result.</p>
+<p>Source text is not in an ELF file. The source view names the file and asks you to add it.</p>
+<h3 id="evidence">Evidence</h3>
+<p>The Evidence field says whether a run can count. A register or memory write by the debugger makes it not qualifying, so the page asks before each one. The use of a part without a model does the same. The field names the reason. In strict mode the page refuses such writes. The scripted demo never qualifies.</p>
+<h3 id="when-the-simulation-stops-with-unsupported-behavior">When the simulation stops with &quot;unsupported behavior&quot;</h3>
+<p>The firmware used something that is not modeled. The simulator stops rather than guess. The message names it.</p>
+<h2 id="privacy">Privacy</h2>
+<p>Firmware, traces and scenarios stay in the browser. The page has no upload function and loads nothing from another host. Its content policy allows connections only to the server it came from. That policy does not cover the worker, which takes its policy from server headers, so tests check that no script uses a network interface.</p>
+<h2 id="structure">Structure</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">File</th><th scope="col">Role</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>crates/sim-wasm/src/lab.rs</code></th><td>The session: all operations in plain Rust, tested natively</td></tr>
+<tr><th scope="row"><code>crates/sim-wasm/src/bind.rs</code></th><td>The JavaScript interface</td></tr>
+<tr><th scope="row"><code>crates/sim-wasm/src/backend.rs</code></th><td>Everything that other crates provide</td></tr>
+<tr><th scope="row"><code>crates/sim-wasm/src/demo.rs</code></th><td>The scripted demo</td></tr>
+<tr><th scope="row"><code>web/js/worker.js</code></th><td>Runs the session in parts of about 8 ms, so that it can answer between them</td></tr>
+<tr><th scope="row"><code>web/js/client.js</code></th><td>Calls into the worker</td></tr>
+<tr><th scope="row"><code>web/js/wave.js</code>, <code>format.js</code></th><td>Waveform data and text formats, without a page</td></tr>
+<tr><th scope="row"><code>web/js/*.js</code></th><td>The views</td></tr>
+</tbody>
+</table></div>
+<p>The worker takes <code>{id, method, args}</code> and answers <code>{id, result}</code> or <code>{id, error}</code>. The methods are those of <code>Lab</code> in <code>bind.rs</code>.</p>
+<ul>
+<li>Times and counts are decimal strings. Edge batches are <code>BigUint64Array</code> and <code>BigInt64Array</code>.</li>
+<li>An error is an object with <code>kind</code> and <code>message</code>. The kinds follow <code>ControlError</code>.</li>
+<li>After a panic the engine is unusable. The page reports the message and starts a new worker for the next simulation.</li>
+</ul>
+<h3 id="scenarios">Scenarios</h3>
+<p>A scenario runs in a simulation of its own, so it does not touch the one on the page. A browser cannot open the firmware path in the file, so load the program first. The runner compares it with the SHA-256 in the scenario. The page cannot pause a scenario.</p>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test -p sim-wasm
+node --test web/test/*.mjs
+</code></pre>
+<p>The first runs the session natively and checks that the page has no outside address, no network call and no reference to a missing element. The second tests the time formats, the measurements and the WebAssembly package. It needs Node.js 22 or later.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
