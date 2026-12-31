@@ -26,7 +26,7 @@ Prompt: There should be 3 run modes, wall clock, as fast as possible, and steps,
 ## TODO
 
 - [x] Save this plan
-- [ ] Write the requirements
+- [x] Write the requirements
 - [ ] Add the client of the vcan-gui broker
 - [ ] Connect every CAN network with one option
 - [ ] Add the run modes wall, fast and step

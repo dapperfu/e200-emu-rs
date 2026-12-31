@@ -208,6 +208,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **TIME-020** : The CSCI shall preserve event ordering across native and WebAssembly execution.
 - **TIME-021** : The CSCI shall expose virtual time, per-core instruction count and pending-event status to the harness.
 - **TIME-022** : The CSCI shall support explicit termination limits on simulated time, instructions and queued events.
+- **TIME-023** : The CSCI shall keep virtual time from getting ahead of the wall clock in the wall-clock run mode, without changing guest results, and shall report the time by which a run fell behind.
 
 #### 3.2.6 Pad cells, pin multiplexing and electrical nets
 
@@ -453,6 +454,8 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **CLI-006** : The CSCI shall provide a CAN bridge option associating a simulated controller with a host CAN interface.
 - **CLI-007** : The CSCI shall return distinguishable exit status for successful execution, failed assertions, configuration errors and simulation errors.
 - **CLI-008** : The CSCI shall provide command help, version and capability discovery.
+- **CLI-009** : The CSCI shall provide three run modes: paced to the wall clock, as fast as possible, and stepped by a debugger that is attached before the first instruction.
+- **CLI-010** : The CSCI shall provide one option that connects every CAN network of every simulated device to a host CAN interface named by the user, and shall refuse a list that leaves out a network.
 
 #### 3.3.5 IF-DEBUG: GDB remote protocol
 
@@ -477,6 +480,9 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **NET-007** : The CSCI shall provide capture and replay of admitted external CAN messages for reproducible testing.
 - **NET-008** : The CSCI shall report dropped frames, disconnected interfaces and backpressure without silently losing evidence.
 - **NET-009** : The CSCI shall keep host communications outside the platform-independent simulation engine.
+- **NET-010** : The CSCI shall connect simulated CAN networks to the interfaces of the vcan-rs broker of the vcan-gui project on Windows.
+- **NET-011** : The CSCI shall check every configured host CAN interface before a run and report each unusable one with the command that makes it usable, where one exists.
+- **NET-012** : The CSCI shall exchange frames with connected host CAN interfaces while a debugger lets the simulation run.
 
 #### 3.3.7 IF-FILE: Firmware, configuration and evidence files
 
@@ -780,17 +786,17 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | Architectural parent | Stakeholder objective | Derived requirement groups |
 |---|---|---|
 | ARCH-001 | P1 | ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, INT-001 to INT-010, DATA-001 to DATA-010, SEC-001 to SEC-009, SW-001 to SW-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, PREC-001 to PREC-005 |
-| ARCH-002 | P2 | WEB-001 to WEB-015, IFID-001 to IFID-003, API-001 to API-006, CLI-001 to CLI-008, NET-001 to NET-009, INT-001 to INT-010, CFG-001 to CFG-009, SEC-001 to SEC-009, ENV-001 to ENV-006, HW-001 to HW-003, RES-001 to RES-006, SW-001 to SW-006, COMM-001 to COMM-005, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, PKG-001 to PKG-008 |
-| ARCH-003 | P3 | MODE-001 to MODE-013, TIME-001 to TIME-022, SIL-001 to SIL-028 |
-| ARCH-004 | P3 | TIME-001 to TIME-022, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, API-001 to API-006, NET-001 to NET-009, DATA-001 to DATA-010, COMM-001 to COMM-005, QUAL-001 to QUAL-019, VFY-001 to VFY-009, PREC-001 to PREC-005 |
+| ARCH-002 | P2 | WEB-001 to WEB-015, IFID-001 to IFID-003, API-001 to API-006, CLI-001 to CLI-010, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, SEC-001 to SEC-009, ENV-001 to ENV-006, HW-001 to HW-003, RES-001 to RES-006, SW-001 to SW-006, COMM-001 to COMM-005, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, PKG-001 to PKG-008 |
+| ARCH-003 | P3 | MODE-001 to MODE-013, TIME-001 to TIME-023, SIL-001 to SIL-028 |
+| ARCH-004 | P3 | TIME-001 to TIME-023, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, API-001 to API-006, NET-001 to NET-012, DATA-001 to DATA-010, COMM-001 to COMM-005, QUAL-001 to QUAL-019, VFY-001 to VFY-009, PREC-001 to PREC-005 |
 | ARCH-005 | P4 | PAD-001 to PAD-032, BOARD-001 to BOARD-015, SCN-001 to SCN-022, WEB-001 to WEB-015, IFID-001 to IFID-003, SIL-001 to SIL-028, API-001 to API-006, DATA-001 to DATA-010, CFG-001 to CFG-009, USER-001 to USER-004, TRAIN-001 to TRAIN-005 |
 | ARCH-006 | P4 | PAD-001 to PAD-032, MCU-001 to MCU-033, BOARD-001 to BOARD-015, SCN-001 to SCN-022, WEB-001 to WEB-015, SIL-001 to SIL-028, INT-001 to INT-010, SAFE-001 to SAFE-011, IMPL-001 to IMPL-018, ACC-001 to ACC-012 |
 | ARCH-007 | P4 | PAD-001 to PAD-032, FW-001 to FW-015, SCN-001 to SCN-022, IFID-001 to IFID-003, SIL-001 to SIL-028, API-001 to API-006, DBG-001 to DBG-005, SAFE-001 to SAFE-011, ACC-001 to ACC-012, PREC-001 to PREC-005 |
 | ARCH-008 | P5 | ISA-001 to ISA-029, CPU-001 to CPU-030, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, VFY-001 to VFY-009, PKG-001 to PKG-008, PREC-001 to PREC-005 |
-| ARCH-009 | P5 | MODE-001 to MODE-013, ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, PAD-001 to PAD-032, MCU-001 to MCU-033, FW-001 to FW-015, CLI-001 to CLI-008, CFG-001 to CFG-009, SAFE-001 to SAFE-011, SEC-001 to SEC-009, RES-001 to RES-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, USER-001 to USER-004, VFY-001 to VFY-009, PREC-001 to PREC-005 |
-| ARCH-010 | P3 | TIME-001 to TIME-022, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, LOG-001 to LOG-006 |
-| ARCH-011 | P6 | TIME-001 to TIME-022, BOARD-001 to BOARD-015, SNAP-001 to SNAP-011, NET-001 to NET-009, INT-001 to INT-010, CFG-001 to CFG-009, COMM-001 to COMM-005 |
-| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-033, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-015, IFID-001 to IFID-003, CLI-001 to CLI-008, DBG-001 to DBG-005, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
+| ARCH-009 | P5 | MODE-001 to MODE-013, ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, PAD-001 to PAD-032, MCU-001 to MCU-033, FW-001 to FW-015, CLI-001 to CLI-010, CFG-001 to CFG-009, SAFE-001 to SAFE-011, SEC-001 to SEC-009, RES-001 to RES-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, USER-001 to USER-004, VFY-001 to VFY-009, PREC-001 to PREC-005 |
+| ARCH-010 | P3 | TIME-001 to TIME-023, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, LOG-001 to LOG-006 |
+| ARCH-011 | P6 | TIME-001 to TIME-023, BOARD-001 to BOARD-015, SNAP-001 to SNAP-011, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, COMM-001 to COMM-005 |
+| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-033, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-015, IFID-001 to IFID-003, CLI-001 to CLI-010, DBG-001 to DBG-005, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
 
 ### 5.2 Reverse stakeholder traceability
 
@@ -813,7 +819,7 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | ISA-001 to ISA-029 | I,T | All |
 | CPU-001 to CPU-030 | T | Execution |
 | MEM-001 to MEM-016 | T | Execution |
-| TIME-001 to TIME-022 | T,A | Execution |
+| TIME-001 to TIME-023 | T,A | Execution |
 | PAD-001 to PAD-032 | T | Execution |
 | MCU-001 to MCU-033 | I,T | All |
 | BOARD-001 to BOARD-015 | T,I | All |
@@ -824,9 +830,9 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | IFID-001 to IFID-003 | I | All |
 | SIL-001 to SIL-028 | T,I | All |
 | API-001 to API-006 | T,I | All |
-| CLI-001 to CLI-008 | D,T | All |
+| CLI-001 to CLI-010 | D,T | All |
 | DBG-001 to DBG-005 | T | Debug |
-| NET-001 to NET-009 | T | All |
+| NET-001 to NET-012 | T | All |
 | FILE-001 to FILE-005 | I,T | All |
 | INT-001 to INT-010 | I,T | All |
 | DATA-001 to DATA-010 | I,T | All |
