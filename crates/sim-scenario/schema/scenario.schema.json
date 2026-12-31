@@ -1,0 +1,1381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "e200-sim scenario",
+  "$ref": "#/$defs/Scenario",
+  "$defs": {
+    "Scenario": {
+      "type": "object",
+      "description": "A SIL scenario of e200-sim. docs/scenarios.md gives the meaning of each field.",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "devices": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Device"
+          },
+          "minProperties": 1
+        },
+        "duration": {
+          "$ref": "#/$defs/Time"
+        },
+        "timing": {
+          "$ref": "#/$defs/Timing",
+          "description": "Default functional."
+        },
+        "strict": {
+          "type": "boolean",
+          "description": "Default true."
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        },
+        "allow_unmodeled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AddressRange"
+          }
+        },
+        "nets": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Net"
+          }
+        },
+        "components": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Component"
+          }
+        },
+        "stimuli": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stimulus"
+          }
+        },
+        "capture": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A net of this scenario, or <device>.<pin>."
+          }
+        },
+        "assertions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Assertion"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "name",
+        "devices",
+        "duration"
+      ]
+    },
+    "Time": {
+      "type": "string",
+      "format": "e200-time",
+      "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})? ?(s|ms|us|µs|ns|ps)$",
+      "description": "Virtual time, exact to 1 ps, such as 1.5ms."
+    },
+    "Volts": {
+      "type": "string",
+      "format": "e200-volts",
+      "pattern": "^-?[0-9]{1,20}(\\.[0-9]{1,20})? ?(V|mV|uV|µV)$",
+      "description": "Voltage, exact to 1 uV, such as 3.3V."
+    },
+    "Frequency": {
+      "type": "string",
+      "format": "e200-frequency",
+      "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})? ?(MHz|kHz|Hz|mHz)$",
+      "description": "Frequency, exact to 1 mHz, such as 1kHz."
+    },
+    "Percent": {
+      "type": "string",
+      "format": "e200-percent",
+      "pattern": "^[0-9]{1,20}(\\.[0-9]{1,20})? ?%$",
+      "description": "Percentage, exact to 0.0001 %, such as 40%."
+    },
+    "TimeTolerance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Percent"
+        },
+        {
+          "$ref": "#/$defs/Time"
+        }
+      ]
+    },
+    "VoltsTolerance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Percent"
+        },
+        {
+          "$ref": "#/$defs/Volts"
+        }
+      ]
+    },
+    "FrequencyTolerance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Percent"
+        },
+        {
+          "$ref": "#/$defs/Frequency"
+        }
+      ]
+    },
+    "HexBytes": {
+      "type": "string",
+      "format": "e200-bytes",
+      "pattern": "^\\s*([0-9A-Fa-f]{2}\\s*)*$",
+      "description": "Bytes as hexadecimal digits, with optional blanks between bytes."
+    },
+    "Digital": {
+      "enum": [
+        "low",
+        "high"
+      ]
+    },
+    "EdgeKind": {
+      "enum": [
+        "rising",
+        "falling",
+        "any"
+      ]
+    },
+    "DriveStrength": {
+      "enum": [
+        "strong",
+        "weak"
+      ]
+    },
+    "Timing": {
+      "enum": [
+        "functional",
+        "instruction-timed",
+        "cycle-accurate"
+      ]
+    },
+    "Boot": {
+      "enum": [
+        "boot-header",
+        "entry"
+      ]
+    },
+    "Value": {
+      "anyOf": [
+        {
+          "enum": [
+            "low",
+            "high",
+            "unknown",
+            "release"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Volts"
+        }
+      ]
+    },
+    "Expect": {
+      "anyOf": [
+        {
+          "enum": [
+            "low",
+            "high",
+            "high-z"
+          ]
+        },
+        {
+          "$ref": "#/$defs/Volts"
+        }
+      ]
+    },
+    "Interval": {
+      "description": "Closed at the start and open at the end, unless include_end is true.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Time"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "$ref": "#/$defs/IntervalMap"
+        }
+      ]
+    },
+    "IntervalMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Time"
+        },
+        "to": {
+          "$ref": "#/$defs/Time"
+        },
+        "include_end": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Count": {
+      "description": "An exact number, or a range with both ends included.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/CountRange"
+        }
+      ]
+    },
+    "CountRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [],
+      "minProperties": 1
+    },
+    "Device": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "type": "string",
+          "description": "Device name, such as MPC5744P."
+        },
+        "revision": {
+          "type": "string",
+          "description": "Silicon revision."
+        },
+        "package": {
+          "type": "string"
+        },
+        "board": {
+          "type": "string",
+          "description": "Board name, or <name>-rev-<revision>."
+        },
+        "jumpers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Jumpers changed from their delivered setting, with the pins now joined."
+        },
+        "firmware": {
+          "$ref": "#/$defs/Firmware"
+        },
+        "boot": {
+          "$ref": "#/$defs/Boot",
+          "description": "Default boot-header."
+        }
+      },
+      "required": [
+        "device",
+        "revision",
+        "firmware"
+      ]
+    },
+    "Firmware": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Handed to the file resolver as it is."
+        },
+        "sha256": {
+          "type": "string",
+          "format": "e200-sha256",
+          "pattern": "^\\s*([0-9A-Fa-f]{2}\\s*){32}$"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "Limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "queued_events": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "captured_edges": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "guest_memory": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Bytes."
+        }
+      },
+      "required": []
+    },
+    "AddressRange": {
+      "type": "object",
+      "description": "Registers that read as zero although they are not modeled. Both addresses are included.",
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "last": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "reason"
+      ]
+    },
+    "Net": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connect": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "<device>.<pin>"
+          }
+        }
+      },
+      "required": [
+        "connect"
+      ]
+    },
+    "Component": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "switch": {
+          "$ref": "#/$defs/Switch"
+        },
+        "potentiometer": {
+          "$ref": "#/$defs/Potentiometer"
+        },
+        "pull": {
+          "$ref": "#/$defs/Pull"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [],
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "Switch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "closes_to": {
+          "$ref": "#/$defs/Digital"
+        },
+        "pull": {
+          "$ref": "#/$defs/Digital",
+          "description": "Weak level of the open switch."
+        }
+      },
+      "required": [
+        "signal",
+        "closes_to"
+      ]
+    },
+    "Potentiometer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "low": {
+          "$ref": "#/$defs/Volts"
+        },
+        "high": {
+          "$ref": "#/$defs/Volts"
+        }
+      },
+      "required": [
+        "signal",
+        "low",
+        "high"
+      ]
+    },
+    "Pull": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "to": {
+          "$ref": "#/$defs/Digital"
+        }
+      },
+      "required": [
+        "signal",
+        "to"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "voltage": {
+          "$ref": "#/$defs/Volts"
+        }
+      },
+      "required": [
+        "signal",
+        "voltage"
+      ]
+    },
+    "Stimulus": {
+      "type": "object",
+      "description": "One action of the test equipment.",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Name for assertions to refer to."
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "drive": {
+          "$ref": "#/$defs/DriveTo"
+        },
+        "release": {
+          "$ref": "#/$defs/Release"
+        },
+        "periodic": {
+          "$ref": "#/$defs/Periodic"
+        },
+        "waveform": {
+          "$ref": "#/$defs/Waveform"
+        },
+        "press": {
+          "$ref": "#/$defs/Press"
+        },
+        "open": {
+          "$ref": "#/$defs/Open"
+        },
+        "turn": {
+          "$ref": "#/$defs/Turn"
+        },
+        "can": {
+          "$ref": "#/$defs/CanStimulus"
+        },
+        "fault": {
+          "$ref": "#/$defs/Fault"
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "drive"
+          ]
+        },
+        {
+          "required": [
+            "release"
+          ]
+        },
+        {
+          "required": [
+            "periodic"
+          ]
+        },
+        {
+          "required": [
+            "waveform"
+          ]
+        },
+        {
+          "required": [
+            "press"
+          ]
+        },
+        {
+          "required": [
+            "open"
+          ]
+        },
+        {
+          "required": [
+            "turn"
+          ]
+        },
+        {
+          "required": [
+            "can"
+          ]
+        },
+        {
+          "required": [
+            "fault"
+          ]
+        }
+      ]
+    },
+    "DriveTo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "strength": {
+          "$ref": "#/$defs/DriveStrength",
+          "description": "Default strong."
+        },
+        "source": {
+          "type": "string",
+          "description": "Name of the driver. Default stimulus."
+        }
+      },
+      "required": [
+        "signal",
+        "value"
+      ]
+    },
+    "Release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal"
+      ]
+    },
+    "Periodic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "period": {
+          "$ref": "#/$defs/Time"
+        },
+        "high": {
+          "$ref": "#/$defs/Time",
+          "description": "Length of the high part, which comes first."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Default: until the end of the run."
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal",
+        "period",
+        "high"
+      ]
+    },
+    "Waveform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WavePoint"
+          },
+          "minItems": 1
+        },
+        "repeat": {
+          "$ref": "#/$defs/Repeat"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal",
+        "points"
+      ]
+    },
+    "WavePoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/Time",
+          "description": "Counted from the start of the waveform."
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      },
+      "required": [
+        "after",
+        "value"
+      ]
+    },
+    "Repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "period": {
+          "$ref": "#/$defs/Time"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Default: until the end of the run."
+        }
+      },
+      "required": [
+        "period"
+      ]
+    },
+    "Press": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string",
+          "description": "A switch: a component, or <device>.<part> of the board."
+        },
+        "for": {
+          "$ref": "#/$defs/Time",
+          "description": "Opens the switch again after this time."
+        }
+      },
+      "required": [
+        "part"
+      ]
+    },
+    "Open": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "part"
+      ]
+    },
+    "Turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string",
+          "description": "A potentiometer: a component, or <device>.<part> of the board."
+        },
+        "to": {
+          "$ref": "#/$defs/Percent",
+          "description": "Position from the low end."
+        }
+      },
+      "required": [
+        "part",
+        "to"
+      ]
+    },
+    "CanStimulus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "network": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "extended": {
+          "type": "boolean"
+        },
+        "fd": {
+          "type": "boolean"
+        },
+        "remote": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/$defs/HexBytes"
+        },
+        "repeat": {
+          "$ref": "#/$defs/Repeat"
+        }
+      },
+      "required": [
+        "network",
+        "id"
+      ]
+    },
+    "Fault": {
+      "type": "object",
+      "description": "One electrical fault.",
+      "additionalProperties": false,
+      "properties": {
+        "until": {
+          "$ref": "#/$defs/Time",
+          "description": "Time at which the fault is removed."
+        },
+        "disconnect": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "short": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A net of this scenario, or <device>.<pin>."
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "stuck_high": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "stuck_low": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        }
+      },
+      "required": [],
+      "oneOf": [
+        {
+          "required": [
+            "disconnect"
+          ]
+        },
+        {
+          "required": [
+            "short"
+          ]
+        },
+        {
+          "required": [
+            "stuck_high"
+          ]
+        },
+        {
+          "required": [
+            "stuck_low"
+          ]
+        }
+      ]
+    },
+    "Assertion": {
+      "type": "object",
+      "description": "One check of the recording.",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "level_at": {
+          "$ref": "#/$defs/LevelAt"
+        },
+        "level_throughout": {
+          "$ref": "#/$defs/LevelThroughout"
+        },
+        "edge_count": {
+          "$ref": "#/$defs/EdgeCount"
+        },
+        "edge_order": {
+          "$ref": "#/$defs/EdgeOrder"
+        },
+        "no_edge": {
+          "$ref": "#/$defs/NoEdge"
+        },
+        "pulse_width": {
+          "$ref": "#/$defs/PulseWidth"
+        },
+        "period": {
+          "$ref": "#/$defs/Period"
+        },
+        "frequency": {
+          "$ref": "#/$defs/FrequencyCheck"
+        },
+        "duty": {
+          "$ref": "#/$defs/Duty"
+        },
+        "response": {
+          "$ref": "#/$defs/Response"
+        },
+        "never_together": {
+          "$ref": "#/$defs/NeverTogether"
+        },
+        "can_frames": {
+          "$ref": "#/$defs/CanFrames"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "level_at"
+          ]
+        },
+        {
+          "required": [
+            "level_throughout"
+          ]
+        },
+        {
+          "required": [
+            "edge_count"
+          ]
+        },
+        {
+          "required": [
+            "edge_order"
+          ]
+        },
+        {
+          "required": [
+            "no_edge"
+          ]
+        },
+        {
+          "required": [
+            "pulse_width"
+          ]
+        },
+        {
+          "required": [
+            "period"
+          ]
+        },
+        {
+          "required": [
+            "frequency"
+          ]
+        },
+        {
+          "required": [
+            "duty"
+          ]
+        },
+        {
+          "required": [
+            "response"
+          ]
+        },
+        {
+          "required": [
+            "never_together"
+          ]
+        },
+        {
+          "required": [
+            "can_frames"
+          ]
+        }
+      ]
+    },
+    "LevelAt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "at": {
+          "$ref": "#/$defs/Time"
+        },
+        "equals": {
+          "$ref": "#/$defs/Expect"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/VoltsTolerance"
+        }
+      },
+      "required": [
+        "signal",
+        "at",
+        "equals"
+      ]
+    },
+    "LevelThroughout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "equals": {
+          "$ref": "#/$defs/Expect"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/VoltsTolerance"
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "equals"
+      ]
+    },
+    "EdgeCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "count": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "edge",
+        "count"
+      ]
+    },
+    "EdgeOf": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind"
+        }
+      },
+      "required": [
+        "signal",
+        "edge"
+      ]
+    },
+    "EdgeOrder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EdgeOf"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "between",
+        "order"
+      ]
+    },
+    "NoEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind",
+          "description": "Default any."
+        }
+      },
+      "required": [
+        "signal",
+        "between"
+      ]
+    },
+    "PulseWidth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "level": {
+          "$ref": "#/$defs/Digital"
+        },
+        "equals": {
+          "$ref": "#/$defs/Time"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/TimeTolerance"
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "level",
+        "equals",
+        "tolerance"
+      ]
+    },
+    "Period": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "equals": {
+          "$ref": "#/$defs/Time"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/TimeTolerance"
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "equals",
+        "tolerance"
+      ]
+    },
+    "FrequencyCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "equals": {
+          "$ref": "#/$defs/Frequency"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/FrequencyTolerance"
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "equals",
+        "tolerance"
+      ]
+    },
+    "Duty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "equals": {
+          "$ref": "#/$defs/Percent"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/Percent",
+          "description": "Percentage points."
+        }
+      },
+      "required": [
+        "signal",
+        "between",
+        "equals",
+        "tolerance"
+      ]
+    },
+    "Response": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/After"
+        },
+        "within": {
+          "$ref": "#/$defs/Time",
+          "description": "Deadline, included."
+        },
+        "not_before": {
+          "$ref": "#/$defs/Time",
+          "description": "Earliest allowed response."
+        },
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "becomes": {
+          "enum": [
+            "low",
+            "high",
+            "high-z"
+          ]
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "stays_until": {
+          "$ref": "#/$defs/Time",
+          "description": "The level must then hold up to this time."
+        }
+      },
+      "required": [
+        "after",
+        "within",
+        "signal"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "becomes"
+          ]
+        },
+        {
+          "required": [
+            "edge"
+          ]
+        }
+      ]
+    },
+    "After": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stimulus": {
+          "type": "string",
+          "description": "The id of a stimulus."
+        },
+        "time": {
+          "$ref": "#/$defs/Time"
+        },
+        "edge": {
+          "$ref": "#/$defs/TriggerEdge"
+        }
+      },
+      "required": [],
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "TriggerEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string",
+          "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "signal",
+        "edge",
+        "between"
+      ]
+    },
+    "NeverTogether": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A net of this scenario, or <device>.<pin>."
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "level": {
+          "$ref": "#/$defs/Digital"
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        }
+      },
+      "required": [
+        "signals",
+        "level",
+        "between"
+      ]
+    },
+    "CanFrames": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "network": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "extended": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/$defs/HexBytes",
+          "description": "The frame must have this length and these bytes."
+        },
+        "mask": {
+          "$ref": "#/$defs/HexBytes",
+          "description": "Bits of data that are compared."
+        },
+        "between": {
+          "$ref": "#/$defs/Interval"
+        },
+        "count": {
+          "$ref": "#/$defs/Count",
+          "description": "Default at least 1."
+        },
+        "period": {
+          "$ref": "#/$defs/Time"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/TimeTolerance"
+        }
+      },
+      "required": [
+        "network",
+        "id",
+        "between"
+      ],
+      "dependentRequired": {
+        "mask": [
+          "data"
+        ],
+        "period": [
+          "tolerance"
+        ],
+        "tolerance": [
+          "period"
+        ]
+      }
+    }
+  }
+}

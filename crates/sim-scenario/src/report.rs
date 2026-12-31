@@ -1,0 +1,281 @@
+//! Results for people, tools and continuous integration.
+
+use crate::format::{Check, Scenario};
+use crate::plan::ScenarioError;
+use serde::Serialize;
+use sim_kernel::SimTime;
+use sim_mcu::control::CanFrame;
+use sim_trace::{Evidence, Level, State, Trace, hex};
+use std::fmt::{self, Write};
+
+/// Most evidence items kept for one assertion: half from the start and half from the end.
+const MAX_EVIDENCE: usize = 32;
+
+/// In order of severity. The verdict of a run is the most severe one in it.
+///
+/// Reference: Req: SCN-017, SAFE-009, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Verdict {
+    Pass,
+    /// The observations do not decide the assertion.
+    Inconclusive,
+    Fail,
+    /// The test itself did not work.
+    Error,
+}
+
+impl fmt::Display for Verdict {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Verdict::Pass => "pass",
+            Verdict::Inconclusive => "inconclusive",
+            Verdict::Fail => "fail",
+            Verdict::Error => "error",
+        })
+    }
+}
+
+/// An observation that led to a verdict: a captured change or a CAN frame.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct EvidenceItem {
+    pub source: String,
+    pub time_ps: String,
+    /// Absent for the initial state of a channel and for a CAN frame.
+    pub seq: Option<String>,
+    pub value: String,
+}
+
+impl EvidenceItem {
+    pub(crate) fn edge(
+        source: &str,
+        time: SimTime,
+        seq: Option<u64>,
+        state: Option<State>,
+    ) -> Self {
+        let level = Level::of(state);
+        let volts = state.and_then(|s| s.microvolts);
+        EvidenceItem {
+            source: source.into(),
+            time_ps: time.0.to_string(),
+            seq: seq.map(|s| s.to_string()),
+            value: volts.map_or(level.to_string(), |v| crate::Volts(v).to_string()),
+        }
+    }
+    pub(crate) fn frame(network: &str, f: &CanFrame) -> Self {
+        let id = if f.extended {
+            format!("{:08X}", f.id)
+        } else {
+            format!("{:03X}", f.id)
+        };
+        let mark = if f.remote { "R" } else { "" };
+        EvidenceItem {
+            source: format!("{network} from {}", f.source),
+            time_ps: f.time.0.to_string(),
+            seq: None,
+            value: format!("{id}#{mark}{}", hex(&f.data)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AssertionResult {
+    pub id: String,
+    pub requirements: Vec<String>,
+    pub check: String,
+    pub verdict: Verdict,
+    pub expected: String,
+    pub observed: String,
+    pub evidence: Vec<EvidenceItem>,
+    pub evidence_omitted: usize,
+}
+
+/// How the run itself ended. Only a run that reached its duration passes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Completion {
+    pub verdict: Verdict,
+    pub reason: String,
+    pub end_time_ps: String,
+}
+
+/// A time at which drivers began to fight on a captured channel (SAFE-004).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Contention {
+    pub channel: String,
+    pub time_ps: String,
+}
+
+/// The result of one scenario.
+#[derive(Clone, Debug, Serialize)]
+pub struct Report {
+    pub format: &'static str,
+    pub schema: u32,
+    pub name: String,
+    pub verdict: Verdict,
+    pub completion: Completion,
+    pub assertions: Vec<AssertionResult>,
+    pub contention: Vec<Contention>,
+    /// Changes that the simulator dropped before the runner read them.
+    pub lost_edges: String,
+    /// Absent when the scenario was refused.
+    pub evidence: Option<Evidence>,
+    /// The recorded signals, for [`Report::to_vcd`] and the exports of `sim-trace`.
+    #[serde(skip)]
+    pub trace: Trace,
+}
+
+impl Report {
+    /// A report of a scenario that did not run.
+    pub(crate) fn refused(name: &str, scenario: Option<&Scenario>, reason: String) -> Self {
+        let assertions = scenario.into_iter().flat_map(|s| &s.assertions);
+        let not_run = |a: &serde_saphyr::Spanned<crate::Assertion>| AssertionResult {
+            id: a.value.id.clone(),
+            requirements: a.value.requirements.clone(),
+            check: a.value.kind.name().into(),
+            verdict: Verdict::Error,
+            expected: String::new(),
+            observed: "not evaluated".into(),
+            evidence: vec![],
+            evidence_omitted: 0,
+        };
+        Report {
+            format: "e200-sim-result",
+            schema: 1,
+            name: scenario.map_or(name, |s| &s.name).into(),
+            verdict: Verdict::Error,
+            completion: Completion {
+                verdict: Verdict::Error,
+                reason,
+                end_time_ps: "0".into(),
+            },
+            assertions: assertions.map(not_run).collect(),
+            contention: vec![],
+            lost_edges: "0".into(),
+            evidence: None,
+            trace: Trace::default(),
+        }
+    }
+
+    pub(crate) fn invalid(
+        name: &str,
+        scenario: Option<&Scenario>,
+        errors: &[ScenarioError],
+    ) -> Self {
+        let lines: Vec<_> = errors.iter().map(ToString::to_string).collect();
+        Self::refused(name, scenario, lines.join("\n"))
+    }
+
+    pub fn to_json(&self) -> String {
+        // The report holds only strings, numbers and lists of them, which always serialize.
+        serde_json::to_string_pretty(self).unwrap_or_default() + "\n"
+    }
+
+    pub fn to_vcd(&self) -> String {
+        sim_trace::to_vcd(&self.trace, concat!("e200-sim ", env!("CARGO_PKG_VERSION")))
+    }
+}
+
+pub(crate) fn result(
+    id: &str,
+    requirements: &[String],
+    check: &Check,
+    outcome: crate::check::Outcome,
+) -> AssertionResult {
+    let mut evidence = outcome.evidence;
+    let omitted = evidence.len().saturating_sub(MAX_EVIDENCE);
+    if omitted > 0 {
+        evidence.drain(MAX_EVIDENCE / 2..MAX_EVIDENCE / 2 + omitted);
+    }
+    AssertionResult {
+        id: id.into(),
+        requirements: requirements.to_vec(),
+        check: check.name().into(),
+        verdict: outcome.verdict,
+        expected: outcome.expected,
+        observed: outcome.observed,
+        evidence,
+        evidence_omitted: omitted,
+    }
+}
+
+/// Escapes text for XML 1.0, which has no form for most control characters.
+fn xml(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '&' => out += "&amp;",
+            '<' => out += "&lt;",
+            '>' => out += "&gt;",
+            '"' => out += "&quot;",
+            '\n' | '\t' | '\r' => {
+                let _ = write!(out, "&#{};", u32::from(c));
+            }
+            c if c < ' ' || matches!(c, '\u{FFFE}' | '\u{FFFF}') => out.push('\u{FFFD}'),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn case(out: &mut String, suite: &str, name: &str, verdict: Verdict, message: &str) {
+    let _ = write!(
+        out,
+        "    <testcase classname=\"{}\" name=\"{}\"",
+        xml(suite),
+        xml(name)
+    );
+    let element = match verdict {
+        Verdict::Pass => {
+            *out += "/>\n";
+            return;
+        }
+        Verdict::Fail => "failure",
+        // JUnit has no undecided state. `skipped` would look like success.
+        Verdict::Inconclusive | Verdict::Error => "error",
+    };
+    let _ = writeln!(
+        out,
+        ">\n      <{element} type=\"{verdict}\" message=\"{}\"/>\n    </testcase>",
+        xml(message)
+    );
+}
+
+/// JUnit XML with one suite per scenario. The test case `run` tells whether the run completed.
+///
+/// Purpose: Let continuous integration count every result that is not a pass as a problem.
+/// Reference: Req: SCN-020, SAFE-009, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn to_junit(reports: &[Report]) -> String {
+    let mut out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n".to_owned();
+    for r in reports {
+        // An undecided run whose parts all pass, such as one without assertions, needs a reason.
+        let parts = r.assertions.iter().map(|a| a.verdict);
+        let worst = parts.fold(r.completion.verdict, Verdict::max);
+        let run = if worst < r.verdict {
+            r.verdict
+        } else {
+            r.completion.verdict
+        };
+        let verdicts: Vec<_> = r
+            .assertions
+            .iter()
+            .map(|a| a.verdict)
+            .chain([run])
+            .collect();
+        let failures = verdicts.iter().filter(|v| **v == Verdict::Fail).count();
+        let passed = verdicts.iter().filter(|v| **v == Verdict::Pass).count();
+        let _ = writeln!(
+            out,
+            "  <testsuite name=\"{}\" tests=\"{}\" failures=\"{failures}\" errors=\"{}\" skipped=\"0\">",
+            xml(&r.name),
+            verdicts.len(),
+            verdicts.len() - failures - passed
+        );
+        case(&mut out, &r.name, "run", run, &r.completion.reason);
+        for a in &r.assertions {
+            let message = format!("expected: {}. observed: {}", a.expected, a.observed);
+            case(&mut out, &r.name, &a.id, a.verdict, &message);
+        }
+        out += "  </testsuite>\n";
+    }
+    out + "</testsuites>\n"
+}
