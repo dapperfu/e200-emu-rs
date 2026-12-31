@@ -1,0 +1,38 @@
+# flexcan_receive: Core 0 waits for a CAN frame and lights an LED.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - can.c: message buffer 4 of CAN_0 takes the standard identifier 0x555. RXMGMASK compares every bit,
+#   so 0x554 is not taken.
+# - main_z4_0.c: after the first frame PA7 becomes an output, which is low: DS5 lights.
+# - The frame "Hello" has 84 bits of 2 us, so 168 us. The buffer may be filled up to two bits before the
+#   end. 20 us are allowed for the program.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_flexcan_receive
+description: Core 0 waits for a CAN frame and lights an LED.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/flexcan_receive.elf
+
+duration: 20ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 10ms, can: {network: dut.CAN0, id: 0x554, data: 48 65 6c 6c 6f}}
+  - {id: hello, at: 12ms, can: {network: dut.CAN0, id: 0x555, data: 48 65 6c 6c 6f}}
+
+assertions:
+  - {id: dark-without-a-frame, requirements: [ACC-012], level_throughout: {signal: dut.DS5, between: [0ms, 12ms], equals: dark}}
+  - {id: reacts, requirements: [ACC-012], response: {after: {stimulus: hello}, not_before: 164us, within: 190us, stays_until: 20ms, signal: dut.DS5, becomes: lit}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
