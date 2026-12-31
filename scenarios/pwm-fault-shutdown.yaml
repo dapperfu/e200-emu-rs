@@ -1,12 +1,9 @@
 # The PWM fault shutdown of SCN-015: an external active-low fault stops a 1 kHz, 40 % PWM.
 #
-# STATUS: checked by the parser only. No firmware for it exists in this repository, so it needs
-# one before it can run. The examples that use FlexPWM do not enable a fault input.
-#
-# The firmware must
-# - put FlexPWM_0 A0 on PA11 (J1-1) at 1 kHz with a duty cycle of 40 %,
-# - select FlexPWM_0 FAULT0 on PA9 (J6-17), active low, and let it switch A0 off to low,
-# - keep A0 off until it is told otherwise.
+# The firmware is our own: firmware/acceptance/pwm-fault, built by firmware/acceptance/build.sh. It
+# - puts FlexPWM_0 A0 on PA11 (J1-1) at 1 kHz with a duty cycle of 40 %,
+# - selects FlexPWM_0 FAULT0 on PA9 (J6-17), active low, and lets it switch A0 off to low,
+# - never clears the fault, so A0 stays off. The CPU takes no part in the shutdown.
 # The frequency, the duty cycle and the 100 us deadline come from SCN-015. The tolerances of 1 %
 # and the times are inputs of this test, not properties of the MCU (SCN-016).
 schema: 1
@@ -19,7 +16,7 @@ devices:
     revision: "2"
     package: MPC5744P-LQFP144
     board: DEVKIT-MPC5744P
-    firmware: {path: firmware/pwm-fault.elf}
+    firmware: {path: target/firmware/elf/pwm-fault.elf}
 
 duration: 100ms
 timing: instruction-timed
