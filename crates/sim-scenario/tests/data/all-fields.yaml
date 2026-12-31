@@ -31,9 +31,9 @@ nets:
   link: {connect: [dut.J1-5, peer.PA12]}
   bus: {connect: [dut.PA0]}
 components:
-  door: {switch: {signal: bus, closes_to: low, pull: high}}
+  door: {switch: {signal: bus, closes_to: low, pull: high, ohms: 4700}}
   knob: {potentiometer: {signal: dut.PB10, low: 0V, high: 5V}}
-  pullup: {pull: {signal: link, to: high}}
+  pullup: {pull: {signal: link, to: high, ohms: 10000}}
   rail: {source: {signal: dut.PB9, voltage: 1.2V}}
 stimuli:
   - {id: start, at: 1ms, drive: {signal: dut.PA1, value: high, strength: weak, source: bench}}

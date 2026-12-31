@@ -1,0 +1,40 @@
+# edma: The eDMA copies a text and then blinks an LED, started by software.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - Channel 1 writes 1, 0, 1, 0 and so on, 12 bytes, to the output register of PA10 (DS4).
+# - The loop starts another transfer until CITER reads 1. It reads CITER right after a start, without
+#   waiting for the end of that transfer. So it depends on the bus whether the loop ends before the last
+#   byte (DS4 stays dark) or after it (DS4 stays lit). A comment in the source says that the loop ends
+#   at the last one. Both are accepted here: 10 or 11 edges.
+# - crates/sim-board/tests/mpc5748g.rs looks at the text in the RAM.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_edma
+description: The eDMA copies a text and then blinks an LED, started by software.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/edma.elf
+
+duration: 40ms
+timing: functional
+strict: true
+
+# The resistor of the LED holds the pin high before the program drives it.
+components:
+  led: {pull: {signal: dut.PA10, to: high}}
+
+assertions:
+  - {id: led, requirements: [ACC-012], edge_count: {signal: dut.DS4, between: [0ms, 40ms], edge: falling, count: {min: 5, max: 6}}}
+  - {id: led-off, requirements: [ACC-012], edge_count: {signal: dut.DS4, between: [0ms, 40ms], edge: rising, count: {min: 5, max: 6}}}
+  - {id: ends, requirements: [ACC-012], no_edge: {signal: dut.DS4, between: [20ms, 40ms]}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

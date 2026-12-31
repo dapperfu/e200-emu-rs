@@ -26,12 +26,33 @@ impl Logic {
     }
 }
 
-/// Drive strength. A strong driver overrides a weak one, such as a pull resistor.
+/// Drive strength. A stronger driver overrides a weaker one.
+///
+/// Purpose: Order an output, a resistor outside the chip and the pull inside a pad.
+/// Rationale: Table 15 (3.3 V, page 24) and Table 17 (5 V, page 26) of the MPC5748G Data Sheet
+/// Rev. 6 give the pull inside a pad as a current of 15 to 50 uA and 30 to 80 uA, and up to
+/// 85 and 130 uA for an input-only pad. Across 10 kOhm that is less than the input thresholds
+/// allow, so the resistor sets the level.
+/// Assumptions: The MPC5744P has pads like that. Its data sheet is not in the references.
+/// Constraints: A much larger resistor would lose on a board. Nothing here can tell.
+/// Reference: Req: PAD-011, PAD-012, PAD-013, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Strength {
+    /// The pull-up or pull-down inside a pad.
     Weak,
+    /// A resistor outside the chip, of about 10 kOhm or less.
+    Resistor,
+    /// An output or a source.
     Strong,
 }
+
+/// Resistances in Ohm that [`Strength::Resistor`] stands for.
+///
+/// At 10 kOhm the largest pull current of a pad still leaves the input at a valid level: 85 uA
+/// from 3.15 V leave 0.73 of the supply, and an input-only pad needs 0.72. An output is specified
+/// at 2 mA for 0.2 of the supply (Voh, Vol). From 5.5 V that takes at least 2.2 kOhm.
+/// Source: MPC5748G Data Sheet Rev. 6, Tables 15 and 17, pages 23 to 26.
+pub const PULL_OHMS: std::ops::RangeInclusive<u32> = 2_200..=10_000;
 
 /// The value one driver puts on a net.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -68,6 +89,12 @@ impl Drive {
         Drive::Active {
             level: if high { Level::High } else { Level::Low },
             strength: Strength::Weak,
+        }
+    }
+    pub const fn resistor(high: bool) -> Self {
+        Drive::Active {
+            level: if high { Level::High } else { Level::Low },
+            strength: Strength::Resistor,
         }
     }
     pub const fn analog(microvolts: i64) -> Self {

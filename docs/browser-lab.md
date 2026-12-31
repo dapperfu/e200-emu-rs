@@ -26,7 +26,7 @@ Then open `http://127.0.0.1:8080/`. A file URL does not work, because browsers d
 | View | Content |
 |---|---|
 | Core | Registers, disassembly or source, breakpoints and watchpoints. Select a register to change it. |
-| Board | Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive or record it. A potentiometer starts in the middle, and the page shows its voltage in the simulation. |
+| Board | Lamps, switches, potentiometers and every connector and package pin with its state. Select a pin to drive, pull or record it. A pull is a resistor outside the chip and wins against the pull inside the pad. A potentiometer starts in the middle, and the page shows its voltage in the simulation. |
 | Wiring | Connections between endpoints, and faults, also of memory cells |
 | CAN | Frames of one network, filter by identifier, send a frame |
 | Memory | Hexadecimal view and write |

@@ -80,10 +80,12 @@ On the DEVKIT-MPC5744P the potentiometer hangs on the reference, so `turn` is re
 
 | Component | Fields | Effect |
 |---|---|---|
-| `switch` | `signal`, `closes_to`, `pull` | Drives `closes_to` strongly while pressed. `pull` is a weak level all the time |
+| `switch` | `signal`, `closes_to`, `pull`, `ohms` | Drives `closes_to` strongly while pressed. `pull` is a resistor to that level all the time |
 | `potentiometer` | `signal`, `low`, `high` | Drives a voltage between `low` and `high` after its first `turn` |
-| `pull` | `signal`, `to` | Weak level from time 0 |
+| `pull` | `signal`, `to`, `ohms` | Resistor to that level from time 0 |
 | `source` | `signal`, `voltage` | Voltage from time 0 |
+
+A pull of a scenario or of a board is a resistor outside the chip. An output wins against it, and it wins against the pull inside a pad. Two pulls outside the chip in opposite directions are contention. This is a rule, not a calculation: the MPC5748G Data Sheet Rev. 6 gives the pull of a pad as 15 to 50 uA at 3.3 V (Table 15, page 24) and 30 to 80 uA at 5 V (Table 17, page 26), and the pull-down of an input-only pad as up to 85 and 130 uA. At 10 kOhm the resistor still sets a valid level. A very large one, such as 1 MOhm, would lose on a board, and a very small one could overload an output. `ohms` is optional, for the value on the schematic. Values outside 2200 to 10000 are refused, because the rule does not hold for all of them. Without `ohms` the scenario states that the resistor is in that range. The data sheet of the MPC5744P is not in the references, so the same rule is an assumption there.
 
 Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. A board potentiometer stands in the middle until its first `turn`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
 
@@ -93,7 +95,7 @@ Each entry has `at`, optionally `id`, and one action.
 
 | Action | Fields |
 |---|---|
-| `drive` | `signal`, `value`: `low`, `high`, `unknown`, `release` or a voltage. `strength`: `strong` (default) or `weak`. `source` |
+| `drive` | `signal`, `value`: `low`, `high`, `unknown`, `release` or a voltage. `strength`: `strong` (default), `resistor` or `weak`, which is the strength of the pull inside a pad. `source` |
 | `release` | `signal`, `source` |
 | `periodic` | `signal`, `period`, `high`, `count`, `source`. Each period starts high. It stays low after the last one |
 | `waveform` | `signal`, `points: [{after, value}]`, `repeat: {period, count}`, `source` |

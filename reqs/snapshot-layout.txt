@@ -1,4 +1,4 @@
-version 11
+version 12
 crates/e200-core/src/core.rs Core 9d628cb928ef02aa
 crates/e200-core/src/core.rs CoreConfig 40136f6b8e3bba58
 crates/e200-core/src/core.rs ResetKind 9c12eaaf58b7acf7
@@ -105,7 +105,7 @@ crates/sim-nets/src/resolve.rs Thresholds 99c7a404da47acd2
 crates/sim-nets/src/signal.rs Drive 753e4884a3b51c44
 crates/sim-nets/src/signal.rs Level d2f67a9737b4921b
 crates/sim-nets/src/signal.rs Logic 510a3492e4ea80d5
-crates/sim-nets/src/signal.rs Strength b3e64a720fc008c8
+crates/sim-nets/src/signal.rs Strength e6ad953c1c21b358
 crates/sim-pads/src/bank.rs Input 98940b06f516a3a0
 crates/sim-pads/src/bank.rs PadBank 9762c17e3e851a35
 crates/sim-pads/src/bank.rs PadEvent 414bab200efb7ccd

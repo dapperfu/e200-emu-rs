@@ -4,8 +4,11 @@
 #
 # usage: tools/firmware/build-mpc5748g.sh [example...]
 # Each example has one program per core. They are joined into target/firmware/mpc5748g/<name>.elf.
-# The sources are the commit checked out in the submodule, exported with `git archive`.
+# Without a name, all examples are built that hold one program per core.
+# The sources are the commit checked out in the submodule, exported with `git archive`. Nothing is
+# written to the submodule.
 #
+# MPC5748G_EXAMPLES  another checkout, or a folder of sources without git
 # LLVM_DIR  directory with bin/clang, bin/ld.lld and compiler-rt for the e200
 set -euo pipefail
 tools=$(cd "$(dirname "$0")" && pwd)
@@ -13,16 +16,23 @@ root=$(git -C "$tools" rev-parse --show-toplevel)
 examples=${MPC5748G_EXAMPLES:-$root/firmware/DEVKIT-MPC5748G-Examples}
 out=$root/target/firmware/mpc5748g
 llvm=${LLVM_DIR:-$HOME/.platformio/packages/toolchain-powerpc-e200-vle}
-[ $# -gt 0 ] || set -- hello hello_pll sema4
 
-[ -e "$examples/.git" ] || { echo "submodule is not checked out: $examples" >&2; exit 2; }
+[ -e "$examples/make/cores.txt" ] || { echo "submodule is not checked out: $examples" >&2; exit 2; }
 [ -x "$llvm/bin/clang" ] || { echo "no clang in $llvm, set LLVM_DIR" >&2; exit 2; }
-commit=$(git -C "$examples" rev-parse HEAD)
 
 src=$out/src
 rm -rf "$src"
 mkdir -p "$src" "$out/bin"
-git -C "$examples" archive "$commit" | tar -x -C "$src"
+if [ -e "$examples/.git" ]; then
+  commit=$(git -C "$examples" rev-parse HEAD)
+  git -C "$examples" archive "$commit" | tar -x -C "$src"
+else
+  commit=unversioned
+  cp -r "$examples/." "$src"
+fi
+# cores.txt also lists examples that are not in the repository.
+[ $# -gt 0 ] || set -- $(sed -n 's/^example=\([^ ]*\) core=0 dir=\([^ ]*\) .* kind=core$/\1 \2/p' "$src/make/cores.txt" |
+  while read -r name dir; do [ ! -d "$src/$dir" ] || echo "$name"; done)
 for t in clang clang++ ld.lld llvm-objcopy llvm-objdump llvm-size llvm-nm llvm-ar; do
   ln -sfn "$llvm/bin/$t" "$out/bin/powerpc-unknown-eabi-$t"
 done

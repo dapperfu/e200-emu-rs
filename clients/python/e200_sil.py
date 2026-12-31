@@ -27,6 +27,9 @@ LOW: Drive = {"state": "low"}
 HIGH: Drive = {"state": "high"}
 UNKNOWN: Drive = {"state": "unknown"}
 RELEASED: Drive = {"state": "released"}
+# A resistor outside the chip. It wins against the pull of a pad and loses against an output.
+PULL_DOWN: Drive = {"state": "low", "strength": "resistor"}
+PULL_UP: Drive = {"state": "high", "strength": "resistor"}
 
 
 def analog(microvolts: int) -> Drive:

@@ -144,6 +144,7 @@ fn drive_text(d: Drive) -> String {
         Drive::Active { level, strength } => {
             let strength = match strength {
                 Strength::Weak => "weak",
+                Strength::Resistor => "resistor",
                 Strength::Strong => "strong",
             };
             match level {
@@ -207,12 +208,15 @@ pub fn parse_kind(kind: &str) -> Control<BreakKind> {
     })
 }
 
-/// `level` is `release`, `low`, `high`, `weak-low`, `weak-high`, or a voltage such as `uv:1650000`.
+/// `level` is `release`, `low`, `high`, a voltage such as `uv:1650000`, `resistor-low` or
+/// `resistor-high` for a pull outside the chip, and `weak-low` or `weak-high` for one as in a pad.
 fn parse_drive(level: &str) -> Control<Drive> {
     Ok(match level {
         "release" => Drive::Released,
         "low" => Drive::strong(false),
         "high" => Drive::strong(true),
+        "resistor-low" => Drive::resistor(false),
+        "resistor-high" => Drive::resistor(true),
         "weak-low" => Drive::weak(false),
         "weak-high" => Drive::weak(true),
         _ => match level.strip_prefix("uv:").map(str::parse) {

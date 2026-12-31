@@ -1,0 +1,44 @@
+# linflexd_lin: LINFlexD_0 as LIN master sends frame 0x35 with "Hello   " again and again.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - The source wants 10417 baud and takes 80 MHz as the baud clock. LINFlexD_0 has F40 (RM table 9-6),
+#   so the program really sends 40 MHz / (16 * 480) = 5208 baud: 192 us per bit. This scenario expects
+#   what the program does.
+# - A frame has a break of 13 bits (MBL = 3), a delimiter of 1 bit (LINCR2[TBDE] = 0), and 11 characters
+#   of 10 bits: sync 0x55, identifier 0x35 with parity = 0xF5, 8 data bytes and the enhanced checksum
+#   0xB3. 124 bits take 23.808 ms and have 34 falling edges.
+# - The next frame follows at once, so 90 ms hold more than 3 frames and fewer than 4.
+# - crates/sim-board/tests/mpc5748g.rs reads all bits of a frame.
+# - The net stands for the LIN transceiver of the board, which returns the bus to PB3. LINFlexD compares
+#   what it sends with what it receives (RM 45.4.2.5.2). The pull-up is the one of the bus.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_linflexd_lin
+description: LINFlexD_0 as LIN master sends frame 0x35 again and again.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/linflexd_lin.elf
+
+duration: 100ms
+timing: functional
+strict: true
+
+nets:
+  lin: {connect: [dut.PB2, dut.PB3]}
+
+components:
+  bus: {pull: {signal: lin, to: high}}
+
+assertions:
+  - {id: frames, requirements: [ACC-012], edge_count: {signal: dut.PB2, between: [10ms, 100ms], edge: falling, count: {min: 102, max: 136}}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

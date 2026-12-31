@@ -1,0 +1,49 @@
+# i2c: I2C_1 as master sends the letter H to I2C_2 again and again.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - IBC = 0x20 divides F40 (RM table 9-6) by 160 (RM 44.6): SCL has 4 us, and a byte with its acknowledge
+#   bit takes 9 of them, 36 us.
+# - DS4 changes with every H that the slave received. The program starts the next byte within 4 us.
+# - The wires for that are part of the instructions in the source: PE1-PE8 and PE0-PE9. The pads have only
+#   pull-downs on (PUE = 1, PUS = 0), so the bus needs external pull-ups.
+#   The README asks for 10 kOhm. Against the 15 to 50 uA of the pull-downs (Data Sheet Rev. 6, table
+#   15, page 24) that is at least 2.65 V at 3.15 V, a high level.
+# - The line that turns on the output of PE8, SDA of the slave, is commented out. So no acknowledge
+#   reaches the bus. The program looks at RXAK only right after it wrote the address, when the bit still
+#   has its reset value 0, and does not notice.
+# - SDA carries 0, 1, 0, 0, 1, 0, 0, 0 and the missing acknowledge as 1: 3 rising edges in a byte.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_i2c
+description: I2C_1 as master sends the letter H to I2C_2 again and again.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/i2c.elf
+
+duration: 40ms
+timing: functional
+strict: true
+
+nets:
+  sda: {connect: [dut.PE1, dut.PE8]}
+  scl: {connect: [dut.PE0, dut.PE9]}
+components:
+  sda_pull: {pull: {signal: dut.PE1, to: high}}
+  scl_pull: {pull: {signal: dut.PE0, to: high}}
+  led: {pull: {signal: dut.PA10, to: high}}
+
+assertions:
+  - {id: bytes, requirements: [ACC-012], edge_count: {signal: dut.PA10, between: [20ms, 40ms], edge: any, count: {min: 499, max: 556}}}
+  - {id: scl, requirements: [ACC-012], edge_count: {signal: dut.PE0, between: [20ms, 40ms], edge: rising, count: {min: 4491, max: 5000}}}
+  - {id: sda, requirements: [ACC-012], edge_count: {signal: dut.PE1, between: [20ms, 40ms], edge: rising, count: {min: 1497, max: 1667}}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

@@ -134,8 +134,9 @@ fn strong() -> Strength {
 // ---- Signals ----
 
 wire! {
+    /// `weak` is the pull inside a pad, `resistor` a pull outside the chip.
     #[derive(Copy)]
-    pub enum Strength { Weak, Strong }
+    pub enum Strength { Weak, Resistor, Strong }
 
     /// The contribution of one external driver.
     #[derive(Copy)]
@@ -199,6 +200,7 @@ impl From<Drive> for n::Drive {
             level,
             strength: match strength {
                 Strength::Weak => n::Strength::Weak,
+                Strength::Resistor => n::Strength::Resistor,
                 Strength::Strong => n::Strength::Strong,
             },
         }
@@ -211,6 +213,7 @@ impl From<n::Drive> for Drive {
         };
         let strength = match strength {
             n::Strength::Weak => Strength::Weak,
+            n::Strength::Resistor => Strength::Resistor,
             n::Strength::Strong => Strength::Strong,
         };
         match level {

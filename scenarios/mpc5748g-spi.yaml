@@ -1,0 +1,44 @@
+# spi: DSPI_3 as master and SPI_0 as slave exchange 16 bits all the time.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - CTAR0 = 0x78021004 with F80 (RM table 9-6): 80 MHz / 5 / 16 = 1 MHz, 16 bits, CPOL = CPHA = 0.
+# - PCS0 is low from tCSC = 4 clocks = 50 ns before the first edge to tASC = 2 clocks = 25 ns after the
+#   last one. 16 bits have 32 edges, so 15.5 us between them: 15.575 us (RM 40.5.6.1).
+# - The next frame follows after the program has read both sides, within 5 us.
+# - The wires for that are part of the instructions in the source: PG2-PI14, PG5-PG12, PG4-PF7, PG3-PI15.
+# - The master sends 0x5678 and the slave 0x1234. crates/sim-board/tests/mpc5748g.rs reads what each
+#   received from the RAM. The two variables have their names swapped in the source.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_spi
+description: DSPI_3 as master and SPI_0 as slave exchange 16 bits all the time.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/spi.elf
+
+duration: 25ms
+timing: functional
+strict: true
+
+nets:
+  mosi: {connect: [dut.PG2, dut.PI14]}
+  miso: {connect: [dut.PG5, dut.PG12]}
+  sck: {connect: [dut.PG4, dut.PF7]}
+  pcs: {connect: [dut.PG3, dut.PI15]}
+
+assertions:
+  - {id: sck-high, requirements: [ACC-012], pulse_width: {signal: dut.PG4, level: high, between: [20ms, 25ms], equals: 500ns, tolerance: 1ns}}
+  - {id: pcs-low, requirements: [ACC-012], pulse_width: {signal: dut.PG3, level: low, between: [20ms, 25ms], equals: 15575ns, tolerance: 1ns}}
+  - {id: frames, requirements: [ACC-012], edge_count: {signal: dut.PG3, between: [20ms, 25ms], edge: falling, count: {min: 243, max: 321}}}
+  - {id: clocks, requirements: [ACC-012], edge_count: {signal: dut.PG4, between: [20ms, 25ms], edge: rising, count: {min: 3872, max: 5136}}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

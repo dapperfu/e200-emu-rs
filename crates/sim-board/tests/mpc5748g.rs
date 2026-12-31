@@ -319,9 +319,9 @@ fn cores_share_memory_and_interrupt_each_other() {
 
 /// A program of DEVKIT-MPC5748G-Examples, built by `tools/firmware/build-mpc5748g.sh`.
 fn example(name: &str) -> Option<Bench> {
-    example_with(name, true)
+    example_with(name, |_| ())
 }
-fn example_with(name: &str, watchdog: bool) -> Option<Bench> {
+fn example_with(name: &str, change: impl FnOnce(&mut SimConfig)) -> Option<Bench> {
     let root = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../target/firmware/mpc5748g"
@@ -333,7 +333,7 @@ fn example_with(name: &str, watchdog: bool) -> Option<Bench> {
     }
     let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
     (config.strict, config.fidelity) = (true, Fidelity::Functional);
-    config.devices[0].watchdog = watchdog;
+    change(&mut config);
     Some(loaded(config, &program(&path)))
 }
 /// The LEDs that are on. All of them are active low (DEVKIT-MPC5748G schematic, SCH-29030).
@@ -381,7 +381,7 @@ fn hello() {
 /// Verifies MCU-007. A chip with UTEST_MISC[SWT_0_DIS] = 0 in a DCF record has no such reset.
 #[test]
 fn hello_without_a_watchdog() {
-    let Some(mut b) = example_with("hello", false) else {
+    let Some(mut b) = example_with("hello", |c| c.devices[0].watchdog = false) else {
         return;
     };
     run(&mut b, ms(50));
@@ -433,4 +433,252 @@ fn sema4() {
     assert!(set(&mut b, "SW4", false, 9).is_empty());
     run(&mut b, ms(50));
     assert_eq!(b.resets(), []);
+}
+
+/// Runs an example with wires between its pins, and reads `length` bytes at `symbol` of core 0.
+fn result(
+    name: &str,
+    wires: &[&[&str]],
+    t: SimTime,
+    symbol: &str,
+    length: usize,
+) -> Option<Vec<u8>> {
+    let mut b = example(name)?;
+    for (i, pins) in wires.iter().enumerate() {
+        let pins: Vec<String> = pins.iter().map(|p| format!("dut.{p}")).collect();
+        b.connect(&format!("wire{i}"), &pins).unwrap();
+    }
+    run(&mut b, t);
+    assert!(b.resets().is_empty());
+    let at = address(name, symbol);
+    Some(b.read_memory(&core(0), at, length).unwrap())
+}
+/// Address of a symbol of core 0. The joined ELF has none.
+fn address(name: &str, symbol: &str) -> u32 {
+    let path = format!(
+        "{}/../../target/firmware/mpc5748g/src/build/{name}/core0/flash/{name}.elf",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let elf = e200_debug::Firmware::parse(&std::fs::read(path).unwrap()).unwrap();
+    let all = elf.symbols();
+    all.iter().find(|s| s.name == symbol).unwrap().address
+}
+
+/// Verifies ACC-012. The periods come from scenarios/mpc5748g-emios.yaml, in counts of 1 us.
+#[test]
+fn emios_measures_its_own_pwm() {
+    let wires: &[&[&str]] = &[&["PF6", "PH3", "PH4"]];
+    for (symbol, us) in [("period_in_usec", 200_u32), ("duty_in_usec", 19)] {
+        let Some(v) = result("emios", wires, ms(60), symbol, 4) else {
+            return;
+        };
+        assert_eq!(v, us.to_be_bytes(), "{symbol}");
+    }
+}
+
+/// Verifies ACC-012. The master sends 0x5678 and the slave 0x1234. The names are swapped in spi.c.
+#[test]
+fn spi_exchanges_two_words() {
+    let wires: &[&[&str]] = &[
+        &["PG2", "PI14"],
+        &["PG5", "PG12"],
+        &["PG4", "PF7"],
+        &["PG3", "PI15"],
+    ];
+    for (symbol, word) in [("RecDataMaster", 0x5678_u32), ("RecDataSlave", 0x1234)] {
+        let Some(v) = result("spi", wires, ms(25), symbol, 4) else {
+            return;
+        };
+        assert_eq!(v, word.to_be_bytes(), "{symbol}");
+    }
+}
+
+/// Verifies ACC-012. The thirteenth byte is 0 whether or not the last transfer happens.
+#[test]
+fn edma_copies_a_text() {
+    if let Some(v) = result("edma", &[], ms(40), "TCD0_Destination", 13) {
+        assert_eq!(v, b"Hello World\n\0");
+    }
+}
+
+/// Verifies ACC-012. smpu.c lets core 0 only read the last 4 KiB of the RAM, writes 0xAAAAAAAA there
+/// before that and 0x55555555 after it, and expects to read the first value.
+/// It cannot: the word belongs to core 2, whose start-up has not written it yet. The RAM has ECC
+/// over 64 bits (RM 57.4.8.5), so the first write already ends in a machine check, and core 2
+/// clears the word later.
+/// The second run gives the word a valid ECC first. Then only the SMPU can refuse the second write.
+#[test]
+fn smpu_refuses_a_write() {
+    let Some(mut b) = example("smpu") else {
+        return;
+    };
+    run(&mut b, ms(30));
+    assert!(b.resets().is_empty());
+    assert_eq!(b.read_memory(&core(0), 0x400B_F000, 4).unwrap(), [0; 4]);
+
+    let mut b = example_with("smpu", |c| c.strict = false).unwrap();
+    // After the call of initSMPU(), and after the second write. The failed store is an asynchronous
+    // machine check (e200z4 core manual, 5.7.2), so MCSRR0 is at the next instruction, and the
+    // handler skips that one too.
+    for (at, word) in [(0x0100_2CDA, [0; 4]), (0x0100_2CEC, [0xAA; 4])] {
+        b.set_breakpoint(&core(0), BreakKind::Execute, at, 2)
+            .unwrap();
+        let stop = b.run_until(ms(30)).unwrap();
+        assert!(matches!(stop, StopReason::Breakpoint { .. }), "{stop:?}");
+        assert_eq!(b.read_memory(&core(0), 0x400B_F000, 4).unwrap(), word);
+        b.write_memory(&core(0), 0x400B_F000, &[0xAA; 8]).unwrap();
+    }
+    assert_eq!(gpr(&b, 0, 3), 0x5555_5555);
+}
+
+/// Verifies ACC-012. IFER0 of the SIUL2 gets 0x55555555 through the mirror area, which locks it,
+/// and GCR[HLB] locks the lock (RM 79.7). The three writes after that end in a machine check each.
+/// Without protection the value would be 0x66666666, and 0x11111111 if the unlocking failed.
+#[test]
+fn reg_protection_keeps_a_locked_value() {
+    let Some(mut b) = example("reg_protection") else {
+        return;
+    };
+    run(&mut b, ms(30));
+    assert!(b.resets().is_empty());
+    let read = |at, n| b.read_memory(&core(0), at, n).unwrap();
+    assert_eq!(read(0xFFFC_0038, 4), [0x55; 4]);
+    assert_eq!(read(0xFFFC_3FFC, 4)[0] >> 7, 1);
+}
+
+/// Verifies ACC-012. Expected before the first run:
+/// The receive buffer gets the low byte of each of the 256 commands in edma.c. Three of those are
+/// not the number of their place: 120 at 129, 154 at 164 and 201 at 202.
+#[test]
+fn spi_dma_moves_256_bytes() {
+    let wires: &[&[&str]] = &[
+        &["PG2", "PI14"],
+        &["PG5", "PG12"],
+        &["PG4", "PF7"],
+        &["PG3", "PI15"],
+    ];
+    let Some(v) = result("spi_dma", wires, ms(25), "ReceiveBuffer", 256) else {
+        return;
+    };
+    let mut sent: Vec<u8> = (0..=255).collect();
+    (sent[129], sent[164], sent[202]) = (120, 154, 201);
+    assert_eq!(v, sent);
+}
+
+/// Verifies ACC-012. Expected before the first run:
+/// The eDMA copies the 16 bytes at the output of the receive FIFO (RM Rev. 7.1, 43.4.33) once:
+/// flags and length, the identifier 0x555 in bits 28 to 18, and "Hello". CSR[DREQ] then turns the
+/// channel off, so the second frame stays in the FIFO.
+/// main() never sets MSR[EE], so DMA_0_ISR does not run and DMA_INT keeps the flag of channel 0.
+/// The program leaves RXFGMASK undefined (43.4.17). Only an identifier equal to the filter is
+/// accepted with every mask, so the test sends no other one.
+#[test]
+fn flexcan_dma_receives_one_frame() {
+    let Some(mut b) = example("flexcan_dma_receive") else {
+        return;
+    };
+    for (t, data) in [(ms(20), b"Hello"), (ms(22), b"World")] {
+        run(&mut b, t);
+        let frame = CanFrame {
+            time: t,
+            id: 0x555,
+            extended: false,
+            remote: false,
+            fd: false,
+            brs: false,
+            esi: false,
+            data: data.to_vec(),
+            source: "external".into(),
+        };
+        b.can_send("dut.CAN0", frame).unwrap();
+    }
+    run(&mut b, ms(25));
+    assert!(b.resets().is_empty());
+    let v = b
+        .read_memory(&core(0), address("flexcan_dma_receive", "RxDATA"), 16)
+        .unwrap();
+    // IDE, RTR and DLC.
+    assert_eq!(v[1] & 0x3F, 5);
+    assert_eq!(v[4..8], (0x555_u32 << 18).to_be_bytes());
+    assert_eq!(&v[8..13], b"Hello");
+    let dma = |offset: u32| b.read_memory(&core(0), 0xFC0A_0000 + offset, 4).unwrap();
+    assert_eq!(dma(0x0C)[3] & 1, 0, "DMA_ERQ");
+    assert_eq!(dma(0x24)[3] & 1, 1, "DMA_INT");
+}
+
+/// Verifies ACC-012. Expected before the first run:
+/// The program writes one page of the 32 KB block at 0x00FB8000 and then erases the block. Bit 9 of
+/// LOCK0 and SEL0 is that block (RM Rev. 7.1, table 82-1). With the typical times of
+/// the Data Sheet Rev. 6, table 29, the page takes 73 us and the erase 217 ms.
+/// The first stop is the selection of the block, when the page is complete.
+#[test]
+fn flash_rw_programs_and_erases() {
+    let Some(mut b) = example("flash_rw") else {
+        return;
+    };
+    let (block, mcr) = (0x00FB_8000, 0xFFFE_0000);
+    let page = |b: &Bench| b.read_memory(&core(0), block, 32).unwrap();
+    b.set_breakpoint(&core(0), BreakKind::Write, mcr + 0x38, 4)
+        .unwrap();
+    let stop = b.run_until(ms(100)).unwrap();
+    assert!(matches!(stop, StopReason::Watchpoint { .. }), "{stop:?}");
+    let programmed: Vec<u8> = (1..=8).flat_map(|n| [n * 0x11; 4]).collect();
+    assert_eq!(page(&b), programmed);
+    b.clear_breakpoint(&core(0), BreakKind::Write, mcr + 0x38)
+        .unwrap();
+    let start = b.now();
+    run(&mut b, SimTime(start.0 + ms(216).0));
+    let done = |b: &Bench| b.read_memory(&core(0), mcr, 4).unwrap()[2] & 4;
+    assert_eq!(done(&b), 0);
+    run(&mut b, SimTime(start.0 + ms(218).0));
+    assert_eq!(done(&b), 4);
+    assert_eq!(page(&b), [0xFF; 32]);
+    assert!(b.resets().is_empty());
+}
+
+/// Verifies ACC-012. The bits of a LIN frame, from scenarios/mpc5748g-linflexd-lin.yaml:
+/// a break of 13 bits, a delimiter, and 11 characters with start and stop bit, least significant
+/// bit first. The source wants 10417 baud. LINFlexD_0 has a clock of 40 and not 80 MHz
+/// (RM Rev. 7.1, table 9-6), so the program sends 5208 baud, 192 us per bit.
+#[test]
+fn linflexd_lin_sends_a_frame() {
+    const BIT: u64 = 192 * US;
+    let Some(mut b) = example("linflexd_lin") else {
+        return;
+    };
+    // The LIN transceiver of the board returns the bus to the receiver.
+    b.connect("lin", &["dut.PB2".into(), "dut.PB3".into()])
+        .unwrap();
+    b.capture(&["dut.PB2".into()]).unwrap();
+    run(&mut b, ms(60));
+    assert!(b.resets().is_empty());
+    let edges = b.edges(0, 1000).edges;
+    let start = edges.iter().find(|e| e.logic == Logic::Low).unwrap().time.0;
+    let level = |t: u64| {
+        let e = edges.iter().rev().find(|e| e.time.0 <= t).unwrap();
+        u8::from(e.logic == Logic::High)
+    };
+    let mut wanted = vec![0; 13];
+    wanted.push(1);
+    for byte in [&[0x55, 0xF5], &b"Hello   "[..], &[0xB3]].concat() {
+        wanted.push(0);
+        wanted.extend((0..8).map(|i| byte >> i & 1));
+        wanted.push(1);
+    }
+    let bits: Vec<u8> = (0..124).map(|n| level(start + n * BIT + BIT / 2)).collect();
+    assert_eq!(bits, wanted);
+    // Every edge of the frame is at a whole bit, and the next break follows the last stop bit.
+    let inside = edges
+        .iter()
+        .filter(|e| (start..start + 124 * BIT).contains(&e.time.0));
+    assert!(inside.clone().count() > 60);
+    for e in inside {
+        assert_eq!((e.time.0 - start) % BIT, 0, "{e:?}");
+    }
+    let next = edges
+        .iter()
+        .find(|e| e.time.0 >= start + 124 * BIT)
+        .unwrap();
+    assert_eq!(next.logic, Logic::Low);
+    assert!(next.time.0 < start + 125 * BIT);
 }

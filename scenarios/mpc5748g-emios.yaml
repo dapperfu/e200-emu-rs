@@ -1,0 +1,42 @@
+# emios: Two PWM signals, and the measurement of one of them.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - FS80 / 80 = 1 MHz counts all channels of eMIOS_0 and eMIOS_1.
+# - PF6 is eMIOS_0 channel 23 in OPWFMB mode with A = 19, B = 200 and EDPOL = 1. The counter runs from 1
+#   to B, the output becomes 1 at the match of A and 0 at the match of B (RM 35.6.1.1.9): period 200 us,
+#   19 us low and 181 us high. The comment "duty cycle count" would be the other way round.
+# - PJ4 (DS9) is eMIOS_1 channel 18 in OPWMB mode with A = 250 and B = 500 on the counter of channel 23,
+#   which runs from 1 to 1000 (RM 35.6.1.1.11): period 1 ms, 250 us high.
+# - The channels 5 and 6 of eMIOS_1 measure PF6 at PH3 and PH4. The wires for that are part of the
+#   instructions in the source. crates/sim-board/tests/mpc5748g.rs reads the results from the RAM.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_emios
+description: Two PWM signals, and the measurement of one of them.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/emios.elf
+
+duration: 60ms
+timing: functional
+strict: true
+
+nets:
+  measured: {connect: [dut.PF6, dut.PH3, dut.PH4]}
+
+assertions:
+  - {id: opwfmb-period, requirements: [ACC-012], period: {signal: dut.PF6, between: [20ms, 60ms], equals: 200us, tolerance: 13ns}}
+  - {id: opwfmb-low, requirements: [ACC-012], pulse_width: {signal: dut.PF6, level: low, between: [20ms, 60ms], equals: 19us, tolerance: 13ns}}
+  - {id: opwmb-period, requirements: [ACC-012], period: {signal: dut.PJ4, between: [20ms, 60ms], equals: 1ms, tolerance: 13ns}}
+  - {id: opwmb-high, requirements: [ACC-012], pulse_width: {signal: dut.PJ4, level: high, between: [20ms, 60ms], equals: 250us, tolerance: 13ns}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

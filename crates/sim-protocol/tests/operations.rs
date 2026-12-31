@@ -194,6 +194,13 @@ fn drives_have_explicit_states() {
     assert_eq!(state(&mut c)["state"], "high");
     c.ok("RELEASE", json!({"source": "a", "endpoint": "dut.PA0"}));
     assert_eq!(state(&mut c)["state"], "low");
+    // A resistor outside the chip wins against the pull of a pad and loses against an output.
+    let resistor = json!({"state": "high", "strength": "resistor"});
+    c.ok("DRIVE", drive("a", resistor));
+    assert_eq!(state(&mut c)["state"], "high");
+    c.ok("DRIVE", drive("b", json!({"state": "low"})));
+    assert_eq!(state(&mut c)["state"], "low");
+    c.ok("RELEASE", json!({"source": "a", "endpoint": "dut.PA0"}));
     c.ok("DRIVE", drive("b", json!({"state": "unknown"})));
     assert_eq!(state(&mut c)["state"], "unknown");
     c.ok("DRIVE", drive("b", json!({"state": "low"})));

@@ -1,0 +1,52 @@
+# bctu_pit_adc: The PIT starts a conversion of the potentiometer every second through the BCTU.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - PIT channel 3 expires every 40 000 001 clocks of 40 MHz (F40, RM table 9-6) and is trigger 23 of the
+#   BCTU (RM 34.4). TRGCFG[23] starts one conversion of ADC_1 channel 9, the potentiometer RV1.
+# - The program copies bits 11 to 4 of the result to DS11 down to DS4, lit for a 1, as the example adc
+#   does. After an empty loop it switches them off and waits for the next result.
+# - The loop has 655 350 passes. How long it takes depends on the compiler, but it is far from a second.
+# - 64.6484 % is code 0xA58: DS11, DS9, DS6 and DS4. 35.3516 % is 0x5A8: DS10, DS8, DS7 and DS5.
+# - The first result comes 1 s after the start-up, which takes less than 20 ms.
+# - The program never calibrates the ADC. The accuracy of such a conversion is not given (RM 32.6.11).
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_bctu_pit_adc
+description: The PIT starts a conversion of the potentiometer every second through the BCTU.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/bctu_pit_adc.elf
+
+duration: 2500ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 64.6484%}}
+  - {at: 1500ms, turn: {part: dut.RV1, to: 35.3516%}}
+
+assertions:
+  - {id: ds11-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS11, edge: falling}, {signal: dut.DS11, edge: rising}]}}
+  - {id: ds9-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS9, edge: falling}, {signal: dut.DS9, edge: rising}]}}
+  - {id: ds6-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS6, edge: falling}, {signal: dut.DS6, edge: rising}]}}
+  - {id: ds4-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS4, edge: falling}, {signal: dut.DS4, edge: rising}]}}
+  - {id: ds10-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS10, edge: falling}, {signal: dut.DS10, edge: rising}]}}
+  - {id: ds8-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS8, edge: falling}, {signal: dut.DS8, edge: rising}]}}
+  - {id: ds7-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS7, edge: falling}, {signal: dut.DS7, edge: rising}]}}
+  - {id: ds5-once, requirements: [ACC-012], edge_order: {between: [20ms, 2500ms], order: [{signal: dut.DS5, edge: falling}, {signal: dut.DS5, edge: rising}]}}
+  - {id: first-second, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [20ms, 1000ms], equals: dark}}
+  - {id: ds10-a-second-after-ds11, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS11, edge: falling, between: [1000ms, 1020ms]}}, not_before: 999995us, within: 1000005us, signal: dut.DS10, edge: falling}}
+  - {id: ds8-a-second-after-ds9, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS9, edge: falling, between: [1000ms, 1020ms]}}, not_before: 999995us, within: 1000005us, signal: dut.DS8, edge: falling}}
+  - {id: ds7-a-second-after-ds6, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS6, edge: falling, between: [1000ms, 1020ms]}}, not_before: 999995us, within: 1000005us, signal: dut.DS7, edge: falling}}
+  - {id: ds5-a-second-after-ds4, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS4, edge: falling, between: [1000ms, 1020ms]}}, not_before: 999995us, within: 1000005us, signal: dut.DS5, edge: falling}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

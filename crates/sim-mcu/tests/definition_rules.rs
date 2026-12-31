@@ -388,3 +388,44 @@ fn syntax_errors_name_file_and_line() {
         "device.toml: peripheral SGEN_0: unknown model `sine`"
     );
 }
+
+/// Verifies MCU-003. A block that lost its clock would stand still without a message.
+#[test]
+fn a_block_without_its_clock_is_refused() {
+    let edma = "clock = { bus = \"HALFSYS_CLK\" }\n";
+    let at = DEVICE.find("name = \"DMA_0\"").unwrap();
+    let broken = DEVICE[..at].to_owned() + &swap(&DEVICE[at..], edma, "");
+    let e = load(&broken, PADS);
+    expect(
+        &e,
+        "device.toml",
+        "peripheral DMA_0",
+        "the clock input `bus` has no clock and no reason in `no_clock`",
+    );
+    assert!(e[0].to_string().starts_with("device.toml"), "{}", e[0]);
+    // Also one of two inputs, and a block whose model counts no clock.
+    device(
+        "reference = \"IRCOSC\", crystal = \"XOSC\" }",
+        "crystal = \"XOSC\" }",
+        "peripheral CMU_0",
+        "`reference` has no clock",
+    );
+    device(
+        "clock = { bus = \"PBRIDGE_CLK\" } # Addendum Rev. 2, Figure 2-8\n",
+        "",
+        "peripheral WKPU",
+        "the block has no clock",
+    );
+    device(
+        "no_clock = { rti = \"",
+        "no_clock = { rti = \"\", x = \"",
+        "peripheral PIT_0",
+        "gives no reason for `rti`",
+    );
+    device(
+        "no_clock = { rti = \"",
+        "no_clock = { bus = \"twice\", rti = \"",
+        "peripheral PIT_0",
+        "`bus` is in `clock` and in `no_clock`",
+    );
+}

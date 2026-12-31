@@ -210,6 +210,12 @@ fn board_component_rules() {
         "empty voltage range",
     );
     board(
+        "pull_ohms = 10000",
+        "pull_ohms = 1000000",
+        "switch SW1",
+        "cannot represent a pull of 1000000 Ohm",
+    );
+    board(
         "clock = \"XOSC\"",
         "clock = \"YOSC\"",
         "crystal Y1",

@@ -83,6 +83,8 @@ export function board(ctx) {
     box.replaceChildren(el("p", { textContent: text }), el("div", { className: "bar" },
       button("Drive high", () => drive(pin.endpoint, "high"), pin.drivable),
       button("Drive low", () => drive(pin.endpoint, "low"), pin.drivable),
+      button("Pull up", () => drive(pin.endpoint, "resistor-high"), pin.drivable),
+      button("Pull down", () => drive(pin.endpoint, "resistor-low"), pin.drivable),
       button("Release", () => drive(pin.endpoint, "release"), pin.drivable),
       button("Record in analyzer", () => ctx.record(full(pin.endpoint)), signal),
       pin.drivable ? null : el("span", { className: "note", textContent: `A ${pin.kind} pin takes no external driver.` })));

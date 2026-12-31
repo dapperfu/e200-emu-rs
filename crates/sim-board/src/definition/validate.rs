@@ -2,6 +2,7 @@
 
 use super::{BoardFile, PACKAGE_PREFIX, Package, PackageFile, Pin};
 use sim_mcu::definition::{DefinitionError, Device, Pad, SCHEMA};
+use sim_nets::PULL_OHMS;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Sections of a board file that must carry a citation.
@@ -126,6 +127,19 @@ pub(super) fn board(
     let single = single.chain(f.switch.iter().map(|x| ("switch", &x.name, &x.pad)));
     for (kind, name, pad) in single {
         bonded(r, &format!("{kind} {name}"), pad);
+    }
+    for x in &f.switch {
+        let pulls = x.pull != sim_mcu::definition::Pull::None;
+        r.check(
+            !pulls || PULL_OHMS.contains(&x.pull_ohms),
+            &format!("switch {}", x.name),
+            || {
+                format!(
+                    "the net model cannot represent a pull of {} Ohm",
+                    x.pull_ohms
+                )
+            },
+        );
     }
     for x in &f.potentiometer {
         let entry = format!("potentiometer {}", x.name);
