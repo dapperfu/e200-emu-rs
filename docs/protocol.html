@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIL protocol - e200-rs</title>
+<meta name="description" content="Version 1. The protocol controls one simulation. crates/sim-protocol implements it without I/O, crates/sim-native carries it over sockets. protocol.schema.json is the exact definition of every message and is generated from the code. This">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Test firmware</p>
+<h1>SIL protocol</h1>
+<p>Version 1. The protocol controls one simulation. <code>crates/sim-protocol</code> implements it without I/O, <code>crates/sim-native</code> carries it over sockets. <a href="protocol.schema.json">protocol.schema.json</a> is the exact definition of every message and is generated from the code. This page describes what the schema cannot.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#messages">Messages</a></li>
+<li><a href="#operations">Operations</a></li>
+<li><a href="#errors">Errors</a></li>
+<li><a href="#order-and-long-runs">Order and long runs</a></li>
+<li><a href="#connections">Connections</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#host-can-bridge">Host CAN bridge</a></li>
+<li><a href="#clients">Clients</a></li>
+</ul></nav>
+<h2 id="messages">Messages</h2>
+<p>A message is one JSON object in UTF-8. On TCP and Unix sockets each message is one line that ends with LF or CR LF. On WebSocket each text message is one object without a line end.</p>
+<pre><code>{&quot;v&quot;:1,&quot;id&quot;:&quot;1&quot;,&quot;op&quot;:&quot;HELLO&quot;,&quot;params&quot;:{&quot;versions&quot;:[1]}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;1&quot;,&quot;ok&quot;:true,&quot;result&quot;:{&quot;version&quot;:1, ...}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;2&quot;,&quot;op&quot;:&quot;RUN_UNTIL&quot;,&quot;params&quot;:{&quot;until&quot;:&quot;9007199254740993&quot;}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;2&quot;,&quot;ok&quot;:true,&quot;result&quot;:{&quot;time&quot;:&quot;9007199254740993&quot;,&quot;state&quot;:&quot;paused&quot;,&quot;stop&quot;:{&quot;reason&quot;:&quot;time_reached&quot;},&quot;instructions&quot;:[{&quot;device&quot;:&quot;dut&quot;,&quot;core&quot;:0,&quot;retired&quot;:&quot;120345&quot;}]}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;3&quot;,&quot;op&quot;:&quot;OBSERVE&quot;,&quot;params&quot;:{&quot;endpoints&quot;:[&quot;dut.PZ9&quot;]}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;3&quot;,&quot;ok&quot;:false,&quot;error&quot;:{&quot;code&quot;:&quot;unknown_name&quot;,&quot;message&quot;:&quot;unknown name 'dut.PZ9'&quot;}}
+</code></pre>
+<ul>
+<li><code>v</code> is the protocol version. <code>id</code> is a string of 1 to 128 bytes chosen by the client. The reply repeats it, or has <code>null</code> when the request had no readable id.</li>
+<li><code>params</code> may be left out when the operation needs none.</li>
+<li>Unknown members, duplicate members and unknown operations are errors.</li>
+<li><strong>Times, counts, sequence numbers, cursors and microvolts are decimal strings.</strong> A JSON number in their place is an error, because JavaScript numbers are exact only up to 2^53. Times are picoseconds of virtual time.</li>
+<li>Addresses, core numbers and CAN identifiers are JSON numbers, since they fit in 32 bits.</li>
+</ul>
+<p>HELLO comes first. The client lists the versions it speaks, and the reply holds the version, the operations and the limits.</p>
+<h2 id="operations">Operations</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Operation</th><th scope="col">Effect</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>HELLO</code></th><td>Agrees on a version. Reports limits, live interfaces and how the previous connection ended</td></tr>
+<tr><th scope="row"><code>CONFIGURE</code></th><td>Builds a new simulation. <code>unavailable</code> on servers with a fixed one</td></tr>
+<tr><th scope="row"><code>LOAD</code></th><td>Loads firmware, as segments (<code>image</code>) or as a file (<code>file</code>) if HELLO says <code>load_file</code>. Possible before the first run after power-on or <code>RESET</code></td></tr>
+<tr><th scope="row"><code>LIMITS</code></th><td>Limits of the server and of the simulation</td></tr>
+<tr><th scope="row"><code>DESCRIBE</code></th><td>Configuration, cores, endpoints, nets, CAN networks, capabilities, operations</td></tr>
+<tr><th scope="row"><code>READY</code></th><td>State, time, last stop reason, instruction counts</td></tr>
+<tr><th scope="row"><code>RESET</code></th><td>Power-on reset of one device or all. Virtual time goes on</td></tr>
+<tr><th scope="row"><code>CONNECT</code>, <code>DISCONNECT</code></th><td>Joins endpoints to a net, or removes one</td></tr>
+<tr><th scope="row"><code>DRIVE</code>, <code>RELEASE</code></th><td>Sets or removes the contribution of a named <code>source</code> at an endpoint, now or <code>at</code> a time</td></tr>
+<tr><th scope="row"><code>WAVE</code></th><td>Schedules many drives on one or more endpoints</td></tr>
+<tr><th scope="row"><code>FAULT</code></th><td>Applies a named fault, or removes it with <code>{&quot;kind&quot;:&quot;clear&quot;}</code>. <code>memory_cell</code> makes one or two bits of an SRAM or flash doubleword wrong. That is a faulty cell and not a write. <code>clear</code> does not repair it, and <code>READY</code> lists it under <code>memory_cell_faults</code>. <code>core</code> makes bits wrong inside core 0 (<code>main</code>) or its <code>checker</code>, see below</td></tr>
+<tr><th scope="row"><code>STEP</code></th><td>Retires <code>count</code> instructions on one core, one by default. Everything else runs along in virtual time</td></tr>
+<tr><th scope="row"><code>RUN_UNTIL</code></th><td>Advances to the time <code>until</code>, or by <code>for</code>. Events at exactly that time are included</td></tr>
+<tr><th scope="row"><code>PAUSE</code></th><td>Ends a run, see below</td></tr>
+<tr><th scope="row"><code>OBSERVE</code></th><td>States of endpoints. Time does not advance</td></tr>
+<tr><th scope="row"><code>CAPTURE</code>, <code>EDGE_BATCH</code></th><td>Starts recording endpoints, and reads the recorded edges</td></tr>
+<tr><th scope="row"><code>CAN_SEND</code>, <code>CAN_RECEIVE</code></th><td>Queues a frame, and reads completed frames from a cursor</td></tr>
+<tr><th scope="row"><code>SNAPSHOT</code>, <code>RESTORE</code></th><td>Returns the state, or keeps it in the server under a name until the client leaves. Restores either</td></tr>
+<tr><th scope="row"><code>COVERAGE</code></th><td>Execution counts of the chosen categories</td></tr>
+<tr><th scope="row"><code>TRACE_SELECT</code>, <code>TRACE</code></th><td>Chooses what is traced, and reads events from a cursor</td></tr>
+</tbody>
+</table></div>
+<p>The protocol cannot write guest memory or registers. That is left to the debugger, which strict mode restricts.</p>
+<p><strong>Signals.</strong> An observed state is <code>low</code>, <code>high</code>, <code>high_z</code> or <code>unknown</code>. Contention is a separate flag. An endpoint that names an LED of the board also has <code>led</code>: <code>on</code>, <code>off</code> or <code>unknown</code>. A drive is <code>released</code>, <code>low</code>, <code>high</code>, <code>unknown</code> or <code>analog</code> with <code>microvolts</code>. Its <code>strength</code> is <code>strong</code> unless another one is given: <code>resistor</code> is a pull outside the chip, and <code>weak</code> is one as inside a pad. The stronger one decides.</p>
+<p><code>resistor</code> was added within version 1. A client that does not know it still reads every message, because the server only reports the drive of a pad, which is <code>strong</code> or <code>weak</code>. A server from before that change answers <code>invalid_params</code>.</p>
+<p><strong>Unmodeled registers.</strong> <code>allow_unmodeled</code> lists address ranges as <code>start</code> and <code>end</code>. Both addresses are part of the range.</p>
+<p><strong>Lockstep.</strong> A device in <code>CONFIGURE</code> can have <code>lockstep</code>: <code>off</code> (default), <code>on</code> or <code>disabled</code>, and <code>lockstep_delay</code> in core clock cycles. A <code>core</code> fault has <code>device</code>, <code>core</code>, <code>target</code>, <code>mask</code>, <code>mode</code> (<code>flip</code>, <code>stuck_high</code> or <code>stuck_low</code>) and <code>after_instructions</code>. <code>target</code> is <code>r0</code> to <code>r31</code>, <code>pc</code>, <code>lr</code>, <code>ctr</code>, <code>cr</code>, <code>xer</code>, <code>msr</code>, <code>spefscr</code> or <code>sprN</code>, or <code>address</code>, <code>write_data</code> or <code>read_data</code> of the next access that has the bits. <code>READY</code> lists the faults under <code>core_faults</code>, each with its <code>outcome</code>: <code>waiting</code>, <code>not_compared</code>, <code>no_effect</code>, <code>hidden</code> or <code>detected</code>. It lists the state of each checker that is not off under <code>lockstep</code>. Both fields are absent when empty. They were added within version 1, and an older server answers <code>invalid_params</code>.</p>
+<p><strong>CAN frames and trace events.</strong> <code>lost</code> in the answers of <code>CAN_RECEIVE</code> and <code>TRACE</code> counts records that were dropped before they were read, as for edges.</p>
+<p><strong>Edges.</strong> <code>seq</code> counts every captured edge of the simulation. <code>EDGE_BATCH</code> reads from <code>cursor</code> and returns <code>next</code>, the cursor for the next call. <code>more</code> says that further edges are ready. <code>lost</code> counts edges that the capture buffer dropped before they were read, so nothing is lost silently. <code>from</code> and <code>to</code> limit the times. After <code>RESTORE</code> the edges of the restored state are valid, so start again from an old cursor or 0.</p>
+<p><strong>CAN.</strong> <code>data</code> is hexadecimal. A remote frame has as many zero bytes as its length code says.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Code</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>malformed</code></th><td>Not UTF-8 or not JSON</td></tr>
+<tr><th scope="row"><code>invalid_request</code></th><td>Not a request object</td></tr>
+<tr><th scope="row"><code>too_large</code></th><td>The request or its reply exceeds the size limit</td></tr>
+<tr><th scope="row"><code>unsupported_version</code>, <code>hello_required</code></th><td>Version handling</td></tr>
+<tr><th scope="row"><code>unknown_operation</code>, <code>invalid_params</code>, <code>unknown_name</code></th><td>The request is wrong</td></tr>
+<tr><th scope="row"><code>invalid_state</code></th><td>Not possible now, such as a run before <code>LOAD</code></td></tr>
+<tr><th scope="row"><code>time_in_past</code></th><td>The time is before the current virtual time</td></tr>
+<tr><th scope="row"><code>limit_exceeded</code></th><td>A count exceeds a limit</td></tr>
+<tr><th scope="row"><code>strict</code></th><td>Strict mode forbids it</td></tr>
+<tr><th scope="row"><code>unavailable</code></th><td>This server or simulator does not provide it</td></tr>
+<tr><th scope="row"><code>snapshot_rejected</code></th><td>Damaged, or from another configuration</td></tr>
+<tr><th scope="row"><code>busy</code></th><td>Another client is connected</td></tr>
+<tr><th scope="row"><code>internal</code></th><td>A fault in the simulator</td></tr>
+</tbody>
+</table></div>
+<p>A request that fails changes nothing, with two exceptions that the error reports. A run that fails after it advanced gives the <code>time</code> it reached. A <code>WAVE</code> is checked completely before its first point is scheduled. If the simulation still refuses a point, <code>committed</code> is the number of points already scheduled.</p>
+<p>A run that ends early is not an error. Check <code>stop.reason</code>: only <code>time_reached</code> for <code>RUN_UNTIL</code> and <code>step_done</code> for <code>STEP</code> mean that the request was carried out in full. <code>resource_limit</code> names the limit in its <code>message</code>. With the state <code>completed</code>, the time or the instructions of the configuration are used up, and no further run is possible.</p>
+<h2 id="order-and-long-runs">Order and long runs</h2>
+<ul>
+<li>One client controls the simulation at a time, over any listener of the server. Others get <code>busy</code> and are disconnected. On WebSocket they get HTTP status 503.</li>
+<li>Requests run one at a time in the order received. A client may send several without waiting.</li>
+<li><code>PAUSE</code> is the exception. It overtakes waiting requests and ends the active run, or the next one if none has started. The run's reply comes first, then the reply to <code>PAUSE</code>. Where the run stops depends on the host, so use it interactively and not in tests.</li>
+<li>A long run is cut into slices of virtual time. Between slices the server looks for <code>PAUSE</code> and for a lost connection. Slices end at fixed times that do not depend on the host.</li>
+</ul>
+<h2 id="connections">Connections</h2>
+<ul>
+<li>The simulation keeps its state when a client leaves. The next client finds in <code>previous</code> which run was interrupted, which requests were discarded and whether captured edges were left unread.</li>
+<li>The end of the input counts as a disconnect. Keep the connection open until the last reply has arrived.</li>
+<li>A run that is interrupted by a disconnect stops at the end of its slice and stays <code>paused</code> there.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<p>These are the defaults. <code>HELLO</code> and <code>LIMITS</code> report the actual values.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Limit</th><th scope="col">Value</th><th scope="col">Beyond it</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Request</th><td>16 MiB</td><td><code>too_large</code>, and the connection goes on. WebSocket closes with code 1009</td></tr>
+<tr><th scope="row">Reply</th><td>16 MiB</td><td><code>too_large</code>. Ask for fewer edges, or keep the snapshot in the server</td></tr>
+<tr><th scope="row">Waiting requests</th><td>64</td><td>The server stops reading, so the client's writes block. A disconnect is noticed later</td></tr>
+<tr><th scope="row">Edges, frames or events in one reply</th><td>16384</td><td><code>limit_exceeded</code></td></tr>
+<tr><th scope="row">Points in one <code>WAVE</code></th><td>65536</td><td><code>limit_exceeded</code></td></tr>
+<tr><th scope="row">Kept snapshots</th><td>16</td><td><code>limit_exceeded</code></td></tr>
+<tr><th scope="row">Time for the client to take a reply</th><td>30 s</td><td>Counts as a disconnect</td></tr>
+</tbody>
+</table></div>
+<h2 id="security">Security</h2>
+<p><strong>No listener authenticates its clients or encrypts.</strong> Whoever can connect controls the simulation.</p>
+<ul>
+<li>TCP and WebSocket bind to loopback addresses unless the caller passes <code>Exposure::AnyAddress</code>. Every user of the computer can connect to a loopback port. For access from elsewhere, use an SSH tunnel.</li>
+<li>The Unix socket file gets mode 0600 right after it is created. Put it in a directory that only you can enter.</li>
+<li>Any web page can try to open a WebSocket to your computer. The server therefore refuses a connection with an <code>Origin</code> header unless that origin was listed.</li>
+<li>The protocol gives no access to host files. Firmware and snapshots travel inside the messages.</li>
+</ul>
+<h2 id="host-can-bridge">Host CAN bridge</h2>
+<p><code>sim_native::can</code> can join a simulated CAN network to a Linux SocketCAN interface, and with <code>sim_native::broker</code> to an interface of the vcan-gui broker, which also runs on Windows. It is off unless a program creates it, and it never creates or configures an interface.</p>
+<ul>
+<li>Only <code>vcan</code> and <code>vxcan</code> interfaces, and interfaces that the broker calls virtual, are accepted by default. A physical interface needs <code>HostCan::PhysicalAllowed</code>, because frames then reach real hardware. A <code>vcan</code> interface can itself be routed to hardware by <code>cangw</code> or another program, which the bridge cannot see.</li>
+<li>A frame from the host enters the simulation 1 ns of virtual time after the slice in which it was read. This depends on the host, so <strong>a run with a live bridge is not repeatable</strong>. The program that attaches a bridge lists it in <code>Options::live_interfaces</code>, and <code>READY</code> then reports <code>reproducible: false</code>.</li>
+<li>Admitted frames can be recorded, one JSON object per line. <code>replay</code> schedules a recording at the same virtual times, which makes the run repeatable without the interface. Do not restore snapshots while recording.</li>
+<li>Frames that come from outside, also those from <code>CAN_SEND</code>, are not forwarded to the host.</li>
+<li>The bridge counts frames that either side refused. The kernel can drop frames when its receive buffer is full, and the bridge cannot see that.</li>
+<li>The flags <code>brs</code> (bit rate switch) and <code>esi</code> (error state indicator) of CAN FD frames are kept in both directions. The broker clears <code>esi</code> of frames that it sends.</li>
+</ul>
+<p>On systems other than Linux <code>SocketCan::open</code> fails with <code>Unsupported</code>.</p>
+<h2 id="clients">Clients</h2>
+<p><code>clients/python</code> has a client for Python. In Rust, use <code>SimControl</code> in the same process or any JSON library over a socket.</p>
+<p>To test a client, run <code>cargo run -p sim-native --example sil_fake -- --tcp 127.0.0.1:0</code>. It speaks the full protocol over a scripted stand-in that executes no firmware.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

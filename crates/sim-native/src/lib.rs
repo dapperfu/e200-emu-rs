@@ -2,7 +2,7 @@
 //!
 //! Nothing here is used unless the caller asks for it. Listeners bind to loopback addresses
 //! unless `Exposure::AnyAddress` is given. None of them authenticates or encrypts, see
-//! `docs/protocol.md`.
+//! `docs/protocol.html`.
 //!
 //! Purpose: Keep host I/O out of the portable crates.
 //! Reference: Req: SEC-004, SEC-005, SEC-006, ENV-005, plans/20261230_215228_e200-sim-parallel-build.md

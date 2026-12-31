@@ -17,7 +17,7 @@ use std::sync::atomic::AtomicBool;
 pub const SERVE: Command = Command {
     name: "serve",
     operands: ("[FILE]", 0, 1),
-    about: "Serve the SIL protocol of docs/protocol.md to one client at a time.",
+    about: "Serve the SIL protocol of docs/protocol.html to one client at a time.",
     notes: "With a target, the simulation is ready when a client connects, and FILE is loaded into\n\
             it. Without one, the client sends CONFIGURE. No listener has a login or encryption.",
     options: &[

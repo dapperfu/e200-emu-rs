@@ -118,7 +118,7 @@ with Client.tcp("127.0.0.1", 5000, timeout=300) as sim:
 <pre class="out"><code>  40.893 ms dut.LED_BLUE high
  110.955 ms dut.LED_BLUE low
  260.991 ms dut.LED_BLUE high</code></pre>
-<p>Time stands still between the calls, so the script may take as long as it wants. The client is one file without dependencies. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Its page</a> shows how to use it with pytest, and <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/protocol.md">SIL protocol</a> describes the messages for other languages.</p>
+<p>Time stands still between the calls, so the script may take as long as it wants. The client is one file without dependencies. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">Its page</a> shows how to use it with pytest, and <a href="https://dapperfu.github.io/e200-emu-rs/protocol.html">SIL protocol</a> describes the messages for other languages.</p>
 
 <h2 id="ci">Run the tests in CI</h2>
 <p>The command takes many files, runs them on all processors and writes a JUnit report:</p>

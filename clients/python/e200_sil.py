@@ -37,7 +37,7 @@ def analog(microvolts: int) -> Drive:
 
 
 class SilError(Exception):
-    """An error reply. `code` is one of the codes in docs/protocol.md."""
+    """An error reply. `code` is one of the codes in docs/protocol.html."""
 
     def __init__(self, error: Mapping[str, Any]) -> None:
         super().__init__(f"{error['code']}: {error['message']}")

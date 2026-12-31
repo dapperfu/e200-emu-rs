@@ -1,7 +1,7 @@
 //! The SIL protocol: JSON Lines requests and replies over any `SimControl`. No I/O here.
 //!
 //! A transport feeds bytes to a `Framer`, lines to a `Session`, and calls `Session::poll`
-//! until it has a reply. `docs/protocol.md` describes the messages.
+//! until it has a reply. `docs/protocol.html` describes the messages.
 //!
 //! Purpose: One protocol engine for sockets, the browser and tests.
 //! Reference: Req: SIL-001, plans/20261230_215228_e200-sim-parallel-build.md
