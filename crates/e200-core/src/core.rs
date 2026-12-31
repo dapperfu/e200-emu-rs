@@ -915,6 +915,19 @@ impl Core {
         };
         bus.peek(real, Width::Byte).map(|v| v as u8)
     }
+    /// Decodes a VLE instruction. `None` for one that this core does not have.
+    pub fn decode(&mut self, word: u32, pc: u32) -> Option<Op> {
+        (self.decoded)
+            .decode(self.sys.profile, pc, word, true, pc)
+            .ok()
+    }
+    /// Whether the core only runs its program: nothing looks at the time or at the accesses.
+    pub fn is_unobserved(&self) -> bool {
+        self.repeatable()
+            && self.sys.get(num::DBCR0) == 0
+            && self.debugger.breakpoints.is_empty()
+            && self.debugger.watchpoints.is_empty()
+    }
     /// Drops decoded instructions. Results do not change.
     pub fn clear_decoded(&mut self) {
         self.decoded.clear();
