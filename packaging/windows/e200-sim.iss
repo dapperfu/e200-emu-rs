@@ -1,9 +1,10 @@
-; Purpose: Install e200-sim on Windows 10 and 11 and make it a command of the terminal.
+; Purpose: Install e200-sim and e200-spice on Windows 10 and 11 as commands of the terminal.
 ; Rationale: The installer works for one user without an administrator, or for all users.
-; Assumptions: The program was built with the C runtime linked in.
+; Assumptions: The programs were built with the C runtime linked in.
 ; Reference: Req: PKG-003, plans/20261231_163812_release-installers.md
+; Reference: Req: PKG-009, PKG-010, plans/20261231_183701_bundle-e200-spice.md
 ;
-; ISCC /DVersion=0.1.0 /DProgram=C:\path\e200-sim.exe /DName=e200-emu~20261208040000.fa4c65502927 /O<dir> e200-sim.iss
+; ISCC /DVersion=0.1.0 /DPrograms=C:\path /DNotices=C:\path /DName=e200-emu~20261208040000.fa4c65502927 /O<dir> e200-sim.iss
 [Setup]
 ; This id finds an earlier installation. It must never change.
 AppId={{6C0B5E0B-6B0F-4E57-9C55-3E1B6E2D9A41}
@@ -25,7 +26,10 @@ WizardStyle=modern
 UninstallDisplayName=e200-sim {#Version}
 
 [Files]
-Source: "{#Program}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Programs}\e200-sim.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Programs}\e200-spice.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Notices}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Notices}\RUST-LIBRARY-NOTICES.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\docs\dependencies.html"; DestDir: "{app}"; Flags: ignoreversion
 

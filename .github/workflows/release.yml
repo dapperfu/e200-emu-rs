@@ -3,6 +3,7 @@
 # Constraints: Only the tag v<version> publishes. Any other start builds and tests the packages.
 # Reference: Req: PKG-003, PKG-008, LOG-001, plans/20261231_163812_release-installers.md
 # Reference: Req: PKG-008, plans/20261231_174216_release-package-names.md
+# Reference: Req: PKG-009, PKG-010, plans/20261231_183701_bundle-e200-spice.md
 name: release
 
 on:
@@ -21,6 +22,7 @@ concurrency:
 env:
   RUST: "1.98.1"
   CARGO_TERM_COLOR: always
+  BLINK5: firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf
   RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
@@ -53,6 +55,14 @@ jobs:
         run: |
           cargo run --locked --release -p e200-verify -- manifest
           cp target/verify/capabilities.md dist/
+      - name: License texts for the Windows package
+        # The tool that writes them does not build on Windows.
+        run: cargo run --locked --release -p e200-verify -- notices notices --target x86_64-pc-windows-msvc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notices-windows
+          path: notices/
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-ubuntu
@@ -67,6 +77,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    needs: deb
     runs-on: windows-2022
     timeout-minutes: 60
     env:
@@ -91,12 +102,16 @@ jobs:
           id=$(packaging/build-id.sh)
           echo "NAME=e200-emu$id" >> "$GITHUB_ENV"
           echo "VERSION=$(cargo pkgid -p e200-cli | sed 's/.*[#@]//')" >> "$GITHUB_ENV"
-      - name: Build the program
-        run: cargo build --release --locked -p e200-cli
+      - name: Build the programs
+        run: cargo build --release --locked -p e200-cli -p sim-spice
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices-windows
+          path: target/notices
       - name: Build the installer
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DName=$env:NAME" "/DProgram=$PWD\target\release\e200-sim.exe" "/O$PWD\dist" packaging\windows\e200-sim.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DName=$env:NAME" "/DPrograms=$PWD\target\release" "/DNotices=$PWD\target\notices" "/O$PWD\dist" packaging\windows\e200-sim.iss
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-windows
@@ -127,8 +142,13 @@ jobs:
           apt-get install -y ./dist/*.deb
           e200-sim --version
           e200-sim test scenarios/blink5.yaml
+          e200-spice "$BLINK5" --time 200ms | tee currents.txt
+          # A red LED at 0 mA means that the circuit and the firmware are not connected.
+          grep -E '^LED_RED .* [1-9][.0-9]* mA$' currents.txt
+          ls /usr/share/doc/e200-sim/{THIRD-PARTY-NOTICES.txt,RUST-LIBRARY-NOTICES.html}
           apt-get remove -y e200-sim
           test ! -e /usr/bin/e200-sim
+          test ! -e /usr/bin/e200-spice
 
   install-windows:
     needs: [deb, windows]
@@ -165,6 +185,13 @@ jobs:
             $program = (Get-Command e200-sim).Source
             e200-sim --version
             e200-sim test scenarios/blink5.yaml
+            $currents = e200-spice $env:BLINK5 --time 200ms
+            $currents
+            # A red LED at 0 mA means that the circuit and the firmware are not connected.
+            if (-not ($currents -match '^LED_RED .* [1-9][.0-9]* mA$')) { throw "$option`: the red LED has no current" }
+            foreach ($file in 'THIRD-PARTY-NOTICES.txt', 'RUST-LIBRARY-NOTICES.html') {
+              if (-not (Test-Path (Join-Path (Split-Path $program) $file))) { throw "$option`: $file is missing" }
+            }
             $env:Path = $before
 
             $uninstall = Join-Path (Split-Path $program) 'unins000.exe'
