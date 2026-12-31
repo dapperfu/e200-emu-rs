@@ -54,6 +54,13 @@ fn every_example_is_valid_and_names_the_tracked_firmware() {
     assert_eq!(count, 4);
 }
 
+#[test]
+fn the_example_in_the_documentation_is_valid() {
+    let doc = std::fs::read_to_string(root().join("docs/scenarios.md")).unwrap();
+    let block = doc.split("```yaml\n").nth(1).unwrap();
+    assert_eq!(plan(block.split("```").next().unwrap()).assertions.len(), 2);
+}
+
 /// Runs an example against a script. The hash is removed, since no real firmware runs.
 fn ideal(
     name: &str,
