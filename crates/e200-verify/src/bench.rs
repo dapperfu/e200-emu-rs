@@ -27,6 +27,7 @@ const PINS: [&str; 5] = ["dut.PA8", "dut.PA7", "dut.PA6", "dut.PA5", "dut.PA4"];
 pub fn configuration() -> SimConfig {
     SimConfig {
         devices: vec![DeviceConfig {
+            watchdog: true,
             name: "dut".into(),
             device: "MPC5744P".into(),
             revision: String::new(),

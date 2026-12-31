@@ -67,7 +67,37 @@ fn until(end: u64, signals: &[(&str, &str)]) -> Record {
         },
         frames: BTreeMap::new(),
         end: SimTime(end * US + 1),
+        resets: vec![],
+        complete: true,
     }
+}
+
+/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn resets() {
+    let mut r = record(&[]);
+    let all = |count: &str| format!("resets: {{device: dut, count: {count}}}");
+    expect(&all("0"), &r, Pass, "no reset");
+    expect(&all("1"), &r, Fail, "no reset");
+    let entry = |cause: &str, count| ResetCount {
+        device: "dut".into(),
+        kind: "destructive".into(),
+        cause: cause.into(),
+        count,
+        first: SimTime(20 * US),
+        last: SimTime(40 * US),
+    };
+    r.resets = vec![entry("time-out of SWT_0", 2), entry("reset pin", 1)];
+    let one = "2 destructive by time-out of SWT_0, first at 20 us";
+    let both = format!("{one}; 1 destructive by reset pin, first at 20 us");
+    let by = "resets: {device: dut, cause: SWT_0, count: 2}";
+    expect(&all("0"), &r, Fail, &both);
+    expect(&all("3"), &r, Pass, &both);
+    expect(by, &r, Pass, one);
+    // A run that ended early can still get more resets.
+    r.complete = false;
+    expect(by, &r, Inconclusive, one);
+    expect(&all("2"), &r, Fail, &both);
 }
 
 fn outcome(check: &str, record: &Record) -> Outcome {

@@ -191,6 +191,9 @@ params! {
         reproducible: bool,
         pending_events: Dec,
         instructions: Vec<CoreCount>,
+        /// Resets since the program was loaded, one entry for each kind and cause.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        resets: Vec<ResetCount>,
     }
     RunResult {
         time: Dec,

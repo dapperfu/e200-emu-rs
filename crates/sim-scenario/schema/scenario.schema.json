@@ -296,6 +296,10 @@
           },
           "description": "Jumpers changed from their delivered setting, with the pins now joined."
         },
+        "watchdog": {
+          "type": "boolean",
+          "description": "Whether SWT_0 runs after a reset. Default true. False stands for a chip with a DCF record that turns it off."
+        },
         "firmware": {
           "$ref": "#/$defs/Firmware"
         },
@@ -904,6 +908,9 @@
         },
         "uart_text": {
           "$ref": "#/$defs/UartText"
+        },
+        "resets": {
+          "$ref": "#/$defs/Resets"
         }
       },
       "required": [
@@ -973,6 +980,11 @@
         {
           "required": [
             "uart_text"
+          ]
+        },
+        {
+          "required": [
+            "resets"
           ]
         }
       ]
@@ -1047,6 +1059,26 @@
         "signal",
         "between",
         "edge",
+        "count"
+      ]
+    },
+    "Resets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "cause": {
+          "type": "string",
+          "description": "A part of the cause. Without it all resets count."
+        },
+        "count": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "device",
         "count"
       ]
     },

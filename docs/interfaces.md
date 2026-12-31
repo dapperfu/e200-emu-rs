@@ -41,7 +41,11 @@ These rules hold for every `SimControl`.
 - `capture` records changes only. `observe` gives the state at the start.
 - `edges`, `can_frames` and `trace` return `lost`, the number of records dropped after the cursor and before the first one returned.
 - `allow_unmodeled` holds first and last addresses, both included.
-- A program can select an output function that no model drives. A strict run then stops as unsupported. Any other run goes on and no longer qualifies, and the trace names the pad and the function. The function that a pad has from reset does not count as a choice. `describe` lists every connection without a model.
+- A program can select an output function that no model drives. A strict run then stops as unsupported. Any other run goes on and no longer qualifies, and the trace names the pad and the function. The function that a pad has from reset, such as the JTAG output TDO, does not count as a choice, so it neither stops a strict run nor disqualifies one. The run report states this rule under `limitations`. `describe` lists every connection without a model.
+- ENET exchanges whole frames. Its pins carry no signals, so selecting an ENET output stops a strict run. With `strict` off the run goes on and does not qualify.
+- `describe` names every FCCU fault input that never reports, with the fault it stands for.
+- `resets` counts the resets after `load`, by device, kind and cause, with the first and last time. The trace notes each one. A pin shows a reset as a glitch only.
+- `DeviceConfig::watchdog` is true for a chip without a DCF record for SWT_0. `describe` lists the other DCF records, which have no effect.
 - A clock output changes at its pin only while something can notice it: a capture, an input buffer, another endpoint or a fault. `observe` after a run gives the right level in every case.
 - A CAN frame from outside keeps the `source` it was sent with. Names of outside sources start with `external`.
 - CAN networks are named `<device>.<name>`, with the name from the board definition, such as `dut.CAN0`, or that of the controller when the board does not connect it.

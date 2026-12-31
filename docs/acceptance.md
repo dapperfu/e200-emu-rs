@@ -16,7 +16,9 @@ cargo build --release -p e200-cli
 target/release/e200-sim test scenarios/fault-manager.yaml --capture fault.vcd
 ```
 
-The builds go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
+`tools/firmware/build-mpc5748g.sh` builds examples of `firmware/DEVKIT-MPC5748G-Examples` and joins the programs of the three cores into one ELF under `target/firmware/mpc5748g`. `crates/sim-board/tests/mpc5748g.rs` runs them and derives the expected pins.
+
+The builds of `build.sh` go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
 
 The control loop needs a plant that reacts to the firmware. A scenario file has only stimuli that are fixed before the run, so a program drives the simulator over the SIL protocol instead:
 
@@ -48,6 +50,11 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | pwm-fault-clearing (our own) | `pwm-fault-clearing` | 29 of 29 | Fault filter, automatic clearing, manual clearing in safe mode, restart at a full cycle |
 | pwm-adc-loop (our own) | `pwm-adc-trigger` | 10 of 10 | Trigger and conversion time, duty cycle for five voltages |
 | pwm-adc-loop (our own) | `pwm_adc_loop.py` | 6 of 6 | Sampling point, closed loop with a plant |
+| hello (MPC5748G) | `mpc5748g-hello` | 7 of 7 | One LED for each core, clock output, two watchdog resets |
+| hello_pll (MPC5748G) | `mpc5748g-hello-pll` | 5 of 5 | The same LEDs, 160 MHz from the PLL, no reset |
+| sema4 (MPC5748G) | `mpc5748g-sema4` | 8 of 8 | Two cores that share a gate, no reset |
+
+`hello` is reset every 20 ms. It neither services nor disables SWT_0, which runs after reset with that time-out (MPC5748G RM Rev. 7.1, 52.1.1). The programs were built from DEVKIT-MPC5748G-Examples 31437b2e.
 
 Without the fault stimulus, `pwm-fault-shutdown` fails its two shutdown checks, as it should. `pwm-fault-clearing` fails when the program leaves out automatic clearing, the filter or the full-cycle restart.
 

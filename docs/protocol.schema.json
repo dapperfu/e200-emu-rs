@@ -480,6 +480,11 @@
         },
         "revision": {
           "type": "string"
+        },
+        "watchdog": {
+          "default": true,
+          "description": "Whether SWT_0 runs after a reset. False stands for a chip with a DCF record that\nturns it off.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1413,6 +1418,13 @@
           "description": "False while a live interface is attached.",
           "type": "boolean"
         },
+        "resets": {
+          "description": "Resets since the program was loaded, one entry for each kind and cause.",
+          "items": {
+            "$ref": "#/$defs/ResetCount"
+          },
+          "type": "array"
+        },
         "state": {
           "$ref": "#/$defs/State"
         },
@@ -2259,6 +2271,39 @@
           ]
         }
       },
+      "type": "object"
+    },
+    "ResetCount": {
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/Dec"
+        },
+        "device": {
+          "type": "string"
+        },
+        "first": {
+          "$ref": "#/$defs/Dec"
+        },
+        "kind": {
+          "description": "`functional`, `destructive` or `power-on`.",
+          "type": "string"
+        },
+        "last": {
+          "$ref": "#/$defs/Dec"
+        }
+      },
+      "required": [
+        "device",
+        "kind",
+        "cause",
+        "count",
+        "first",
+        "last"
+      ],
       "type": "object"
     },
     "Restore": {

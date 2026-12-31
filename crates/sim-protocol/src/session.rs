@@ -388,6 +388,7 @@ impl Session {
                 reproducible: o.live_interfaces.is_empty(),
                 pending_events: sim.pending_events().into(),
                 instructions: counts(sim, &mut self.cores)?,
+                resets: sim.resets().iter().map(Into::into).collect(),
             }),
             R::Load(p) => load(sim, p, o),
             R::Reset(p) => {

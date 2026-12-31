@@ -265,6 +265,10 @@ wire! {
         pub board: Option<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub jumpers: Vec<Jumper>,
+        /// Whether SWT_0 runs after a reset. False stands for a chip with a DCF record that
+        /// turns it off.
+        #[serde(default = "yes")]
+        pub watchdog: bool,
     }
 
     /// First and last address, both included.
@@ -344,6 +348,7 @@ impl From<Config> for c::SimConfig {
                     package: d.package,
                     board: d.board,
                     jumpers: d.jumpers.into_iter().map(|j| (j.name, j.pins)).collect(),
+                    watchdog: d.watchdog,
                 })
                 .collect(),
             fidelity: match w.fidelity {
@@ -377,6 +382,7 @@ impl From<&c::SimConfig> for Config {
                             pins: pins.clone(),
                         })
                         .collect(),
+                    watchdog: d.watchdog,
                 })
                 .collect(),
             fidelity: match s.fidelity {
@@ -418,6 +424,33 @@ wire! {
     }
 
     pub struct CoreCount { pub device: String, pub core: u8, pub retired: Dec }
+
+    pub struct ResetCount {
+        pub device: String,
+        /// `functional`, `destructive` or `power-on`.
+        pub kind: String,
+        pub cause: String,
+        pub count: Dec,
+        pub first: Dec,
+        pub last: Dec,
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl From<&c::ResetCount> for ResetCount {
+    fn from(r: &c::ResetCount) -> Self {
+        ResetCount {
+            device: r.device.clone(),
+            kind: r.kind.clone(),
+            cause: r.cause.clone(),
+            count: Dec(r.count),
+            first: r.first.into(),
+            last: r.last.into(),
+        }
+    }
 }
 
 impl From<c::SimState> for State {

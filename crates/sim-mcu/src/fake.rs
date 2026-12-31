@@ -95,6 +95,7 @@ impl FakeSim {
                 package: None,
                 board: None,
                 jumpers: vec![],
+                watchdog: true,
             }],
             fidelity: Fidelity::Functional,
             strict,

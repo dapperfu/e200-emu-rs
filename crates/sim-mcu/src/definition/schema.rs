@@ -79,6 +79,9 @@ pub struct DeviceFile {
     pub peripheral: Vec<Peripheral>,
     #[serde(default)]
     pub route: Vec<Route>,
+    /// What each fault input of the FCCU stands for, such as `NCF0`.
+    #[serde(default)]
+    pub fault: BTreeMap<String, String>,
     /// Signals with a package pin and no MSCR.
     #[serde(default)]
     pub dedicated: Vec<Dedicated>,

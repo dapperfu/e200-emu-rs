@@ -936,6 +936,11 @@ impl Peripheral for Edma {
             ("eDMA transfers, linking and scatter-gather", Modeled, "MPC5744P RM 22.4"),
             ("eDMA arbitration and preemption", Modeled, "MPC5744P RM 22.4.3 and 22.5.3"),
             (
+                "eDMA resume after preemption",
+                Partial,
+                "Assumed to take no cycle; the manual gives no number",
+            ),
+            (
                 "eDMA cycle timing",
                 Partial,
                 "Start-up and shut-down of MPC5744P RM 22.4.4; crossbar wait states come from the device",

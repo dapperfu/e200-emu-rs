@@ -464,6 +464,7 @@ fn surroundings(
 ) -> Control<(Surroundings, BTreeSet<String>)> {
     let mut env = Surroundings {
         bga: package.is_some_and(|p| p.file.name.contains("BGA")),
+        watchdog: c.watchdog,
         ..Surroundings::default()
     };
     let mut set = BTreeSet::new();

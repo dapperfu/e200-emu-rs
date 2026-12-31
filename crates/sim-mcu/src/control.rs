@@ -102,6 +102,12 @@ pub struct DeviceConfig {
     pub board: Option<String>,
     /// Named board jumpers changed from their default, with the pins now joined.
     pub jumpers: Vec<(String, Vec<String>)>,
+    /// Whether SWT_0 runs after a reset. It does on a chip without a DCF record for it. Clear it
+    /// for a chip whose record turns the watchdog off: UTEST_MISC[SWT_0_DIS] on the MPC5748G,
+    /// soc_conf[WDE] on the MPC5744P.
+    ///
+    /// Reference: MPC5748GRM Rev. 7.1, 11.5.1 and 52.1; MPC5744PRM Rev. 6, 7.11.1.2
+    pub watchdog: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +166,21 @@ pub struct Description {
     pub can_networks: Vec<String>,
     /// Feature, status (modeled, partial, unsupported, not-applicable) and note.
     pub capabilities: Vec<(String, String, String)>,
+}
+
+/// Purpose: Count the resets of one kind and cause.
+/// Rationale: A reset shows at the pins as a glitch only. A device in a reset loop looks alive.
+/// Constraints: One entry for each cause keeps the list short in an endless loop.
+/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResetCount {
+    pub device: String,
+    /// `functional`, `destructive` or `power-on`.
+    pub kind: String,
+    pub cause: String,
+    pub count: u64,
+    pub first: SimTime,
+    pub last: SimTime,
 }
 
 /// The state of an endpoint, with the pad's own drive kept apart (PAD-022).
@@ -342,6 +363,10 @@ pub trait SimControl {
     fn pending_events(&self) -> usize;
     /// False once a debugger changed guest state or something without a model was used (MODE-013).
     fn qualifying(&self) -> bool;
+    /// Resets since the program was loaded, without the one that started it.
+    fn resets(&self) -> &[ResetCount] {
+        &[]
+    }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
     /// Power-on reset of one device, or of all. Virtual time continues, and breakpoints stay.

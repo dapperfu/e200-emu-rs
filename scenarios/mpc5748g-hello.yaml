@@ -1,0 +1,35 @@
+# hello: one LED for each of the three cores of the MPC5748G.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+#
+# Expected values. "The manual" is the MPC5748G Reference Manual, Rev. 7.1.
+# - Each core makes one pad an output and leaves its level at 0. The LEDs light while low: DS4 (PA10)
+#   by core 0, DS6 (PH13) by core 1, DS8 (PH5) by core 2.
+# - Core 0 puts FIRC / 10 on PG7. The FIRC has 16 MHz, so the period is 625 ns.
+# - The program neither services nor disables SWT_0. It runs after reset and ends after 0xA00 cycles
+#   of 128 kHz, which is 20 ms (the manual, 52.1.1). So the device is reset at about 20 ms and 40 ms,
+#   and the LEDs go out and on again.
+schema: 1
+name: mpc5748g_hello
+description: Three cores light one LED each. The watchdog resets the device every 20 ms.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/hello.elf
+
+duration: 50ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: core-0, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [2ms, 19ms], equals: low}}
+  - {id: core-1, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [2ms, 19ms], equals: low}}
+  - {id: core-2, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [2ms, 19ms], equals: low}}
+  - {id: clkout, requirements: [ACC-012], period: {signal: dut.PG7, between: [2ms, 2100us], equals: 625ns, tolerance: 1ns}}
+  - {id: lit-again, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [22ms, 39ms], equals: low}}
+  - {id: watchdog, requirements: [ACC-012, MCU-007], resets: {device: dut, cause: time-out of SWT_0, count: 2}}
+  - {id: no-other-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 2}}

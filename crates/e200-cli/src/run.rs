@@ -156,6 +156,7 @@ pub fn core(args: &Args) -> Result<Outcome> {
         package: None,
         board: None,
         jumpers: vec![],
+        watchdog: true,
     };
     let settings = select::settings(args, device, &mut defaults)?;
     let mut extra = vec![];
