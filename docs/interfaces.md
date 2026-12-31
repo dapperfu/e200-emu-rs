@@ -9,6 +9,9 @@ The types below are shared contracts. Changing one affects several subsystems, s
 | `Bus`, `Attrs`, `BusError`, `Width` | `e200-memory/src/bus.rs` | cores, DMA, peripherals, devices |
 | `InsnDef`, `Op`, `Handler`, `ExecEnv`, `CpuState`, `Exception`, `Flow` | `e200-isa` | instruction semantics, core |
 | `Peripheral`, `Ctx`, `Effect` | `sim-peripherals/src/contract.rs` | peripheral models, devices |
+| `SimControl` and its types | `sim-mcu/src/control.rs` | debugger, scenarios, protocol, browser, CLI |
+
+`sim-mcu/src/fake.rs` holds `FakeSim`, a scripted `SimControl` that runs no code. The real implementation is in `sim-board`.
 
 ## Data flow
 
