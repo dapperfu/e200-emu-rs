@@ -732,6 +732,18 @@ impl System {
         }
         self.settle();
     }
+    /// Level of RESET_B.
+    ///
+    /// Assumption: the reset takes the length of the model's sequence, also when the pin stays
+    /// low for longer.
+    pub fn reset_pin(&mut self, now: SimTime, low: bool) {
+        self.set_now(now);
+        if let Some(s) = slot(&self.device, "MC_RGM") {
+            use sim_peripherals::system::mc_rgm::mpc5744p::EXTERNAL;
+            self.call(s, |m, c| m.trigger(EXTERNAL, low, c));
+            self.settle();
+        }
+    }
     pub fn can(&mut self, now: SimTime, slot: usize, bytes: &[u8]) {
         self.set_now(now);
         self.call(slot, |m, c| m.frame(0, bytes, c));
