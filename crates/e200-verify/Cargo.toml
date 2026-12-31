@@ -25,4 +25,6 @@ sim-mcu.workspace = true
 
 # The interpreter that runs the WebAssembly build. The tools themselves also build for wasm32.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+sim-protocol.workspace = true
+sim-scenario.workspace = true
 wasmi = "1"

@@ -1,7 +1,9 @@
 //! Command line of the verification tools. `e200-verify` without arguments prints the usage.
 #![forbid(unsafe_code)]
 
-use e200_verify::{Result, audit, differential, equivalence, gdb, record, repo, trace, workload};
+use e200_verify::{
+    Result, audit, differential, equivalence, fuzz, gdb, record, repo, trace, workload,
+};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -14,6 +16,8 @@ usage: e200-verify <command>
                                   compare single instructions with the QEMU binary
   equivalence [--steps N] [--seed N] [--micros N]
                                   compare the native and the WebAssembly build
+  fuzz [--seconds N] [--seed N] [--target NAME [--input FILE]]
+                                  run changed inputs, or one stored input again
   audit [--write]                 check the dependency list, or update it
 
 Results go to target/verify.";
@@ -179,6 +183,26 @@ fn equivalence(root: &Path, args: &[String]) -> Result<()> {
     verdict("equivalence", &wrong)
 }
 
+/// Reference: Req: QUAL-012, plans/20261230_215228_e200-sim-parallel-build.md
+fn fuzz(root: &Path, args: &[String]) -> Result<()> {
+    let name = option(args, "--target");
+    if let (Some(target), Some(input)) = (name, option(args, "--input")) {
+        return fuzz::replay(target, input);
+    }
+    let seconds = std::time::Duration::from_secs(number(args, "--seconds", 5)?);
+    let seed = number(args, "--seed", 1)?;
+    let mut wrong = vec![];
+    for t in &fuzz::TARGETS {
+        if name.is_some_and(|n| n != t.name) {
+            continue;
+        }
+        let (inputs, failures) = fuzz::campaign(root, t, seed, fuzz::Until::Time(seconds))?;
+        println!("{}: {inputs} inputs, {} failed", t.name, failures.len());
+        wrong.extend(fuzz::keep(root, &failures)?);
+    }
+    verdict("fuzz", &wrong)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo::root();
@@ -187,6 +211,7 @@ fn main() -> ExitCode {
         Some("trace") => trace(&root),
         Some("differential") => differential(&root, &args[1..]),
         Some("equivalence") => equivalence(&root, &args[1..]),
+        Some("fuzz") => fuzz(&root, &args[1..]),
         Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),
         _ => {
             eprintln!("{USAGE}");

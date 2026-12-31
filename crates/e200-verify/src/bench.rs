@@ -23,7 +23,8 @@ const START_UP: u64 = 20 * PART;
 
 const PINS: [&str; 5] = ["dut.PA8", "dut.PA7", "dut.PA6", "dut.PA5", "dut.PA4"];
 
-fn configuration() -> SimConfig {
+/// One DEVKIT-MPC5744P named `dut`.
+pub fn configuration() -> SimConfig {
     SimConfig {
         devices: vec![DeviceConfig {
             name: "dut".into(),

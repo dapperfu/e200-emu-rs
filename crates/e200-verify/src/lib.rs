@@ -7,6 +7,8 @@ pub mod bench;
 pub mod differential;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod equivalence;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod fuzz;
 #[cfg(unix)]
 pub mod gdb;
 pub mod generate;

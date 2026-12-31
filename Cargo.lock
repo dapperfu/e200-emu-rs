@@ -264,6 +264,8 @@ dependencies = [
  "sim-board",
  "sim-kernel",
  "sim-mcu",
+ "sim-protocol",
+ "sim-scenario",
  "toml",
  "wasmi",
 ]
