@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPICE circuit - e200-rs</title>
+<meta name="description" content="The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Test firmware</p>
+<h1>SPICE circuit</h1>
+<p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>.</p>
+<p><strong>The results are estimates.</strong> The wiring comes from the schematic and most values from data sheets, but nothing was measured on a board.</p>
+<h2 id="run">Run it</h2>
+<pre><code>cargo run --release -p sim-spice -- firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --time 1s --turn 200ms=25</code></pre>
+<pre><code>LED          now        average
+LED_RED      0.000 mA   0.000 mA
+LED_GREEN    0.000 mA   0.542 mA
+LED_BLUE     0.000 mA   0.000 mA
+RV1 at 25 %: 0.8250 V of 3.3 V at PE12</code></pre>
+<p>This firmware dims the green LED with the potentiometer. <code>--csv FILE</code> writes every change with its time. <code>--netlist FILE</code> writes the circuit as it is at the end, and <code>ngspice -b FILE</code> runs it. <code>--adc-5v</code> sets jumper J19 to 5 V.</p>
+<h2 id="circuit">Circuit</h2>
+<p>The netlist is <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/definitions/spice/devkit-mpc5744p-rev-e1.cir"><code>definitions/spice/devkit-mpc5744p-rev-e1.cir</code></a>. Its comments name the source of every value.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Part</th><th scope="col">Values</th><th scope="col">Source</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">RGB LED D7</th><td>Common anode on 3.3 V, 270 ohm from each cathode to PC11, PC12 and PC13</td><td>Schematic SCH-29333 Rev E1, sheet 9</td></tr>
+<tr><th scope="row">Potentiometer RV1</th><td>5 kohm from the ADC reference to ground, 0.1 uF at the wiper, 0 ohm to PE12</td><td>Schematic, sheet 9</td></tr>
+<tr><th scope="row">ADC input</th><td>5 pF and 0.8 pF, 875 ohm and 825 ohm, 3 pF</td><td>MPC5744P Data Sheet Rev. 6.1, Table 27</td></tr>
+<tr><th scope="row">LED diodes</th><td>2.0 V for red, 3.2 V for green and blue at 20 mA</td><td>Cree CLD-CT874.012. <strong>Estimate</strong> below 9 mA, where the printed curves end</td></tr>
+<tr><th scope="row">Pad driver</th><td>68 ohm at half and 27 ohm at full drive strength</td><td><strong>Estimate</strong> from the edge times in Table 39</td></tr>
+<tr><th scope="row">Pull in a pad</th><td>73 kohm, for 45 uA</td><td><strong>Estimate</strong>, the middle of 10 to 80 uA in Table 20</td></tr>
+</tbody>
+</table></div>
+<p>At half drive strength a lit red LED takes 4.6 mA, and a lit green or blue one 2.0 mA.</p>
+<h2 id="coupling">Coupling</h2>
+<ul>
+<li>The level, the pull and the drive strength of each LED pad go into the circuit. The voltage at PE12 goes back, so the ADC converts what the circuit gives.</li>
+<li>A turned knob jumps to its new position, and the capacitor makes the voltage follow. At 25 % the time constant is 94 us.</li>
+<li>LED currents are settled values. The edge of a pad, 50 ns at most, is not followed.</li>
+<li>The pull and the drive strength are read every millisecond. Levels have their exact times.</li>
+<li>A pad in contention, or one that something outside of the MCU drives, gives <code>unknown</code>.</li>
+<li>The digital nets do not change. <code>e200-sim</code> and scenarios do not use the circuit.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Only the DEVKIT-MPC5744P has a netlist. The supply is ideal and the temperature is 27 C.</li>
+<li>The LEDs vary from part to part. The data sheet allows up to 4.0 V at 20 mA for green and blue, and such a part is darker on 3.3 V.</li>
+<li>The buttons, the CAN and LIN transceivers and the other pins are not in the circuit.</li>
+<li><code>e200-spice</code> is not in the release packages, because the sparse solver of <code>spice-rs</code> has parts under the LGPL.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
