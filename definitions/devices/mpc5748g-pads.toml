@@ -1,4 +1,4 @@
-# MPC5748G pads and input multiplexers. Format: docs/definitions.md.
+# MPC5748G pads and input multiplexers. Format: docs/definitions.html.
 schema = 1
 device = "MPC5748G"
 

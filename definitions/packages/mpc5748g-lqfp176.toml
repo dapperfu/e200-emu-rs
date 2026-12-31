@@ -1,4 +1,4 @@
-# MPC5748G-LQFP176: pin to signal. Format: docs/definitions.md.
+# MPC5748G-LQFP176: pin to signal. Format: docs/definitions.html.
 # EP is the exposed pad.
 schema = 1
 name = "MPC5748G-LQFP176"

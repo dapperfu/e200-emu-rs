@@ -1,4 +1,4 @@
-# MPC5744P-LQFP144: pin to signal. Format: docs/definitions.md.
+# MPC5744P-LQFP144: pin to signal. Format: docs/definitions.html.
 # PMU supply and one I/O supply share a pin: VDD_HV_PMU also feeds VDD_HV_IO.
 # Pin 35 is the PLL ground and also a core ground.
 schema = 1

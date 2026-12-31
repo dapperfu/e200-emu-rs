@@ -1,4 +1,4 @@
-# MPC5744P-MAPBGA257: pin to signal. Format: docs/definitions.md.
+# MPC5744P-MAPBGA257: pin to signal. Format: docs/definitions.html.
 # PMU supply and one I/O supply share a pin: VDD_HV_PMU also feeds VDD_HV_IO.
 # Ball B1 is a VSS_HV_IO and VSS_LV_COR ground.
 # K17 and L17 are factory test pads J10 and J11. Leave them open.

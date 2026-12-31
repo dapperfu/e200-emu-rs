@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device, package and board definitions - e200-rs</title>
+<meta name="description" content="The files in definitions/ describe silicon, packages and boards as TOML. The crates embed them, so nothing is read from disk at run time.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Extend and maintain</p>
+<h1>Device, package and board definitions</h1>
+<p>The files in <code>definitions/</code> describe silicon, packages and boards as TOML. The crates embed them, so nothing is read from disk at run time.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Folder</th><th scope="col">Content</th><th scope="col">Reader</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>definitions/devices/&lt;name&gt;.toml</code></th><td>cores, boot header, memory, clocks, resets, peripherals, routes</td><td><code>sim_mcu::definition</code></td></tr>
+<tr><th scope="row"><code>definitions/devices/&lt;name&gt;-pads.toml</code></th><td>pads and input multiplexers</td><td><code>sim_mcu::definition</code></td></tr>
+<tr><th scope="row"><code>definitions/packages/</code></th><td>package pin to signal</td><td><code>sim_board::definition</code></td></tr>
+<tr><th scope="row"><code>definitions/boards/</code></th><td>connectors, jumpers and components</td><td><code>sim_board::definition</code></td></tr>
+</tbody>
+</table></div>
+<nav aria-label="Contents"><ul>
+<li><a href="#rules-for-all-files">Rules for all files</a></li>
+<li><a href="#device-file">Device file</a></li>
+<li><a href="#pad-file">Pad file</a></li>
+<li><a href="#package-and-board-files">Package and board files</a></li>
+<li><a href="#known-gaps">Known gaps</a></li>
+</ul></nav>
+<h2 id="rules-for-all-files">Rules for all files</h2>
+<ul>
+<li><code>schema = 1</code> is the format version. Any other version is refused, and so is any unknown field.</li>
+<li><code>source</code> cites the document and table for each section. An entry may carry its own <code>source</code>.</li>
+<li><code>missing</code> lists what the references do not give. Nothing is guessed. Add a line there if you leave something out.</li>
+<li>Bit numbers follow the manuals: bit 0 is the most significant bit.</li>
+<li>An error names the file, the entry and the problem. The loader reports all problems at once.</li>
+</ul>
+<h2 id="device-file">Device file</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Table</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>core</code></th><td><code>profile</code> names a file in <code>definitions/cores</code>. <code>reset</code> is <code>boot-code</code>, <code>held</code> or <code>lockstep</code>.</td></tr>
+<tr><th scope="row"><code>boot</code></th><td>Search order of the boot header. A header is valid when <code>word &amp; mask == value</code>. <code>vector</code> gives the offset of each start address.</td></tr>
+<tr><th scope="row"><code>memory</code>, <code>flash_block</code></th><td>Regions and erase blocks. <code>wait_states</code> names the register that sets the timing.</td></tr>
+<tr><th scope="row"><code>reset_domain</code></th><td>The reset causes that clear the blocks in the domain.</td></tr>
+<tr><th scope="row"><code>clock.source</code>, <code>.pll</code>, <code>.selector</code>, <code>.divider</code></th><td>Nodes of the clock tree. A selector without <code>control</code> follows the mode in MC_ME. A divider divides by its field plus one, or by <code>fixed</code>. A source with <code>crystal_hz</code>, its lowest and highest frequency, takes a crystal from the board or the configuration.</td></tr>
+<tr><th scope="row"><code>environment</code></th><td>A voltage around the device that a model uses and a configuration may set, with <code>range_uv</code> and its citation. A value without documented limits is left out.</td></tr>
+<tr><th scope="row"><code>peripheral</code></th><td>One instance. See below.</td></tr>
+<tr><th scope="row"><code>route</code></th><td>A connection inside the device, for example a PWM trigger to a CTU input or a fault to <code>FCCU</code> <code>NCFn</code>.</td></tr>
+<tr><th scope="row"><code>fault</code></th><td>What each FCCU input <code>NCFn</code> stands for. An input that a <code>route</code> uses must be here.</td></tr>
+<tr><th scope="row"><code>dedicated</code></th><td>Signals with a pin and no MSCR. <code>drivable = false</code> refuses an external driver.</td></tr>
+</tbody>
+</table></div>
+<p>A peripheral has <code>base</code> (register offsets count from here), <code>window</code> (first decoded offset, for blocks that share a slot) and <code>size</code> (bytes from <code>base + window</code>). <code>pctl</code> is the MC_ME peripheral control number. <code>irq</code> maps a line to an INTC vector. <code>dma</code> maps a request to a DMAMUX slot. <code>clock</code> maps a clock input to a clock node. Every modeled block needs all clock inputs that its model uses. An input that the device does not have, or that no node supplies, is named in <code>no_clock</code> with the reason and the source, and so is a block whose model counts no clock and for which no manual names one. Anything else is a definition error. <code>param</code> holds instance facts such as <code>channels</code>. A block without a model has <code>model = &quot;unmodeled&quot;</code>, so an access to it is reported by name. A test compares this with the models that the simulator builds. A model that only stores register values has the capability <code>registers only</code>.</p>
+<h2 id="pad-file">Pad file</h2>
+<ul>
+<li><code>out</code> lists MSCR output selections by <code>sss</code>. SSS 0 is GPIO and is not listed.</li>
+<li><code>input = true</code> marks an output selection that the manual uses for an input.</li>
+<li><code>analog</code> gives the converter and channel. <code>last_channel</code> appears where an external multiplexer adds channels.</li>
+<li><code>direct</code> lists inputs that need no IMCR.</li>
+<li><code>reset</code> holds the MSCR fields after reset. A field that is absent is 0.</li>
+<li><code>[[input]]</code> is one IMCR. Each <code>select</code> value has a <code>pad</code>, a fixed <code>level</code>, or a source block in <code>from</code>.</li>
+</ul>
+<h2 id="package-and-board-files">Package and board files</h2>
+<p>A pin has one of <code>pad</code>, <code>dedicated</code>, <code>supply</code>, <code>ground</code>, <code>reserved</code> or <code>unconnected</code>. Every pad of the device is either on one pin or in <code>unbonded</code>.</p>
+<p>On a board, <code>open</code> lists connector pins that a jumper disconnects as delivered. The name still resolves, and <code>Board::open_jumper</code> reports the jumper.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Name</th><th scope="col">Example</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Pad</th><td><code>PA0</code>, <code>PA[0]</code>, <code>A[0]</code></td></tr>
+<tr><th scope="row">Package pin</th><td><code>MCU-73</code></td></tr>
+<tr><th scope="row">Connector pin</th><td><code>J3-17</code></td></tr>
+<tr><th scope="row">Component</th><td><code>LED_RED</code>, <code>SW1</code>, <code>RV1</code></td></tr>
+<tr><th scope="row">Dedicated signal</th><td><code>RESET_B</code></td></tr>
+</tbody>
+</table></div>
+<p><code>A0</code> is not a pad name, because <code>J1</code> would then mean both a connector and a pad.</p>
+<h2 id="known-gaps">Known gaps</h2>
+<ul>
+<li>The MPC5744P data sheet is not in the references. Pad cell types, supply rails and electrical limits are absent.</li>
+<li>The Ethernet PHY address straps on DEVKIT-MPC5748G are not resolved.</li>
+<li>Each file lists its own gaps in <code>missing</code>.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

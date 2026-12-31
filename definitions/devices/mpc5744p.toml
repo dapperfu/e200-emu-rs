@@ -1,4 +1,4 @@
-# MPC5744P silicon. Format: docs/definitions.md.
+# MPC5744P silicon. Format: docs/definitions.html.
 schema = 1
 name = "MPC5744P"
 revision = "2"

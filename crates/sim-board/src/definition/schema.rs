@@ -1,4 +1,4 @@
-//! The file formats of package and board definitions, version 1. See `docs/definitions.md`.
+//! The file formats of package and board definitions, version 1. See `docs/definitions.html`.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;

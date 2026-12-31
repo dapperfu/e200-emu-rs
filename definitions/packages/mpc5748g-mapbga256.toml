@@ -1,4 +1,4 @@
-# MPC5748G-MAPBGA256: pin to signal. Format: docs/definitions.md.
+# MPC5748G-MAPBGA256: pin to signal. Format: docs/definitions.html.
 schema = 1
 name = "MPC5748G-MAPBGA256"
 device = "MPC5748G"

@@ -1,4 +1,4 @@
-//! The file format of a device definition, version 1. See `docs/definitions.md`.
+//! The file format of a device definition, version 1. See `docs/definitions.html`.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;

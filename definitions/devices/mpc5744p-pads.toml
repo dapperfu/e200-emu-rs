@@ -1,4 +1,4 @@
-# MPC5744P pads and input multiplexers. Format: docs/definitions.md.
+# MPC5744P pads and input multiplexers. Format: docs/definitions.html.
 schema = 1
 device = "MPC5744P"
 
