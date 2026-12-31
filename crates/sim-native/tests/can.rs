@@ -74,6 +74,7 @@ fn all(sim: &FakeSim) -> Vec<CanFrame> {
     sim.can_frames("dut.CAN0", 0, usize::MAX).unwrap().frames
 }
 
+/// Verifies NET-006, NET-007, SNAP-008, SNAP-009.
 #[test]
 fn live_frames_get_virtual_time_and_a_recording_repeats_them() {
     let (port, log) = (Port::default(), Log::default());
@@ -104,6 +105,7 @@ fn live_frames_get_virtual_time_and_a_recording_repeats_them() {
     assert_eq!(all(&again), seen);
 }
 
+/// Verifies NET-008.
 #[test]
 fn simulated_frames_go_out_once() {
     let port = Port::default();
@@ -134,6 +136,7 @@ fn simulated_frames_go_out_once() {
     assert_eq!(s.last_error.as_deref(), Some("bus off"));
 }
 
+/// Verifies NET-008.
 #[test]
 fn frames_the_simulation_refuses_are_counted_and_not_recorded() {
     let (port, log) = (Port::default(), Log::default());
@@ -175,6 +178,7 @@ fn a_bad_recording_schedules_nothing() {
 
 /// Exchanges a few frames with a second socket on an existing `vcan` interface.
 #[cfg(target_os = "linux")]
+/// Verifies NET-004, NET-005.
 #[test]
 fn a_vcan_interface_carries_frames_both_ways() {
     let found = std::fs::read_dir("/sys/class/net").ok().and_then(|d| {
