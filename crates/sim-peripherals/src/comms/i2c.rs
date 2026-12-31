@@ -5,6 +5,7 @@ use crate::{
     Capability, CapabilityStatus, ClockInput, Ctx, DmaLine, IrqLine, Peripheral, Port, ResetKind,
     Token,
 };
+use e200_memory::Width;
 use serde::{Deserialize, Serialize};
 use sim_kernel::Rate;
 use sim_nets::{Drive, Logic};
@@ -663,6 +664,11 @@ impl I2c {
 
 impl Peripheral for I2c {
     word_registers!();
+
+    fn steady(&self, offset: u32, _: Width) -> bool {
+        // IBDR starts the next byte.
+        offset < 4
+    }
 
     fn reset(&mut self, _kind: ResetKind, ctx: &mut Ctx) {
         self.release(ctx);
