@@ -1,0 +1,86 @@
+# Fault_Manager: a sensor fault goes from pending to limp home, heals and is cleared.
+#
+# The high fault is the open sensor line that SW2 simulates. The low fault is RV1 turned to 0.
+#
+# Expected values come from src/main.c:
+# - fault_manager() runs every 10 ms. LEDs (on while low): ok green, pending blue, limp home red,
+#   healing red and blue, and red and green while a fault is stored.
+# - io_debounce() accepts a button after 10 samples of 1 ms, and app_task() acts within 10 ms, so
+#   every reaction comes 9 to 21 ms after its button. Turning RV1 needs no debouncing.
+# - The fault timer is 10 in the first run with a fault and 500 (cal_confirm_ms) in the 50th, so the
+#   confirmation comes 490 ms after pending. In the same way healing (cal_heal_ms 2000) lasts 1990 ms.
+#   100 us are the time that other tasks of the same tick may take.
+# - FAULT_STATUS (0x151): state and inject_open in bit 2, the status of the low fault and of the high
+#   one in bits 4 to 7, the reading, the value in use and the number of limp homes. Status bits: 1
+#   failed, 2 pending, 4 stored, 8 active. The value is the last good one while pending and 1000
+#   (0x3e8, cal_substitute) in limp home and healing. An open line reads 4095.
+# - FAULT_IO (0x150): bits 2, 3 and 4 are the red, green and blue LED, then the potentiometer.
+# - Half of the travel of RV1 reads 2047 or 2048. 45 % is used instead, which is 1842 or 1843 (0x732).
+#   The four lowest bits are not compared.
+# - The start-up text of 72 characters needs 38 ms, so everything runs before 150 ms.
+# The text on the UART pin PD9 is checked by tools/firmware/uart_text.py from the VCD file.
+schema: 1
+name: fault_manager
+description: Sensor faults are confirmed, substituted, healed, stored and cleared.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Fault_Manager_MPC5744P/Fault_Manager_MPC5744P.elf
+      sha256: 1f5c036cf0bb1c5dcb7ed4d2d84732611d89048189c2a1a1dbac6b830cab42b0
+
+duration: 4100ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 45%}}
+  - {id: open line, at: 300ms, press: {part: dut.SW2, for: 100ms}}
+  - {id: line good, at: 1000ms, press: {part: dut.SW2, for: 100ms}}
+  - {id: clear, at: 3200ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: sensor low, at: 3400ms, turn: {part: dut.RV1, to: 0%}}
+
+capture: [dut.PD9]
+
+assertions:
+  - {id: ok-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [150ms, 300ms], equals: high}}
+  - {id: ok-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [150ms, 300ms], equals: low}}
+  - {id: ok-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [150ms, 300ms], equals: high}}
+  - {id: pending-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [330ms, 790ms], equals: high}}
+  - {id: pending-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [330ms, 790ms], equals: high}}
+  - {id: pending-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [330ms, 790ms], equals: low}}
+  - {id: limp-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [830ms, 1000ms], equals: low}}
+  - {id: limp-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [830ms, 1000ms], equals: high}}
+  - {id: limp-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [830ms, 1000ms], equals: high}}
+  - {id: healing-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [1030ms, 2990ms], equals: low}}
+  - {id: healing-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [1030ms, 2990ms], equals: high}}
+  - {id: healing-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [1030ms, 2990ms], equals: low}}
+  - {id: stored-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [3040ms, 3200ms], equals: low}}
+  - {id: stored-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [3040ms, 3200ms], equals: low}}
+  - {id: stored-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [3040ms, 3200ms], equals: high}}
+  - {id: cleared-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [3230ms, 3400ms], equals: high}}
+  - {id: cleared-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [3230ms, 3400ms], equals: low}}
+  - {id: cleared-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [3230ms, 3400ms], equals: high}}
+  - {id: low-pending-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [3430ms, 3880ms], equals: high}}
+  - {id: low-pending-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [3430ms, 3880ms], equals: high}}
+  - {id: low-pending-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [3430ms, 3880ms], equals: low}}
+  - {id: low-limp-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [3930ms, 4000ms], equals: low}}
+  - {id: low-limp-green, requirements: [ACC-008], level_throughout: {signal: dut.LED_GREEN, between: [3930ms, 4000ms], equals: high}}
+  - {id: low-limp-blue, requirements: [ACC-008], level_throughout: {signal: dut.LED_BLUE, between: [3930ms, 4000ms], equals: high}}
+  - {id: confirm-time, requirements: [ACC-008], response: {after: {edge: {signal: dut.LED_BLUE, edge: falling, between: [300ms, 330ms]}}, not_before: 489900us, within: 490100us, signal: dut.LED_RED, edge: falling}}
+  - {id: heal-time, requirements: [ACC-008], pulse_width: {signal: dut.LED_BLUE, between: [900ms, 3200ms], level: low, equals: 1990ms, tolerance: 100us}}
+  - {id: can-ok, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 00 00 07 30 07 30 00, mask: ff ff ff f0 ff f0 ff, between: [150ms, 300ms], count: {min: 1, max: 2}}}
+  - {id: can-pending, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 05 30 0f ff 07 30 00, mask: ff ff ff ff ff f0 ff, between: [330ms, 790ms], count: {min: 4, max: 5}}}
+  - {id: can-limp, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 06 d0 0f ff 03 e8 01, mask: ff ff ff ff ff ff ff, between: [830ms, 1000ms], count: {min: 1, max: 2}}}
+  - {id: can-healing, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 03 c0 07 30 03 e8 01, mask: ff ff ff f0 ff ff ff, between: [1030ms, 2990ms], count: {min: 19, max: 20}}}
+  - {id: can-stored, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 00 40 07 30 07 30 01, mask: ff ff ff f0 ff f0 ff, between: [3040ms, 3200ms], count: {min: 1, max: 2}}}
+  - {id: can-cleared, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 00 00 07 30 07 30 00, mask: ff ff ff f0 ff f0 ff, between: [3230ms, 3400ms], count: {min: 1, max: 2}}}
+  - {id: can-low-pending, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 01 03 00 00 07 30 00, mask: ff ff ff ff ff f0 ff, between: [3430ms, 3880ms], count: {min: 4, max: 5}}}
+  - {id: can-low-limp, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, data: 02 0d 00 00 03 e8 01, mask: ff ff ff ff ff ff ff, between: [3930ms, 4100ms], count: {min: 1, max: 2}}}
+  - {id: io-idle, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x150, data: 08 07 30, mask: ff ff f0, between: [150ms, 300ms], count: {min: 1, max: 2}}}
+  - {id: io-limp, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x150, data: 04 07 30, mask: ff ff f0, between: [830ms, 1000ms], count: {min: 1, max: 2}}}
+  - {id: status-period, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, between: [150ms, 4100ms], period: 100ms, tolerance: 2ms}}
