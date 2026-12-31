@@ -2,5 +2,11 @@
 #![forbid(unsafe_code)]
 
 mod bus;
+mod mmu;
+mod mpu;
+mod phys;
 
 pub use bus::{Access, Attrs, Bus, BusError, BusErrorKind, BusResponse, MasterId, Width};
+pub use mmu::{Mas, PageSizes, Permission, Tlb, TlbFault, Translation};
+pub use mpu::{Mpu, MpuAccess, MpuResult, mpu0csr0};
+pub use phys::{MAX_REGION, Memory, MemoryError, MemoryKind, ResetKind};
