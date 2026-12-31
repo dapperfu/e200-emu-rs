@@ -1,0 +1,57 @@
+# adc: Core 0 shows the potentiometer on eight LEDs.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - adc.c: ADC_1 scans channel 9, which is ADC1_P[0] on PB4 (RM, table of the ADC channels), the
+#   potentiometer RV1. The result has 12 bits, with 3.3 V as reference.
+# - adc_Z4_1.c, update_LEDs(): bits 11 to 4 of the result are on PA4, PA0, PJ4, PH5, PC4, PH13, PA7 and
+#   PA10, which are DS11 down to DS4. `~(Result & mask) >> n` ends in 0 when the bit is 1, so an LED
+#   lights for a 1. The comments in the source say the opposite.
+# - 64.6484 % is code 2648 = 0xA58, and 35.3516 % is 1448 = 0x5A8. Both are 8 codes away from a change
+#   of bit 4.
+# - Before the first result the program waits for the calibration: about 12 ms at 40 MHz (RM 32.6.11.1).
+#   All checks begin at 30 ms.
+# - The LEDs follow within a conversion and a pass of the loop. 20 us are allowed.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_adc
+description: Core 0 shows the potentiometer on eight LEDs.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/adc.elf
+
+duration: 60ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 64.6484%}}
+  - {id: turn, at: 45ms, turn: {part: dut.RV1, to: 35.3516%}}
+
+assertions:
+  - {id: a5-bit-11, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [30ms, 45ms], equals: lit}}
+  - {id: a5-bit-10, requirements: [ACC-012], level_throughout: {signal: dut.DS10, between: [30ms, 45ms], equals: dark}}
+  - {id: a5-bit-9, requirements: [ACC-012], level_throughout: {signal: dut.DS9, between: [30ms, 45ms], equals: lit}}
+  - {id: a5-bit-8, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [30ms, 45ms], equals: dark}}
+  - {id: a5-bit-7, requirements: [ACC-012], level_throughout: {signal: dut.DS7, between: [30ms, 45ms], equals: dark}}
+  - {id: a5-bit-6, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [30ms, 45ms], equals: lit}}
+  - {id: a5-bit-5, requirements: [ACC-012], level_throughout: {signal: dut.DS5, between: [30ms, 45ms], equals: dark}}
+  - {id: a5-bit-4, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [30ms, 45ms], equals: lit}}
+  - {id: 5a-bit-11, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [45020us, 60ms], equals: dark}}
+  - {id: 5a-bit-10, requirements: [ACC-012], level_throughout: {signal: dut.DS10, between: [45020us, 60ms], equals: lit}}
+  - {id: 5a-bit-9, requirements: [ACC-012], level_throughout: {signal: dut.DS9, between: [45020us, 60ms], equals: dark}}
+  - {id: 5a-bit-8, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [45020us, 60ms], equals: lit}}
+  - {id: 5a-bit-7, requirements: [ACC-012], level_throughout: {signal: dut.DS7, between: [45020us, 60ms], equals: lit}}
+  - {id: 5a-bit-6, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [45020us, 60ms], equals: dark}}
+  - {id: 5a-bit-5, requirements: [ACC-012], level_throughout: {signal: dut.DS5, between: [45020us, 60ms], equals: lit}}
+  - {id: 5a-bit-4, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [45020us, 60ms], equals: dark}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
