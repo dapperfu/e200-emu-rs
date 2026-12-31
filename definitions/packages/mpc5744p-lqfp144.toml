@@ -1,0 +1,162 @@
+# MPC5744P-LQFP144: pin to signal. Format: docs/definitions.md.
+# PMU supply and one I/O supply share a pin: VDD_HV_PMU also feeds VDD_HV_IO.
+# Pin 35 is the PLL ground and also a core ground.
+schema = 1
+name = "MPC5744P-LQFP144"
+device = "MPC5744P"
+body = "LQFP144"
+pins = 144
+source = "MPC5744P RM Rev. 6, Figures 4-1 and 4-2 and Table 4-3; RM Addendum Rev. 2, Tables 2-2, 2-4 and 2-5"
+missing = ["The data sheet is not in the references. No package drawing or electrical limits were checked."]
+unbonded = [
+  "PH4", "PH5", "PH6", "PH7", "PH8", "PH9", "PH10", "PH11", "PH12", "PH13",
+  "PH14", "PH15", "PI0", "PI1", "PI2", "PI3", "PI4", "PI5", "PI6", "PI7",
+  "PI8", "PI9", "PI10", "PI11", "PI12", "PI13", "PI14", "PI15", "PJ0", "PJ1",
+  "PJ2", "PJ3", "PJ4", "PJ5", "PJ6", "PJ7",
+]
+
+[pin]
+1 = { pad = "NMI_B" }
+2 = { pad = "PA6" }
+3 = { pad = "PD1" }
+4 = { pad = "PF4" }
+5 = { pad = "PF5" }
+6 = { supply = "VDD_HV_IO" }
+7 = { ground = "VSS_HV_IO" }
+8 = { pad = "PF6" }
+9 = { dedicated = "MDO0" }
+10 = { pad = "PA7" }
+11 = { pad = "PC4" }
+12 = { pad = "PA8" }
+13 = { pad = "PC5" }
+14 = { pad = "PA5" }
+15 = { pad = "PC7" }
+16 = { pad = "PJ9" }
+17 = { ground = "VSS_LV_COR" }
+18 = { supply = "VDD_LV_COR" }
+19 = { pad = "PF7" }
+20 = { pad = "PF8" }
+21 = { supply = "VDD_HV_IO" }
+22 = { ground = "VSS_HV_IO" }
+23 = { pad = "PF9" }
+24 = { pad = "PF10" }
+25 = { pad = "PF11" }
+26 = { pad = "PD9" }
+27 = { supply = "VDD_HV_OSC" }
+28 = { ground = "VSS_HV_OSC" }
+29 = { dedicated = "XTAL" }
+30 = { dedicated = "EXTAL" }
+31 = { dedicated = "RESET_B" }
+32 = { pad = "PD8" }
+33 = { pad = "PD5" }
+34 = { pad = "PD6" }
+35 = { ground = "VSS_LV_PLL" }
+36 = { supply = "VDD_LV_PLL" }
+37 = { pad = "PD7" }
+38 = { dedicated = "FCCU_F0" }
+39 = { supply = "VDD_LV_COR" }
+40 = { ground = "VSS_LV_COR" }
+41 = { pad = "PC1" }
+42 = { pad = "PE4" }
+43 = { pad = "PB7" }
+44 = { pad = "PE5" }
+45 = { pad = "PC2" }
+46 = { pad = "PE6" }
+47 = { pad = "PB8" }
+48 = { pad = "PE7" }
+49 = { pad = "PE2" }
+50 = { supply = "VDD_HV_ADRE0" }
+51 = { ground = "VSS_HV_ADRE0" }
+52 = { pad = "PB9" }
+53 = { pad = "PB10" }
+54 = { pad = "PB11" }
+55 = { pad = "PB12" }
+56 = { supply = "VDD_HV_ADRE1" }
+57 = { ground = "VSS_HV_ADRE1" }
+58 = { supply = "VDD_HV_ADV" }
+59 = { ground = "VSS_HV_ADV" }
+60 = { pad = "PB13" }
+61 = { pad = "PE9" }
+62 = { pad = "PB15" }
+63 = { pad = "PE10" }
+64 = { pad = "PB14" }
+65 = { pad = "PE11" }
+66 = { pad = "PC0" }
+67 = { pad = "PE12" }
+68 = { pad = "PE0" }
+69 = { dedicated = "BCTRL" }
+70 = { supply = "VDD_LV_COR" }
+71 = { ground = "VSS_LV_COR" }
+72 = { supply = "VDD_HV_PMU" }
+73 = { pad = "PA0" }
+74 = { pad = "PA1" }
+75 = { pad = "PG11" }
+76 = { pad = "PD10" }
+77 = { pad = "PG10" }
+78 = { pad = "PD11" }
+79 = { pad = "PG9" }
+80 = { pad = "PC11" }
+81 = { pad = "PG8" }
+82 = { pad = "PC12" }
+83 = { pad = "PG7" }
+84 = { pad = "PA2" }
+85 = { pad = "PG5" }
+86 = { pad = "PB5" }
+87 = { dedicated = "TMS" }
+88 = { dedicated = "TCK" }
+89 = { pad = "PB4" }
+90 = { ground = "VSS_HV_IO" }
+91 = { supply = "VDD_HV_IO" }
+92 = { pad = "PA3" }
+93 = { supply = "VDD_LV_COR" }
+94 = { ground = "VSS_LV_COR" }
+95 = { pad = "PJ8" }
+96 = { ground = "VSS_LV_COR" }
+97 = { supply = "VDD_HV_FLA" }
+98 = { pad = "PG6" }
+99 = { pad = "PD12" }
+100 = { pad = "PG4" }
+101 = { pad = "PC13" }
+102 = { pad = "PG2" }
+103 = { pad = "PC14" }
+104 = { pad = "PG3" }
+105 = { pad = "PD14" }
+106 = { pad = "PF12" }
+107 = { dedicated = "VPP_TEST" }
+108 = { pad = "PA4" }
+109 = { pad = "PB0" }
+110 = { pad = "PB1" }
+111 = { pad = "PC10" }
+112 = { pad = "PF13" }
+113 = { pad = "PF15" }
+114 = { pad = "PB2" }
+115 = { pad = "PF14" }
+116 = { pad = "PB3" }
+117 = { pad = "PE13" }
+118 = { pad = "PA10" }
+119 = { pad = "PE14" }
+120 = { pad = "PA11" }
+121 = { pad = "PE15" }
+122 = { pad = "PA12" }
+123 = { dedicated = "JCOMP" }
+124 = { pad = "PC15" }
+125 = { pad = "PD0" }
+126 = { supply = "VDD_HV_IO" }
+127 = { ground = "VSS_HV_IO" }
+128 = { pad = "PD3" }
+129 = { pad = "PD4" }
+130 = { dedicated = "EXT_POR_B" }
+131 = { supply = "VDD_LV_COR" }
+132 = { ground = "VSS_LV_COR" }
+133 = { pad = "PF0" }
+134 = { pad = "PA9" }
+135 = { supply = "VDD_LV_COR" }
+136 = { pad = "PA13" }
+137 = { ground = "VSS_LV_COR" }
+138 = { pad = "PB6" }
+139 = { pad = "PF3" }
+140 = { pad = "PD2" }
+141 = { dedicated = "FCCU_F1" }
+142 = { pad = "PC6" }
+143 = { pad = "PA14" }
+144 = { pad = "PA15" }
