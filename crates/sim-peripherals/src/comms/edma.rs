@@ -4,13 +4,13 @@
 //! normally comes from [`super::dmamux::DmaMux`]. `Effect::Trigger { source: channel }` pulses
 //! when a hardware-requested minor loop has finished.
 
-use super::regs::{Fault, merge, set_irq, unsupported, word_registers};
+use super::regs::{Fault, Pace, merge, set_irq, unsupported, word_registers};
 use crate::{
     Capability, CapabilityStatus, ClockInput, Ctx, Effect, IrqLine, Peripheral, ResetKind, Token,
 };
 use e200_memory::{BusError, Width};
 use serde::{Deserialize, Serialize};
-use sim_kernel::{Rate, TickClock};
+use sim_kernel::Rate;
 
 /// System bus clock.
 pub const CLOCK_BUS: ClockInput = ClockInput(0);
@@ -141,7 +141,7 @@ enum Phase {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct State {
-    clock: Option<TickClock>,
+    pace: Pace,
     cr: u32,
     es: u32,
     erq: u32,
@@ -153,8 +153,6 @@ struct State {
     requests: u32,
     frozen: bool,
     phase: Phase,
-    /// Tick of the next step, or the ticks that remain while the clock is off.
-    due: Option<u64>,
     /// Outstanding bus access and the first tick at which it may end.
     bus: Option<(u32, u64)>,
     next_id: u32,
@@ -169,7 +167,7 @@ struct State {
 impl State {
     fn new() -> Self {
         State {
-            clock: None,
+            pace: Pace::default(),
             cr: 0x400,
             es: 0,
             erq: 0,
@@ -181,7 +179,6 @@ impl State {
             requests: 0,
             frozen: false,
             phase: Phase::Idle,
-            due: None,
             bus: None,
             next_id: 0,
             run: None,
@@ -253,29 +250,12 @@ impl Edma {
         self.st.cr & HALT != 0 || (self.st.frozen && self.st.cr & EDBG != 0)
     }
 
-    /// First clock edge at or after now.
-    fn tick(&self, ctx: &Ctx) -> u64 {
-        let Some(clock) = &self.st.clock else {
-            return 0;
-        };
-        let n = clock.ticks_at(ctx.now());
-        match clock.edge(n) {
-            Ok(t) if t < ctx.now() => n.saturating_add(1),
-            _ => n,
-        }
-    }
-
     fn enter(&mut self, phase: Phase, cycles: u64, ctx: &mut Ctx) {
         self.st.phase = phase;
-        let base = self.tick(ctx);
-        self.set_due(base.saturating_add(cycles), ctx);
+        self.st.pace.after(cycles, T_STEP, ctx);
     }
-
     fn set_due(&mut self, tick: u64, ctx: &mut Ctx) {
-        self.st.due = Some(tick);
-        if let Some(Ok(at)) = self.st.clock.as_ref().map(|c| c.edge(tick)) {
-            ctx.schedule(at.max(ctx.now()), T_STEP);
-        }
+        self.st.pace.at(tick, T_STEP, ctx);
     }
 
     /// Starts arbitration when the engine is idle and a channel wants service.
@@ -436,7 +416,7 @@ impl Edma {
     }
 
     fn step(&mut self, ctx: &mut Ctx) {
-        self.st.due = None;
+        self.st.pace.done();
         match self.st.phase {
             Phase::Idle => {}
             Phase::Arbitrate(direct) => self.arbitrate(direct, ctx),
@@ -461,7 +441,7 @@ impl Edma {
     fn issue(&mut self, ctx: &mut Ctx) -> u32 {
         let id = self.st.next_id;
         self.st.next_id = id.wrapping_add(1);
-        self.st.bus = Some((id, self.tick(ctx).saturating_add(1)));
+        self.st.bus = Some((id, self.st.pace.tick(ctx).saturating_add(1)));
         id
     }
 
@@ -553,7 +533,7 @@ impl Edma {
         let (fault, ch) = (run.fault, run.ch);
         self.st.run = Some(run);
 
-        let next = self.tick(ctx).max(earliest);
+        let next = self.st.pace.tick(ctx).max(earliest);
         // The access after a failed one is already under way when the error arrives.
         let ends = finished || faulted_before;
         if boundary && !ends && fault == 0 {
@@ -738,7 +718,7 @@ impl Edma {
                 self.st.gathered[i + 1] = v as u32;
                 if beat < 3 {
                     self.st.phase = Phase::Gather(beat + 1);
-                    return self.set_due(self.tick(ctx).max(end), ctx);
+                    return self.set_due(self.st.pace.tick(ctx).max(end), ctx);
                 }
                 let mut t = self.st.gathered;
                 // A start that arrived meanwhile stays pending.
@@ -894,12 +874,12 @@ impl Peripheral for Edma {
 
     fn reset(&mut self, _kind: ResetKind, ctx: &mut Ctx) {
         let old = std::mem::replace(&mut self.st, State::new());
-        self.st.clock = old.clock;
+        self.st.pace = old.pace;
+        self.st.pace.stop(T_STEP, ctx);
         self.st.requests = old.requests;
         self.st.next_id = old.next_id;
         self.st.irqs = old.irqs;
         self.st.frozen = old.frozen;
-        ctx.cancel(T_STEP);
         self.update_irqs(ctx);
     }
 
@@ -910,18 +890,13 @@ impl Peripheral for Edma {
     }
 
     fn clock_changed(&mut self, input: ClockInput, rate: Option<Rate>, ctx: &mut Ctx) {
-        if input != CLOCK_BUS || rate == self.st.clock.as_ref().map(TickClock::rate) {
+        if input != CLOCK_BUS {
             return;
         }
-        let old = self.tick(ctx);
-        self.st.clock = rate.map(|r| TickClock::new(ctx.now(), r));
-        // The new clock starts at tick zero, so remaining ticks are absolute ticks again.
-        if let Some((_, end)) = &mut self.st.bus {
-            *end = end.saturating_sub(old);
-        }
-        ctx.cancel(T_STEP);
-        if let Some(due) = self.st.due {
-            self.set_due(due.saturating_sub(old), ctx);
+        if let (Some(moved), Some((_, end))) =
+            (self.st.pace.change(rate, T_STEP, ctx), &mut self.st.bus)
+        {
+            *end = end.saturating_sub(moved);
         }
     }
 

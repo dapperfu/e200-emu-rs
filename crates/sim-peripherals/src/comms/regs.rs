@@ -1,9 +1,10 @@
 //! Helpers shared by the communication models: 32-bit register access through byte lanes,
 //! interrupt line bookkeeping and state encoding.
 
-use crate::{Ctx, DmaLine, Effect, IrqLine, StateError};
+use crate::{Ctx, DmaLine, Effect, IrqLine, StateError, Token};
 use e200_memory::{Access, BusError, BusErrorKind, Width};
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use sim_kernel::{Rate, TickClock};
 
 /// Why a register access failed, before the bus context is added.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,6 +87,59 @@ fn change(state: &mut u64, line: u16, level: bool) -> bool {
         *state ^= bit;
     }
     changed
+}
+
+/// One timed step of a state machine, counted in cycles of a clock that may change or stop.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(super) struct Pace {
+    clock: Option<TickClock>,
+    /// Tick of the step. Ticks count from the last clock change.
+    due: Option<u64>,
+}
+
+impl Pace {
+    /// First clock edge at or after now.
+    pub fn tick(&self, ctx: &Ctx) -> u64 {
+        let Some(clock) = &self.clock else {
+            return 0;
+        };
+        let n = clock.ticks_at(ctx.now());
+        match clock.edge(n) {
+            Ok(t) if t < ctx.now() => n.saturating_add(1),
+            _ => n,
+        }
+    }
+    pub fn at(&mut self, tick: u64, token: Token, ctx: &mut Ctx) {
+        self.due = Some(tick);
+        if let Some(Ok(at)) = self.clock.as_ref().map(|c| c.edge(tick)) {
+            ctx.schedule(at.max(ctx.now()), token);
+        }
+    }
+    pub fn after(&mut self, cycles: u64, token: Token, ctx: &mut Ctx) {
+        self.at(self.tick(ctx).saturating_add(cycles), token, ctx);
+    }
+    /// The step has happened.
+    pub fn done(&mut self) {
+        self.due = None;
+    }
+    pub fn stop(&mut self, token: Token, ctx: &mut Ctx) {
+        self.due = None;
+        ctx.cancel(token);
+    }
+    /// Applies a new clock and keeps the cycles that remain. Returns the ticks that the
+    /// origin moved, or `None` when the clock is the same.
+    pub fn change(&mut self, rate: Option<Rate>, token: Token, ctx: &mut Ctx) -> Option<u64> {
+        if rate == self.clock.as_ref().map(TickClock::rate) {
+            return None;
+        }
+        let moved = self.tick(ctx);
+        self.clock = rate.map(|r| TickClock::new(ctx.now(), r));
+        ctx.cancel(token);
+        if let Some(due) = self.due {
+            self.at(due.saturating_sub(moved), token, ctx);
+        }
+        Some(moved)
+    }
 }
 
 pub(super) fn save<T: Serialize>(state: &T) -> Vec<u8> {
