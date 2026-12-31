@@ -28,6 +28,13 @@ pub struct Route {
     pub to: (usize, u16),
 }
 
+/// An open-drain wire with a pull-up: (model, output port, input port, driven level).
+pub struct OpenDrain {
+    pub nodes: Vec<(usize, Port, Port, bool)>,
+    /// Level of an external device that the test controls.
+    pub external: bool,
+}
+
 #[derive(Default)]
 pub struct Rig {
     pub now: SimTime,
@@ -48,9 +55,11 @@ pub struct Rig {
     pub wire: Option<CanWire>,
     /// Wired-AND LIN bus of the first two models: their driven levels.
     pub lin: Option<[bool; 2]>,
+    pub wires: Vec<OpenDrain>,
     pub outputs: Vec<(SimTime, usize, Port, bool)>,
     pub drives: Vec<(SimTime, usize, Port, Drive)>,
     pub irqs: Vec<(SimTime, usize, IrqLine, bool)>,
+    pub dma_log: Vec<(usize, DmaLine, bool)>,
     pub frames: Vec<(SimTime, usize, Vec<u8>)>,
     pub unsupported: Vec<String>,
 }
@@ -130,6 +139,14 @@ impl Rig {
                         self.nested(k, work, |m, c| m.input(Port(1), bus, c));
                     }
                 }
+                for w in 0..self.wires.len() {
+                    let nodes = self.wires[w].nodes.iter_mut();
+                    let mut own = nodes.filter(|n| (n.0, n.1) == (i, port));
+                    if let Some(node) = own.next() {
+                        node.3 = level != Logic::Low;
+                        self.spread(w, work);
+                    }
+                }
                 let links: Vec<Link> = self.links.clone();
                 for l in links.iter().filter(|l| l.from == (i, port)) {
                     self.nested(l.to.0, work, |m, c| m.input(l.to.1, level, c));
@@ -137,6 +154,7 @@ impl Rig {
             }
             Effect::Irq { line, asserted } => self.irqs.push((self.now, i, line, asserted)),
             Effect::DmaRequest { line, asserted } => {
+                self.dma_log.push((i, line, asserted));
                 let to = self.dma.clone();
                 for (_, _, d, sink) in to.iter().filter(|d| d.0 == i && d.1 == line) {
                     self.nested(*d, work, |m, c| m.trigger(*sink, asserted, c));
@@ -173,6 +191,23 @@ impl Rig {
             }
             Effect::Unsupported { what } => self.unsupported.push(what),
             _ => {}
+        }
+    }
+
+    fn spread(&mut self, w: usize, work: &mut VecDeque<(usize, Effect)>) {
+        let wire = &self.wires[w];
+        let level = Logic::from_bool(wire.external && wire.nodes.iter().all(|n| n.3));
+        for (i, _, input, _) in wire.nodes.clone() {
+            self.nested(i, work, |m, c| m.input(input, level, c));
+        }
+    }
+    /// Lets the external device of an open-drain wire drive low or release.
+    pub fn pull(&mut self, w: usize, level: bool) {
+        self.wires[w].external = level;
+        let mut work = VecDeque::new();
+        self.spread(w, &mut work);
+        while let Some((i, e)) = work.pop_front() {
+            self.apply(i, e, &mut work);
         }
     }
 
