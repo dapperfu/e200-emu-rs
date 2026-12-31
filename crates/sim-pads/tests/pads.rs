@@ -481,7 +481,7 @@ fn input_mux() {
     pick(&mut f, 2, true);
     assert_eq!(level(&f), Logic::Low);
     // The unselected pad does not reach the input.
-    let u = f.stimulate(t(2), id, a, H, STIM).unwrap();
+    let u = f.stimulate(t(1), id, a, H, STIM).unwrap();
     assert!(
         !u.pads
             .iter()
@@ -490,7 +490,7 @@ fn input_mux() {
     // Module to module, without a pad.
     pick(&mut f, 3, false);
     assert_eq!(level(&f), Logic::Unknown);
-    f.set_signal(t(3), id, PWM, H).unwrap();
+    f.set_signal(t(1), id, PWM, H).unwrap();
     assert_eq!(level(&f), Logic::High);
     let u = pick(&mut f, 7, true);
     assert_eq!(level(&f), Logic::Unknown);
@@ -502,7 +502,7 @@ fn input_mux() {
     // The input buffer of the selected pad must be on.
     pick(&mut f, 1, false);
     assert_eq!(level(&f), Logic::High);
-    f.configure(t(4), id, a, OUT).unwrap();
+    f.configure(t(1), id, a, OUT).unwrap();
     assert_eq!(level(&f), Logic::Unknown);
 }
 
