@@ -9,6 +9,8 @@
 
 mod circuit;
 mod netlist;
+mod plant;
 
 pub use circuit::{Circuit, PadState};
 pub use netlist::{Netlist, Waveform};
+pub use plant::{LedCurrent, Plant, Sample};
