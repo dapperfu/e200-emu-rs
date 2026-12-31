@@ -4,6 +4,7 @@
 mod intc;
 pub mod mc_cgm;
 pub mod mc_me;
+pub mod mc_rgm;
 pub mod oscillators;
 mod pit;
 pub mod plldig;
@@ -14,6 +15,7 @@ mod swt;
 pub use intc::{Intc, IntcConfig, REQUEST_LATENCY_CLOCKS};
 pub use mc_cgm::{McCgm, McCgmConfig};
 pub use mc_me::{McMe, McMeConfig};
+pub use mc_rgm::{McRgm, McRgmConfig};
 pub use oscillators::{Oscillator, OscillatorConfig, RcConfig, RcOscillator};
 pub use pit::{CLOCK_PIT, CLOCK_RTI, Pit, PitConfig};
 pub use plldig::{PllConfig, PllDig};
