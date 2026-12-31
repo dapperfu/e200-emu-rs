@@ -7,6 +7,9 @@ use std::time::Duration;
 
 /// A debugger stub without I/O.
 ///
+/// For `e200_debug::gdb::GdbStub`, `poll` is `receive` followed by `poll`, `busy` and
+/// `finished` come from `status`, and `disconnected` is `release`.
+///
 /// Purpose: Let the GDB stub of `e200-debug` run over TCP without knowing about sockets.
 /// Reference: Req: DBG-001, SEC-005, plans/20261230_215228_e200-sim-parallel-build.md
 pub trait ByteStub {
