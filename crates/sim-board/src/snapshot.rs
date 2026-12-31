@@ -5,7 +5,7 @@ use sim_mcu::control::{Control, ControlError, SimConfig};
 
 const MAGIC: &[u8; 4] = b"E2SN";
 /// Goes up with every change of the stored types.
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 const HEADER: usize = 12;
 
 /// CRC-32 of IEEE 802.3.
