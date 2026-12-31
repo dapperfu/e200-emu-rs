@@ -61,7 +61,7 @@ fn cut(text: &mut String, from: &str, to: &str) {
 /// The five LEDs, the heartbeat of the red LED, the common return, and the blue LED that
 /// follows the potentiometer.
 ///
-/// Reference: Req: ACC-002, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: ACC-002, plans/20261230_215228_e200-sim-parallel-build.md
 /// Verifies SW-006.
 #[test]
 fn blink5() {
