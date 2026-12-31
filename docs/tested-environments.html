@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tested environments - e200-rs</title>
+<meta name="description" content="For version 0.1.0. This page lists only what a document of this repository records or what was run for the examples on 2026-12-31. Everything that is not listed is untested. Untested does not mean that it fails.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Judge a result</p>
+<h1>Tested environments</h1>
+<p>For version 0.1.0. This page lists only what a document of this repository records or what was run for the <a href="examples.html">examples</a> on 2026-12-31. Everything that is not listed is untested. Untested does not mean that it fails.</p>
+<p>The runs for this page were made on one computer. The repository has no record of a test on Windows or macOS, or on a processor other than x86-64.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Part</th><th scope="col">Tested</th><th scope="col">Untested</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Operating system</th><td>Linux Mint 27 on x86-64</td><td>Other Linux distributions, Windows, macOS</td></tr>
+<tr><th scope="row">Rust</th><td>1.98.1</td><td>Every other version. <code>Cargo.toml</code> states 1.90 as the lowest, without a record of a build with it</td></tr>
+<tr><th scope="row">WebAssembly build</th><td><code>wasm-pack</code> 0.15.1, <code>wasm-bindgen</code> 0.2.129</td><td>Other versions</td></tr>
+<tr><th scope="row">WebAssembly engine</th><td><code>wasmi</code>, an interpreter, for the comparison with the native build (<a href="verification.html">Verification tools</a>)</td><td></td></tr>
+<tr><th scope="row">Browser</th><td>Chrome 156, engine Blink: example 8, by hand</td><td>Firefox, Safari and all others</td></tr>
+<tr><th scope="row">Web page tests</th><td></td><td><code>node --test</code>. Node was not installed</td></tr>
+<tr><th scope="row">Python client</th><td>Python 3.14.4</td><td>3.10 to 3.13, which should work according to the <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">client</a></td></tr>
+<tr><th scope="row">MATLAB</th><td></td><td>The <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/clients/python/README.md">client</a> describes its use, without a test</td></tr>
+<tr><th scope="row">Debuggers</th><td>LLDB 14.0.6, and <code>tools/firmware/rsp.py</code> (<a href="debugging.html">Debugging firmware</a>)</td><td>A GDB with PowerPC support. GDB 17.1 for x86 did the handshake only</td></tr>
+<tr><th scope="row">Firmware compiler</th><td>clang 24.0.0git with VLE support (<a href="acceptance.html">Acceptance of real firmware</a>)</td><td>Other compilers</td></tr>
+</tbody>
+</table></div>
+<h2 id="automatic-checks-on-the-server">Automatic checks on the server</h2>
+<p><code>.github/workflows/ci.yml</code> uses Ubuntu 24.04 and Rust 1.98.1. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/reqs/verification-status.toml">verification-status.toml</a> records that it has not run on the server. So Ubuntu counts as untested.</p>
+<h2 id="for-each-release">For each release</h2>
+<p>Run the tests, the examples and the browser example again, then update the version and the table. Name a system here only after a run on it.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
