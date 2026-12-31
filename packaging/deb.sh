@@ -3,6 +3,7 @@
 # Rationale: dpkg-shlibdeps reads the needed libraries from the program, so no list can go stale.
 # Constraints: Build on the oldest supported Ubuntu. The C library is compatible only upwards.
 # Reference: Req: PKG-003, plans/20261231_163812_release-installers.md
+# Reference: Req: PKG-008, plans/20261231_174216_release-package-names.md
 #
 # Usage: deb.sh OUT_DIR. It prints the path of the package.
 set -euo pipefail
@@ -12,10 +13,10 @@ cd "$(dirname "$0")/.."
 id=$(packaging/build-id.sh)
 version=$(cargo pkgid -p e200-cli | sed 's/.*[#@]//')
 # The tilde sorts a build between releases before the release.
-case $id in
--*.dirty | ~*) package_version=$version~${id##*~} ;;
-*) package_version=$version ;;
-esac
+package_version=$version~${id##*~}
+if [[ $id != *.+dirty ]] && git tag --points-at HEAD | grep -Fxq "v$version"; then
+    package_version=$version
+fi
 SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
 export SOURCE_DATE_EPOCH
 
@@ -52,5 +53,5 @@ Description: simulator for NXP e200 microcontrollers and their boards
 CONTROL
 find "$root" -type d -exec chmod 755 {} +
 
-dpkg-deb --root-owner-group --build "$root" "$out/e200-sim$id.deb" >&2
-echo "$out/e200-sim$id.deb"
+dpkg-deb --root-owner-group --build "$root" "$out/e200-emu$id.deb" >&2
+echo "$out/e200-emu$id.deb"
