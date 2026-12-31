@@ -82,6 +82,12 @@ impl Run<'_> {
         for f in sim.cell_faults() {
             let _ = writeln!(out, "{f}");
         }
+        for f in sim.core_faults() {
+            let _ = writeln!(out, "{f}");
+        }
+        for l in sim.lockstep() {
+            let _ = writeln!(out, "{l}");
+        }
         for (core, profile) in sim.describe().cores {
             let _ = write!(out, "{}.{} {profile}", core.device, core.core);
             if let Ok(n) = sim.retired(&core) {
@@ -210,6 +216,16 @@ impl Run<'_> {
             .collect();
         if !cells.is_empty() {
             report["memory_cell_faults"] = json!(cells);
+        }
+        let faults = sim.core_faults();
+        if !faults.is_empty() {
+            let faults: Vec<_> = faults.iter().map(wire::CoreFault::from).collect();
+            report["core_faults"] = json!(faults);
+        }
+        let states = sim.lockstep();
+        if !states.is_empty() {
+            let states: Vec<_> = states.iter().map(wire::Lockstep::from).collect();
+            report["lockstep"] = json!(states);
         }
         report
     }
