@@ -2,7 +2,7 @@ Notice of Sparse 1.3 in the files of ngspice, src/maths/sparse
 
 Copyright (c) 1985,86,87,88,89,90
 by Kenneth S. Kundert and the University of California.
- *
+
 Permission to use, copy, modify, and distribute this software and
 its documentation for any purpose and without fee is hereby granted,
 provided that the copyright notices appear in all copies and
