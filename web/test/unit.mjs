@@ -1,7 +1,7 @@
 // Run: node --test web/test/
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bytes, formatTime, lampText, parseBytes, parseNumber, parseTime, stateText } from "../js/format.js";
+import { bytes, formatTime, lampText, parseBytes, parseNumber, parseTime, resetText, stateText } from "../js/format.js";
 import { ANALOG, CONTENTION, Channel, HIGH, LOW, OPEN, View, tick } from "../js/wave.js";
 
 test("times are exact", () => {
@@ -31,6 +31,12 @@ test("states have words", () => {
   assert.equal(lampText({ logic: "low" }, false), "on");
   assert.equal(lampText({ logic: "high-z" }, false), "off");
   assert.equal(lampText({ logic: "low", contention: true }, false), "unknown");
+});
+
+test("resets have a number and a cause", () => {
+  assert.equal(resetText([]), "None");
+  const resets = [{ kind: "destructive", cause: "time-out of SWT_0", count: "2" }, { kind: "power-on", cause: "request from outside", count: "1" }];
+  assert.equal(resetText(resets), "2 destructive by time-out of SWT_0, 1 power-on by request from outside");
 });
 
 const channel = (...edges) => {

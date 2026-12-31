@@ -313,6 +313,19 @@ fn boards_and_packages_load() {
 
 const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fidelity":"InstructionTimed","strict":true}"#;
 
+/// What the page shows of a board before any program: the knob in the middle and no reset.
+#[test]
+fn a_board_starts_with_its_knob_in_the_middle() {
+    let setup = DEVKIT.replace('}', r#","watchdog":false}"#);
+    for setup in [DEVKIT, &setup] {
+        let mut lab = Lab::create(setup).unwrap();
+        let seen = lab.observe(&["dut.RV1".into()]).unwrap();
+        assert_eq!(seen[0]["microvolts"], "1650000");
+        assert_eq!(lab.status()["resets"], json!([]));
+        assert_eq!(lab.status()["strict"], true);
+    }
+}
+
 #[test]
 fn wrong_input_is_an_error_and_not_a_result() {
     assert!(matches!(

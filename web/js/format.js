@@ -61,6 +61,9 @@ export function stateText(o) {
   return { low: "0 low", high: "1 high", "high-z": "Z open", unknown: "X unknown" }[o.logic];
 }
 
+/** Every kind of reset with its cause, such as `2 destructive by time-out of SWT_0`. */
+export const resetText = (resets) => resets.map((r) => `${r.count} ${r.kind} by ${r.cause}`).join(", ") || "None";
+
 export function lampText(o, activeHigh) {
   if (!o || o.error || o.contention || o.microvolts != null) return "unknown";
   if (o.logic === "high-z") return "off";
