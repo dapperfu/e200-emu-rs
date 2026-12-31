@@ -30,6 +30,8 @@ pub struct MemoryError {
 pub struct MemuConfig {
     /// Entries of the correctable error tables: system RAM, peripheral RAM and flash.
     pub correctable: [u32; 3],
+    /// Overflow registers of the system RAM.
+    pub overflow: u32,
     pub flash: bool,
 }
 
@@ -37,10 +39,12 @@ impl MemuConfig {
     /// Also MEMU_0 of the MPC5748G.
     pub const MPC5744P: Self = MemuConfig {
         correctable: [10, 2, 20],
+        overflow: 3,
         flash: true,
     };
     pub const MPC5748G_1: Self = MemuConfig {
         correctable: [3, 1, 0],
+        overflow: 1,
         flash: false,
     };
 }
@@ -113,21 +117,26 @@ fn shift(kind: MemoryKind) -> u32 {
 impl Memu {
     pub fn new(cfg: MemuConfig) -> Self {
         let mut flags = 0x001F_001F;
-        // Base offsets and space of the correctable tables, and overflow registers.
-        let mut kinds = vec![(SystemRam, 0x20, 10, 3), (PeripheralRam, 0x620, 2, 1)];
+        // Base offsets of the tables, and overflow registers. The registers of the uncorrectable
+        // errors follow the last entry: MPC5748GRM Rev. 7.1, Tables 75-10 and 75-11.
+        let mut kinds = vec![(SystemRam, 0x20, cfg.overflow), (PeripheralRam, 0x620, 1)];
         if cfg.flash {
             flags |= 0x1F00;
-            kinds.push((Flash, 0xC20, 20, 1));
+            kinds.push((Flash, 0xC20, 1));
         }
         let mut regs = vec![
             Reg::new("CTRL", 0, 0, 0),
             Reg::w1c("ERR_FLAG", 4, 0, flags),
             Reg::new("DEBUG", 0xC, 0, flags),
         ];
-        for (kind, base, space, overflow) in kinds {
+        if !cfg.flash {
+            // MPC5748GRM Rev. 7.1, 75.1.7: these reserved words give no bus error.
+            regs.push(Reg::new("RESERVED", 0xC20, 0, 0).array(5, 4));
+        }
+        for (kind, base, overflow) in kinds {
             let [cs, ca, us, ua, o] = names(kind);
             let n = cfg.correctable[kind as usize];
-            let end = base + 8 * space;
+            let end = base + 8 * n;
             regs.extend([
                 Reg::new(cs, base, 0, VLD | 0xFF).array(n, 8),
                 Reg::new(ca, base + 4, 0, u32::MAX).array(n, 8),
@@ -207,7 +216,11 @@ impl Block for Memu {
                     self.put(FLAG, 0);
                     for kind in [SystemRam, PeripheralRam, Flash] {
                         let first = self.map.slot(names(kind)[4]);
-                        let n = if kind == SystemRam { 3 } else { 1 };
+                        let n = if kind == SystemRam {
+                            self.cfg.overflow as usize
+                        } else {
+                            1
+                        };
                         (0..n).for_each(|i| self.put(first.saturating_add(i), 0));
                     }
                 }

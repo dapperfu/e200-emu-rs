@@ -202,7 +202,15 @@ fn memu_tables_and_overflow() {
     assert!(b.write_denied(0x10, Width::Word, 0));
 
     let mut g = Bench::new(Memu::new(MemuConfig::MPC5748G_1));
-    assert!(g.denied(0x38, Width::Word) && g.denied(0xC20, Width::Word));
+    // MPC5748GRM Rev. 7.1, Table 75-11 and the note below it.
+    report(&mut g, memory_error(SystemRam, 0x4000_0000, false));
+    report(&mut g, memory_error(SystemRam, 0x4000_0008, false));
+    let system = [0x38, 0x3C, 0x40].map(|off| g.r(off));
+    assert_eq!(system, [1 << 31, 0x4000_0000, 1 << 28]);
+    report(&mut g, memory_error(PeripheralRam, 0x20, false));
+    assert_eq!([g.r(0x628), g.r(0x62C), g.r(0x630)], [1 << 31, 0x20, 0]);
+    assert_eq!((g.r(0xC20), g.r(0xC30)), (0, 0));
+    assert!(g.denied(0x44, Width::Word) && g.denied(0xC34, Width::Word));
 }
 
 /// Verifies MCU-010.
