@@ -253,6 +253,10 @@ macro_rules! operations {
         impl Request {
             pub(crate) fn parse(op: &str, params: Option<&RawValue>) -> Result<Self, Failure> {
                 let text = params.map_or("{}", RawValue::get);
+                // serde would also take an array of the members in order.
+                if !text.starts_with('{') {
+                    return Err(Failure::params("'params' is not an object"));
+                }
                 match op {
                     $($name => serde_json::from_str::<$p>(text)
                         .map(Request::$v)

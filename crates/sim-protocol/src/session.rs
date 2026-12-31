@@ -635,6 +635,10 @@ fn parse(bytes: &[u8]) -> Queued {
         Err(e) => return refuse(None, ErrorCode::Malformed, e.to_string()),
     };
     let e = match serde_json::from_str::<Envelope>(text) {
+        // serde would also take an array of the members in order.
+        Ok(_) if !text.trim_start().starts_with('{') => {
+            return refuse(None, ErrorCode::InvalidRequest, "not an object".into());
+        }
         Ok(e) => e,
         Err(e) => {
             let value = serde_json::from_str::<serde_json::Value>(text);
