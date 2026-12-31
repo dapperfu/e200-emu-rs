@@ -89,6 +89,7 @@ fn no_ambiguous_forms_on_extension_profiles() {
 }
 
 /// Every form keeps its operand fields clear of the bits that select it.
+/// Verifies ISA-003.
 #[test]
 fn operand_fields_do_not_overlap_opcode_bits() {
     let ours = ["lsp.", "spe.", "efpu."];

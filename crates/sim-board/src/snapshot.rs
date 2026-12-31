@@ -5,7 +5,7 @@ use sim_mcu::control::{Control, ControlError, SimConfig};
 
 const MAGIC: &[u8; 4] = b"E2SN";
 /// Goes up with every change of the stored types.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const HEADER: usize = 12;
 
 /// CRC-32 of IEEE 802.3.
@@ -66,6 +66,27 @@ pub fn read(bytes: &[u8], config: &SimConfig) -> Control<Bench> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// Purpose: Refuse a file with another layout before its body is decoded, because postcard
+    /// could read the old bytes as wrong values.
+    /// Verifies SNAP-005.
+    #[test]
+    fn an_older_version_is_refused() {
+        let mut old = MAGIC.to_vec();
+        old.extend((VERSION - 1).to_be_bytes());
+        old.extend(crc32(b"").to_be_bytes());
+        let config = SimConfig {
+            devices: vec![],
+            fidelity: sim_mcu::control::Fidelity::Functional,
+            strict: false,
+            allow_unmodeled: vec![],
+            limits: Default::default(),
+        };
+        let error = format!("{:?}", read(&old, &config).err().expect("refused"));
+        assert!(error.contains("another version"), "{error}");
+    }
+
     /// Check value of the CRC catalogue for CRC-32/ISO-HDLC.
     #[test]
     fn crc_check_value() {

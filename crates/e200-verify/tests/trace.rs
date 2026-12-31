@@ -84,6 +84,16 @@ fn commit_lines_are_corrected_or_rejected() {
     assert_eq!(errors.len(), 1, "a correction for an unknown commit");
 }
 
+#[test]
+fn unit_tests_belong_to_the_file_of_their_module() {
+    let lib = |name, path| in_file("crates/x/src/lib.rs", name, path);
+    assert!(lib("a::b::tests::one", "crates/x/src/a/b.rs"));
+    assert!(lib("a::tests::one", "crates/x/src/a/mod.rs"));
+    assert!(lib("check::tests::one", "crates/x/src/check_tests.rs"));
+    assert!(!lib("check::other::one", "crates/x/src/check_tests.rs"));
+    assert!(!lib("check::tests::one", "crates/y/src/check_tests.rs"));
+}
+
 fn requirement(methods: &str) -> Requirement {
     Requirement {
         text: String::new(),

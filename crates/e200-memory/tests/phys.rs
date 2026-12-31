@@ -9,7 +9,7 @@ fn sram(ecc: bool) -> Memory {
     Memory::new(kind, 0x4000_0000, 0x1_0000).unwrap()
 }
 
-/// Req: MEM-003. The lowest address holds the most significant byte.
+/// Req: MEM-004. The lowest address holds the most significant byte.
 #[test]
 fn big_endian_and_page_crossing() {
     let mut m = sram(false);
@@ -21,7 +21,7 @@ fn big_endian_and_page_crossing() {
     assert_eq!(m.resident_pages(), 2);
 }
 
-/// Req: MEM-002, MEM-013.
+/// Req: MEM-003, MEM-013.
 #[test]
 fn ranges_cannot_overflow() {
     let mut m = Memory::new(sram(false).kind(), 0xFFFF_F000, 0x1000).unwrap();
@@ -82,6 +82,7 @@ fn retention_depends_on_the_reset() {
     assert_eq!(f.read(0x0100_0000, Width::Half), Ok(0x12FF));
 }
 
+/// Verifies MEM-011.
 #[test]
 fn flash_programs_zeros_and_erases_ones() {
     let mut f = Memory::new(MemoryKind::Flash, 0, 0x1000).unwrap();

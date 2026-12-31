@@ -113,6 +113,7 @@ fn forever() -> Value {
     json!({"until": u64::MAX.to_string()})
 }
 
+/// Verifies SEC-004.
 #[test]
 fn only_loopback_without_the_option() {
     let mut s = Server::new(Options::default());
@@ -127,6 +128,7 @@ fn only_loopback_without_the_option() {
     assert!(s.tcp("192.0.2.1:0", Exposure::Loopback).is_err_and(denied));
 }
 
+/// Verifies NET-002.
 #[test]
 fn tcp_clients_follow_each_other() {
     let (server, at) = Running::start(Options::default, loopback);
@@ -255,6 +257,7 @@ fn an_oversized_line_is_refused_and_the_next_one_works() {
 }
 
 #[cfg(unix)]
+/// Verifies NET-001.
 #[test]
 fn unix_sockets() {
     use std::os::unix::fs::PermissionsExt;
@@ -306,6 +309,7 @@ fn upgrade(at: SocketAddr, extra: &str) -> (BufReader<TcpStream>, Vec<String>) {
     }
 }
 
+/// Verifies NET-003, SEC-004.
 #[test]
 fn websocket_handshake_and_frames_of_rfc_6455() {
     let (server, at) = Running::start(Options::default, |s| {
@@ -349,6 +353,7 @@ fn websocket_handshake_and_frames_of_rfc_6455() {
     server.end();
 }
 
+/// Verifies NET-003.
 #[test]
 fn websocket_runs_pause_and_disconnect() {
     let (server, at) = Running::start(Options::default, |s| {

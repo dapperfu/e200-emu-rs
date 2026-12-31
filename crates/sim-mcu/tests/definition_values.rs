@@ -201,6 +201,7 @@ fn mpc5744p_pads() {
 }
 
 /// Addendum Rev. 2 Tables 2-6 and 2-9, RM Rev. 6 section 56.4.
+/// Verifies MEM-002.
 #[test]
 fn mpc5744p_memory_boot_and_cores() {
     let d = p();
@@ -386,6 +387,7 @@ fn mpc5748g_pads() {
 }
 
 /// RM Rev. 7.1 chapters 2, 3, 31 and 57, Tables 34-1 and 76-2.
+/// Verifies MEM-002.
 #[test]
 fn mpc5748g_memory_boot_clocks_and_routes() {
     let d = g();

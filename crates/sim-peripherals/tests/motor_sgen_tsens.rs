@@ -28,6 +28,7 @@ fn pulse(b: &mut Bench<Sgen>, input: u16) {
     b.trigger(input, false);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut b = bench();
@@ -38,6 +39,7 @@ fn reset_values() {
 }
 
 /// The SGEN_FlexPWM example: IOAMPL 15, IOFREQ 128, so 20 MHz / 2^20 x 128 = 2.44140625 kHz.
+/// Verifies MCU-033.
 #[test]
 fn frequency_and_amplitude() {
     let mut b = bench();

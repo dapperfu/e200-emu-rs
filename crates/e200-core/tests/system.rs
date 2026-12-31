@@ -64,6 +64,7 @@ fn spr_faults_follow_number_and_privilege() {
     assert_eq!(r.spr(256), 77);
 }
 
+/// Verifies ARCH-009, SAFE-003.
 #[test]
 fn unknown_values_and_functions_stop_instead_of_guessing() {
     let mut r = Rig::new(Z4);
@@ -247,6 +248,7 @@ fn page_attributes_select_byte_order_and_encoding() {
     assert_eq!((r.core.cpu.gpr(3), r.core.cpu.pc), (1, 0x3_1004));
 }
 
+/// Verifies MEM-006.
 #[test]
 fn mpu_denies_what_no_entry_permits() {
     let mut r = Rig::new(Z4);
@@ -316,6 +318,7 @@ fn debug_event_with_de_clear_is_recorded_as_imprecise() {
     assert_eq!(r.step().interrupt.unwrap().kind, Interrupt::Debug);
 }
 
+/// Verifies INT-008, QUAL-018.
 #[test]
 fn debugger_stops_do_not_change_the_run() {
     let mut plain = Rig::new(Z4);

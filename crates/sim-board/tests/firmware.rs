@@ -8,6 +8,7 @@ use support::*;
 
 /// Purpose: Unmodified Blink5 toggles the pins of the board.
 /// Reference: Req: FW-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies ARCH-012, SW-005.
 #[test]
 fn blink5_toggles_board_pins() {
     let Some(image) = firmware("Blink5") else {
@@ -45,7 +46,7 @@ fn blink5_toggles_board_pins() {
 /// Every tracked program runs for 300 ms with the potentiometer in the middle, without an
 /// access that has no model and without an output function that has none.
 ///
-/// Reference: Req: ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: FW-001, SW-005, plans/20261230_215228_e200-sim-parallel-build.md
 #[test]
 fn every_program_runs() {
     for path in elf_files() {
@@ -72,6 +73,7 @@ fn every_program_runs() {
 
 /// Purpose: The state of real firmware survives a snapshot, and slices change nothing.
 /// Reference: Req: SNAP-001, SNAP-007, TIME-011, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SNAP-002, SNAP-003.
 #[test]
 fn firmware_continues_from_a_snapshot() {
     let Some(image) = firmware("Buttons_Pot_CAN") else {

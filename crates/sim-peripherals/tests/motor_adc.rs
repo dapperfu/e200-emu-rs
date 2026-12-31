@@ -77,6 +77,7 @@ fn results(b: &Bench<Adc>) -> Vec<(u64, u8, u16)> {
         .collect()
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut b = bench(AdcConfig::mpc5744p(true, VREF, VREF));
@@ -108,6 +109,7 @@ fn reset_values() {
     assert!(b.try_read(cdr(48), Width::Word).is_err());
 }
 
+/// Verifies MCU-021.
 #[test]
 fn one_shot_chain_takes_80_then_78_cycles() {
     let mut b = p();
@@ -139,6 +141,7 @@ fn one_shot_chain_takes_80_then_78_cycles() {
     assert_eq!(b.events, 4, "one event for each phase");
 }
 
+/// Verifies MCU-021.
 #[test]
 fn normal_operating_mode_is_four_cycles_shorter() {
     let mut b = p();
@@ -152,6 +155,7 @@ fn normal_operating_mode_is_four_cycles_shorter() {
     assert_eq!(b.r32(ISR), 3);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn half_clock_and_minimum_sampling() {
     let mut b = bench(AdcConfig::mpc5744p(true, VREF, VREF));
@@ -167,6 +171,7 @@ fn half_clock_and_minimum_sampling() {
     assert_eq!(b.r32(ISR), 3);
 }
 
+/// Verifies MCU-021, MCU-022.
 #[test]
 fn codes_step_at_each_lsb() {
     for (uv, code) in [
@@ -191,6 +196,7 @@ fn codes_step_at_each_lsb() {
     }
 }
 
+/// Verifies MCU-021.
 #[test]
 fn ten_bit_and_left_alignment() {
     let mut b = bench(AdcConfig::mpc5748g_adc0(VREF, VREF));
@@ -205,6 +211,7 @@ fn ten_bit_and_left_alignment() {
     assert_eq!(b.r32(cdr(70)), VALID | 513 << 6);
 }
 
+/// Verifies MCU-021, MCU-022.
 #[test]
 fn input_is_taken_when_sampling_ends() {
     let mut b = p();
@@ -218,6 +225,7 @@ fn input_is_taken_when_sampling_ends() {
     assert_eq!(b.r32(cdr(0)) & 0xFFFF, 7);
 }
 
+/// Verifies MCU-022, MCU-033.
 #[test]
 fn undriven_input_is_reported() {
     let mut b = p();
@@ -250,6 +258,7 @@ fn undriven_input_is_reported() {
     assert_eq!(b.r32(cdr(0)), VALID | 0xFFF);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn scan_overwrites_only_with_owren() {
     let mut b = p();
@@ -273,6 +282,7 @@ fn scan_overwrites_only_with_owren() {
     assert_eq!(b.r32(ISR), 0);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn injected_chain_suspends_the_normal_channel() {
     let mut b = p();
@@ -291,6 +301,7 @@ fn injected_chain_suspends_the_normal_channel() {
     assert_eq!(b.r32(cdr(1)), VALID | 1);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn external_triggers_use_the_selected_edge() {
     let mut b = p();
@@ -314,6 +325,7 @@ fn external_triggers_use_the_selected_edge() {
     assert_eq!(b.r32(MSR), 0);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn abort_skips_a_channel_and_abort_chain_ends_the_chain() {
     let mut b = p();
@@ -355,6 +367,7 @@ fn watchdog_limits_are_exclusive() {
     }
 }
 
+/// Verifies MCU-010.
 #[test]
 fn dma_request_clears_by_acknowledge_or_read() {
     let mut b = p();
@@ -429,6 +442,7 @@ fn power_down_waits_for_the_conversion_and_power_up_for_pdedr() {
     assert_eq!(b.r32(CEOCFR), 1);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn ctu_control_mode() {
     let mut b = p();
@@ -456,6 +470,7 @@ fn ctu_control_mode() {
     assert_eq!(results(&b).len(), 2, "the interface is off");
 }
 
+/// Verifies MCU-021.
 #[test]
 fn bctu_trigger_mode_shares_the_converter() {
     let mut b = g1();
@@ -475,6 +490,7 @@ fn bctu_trigger_mode_shares_the_converter() {
     assert_eq!(b.r32(ISR), 1 << 4 | 3);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn external_channel_waits_for_the_decode_delay() {
     let mut b = g1();
@@ -488,6 +504,7 @@ fn external_channel_waits_for_the_decode_delay() {
     assert_eq!(b.r32(ISR), 3);
 }
 
+/// Verifies MCU-033.
 #[test]
 fn unmodeled_functions_are_refused() {
     let mut b = p();
@@ -498,6 +515,7 @@ fn unmodeled_functions_are_refused() {
     assert_eq!(b.r32(MCR), FAST);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn byte_access_leaves_other_flags_alone() {
     let mut b = p();

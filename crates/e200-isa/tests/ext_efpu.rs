@@ -44,6 +44,7 @@ fn is(e: Elem, val: u32, f: &str) {
     );
 }
 
+/// Verifies CPU-012.
 #[test]
 fn add_rounds_and_reports_guard_and_sticky() {
     is(fp::add(ONE, ONE, Nearest), TWO, "");
@@ -60,6 +61,7 @@ fn add_rounds_and_reports_guard_and_sticky() {
     is(fp::add(ONE | NEG, MIN | NEG, Down), (ONE | NEG) + 1, "x");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn add_zero_signs() {
     is(fp::add(0, NEG, Nearest), 0, "");
@@ -69,6 +71,7 @@ fn add_zero_signs() {
     is(fp::sub(ONE, ONE, Down), NEG, "");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn special_operands_saturate_instead_of_propagating() {
     is(fp::add(INF, NAN | NEG, Nearest), PMAX, "I");
@@ -85,6 +88,7 @@ fn special_operands_saturate_instead_of_propagating() {
     is(fp::div(DENORM, ONE, Nearest), 0, "I");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn overflow_and_underflow_never_leave_the_normal_range() {
     for m in MODES {
@@ -105,6 +109,7 @@ fn overflow_and_underflow_never_leave_the_normal_range() {
 }
 
 /// A product just below the smallest normal number underflows only if it does not round up.
+/// Verifies CPU-012.
 #[test]
 fn underflow_is_detected_after_rounding() {
     // (1 + 2^-23) * (1 - 2^-23) * 2^-126 = (1 - 2^-46) * 2^-126.
@@ -115,6 +120,7 @@ fn underflow_is_detected_after_rounding() {
     is(fp::mul(MIN, ONE - 1, Up), 0, "U");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn division_and_square_root() {
     is(fp::div(ONE, 0x4040_0000, Nearest), 0x3EAA_AAAB, "gx");
@@ -151,6 +157,7 @@ fn fused_forms_round_once_and_then_negate() {
     is(fp::madd(0, ONE, NEG, false, true, Down), 0, "");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn fused_forms_with_special_operands() {
     // A zero factor wins over NaN. Then an invalid product wins over the addend.
@@ -184,6 +191,7 @@ fn min_max_table() {
     is(fp::min_max(ONE | NEG, TWO | NEG, true), ONE | NEG, "");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn conversions_to_integers() {
     let half = 0x3F00_0000;
@@ -259,6 +267,7 @@ fn conversions_from_integers() {
     is(fp::from_int(1, true, true, Nearest), 0x3000_0000, "");
 }
 
+/// Verifies CPU-012.
 #[test]
 fn half_precision() {
     is(fp::from_half(0x3C00), ONE, "");
@@ -284,6 +293,7 @@ fn half_precision() {
 }
 
 /// For normal inputs and results, rounding to nearest is IEEE 754 rounding.
+/// Verifies CPU-012.
 #[test]
 fn nearest_agrees_with_host_arithmetic_on_normal_numbers() {
     let mut r = Rng(1);
@@ -328,6 +338,7 @@ fn nearest_agrees_with_host_arithmetic_on_normal_numbers() {
 }
 
 /// The directed modes bracket the exact result, and `trunc` is the round-to-zero result.
+/// Verifies CPU-012.
 #[test]
 fn directed_modes_are_consistent() {
     let mut r = Rng(2);
@@ -372,6 +383,7 @@ fn scalar(cpu: &mut CpuState, id: &str, a: u32, b: u32) -> Result<Flow, Exceptio
     run(&LSP_CORE, cpu, &mut Ram::new(), encode(id, &[3, 4, 5]))
 }
 
+/// Verifies CPU-002.
 #[test]
 fn scalar_status_bits_are_sticky_and_clear_the_high_element() {
     let mut c = CpuState::default();
@@ -426,6 +438,7 @@ fn enabled_data_exceptions_keep_the_destination() {
     }
 }
 
+/// Verifies CPU-012.
 #[test]
 fn round_exception_delivers_the_truncated_result() {
     let mut c = CpuState::default();
@@ -547,6 +560,7 @@ fn cross_lane_forms_pick_the_documented_elements() {
     }
 }
 
+/// Verifies CPU-002.
 #[test]
 fn vector_elements_have_their_own_status() {
     let mut c = state(&[(4, u64::from(INF) << 32 | u64::from(ONE)), (5, 0x33C0_0000)]);

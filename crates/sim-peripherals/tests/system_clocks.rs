@@ -207,6 +207,7 @@ fn blink5(t: &mut Tree) {
     t.enter(3);
 }
 
+/// Verifies MCU-008, MCU-013.
 #[test]
 fn reset_sequence_reaches_drun_on_the_internal_oscillator() {
     let mut t = Tree::new(true);
@@ -240,6 +241,7 @@ fn reset_sequence_reaches_drun_on_the_internal_oscillator() {
     assert_eq!(g.r(CGM, 0x7E4), 0x0008_0000);
 }
 
+/// Verifies MCU-013.
 #[test]
 fn blink5_clock_setup_waits_for_the_crystal_and_the_pll() {
     let mut t = Tree::new(true);
@@ -264,6 +266,7 @@ fn blink5_clock_setup_waits_for_the_crystal_and_the_pll() {
     assert_eq!(t.events, 2, "one event for the crystal and one for the PLL");
 }
 
+/// Verifies MCU-013.
 #[test]
 fn cascaded_plls_and_auxiliary_clocks() {
     use mc_cgm::mpc5744p::*;
@@ -299,6 +302,7 @@ fn cascaded_plls_and_auxiliary_clocks() {
     assert_eq!(t.r(CGM, 0x810), 0x8001_0000);
 }
 
+/// Verifies MCU-013.
 #[test]
 fn fractional_pll1() {
     let mut b = Bench::new(PllDig::new(PllConfig::MPC5744P));
@@ -316,6 +320,7 @@ fn fractional_pll1() {
     assert!(b.log.iter().any(|(_, e)| *e == output), "{:?}", b.log);
 }
 
+/// Verifies MCU-009, MCU-013.
 #[test]
 fn mpc5748g_example_reaches_160_mhz() {
     use mc_cgm::mpc5748g::*;
@@ -347,6 +352,7 @@ fn mpc5748g_example_reaches_160_mhz() {
     assert_eq!(t.r(CGM, 0x7D8), 0);
 }
 
+/// Verifies MCU-013.
 #[test]
 fn invalid_mode_requests_set_their_cause() {
     let mut t = Tree::new(true);
@@ -381,6 +387,7 @@ fn invalid_mode_requests_set_their_cause() {
     assert_eq!(t.r(ME, GS), 0x3413_0010, "the parent mode aborts");
 }
 
+/// Verifies MCU-013.
 #[test]
 fn invalid_configurations_are_ignored() {
     let mut t = Tree::new(true);
@@ -406,6 +413,7 @@ fn invalid_configurations_are_ignored() {
     assert!(narrow.is_err());
 }
 
+/// Verifies MCU-013.
 #[test]
 fn peripheral_gates_follow_the_next_transition() {
     let mut t = Tree::new(true);
@@ -438,6 +446,7 @@ fn peripheral_gates_follow_the_next_transition() {
     assert_eq!(t.r(ME, IMTS), 0x20);
 }
 
+/// Verifies MCU-013.
 #[test]
 fn safe_request_and_software_reset() {
     let mut t = Tree::new(true);
@@ -461,6 +470,7 @@ fn safe_request_and_software_reset() {
     assert!(t.pulses.contains(&(ME, mc_me::SOFT_RESET_DESTRUCTIVE)));
 }
 
+/// Verifies MCU-013.
 #[test]
 fn mpc5748g_starts_the_other_cores() {
     let mut t = Tree::new(false);

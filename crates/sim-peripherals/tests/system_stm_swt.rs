@@ -14,6 +14,7 @@ fn stm(hz: u64) -> Bench<Stm> {
     b
 }
 
+/// Verifies MCU-008.
 #[test]
 fn stm_reset_and_access_rules() {
     let mut b = stm(50_000_000);
@@ -30,6 +31,7 @@ fn stm_reset_and_access_rules() {
     assert_eq!(g.r(0), 0xFF13);
 }
 
+/// Verifies MCU-016.
 #[test]
 fn stm_prescaler_and_match() {
     let mut b = stm(50_000_000);
@@ -53,6 +55,7 @@ fn stm_prescaler_and_match() {
     assert_eq!(b.events, 2, "two matches, no event per count");
 }
 
+/// Verifies MCU-016.
 #[test]
 fn stm_counter_wraps_and_matches_again() {
     let mut b = stm(1_000_000);
@@ -70,6 +73,7 @@ fn stm_counter_wraps_and_matches_again() {
     assert!(b.irq(0));
 }
 
+/// Verifies MCU-016.
 #[test]
 fn stm_freeze_clock_select_and_reload() {
     let mut b = Bench::new(Stm::new(StmConfig::MPC5748G));
@@ -115,6 +119,7 @@ fn resets(b: &Bench<Swt>) -> usize {
         .count()
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn swt_reset_values() {
     let mut b = swt(SwtConfig::MPC5744P, 16_000_000);
@@ -131,6 +136,7 @@ fn swt_reset_values() {
     assert!(g.write_unsupported(0, 0xFF00_0500));
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_runs_out_of_reset_and_requests_a_reset() {
     // 261 600 IRC clocks at 16 MHz are 16.35 ms.
@@ -144,6 +150,7 @@ fn swt_runs_out_of_reset_and_requests_a_reset() {
     assert_eq!((g.events, resets(&g)), (1, 1));
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_unlock_disable_and_counter_output() {
     let mut b = swt(SwtConfig::MPC5744P, 16_000_000);
@@ -164,6 +171,7 @@ fn swt_unlock_disable_and_counter_output() {
     assert!(b.denied(0x1C, Width::Word));
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_fixed_service_and_interrupt_then_reset() {
     let mut b = swt(SwtConfig::MPC5744P, 1_000_000);
@@ -195,6 +203,7 @@ fn swt_fixed_service_and_interrupt_then_reset() {
     assert!(b.write_denied(0x10, Width::Word, 0x1234));
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_keyed_service_uses_the_manual_keys() {
     let mut b = swt(SwtConfig::MPC5744P, 1_000_000);
@@ -216,6 +225,7 @@ fn swt_keyed_service_uses_the_manual_keys() {
     assert_eq!(resets(&b), 1);
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_window_from_the_manual() {
     // RM 43.4.4.3: TO 5000 and WN 1000 open the window for the last 20 %.
@@ -234,6 +244,7 @@ fn swt_window_from_the_manual() {
     assert_eq!(resets(&b), 0);
 }
 
+/// Verifies MCU-015.
 #[test]
 fn swt_pauses_and_survives_a_reload() {
     let mut b = swt(SwtConfig::MPC5744P, 1_000_000);

@@ -138,6 +138,7 @@ fn bad_envelopes_have_codes() {
     assert_eq!(c.reply(&r)["error"]["code"], "malformed");
 }
 
+/// Verifies SEC-001.
 #[test]
 fn deep_nesting_is_refused() {
     let mut c = Client::new();
@@ -154,6 +155,7 @@ fn hello_comes_first() {
     c.ok("READY", json!({}));
 }
 
+/// Verifies API-005.
 #[test]
 fn wide_integers_are_exact_strings() {
     let mut c = Client::new();
@@ -369,6 +371,7 @@ fn a_lost_connection_is_reported() {
     assert_eq!(r["result"]["previous"], v);
 }
 
+/// Verifies SEC-001.
 #[test]
 fn random_bytes_never_panic_or_change_the_simulation() {
     let mut c = Client::new();

@@ -20,6 +20,7 @@ fn vector(iackr: u32) -> u32 {
     iackr >> 2 & 0x3FF
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn reset_values_and_access_rules() {
     let mut b = p();
@@ -49,6 +50,7 @@ fn reset_values_and_access_rules() {
     assert!(g.denied(0x1000, Width::Word));
 }
 
+/// Verifies MCU-012.
 #[test]
 fn software_vector_mode_nests_by_priority() {
     let mut b = p();
@@ -83,6 +85,7 @@ fn software_vector_mode_nests_by_priority() {
     assert!(!b.irq(0));
 }
 
+/// Verifies MCU-012.
 #[test]
 fn higher_priority_supersedes_only_in_software_mode() {
     for hardware in [false, true] {
@@ -107,6 +110,7 @@ fn higher_priority_supersedes_only_in_software_mode() {
     }
 }
 
+/// Verifies MCU-012.
 #[test]
 fn negated_request_is_still_delivered() {
     // RM 21.6.1: there is no spurious vector.
@@ -125,6 +129,7 @@ fn negated_request_is_still_delivered() {
     assert!(!b.irq(0), "a CPR write evaluates the request again");
 }
 
+/// Verifies MCU-012.
 #[test]
 fn software_flags_and_swt() {
     let mut b = p();
@@ -152,6 +157,7 @@ fn software_flags_and_swt() {
     assert_eq!(b.r16(PSR + 600), 0x8006, "the acknowledge clears SWT");
 }
 
+/// Verifies MCU-012.
 #[test]
 fn lifo_overflow_drops_the_oldest_and_underflow_pops_zero() {
     // Push priorities by hand as in RM 21.7.10. The LIFO holds 30 entries.
@@ -168,6 +174,7 @@ fn lifo_overflow_drops_the_oldest_and_underflow_pops_zero() {
     assert_eq!(b.r(CPR), 0);
 }
 
+/// Verifies MCU-012.
 #[test]
 fn sources_are_steered_to_each_core() {
     let mut b = Bench::new(Intc::new(IntcConfig::MPC5748G));

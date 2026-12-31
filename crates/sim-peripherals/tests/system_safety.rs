@@ -47,6 +47,7 @@ fn mirror_writes_lock_the_register() {
     b.w(0x20, 6);
 }
 
+/// Verifies MEM-006.
 #[test]
 fn lock_registers_follow_the_unit_sizes() {
     let mut b = Bench::new(protected());
@@ -63,6 +64,7 @@ fn lock_registers_follow_the_unit_sizes() {
     }
 }
 
+/// Verifies MEM-006, MEM-007.
 #[test]
 fn hard_lock_and_user_mode() {
     let mut b = Bench::new(protected());
@@ -85,6 +87,7 @@ fn hard_lock_and_user_mode() {
     assert_eq!(b.r(0x3FFC), 0);
 }
 
+/// Verifies MEM-006.
 #[test]
 fn device_tables_name_the_protected_registers() {
     let mut b = Bench::new(Protected::new(
@@ -98,6 +101,7 @@ fn device_tables_name_the_protected_registers() {
 
 // Semaphores, MPC5748G RM chapter 19.
 
+/// Verifies MCU-008.
 #[test]
 fn gates_belong_to_the_locking_core() {
     let mut b = Bench::new(Sema42::new());
@@ -116,6 +120,7 @@ fn gates_belong_to_the_locking_core() {
     assert!(b.write_denied(0, Width::Word, 0) && b.denied(0x40, Width::Byte));
 }
 
+/// Verifies MCU-008.
 #[test]
 fn gate_reset_needs_two_writes_of_one_master() {
     let mut b = Bench::new(Sema42::new());
@@ -153,6 +158,7 @@ fn cmu0() -> Bench<Cmu> {
     b
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn cmu_registers_depend_on_the_instance() {
     let mut b = cmu0();
@@ -254,6 +260,7 @@ fn clear(b: &mut Bench<Fccu>, word: u32, bits: u32) {
     b.w(NCF_S0 + 4 * word, bits);
 }
 
+/// Verifies MCU-008, MCU-031.
 #[test]
 fn fccu_reset_values_and_configuration_lock() {
     let mut b = fccu();
@@ -296,6 +303,7 @@ fn fccu_reset_values_and_configuration_lock() {
     assert_eq!(values, [8, 0x0008_2000, 8, 0x240, 2, 0x270F_0000]);
 }
 
+/// Verifies MCU-031.
 #[test]
 fn configuration_timeout_restores_the_defaults() {
     let mut b = fccu();
@@ -317,6 +325,7 @@ fn configuration_timeout_restores_the_defaults() {
     assert_eq!(b.events, 1);
 }
 
+/// Verifies MCU-031.
 #[test]
 fn alarm_becomes_a_fault_after_the_timeout() {
     let mut b = fccu();
@@ -359,6 +368,7 @@ fn alarm_becomes_a_fault_after_the_timeout() {
     assert_eq!((b.r(0xC4), b.r(0xC8)), (0, 0));
 }
 
+/// Verifies MCU-031.
 #[test]
 fn hard_faults_request_resets() {
     let mut b = fccu();
@@ -383,6 +393,7 @@ fn hard_faults_request_resets() {
     assert_eq!((b.r(NCF_S0), b.r(NCF_TOE0)), (0, u32::MAX));
 }
 
+/// Verifies MCU-031.
 #[test]
 fn faults_in_the_configuration_state_wait() {
     let mut b = fccu();
@@ -400,6 +411,7 @@ fn faults_in_the_configuration_state_wait() {
     assert_eq!(triggers(&b, fccu::SHORT_RESET).len(), 2);
 }
 
+/// Verifies MCU-031, MCU-033.
 #[test]
 fn fake_faults_and_masked_faults() {
     let mut b = fccu();
@@ -428,6 +440,7 @@ fn pins(b: &Bench<Fccu>) -> Vec<(u64, u16, Drive)> {
         .collect()
 }
 
+/// Verifies MCU-031.
 #[test]
 fn bistable_error_pins_hold_the_fault() {
     let (low, high) = (Drive::strong(false), Drive::strong(true));
@@ -464,6 +477,7 @@ fn bistable_error_pins_hold_the_fault() {
     assert_eq!(b.events, 1, "static pins need no events");
 }
 
+/// Verifies MCU-031.
 #[test]
 fn dual_rail_pins_toggle_at_the_programmed_rate() {
     let mut b = fccu();
@@ -491,6 +505,7 @@ fn error_pin_test_mode() {
     assert_eq!(pins(&b).last(), Some(&(0, 1, Drive::strong(true))));
 }
 
+/// Verifies MCU-031.
 #[test]
 fn output_supervision_needs_a_reaction() {
     let mut b = fccu();

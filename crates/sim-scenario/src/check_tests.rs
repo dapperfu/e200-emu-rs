@@ -72,7 +72,8 @@ fn until(end: u64, signals: &[(&str, &str)]) -> Record {
     }
 }
 
-/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-007, SCN-014, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-014.
 #[test]
 fn resets() {
     let mut r = record(&[]);
@@ -116,6 +117,7 @@ fn expect(check: &str, record: &Record, verdict: Verdict, observed: &str) {
 }
 
 /// Reference: Req: SCN-008, SCN-013, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-008.
 #[test]
 fn level_at() {
     let r = record(&[("a", "L 10H 20X 30Z 40! 50? 60H")]);
@@ -153,6 +155,7 @@ fn level_at() {
     );
 }
 
+/// Verifies SCN-008.
 #[test]
 fn voltage_at_its_tolerance() {
     let r = record(&[("a", "L 10@1650mV 20@1683mV 30@1684mV")]);
@@ -172,6 +175,7 @@ fn voltage_at_its_tolerance() {
 }
 
 /// Reference: Req: SCN-008, SCN-013, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-008.
 #[test]
 fn level_throughout() {
     let r = record(&[("a", "L 10H 20L")]);
@@ -204,6 +208,7 @@ fn level_throughout() {
 }
 
 /// Reference: Req: SCN-009, SCN-011, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-009, SCN-011.
 #[test]
 fn edge_count_and_no_edge() {
     let r = record(&[("a", "L 10H 20L 30H 40L 50H")]);
@@ -254,6 +259,7 @@ fn edge_count_and_no_edge() {
 }
 
 /// Reference: Req: SCN-009, SCN-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-009, SCN-012.
 #[test]
 fn edge_order() {
     let r = record(&[("a", "L 10H 30L"), ("b", "H 20L 40H")]);
@@ -284,6 +290,7 @@ fn edge_order() {
     expect(&order(&format!("{ar}, {bf}")), &x, Inconclusive, doubt);
 }
 
+/// Verifies SCN-009.
 #[test]
 fn pulse_width() {
     let check = |interval: &str, tolerance: &str| {
@@ -322,6 +329,7 @@ fn pulse_width() {
 }
 
 /// Reference: Req: SCN-009, SCN-016, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-009, SCN-016.
 #[test]
 fn period() {
     let check = |interval: &str, tolerance: &str| {
@@ -352,6 +360,7 @@ fn period() {
     expect(&check("[0us, 32us]", "10%"), &early, Inconclusive, doubt);
 }
 
+/// Verifies SCN-009.
 #[test]
 fn frequency() {
     let check = |interval: &str, tolerance: &str| {
@@ -410,6 +419,7 @@ fn frequency() {
     expect(&check("[0us, 30us]", "1%"), &z, Inconclusive, doubt);
 }
 
+/// Verifies SCN-009.
 #[test]
 fn duty() {
     let check = |interval: &str, tolerance: &str| {
@@ -488,6 +498,7 @@ fn response_after_a_time() {
 }
 
 /// Reference: Req: SCN-010, SCN-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-012.
 #[test]
 fn response_after_every_edge() {
     let check = |interval: &str, rest: &str| {
@@ -521,6 +532,7 @@ fn response_after_every_edge() {
     expect(own, &r, Fail, "no response within 5 us after 10 us");
 }
 
+/// Verifies SCN-012.
 #[test]
 fn never_together() {
     let check = "never_together: {signals: [a, b], level: high, between: [0us, 50us]}";
@@ -596,6 +608,7 @@ fn can_frames() {
 }
 
 /// Reference: Req: SCN-017, DATA-010, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies DATA-010.
 #[test]
 fn evidence_names_the_deciding_edges() {
     let r = record(&[("a", "L 10H 20L 35H")]);

@@ -15,7 +15,7 @@ fn put(t: &mut Tlb, i: u32, ea: u32, ra: u32, size: u32, tid: u32, perm: u32) {
     t.write(&mas).unwrap();
 }
 
-/// Req: MEM-004. e200z4RM Rev. 0, 10.2.
+/// Req: MEM-005. e200z4RM Rev. 0, 10.2.
 #[test]
 fn tlb_translates_and_checks_permission() {
     let mut t = Tlb::new(16, PageSizes::PowersOfTwo);
@@ -45,6 +45,7 @@ fn tlb_translates_and_checks_permission() {
     assert_eq!(t.translate(ea, true, 9, false, Read), Err(TlbFault::Miss));
 }
 
+/// Verifies MEM-005.
 #[test]
 fn tid_selects_the_process_and_overlap_is_reported() {
     let mut t = Tlb::new(16, PageSizes::PowersOfTwo);
@@ -63,6 +64,7 @@ fn tid_selects_the_process_and_overlap_is_reported() {
 }
 
 /// e200z4RM Rev. 0, table 10-15.
+/// Verifies MEM-005.
 #[test]
 fn miss_and_search_load_the_mas_registers() {
     let mut t = Tlb::new(16, PageSizes::PowersOfTwo);
@@ -89,6 +91,7 @@ fn miss_and_search_load_the_mas_registers() {
     assert_eq!(m.mas0, 0x1004_0004);
 }
 
+/// Verifies MEM-005.
 #[test]
 fn invalidation_spares_protected_entries() {
     let mut t = Tlb::new(8, PageSizes::PowersOfFour { max: 11 });
@@ -105,6 +108,7 @@ fn invalidation_spares_protected_entries() {
 }
 
 /// e200z1CORERM Rev. 0, table 6-1: SIZE 0 is not defined, 11 is 4 GB.
+/// Verifies MEM-005.
 #[test]
 fn reserved_page_sizes_are_reported() {
     let mut t = Tlb::new(8, PageSizes::PowersOfFour { max: 9 });
@@ -147,7 +151,7 @@ fn ok(m: &Mpu, ea: u32, len: u32, pid: u8, user: bool, want: Permission) -> bool
     .allowed
 }
 
-/// Req: MEM-005. MPC5744PRM Rev. 6, 15.9.
+/// Req: MEM-006. MPC5744PRM Rev. 6, 15.9.
 #[test]
 fn mpu_checks_ranges_and_permissions() {
     let mut m = Mpu::default();
@@ -166,6 +170,7 @@ fn mpu_checks_ranges_and_permissions() {
     assert!(!ok(&m, 0x0100_0000, 2, 0, false, Read));
 }
 
+/// Verifies MEM-006.
 #[test]
 fn mpu_bypass_applies_only_without_a_match() {
     let mut m = Mpu::default();
@@ -177,6 +182,7 @@ fn mpu_bypass_applies_only_without_a_match() {
     assert!(!ok(&m, 0x100, 4, 0, false, Read));
 }
 
+/// Verifies MEM-006.
 #[test]
 fn mpu_tid_mask_and_upper_address_mask() {
     let mut m = Mpu::default();
@@ -197,6 +203,7 @@ fn mpu_tid_mask_and_upper_address_mask() {
     assert!(!ok(&m, 0x100, 4, 0x2F, true, Read));
 }
 
+/// Verifies MEM-006.
 #[test]
 fn mpu_entries_read_back_and_protect_themselves() {
     let mut m = Mpu::default();
@@ -217,6 +224,7 @@ fn mpu_entries_read_back_and_protect_themselves() {
     assert!(m.read(&mut r).is_err());
 }
 
+/// Verifies MEM-006.
 #[test]
 fn mpu_attributes_combine_and_override() {
     let mut m = Mpu::default();

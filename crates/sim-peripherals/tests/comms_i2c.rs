@@ -80,6 +80,7 @@ fn trace(rig: &Rig, i: usize, port: Port, from: u64) -> Vec<(u64, bool)> {
         .collect()
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn reset_values_and_access_sizes() {
     let mut rig = Rig::default();
@@ -97,6 +98,7 @@ fn reset_values_and_access_sizes() {
     assert_eq!(e.kind, BusErrorKind::Denied);
 }
 
+/// Verifies MCU-028.
 #[test]
 fn master_waveform() {
     let mut rig = bus(1);
@@ -133,6 +135,7 @@ fn master_waveform() {
     );
 }
 
+/// Verifies MCU-028.
 #[test]
 fn master_writes_to_slave() {
     let mut rig = bus(3);
@@ -169,6 +172,7 @@ fn master_writes_to_slave() {
 }
 
 /// RM 44.7.3.2 and 44.7.3.3: two bytes read, the last one without acknowledge.
+/// Verifies MCU-028.
 #[test]
 fn master_reads_from_slave_after_repeated_start() {
     let mut rig = bus(2);
@@ -207,6 +211,7 @@ fn master_reads_from_slave_after_repeated_start() {
     assert_eq!(rd(&mut rig, 1, IBSR) & (IBB | IBAL), 0);
 }
 
+/// Verifies MCU-028.
 #[test]
 fn arbitration_between_masters() {
     let mut rig = bus(3);
@@ -232,6 +237,7 @@ fn arbitration_between_masters() {
     assert_eq!(rd(&mut rig, 1, IBSR) & RXAK, 0);
 }
 
+/// Verifies MCU-028.
 #[test]
 fn arbitration_loss_conditions() {
     // START on a busy bus.
@@ -253,6 +259,7 @@ fn arbitration_loss_conditions() {
     assert_eq!(rd(&mut rig, 0, IBCR) & MSSL, 0);
 }
 
+/// Verifies MCU-028.
 #[test]
 fn clock_stretching() {
     let mut rig = bus(1);
@@ -268,6 +275,7 @@ fn clock_stretching() {
     assert_eq!(scl[1..4], [(158, true), (380, false), (460, true)]);
 }
 
+/// Verifies MCU-010.
 #[test]
 fn interrupts_and_dma() {
     let mut rig = bus(2);
@@ -298,6 +306,7 @@ fn interrupts_and_dma() {
     assert_eq!(rd(&mut rig, 0, IBSR) & IBB, 0);
 }
 
+/// Verifies MCU-028.
 #[test]
 fn bus_free_time_before_the_next_start() {
     let mut rig = bus(1);
@@ -339,6 +348,7 @@ fn state_round_trip_mid_byte() {
     assert!(I2c::new().load(&[0]).is_err());
 }
 
+/// Verifies MCU-028.
 #[test]
 fn disable_releases_the_bus() {
     let mut rig = bus(1);

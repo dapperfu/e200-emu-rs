@@ -67,6 +67,7 @@ fn access(addr: u32, master: u8, kind: SmpuAccessKind) -> SmpuAccess {
     }
 }
 
+/// Verifies MEM-006.
 #[test]
 fn smpu_regions_and_error_capture() {
     use SmpuAccessKind::*;
@@ -109,6 +110,7 @@ fn smpu_regions_and_error_capture() {
     assert_eq!([b.r(0x410), b.r(0x41C)], [0x4000_0000, 9]);
 }
 
+/// Verifies MEM-006.
 #[test]
 fn smpu_descriptors_of_the_mpc5748g() {
     use SmpuAccessKind::*;
@@ -157,6 +159,7 @@ fn memory_error(kind: MemoryKind, addr: u32, corrected: Option<u8>) -> MemoryErr
     }
 }
 
+/// Verifies MEM-012.
 #[test]
 fn memu_tables_and_overflow() {
     use MemoryKind::*;
@@ -202,6 +205,7 @@ fn memu_tables_and_overflow() {
     assert!(g.denied(0x38, Width::Word) && g.denied(0xC20, Width::Word));
 }
 
+/// Verifies MCU-010.
 #[test]
 fn wkpu_nmi() {
     let mut b = Bench::new(Wkpu::new(WkpuConfig::MPC5744P));
@@ -230,6 +234,7 @@ fn wkpu_nmi() {
     assert_eq!(b.r(8), 0x8200_0000, "locked");
 }
 
+/// Verifies MCU-010.
 #[test]
 fn wkpu_sources_and_reset_request() {
     let mut b = Bench::new(Wkpu::new(WkpuConfig::MPC5748G));
@@ -266,6 +271,7 @@ fn wkpu_sources_and_reset_request() {
     assert!(signal(&b, RESET_REQUEST) && !signal(&b, TO_NMI));
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn flash_controller_registers() {
     let mut b = block(RegisterBlock::pflash_mpc5744p());
@@ -285,6 +291,7 @@ fn flash_controller_registers() {
     assert_eq!([4, 0x18, 0x1F8].map(|off| g.r(off)), [1, 1, 0]);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn crossbar_locks_and_priorities() {
     let mut b = block(RegisterBlock::xbar_mpc5744p(0));
@@ -311,6 +318,7 @@ fn crossbar_locks_and_priorities() {
     assert!(g.denied(0x700, Width::Word));
 }
 
+/// Verifies MCU-008.
 #[test]
 fn bridge_and_platform_registers() {
     let mut p = block(RegisterBlock::aips_mpc5744p(0));
@@ -349,6 +357,7 @@ fn bridge_and_platform_registers() {
     assert_eq!(r.r(0), 0x3C1);
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn power_and_boot_status() {
     let mut b = block(RegisterBlock::mc_pcu());
@@ -381,6 +390,7 @@ fn power_and_boot_status() {
     assert_eq!(b.r(0x30), 0, "holes read as zero");
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn self_test_and_security_status() {
     let result = SelfTestResult {

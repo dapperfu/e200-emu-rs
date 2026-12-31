@@ -32,6 +32,7 @@ fn pulse(b: &mut Bench<McRgm>, sink: u16) -> Vec<ResetKind> {
     kinds
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_access_rules() {
     let mut p = Bench::new(McRgm::new(McRgmConfig::MPC5744P));
@@ -66,6 +67,7 @@ fn reset_values_and_access_rules() {
     assert!(g.denied(0x10, Width::Word));
 }
 
+/// Verifies MCU-007.
 #[test]
 fn software_resets_leave_their_flags() {
     let mut b = Bench::new(McRgm::new(McRgmConfig::MPC5744P));
@@ -79,6 +81,7 @@ fn software_resets_leave_their_flags() {
     assert_eq!((b.r(DES), b.r(FES)), (1, 0));
 }
 
+/// Verifies MCU-007.
 #[test]
 fn functional_resets_escalate() {
     let mut b = Bench::new(McRgm::new(McRgmConfig::MPC5744P));
@@ -103,6 +106,7 @@ fn functional_resets_escalate() {
     assert!(!b.dut.held_in_reset());
 }
 
+/// Verifies MCU-007.
 #[test]
 fn alternate_events_replace_the_reset() {
     let mut b = Bench::new(McRgm::new(McRgmConfig::MPC5744P));

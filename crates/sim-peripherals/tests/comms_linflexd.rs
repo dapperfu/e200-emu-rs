@@ -59,6 +59,7 @@ fn sampled(rig: &Rig, i: usize, t0: u64, bits: u64) -> String {
         .collect()
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let m = Linflexd::new(LinflexConfig::mpc5744p());
@@ -86,6 +87,7 @@ fn reset_values() {
     assert_eq!(m.peek(0x40, Width::Word), None);
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_waveform_edge_by_edge() {
     let mut rig = Rig::default();
@@ -117,6 +119,7 @@ fn uart_waveform_edge_by_edge() {
 }
 
 /// The example firmware's 19200 baud at 80 MHz: 16 * 260 + 6 = 4166 clocks of 12.5 ns.
+/// Verifies MCU-025.
 #[test]
 fn fractional_baud_rate() {
     let mut rig = Rig::default();
@@ -137,6 +140,7 @@ fn fractional_baud_rate() {
     }
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_formats() {
     for (uartcr, gcr, data, want) in [
@@ -169,6 +173,7 @@ fn uart_formats() {
     }
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_receive_flags() {
     let mut rig = Rig::default();
@@ -203,6 +208,7 @@ fn drive_bits(rig: &mut Rig, i: usize, bits: &str, bit: u64) {
     }
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_line_errors() {
     let mut rig = Rig::default();
@@ -232,6 +238,7 @@ fn uart_line_errors() {
     assert_eq!(rig.rd(i, UARTSR) & 0x8000, 0x8000);
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_tolerates_clock_error_of_three_percent() {
     for bit in [BIT * 97 / 100, BIT * 103 / 100] {
@@ -247,6 +254,7 @@ fn uart_tolerates_clock_error_of_three_percent() {
     }
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_buffer_of_four_bytes() {
     let mut rig = Rig::default();
@@ -262,6 +270,7 @@ fn uart_buffer_of_four_bytes() {
     assert_eq!(rig.rd(b, BDRM), 0x4433_2211);
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_fifo_and_dma_requests() {
     let mut rig = Rig::default();
@@ -291,6 +300,7 @@ fn uart_fifo_and_dma_requests() {
     assert_eq!(rig.rd(b, UARTSR) & 4, 4);
 }
 
+/// Verifies MCU-025.
 #[test]
 fn uart_timeout_and_output_compare() {
     let mut rig = Rig::default();
@@ -315,6 +325,7 @@ fn uart_timeout_and_output_compare() {
     assert_eq!(rig.rd(i, LINTCSR), 0x51E);
 }
 
+/// Verifies MCU-025.
 #[test]
 fn loopback() {
     let mut rig = Rig::default();
@@ -357,6 +368,7 @@ impl Cluster {
 const MASTER: u32 = 0x310;
 const SLAVE: u32 = 0x80;
 
+/// Verifies MCU-026.
 #[test]
 fn lin_master_sends_a_frame() {
     // Classic checksum of 0x55, 0xAA: 0xFF, inverted 0x00. Enhanced adds 0x92 for ID 0x12.
@@ -385,6 +397,7 @@ fn lin_master_sends_a_frame() {
     }
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_slave_filters_answer() {
     // Filter 0: list, ID 0x21, two bytes, transmit. Filters 2 and 3: mask, 0x30 to 0x33, receive.
@@ -431,6 +444,7 @@ fn lin_slave_filters_answer() {
     assert_eq!(rig.rd(1, LINESR), 0);
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_response_timeout() {
     let mut c = Cluster::new(MASTER, 0x02, |_, _| ());
@@ -446,6 +460,7 @@ fn lin_response_timeout() {
     assert_eq!(rig.rd(0, LINSR) & 0xF000, 0x2000, "IOT returns to Idle");
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_errors() {
     // The slave sees a wrong checksum type.
@@ -497,6 +512,7 @@ fn lin_errors() {
     assert_eq!(header(&short), 0);
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_extended_frame() {
     let mut c = Cluster::new(MASTER, SLAVE, |_, _| ());
@@ -522,6 +538,7 @@ fn lin_extended_frame() {
     assert_eq!((rig.rd(0, LINESR), rig.rd(1, LINESR)), (0, 0));
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_autosynchronization() {
     // The slave is configured 10 % too slow: LDIV 55. It measures 800 clocks per bit.
@@ -552,6 +569,7 @@ fn lin_autosynchronization() {
     assert_eq!(c.rig.rd(1, LINESR) & 0x800, 0x800);
 }
 
+/// Verifies MCU-026.
 #[test]
 fn lin_wake_up() {
     // The slave sleeps with AUTOWU. The master sends the wake-up character 0xF0.
