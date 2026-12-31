@@ -5,6 +5,7 @@ use crate::{
     Capability, CapabilityStatus, ClockInput, Ctx, DmaLine, IrqLine, Peripheral, Port, ResetKind,
     Token,
 };
+use e200_memory::Width;
 use serde::{Deserialize, Serialize};
 use sim_kernel::{Rate, SimTime, TickClock};
 use sim_nets::{Drive, Logic};
@@ -1775,6 +1776,11 @@ fn protected(id: u8) -> u8 {
 
 impl Peripheral for Linflexd {
     word_registers!();
+
+    fn steady(&self, offset: u32, _: Width) -> bool {
+        // Two registers show counters, and BDRM can take a byte from the receive FIFO.
+        !matches!(offset & !3, 0x18 | 0x3C | 0x94)
+    }
 
     fn reset(&mut self, _kind: ResetKind, ctx: &mut Ctx) {
         self.stop_activity(ctx);
