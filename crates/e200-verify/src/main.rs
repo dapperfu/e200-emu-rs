@@ -1,7 +1,7 @@
 //! Command line of the verification tools. `e200-verify` without arguments prints the usage.
 #![forbid(unsafe_code)]
 
-use e200_verify::{Result, audit, differential, gdb, record, repo, trace};
+use e200_verify::{Result, audit, differential, equivalence, gdb, record, repo, trace, workload};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -12,6 +12,8 @@ usage: e200-verify <command>
   trace                           check requirement links and write the matrix
   differential [--cases N] [--seed N] [--profile NAME] [--form ID-PREFIX]
                                   compare single instructions with the QEMU binary
+  equivalence [--steps N] [--seed N]
+                                  compare the native and the WebAssembly build
   audit [--write]                 check the dependency list, or update it
 
 Results go to target/verify.";
@@ -147,6 +149,20 @@ fn audit(root: &Path, write: bool) -> Result<()> {
     verdict("audit", &wrong)
 }
 
+/// Reference: Req: QPV-002, VFY-009, plans/20261230_215228_e200-sim-parallel-build.md
+fn equivalence(root: &Path, args: &[String]) -> Result<()> {
+    let (steps, seed) = (number(args, "--steps", 5000)?, number(args, "--seed", 1)?);
+    let module = std::fs::read(equivalence::build(root)?)?;
+    let mut guest = equivalence::Guest::new(&module)?;
+    let (bytes, wrong) = equivalence::compare(&mut guest, seed as u32, steps as u32)?;
+    println!(
+        "{} cases of {steps} steps, {bytes} bytes of records compared, {} different",
+        workload::cases(),
+        wrong.len()
+    );
+    verdict("equivalence", &wrong)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo::root();
@@ -154,6 +170,7 @@ fn main() -> ExitCode {
         Some("record") => record(&root, &args[1..]),
         Some("trace") => trace(&root),
         Some("differential") => differential(&root, &args[1..]),
+        Some("equivalence") => equivalence(&root, &args[1..]),
         Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),
         _ => {
             eprintln!("{USAGE}");

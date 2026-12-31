@@ -7,9 +7,10 @@
 
 use crate::Result;
 use crate::gdb::Qemu;
+use crate::generate::{EXCLUDED, encoding, forms};
 use crate::random::Random;
 use e200_core::{Core, CoreConfig, FlatRam, Interrupt, StepResult};
-use e200_isa::{CoreProfile, Feature, INSNS, InsnDef, Op, disassemble, msr};
+use e200_isa::{CoreProfile, Feature, Op, disassemble, msr};
 use e200_memory::{Access, Attrs, Bus, BusError, BusResponse, Width};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -83,24 +84,6 @@ pub const TARGETS: &[Target] = &[
         data: 0x4000,
         data_size: 0x2000,
     },
-];
-
-/// Forms that a single step cannot compare, by the start of their mnemonic.
-pub const EXCLUDED: &[(&str, &str)] = &[
-    ("wait", "stops both cores until an interrupt"),
-    ("dnh", "halts for a debugger"),
-    ("e_dn", "halts for a debugger"),
-    ("se_dnh", "halts for a debugger"),
-    ("mfspr", "SPR contents belong to the core tests"),
-    ("mtspr", "SPR contents belong to the core tests"),
-    ("mfdcr", "device registers"),
-    ("mtdcr", "device registers"),
-    ("mfpmr", "performance counters depend on time"),
-    ("mtpmr", "performance counters depend on time"),
-    ("tlb", "needs translation set up by the test"),
-    ("mpu", "needs protection set up by the test"),
-    ("dcb", "QEMU has no cache contents"),
-    ("icb", "QEMU has no cache contents"),
 ];
 
 const CODE: u32 = 0x1000;
@@ -511,27 +494,6 @@ impl Pair {
     }
 }
 
-/// Forms of the profile that can be compared.
-pub fn forms(profile: &CoreProfile, vle: bool) -> Vec<&'static InsnDef> {
-    let excluded = |d: &InsnDef| EXCLUDED.iter().any(|(m, _)| d.mnemonic.starts_with(m));
-    INSNS
-        .iter()
-        .filter(|d| if vle { d.vle } else { d.booke })
-        .filter(|d| d.requires.iter().all(|f| profile.has(*f)))
-        .filter(|d| d.handler.is_some() && !excluded(d))
-        .collect()
-}
-
-/// A random encoding of `def`. Bits that hardware ignores are set in a few cases.
-pub fn encoding(def: &InsnDef, random: &mut Random) -> u32 {
-    let all = u32::MAX >> (32 - u32::from(def.width));
-    let mut free = all & !def.mask;
-    if !random.one_in(16) {
-        free &= !def.reserved;
-    }
-    def.value | random.word() & free
-}
-
 /// A random start state. `addresses` makes the registers usable as pointers and indexes.
 pub fn start(
     profile: &CoreProfile,
@@ -732,6 +694,7 @@ fn conditions(
         ("ctr-decrement", field("bo").is_some_and(|bo| bo & 4 == 0)),
         ("reserved-bits", op.word & op.def.reserved != 0),
         ("special-operand", operands.iter().any(special)),
+        ("zero-operand", operands.iter().any(|v| v << 1 == 0)),
         ("rounding-mode", s.spefscr & 3 != 0),
         ("ours-high-pc", ours.retired && core.cpu.pc & 2 != 0),
         ("ours-interrupts", ours.interrupt.is_some()),
@@ -832,7 +795,7 @@ pub fn campaign(
         pair.load(at, &block)?;
     }
     let decoder = e200_isa::Decoder::new(pair.profile, target.vle);
-    let mut forms = forms(pair.profile, target.vle);
+    let mut forms = forms(pair.profile, target.vle, EXCLUDED);
     forms.retain(|d| match only {
         Some(start) => d.id.starts_with(start),
         None => !target.absent.iter().any(|a| d.id.starts_with(a)),
