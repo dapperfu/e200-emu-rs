@@ -1,6 +1,7 @@
 //! Verification and release evidence tools. No other crate depends on this one.
 #![forbid(unsafe_code)]
 
+pub mod audit;
 pub mod differential;
 pub mod gdb;
 pub mod random;

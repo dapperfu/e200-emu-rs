@@ -1,7 +1,7 @@
 //! Command line of the verification tools. `e200-verify` without arguments prints the usage.
 #![forbid(unsafe_code)]
 
-use e200_verify::{Result, differential, gdb, record, repo, trace};
+use e200_verify::{Result, audit, differential, gdb, record, repo, trace};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -12,6 +12,7 @@ usage: e200-verify <command>
   trace                           check requirement links and write the matrix
   differential [--cases N] [--seed N] [--profile NAME] [--form ID-PREFIX]
                                   compare single instructions with the QEMU binary
+  audit [--write]                 check the dependency list, or update it
 
 Results go to target/verify.";
 
@@ -125,6 +126,27 @@ fn differential(root: &Path, args: &[String]) -> Result<()> {
     verdict("differential", &open)
 }
 
+fn audit(root: &Path, write: bool) -> Result<()> {
+    let meta = audit::metadata(root)?;
+    let rows = audit::inventory(&meta)?;
+    let path = root.join(audit::DOCUMENT);
+    let mut document = std::fs::read_to_string(&path)?;
+    if write {
+        document = audit::updated(&document, &rows);
+        save(&path, &document)?;
+    }
+    let with = rows.iter().filter(|r| r.unsafe_uses != Some(0)).count();
+    println!("{} dependencies, {with} with unsafe code", rows.len());
+    let mut wrong = audit::problems(root, &meta, &document)?;
+    if audit::stale(&document, &rows) {
+        wrong.push(format!(
+            "{} does not match Cargo.lock: run `e200-verify audit --write`",
+            audit::DOCUMENT
+        ));
+    }
+    verdict("audit", &wrong)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo::root();
@@ -132,6 +154,7 @@ fn main() -> ExitCode {
         Some("record") => record(&root, &args[1..]),
         Some("trace") => trace(&root),
         Some("differential") => differential(&root, &args[1..]),
+        Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
