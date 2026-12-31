@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e200-rs: simulator for NXP e200 microcontrollers</title>
+<meta name="description" content="Run and test the ELF file you would flash to an MPC5744P or MPC5748G, on the command line, from Python, with a debugger or in the browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html" aria-current="page">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="https://github.com/dapperfu/e200-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<h1>Run your e200 firmware without the board</h1>
+<p class="lead">e200-rs simulates the NXP MPC5744P and MPC5748G and their DEVKIT boards. It runs the ELF file that you would flash. You can press buttons, set voltages, send CAN frames and inject faults, and check what the firmware does.</p>
+
+<figure class="path">
+<ol>
+<li><b>Core</b><span>Flip a bit in a register, or stop at a breakpoint</span></li>
+<li><b>Peripherals</b><span>Break a memory cell and see how the firmware reacts</span></li>
+<li><b>Pads</b><span>Drive a pin, or hold it high or low</span></li>
+<li><b>Nets</b><span>Connect, cut or short wires, and send CAN frames</span></li>
+<li><b>Board</b><span>Press SW1, turn the potentiometer, read an LED</span></li>
+</ol>
+<figcaption>A signal passes through every stage, as on the chip. Under each stage is what a test can do there.</figcaption>
+</figure>
+<p>These hooks are part of the simulator and share its virtual time. That is the main reason it was written from nothing instead of extending QEMU.</p>
+
+<ul class="links">
+<li><a href="why.html">Why a rewrite</a><p>What a clean start gives that a QEMU fork did not, and what it costs.</p></li>
+<li><a href="emulate.html">Emulate a program</a><p>Build it, run an ELF file, attach a debugger, open it in the browser.</p></li>
+<li><a href="sil.html">Test firmware</a><p>Write a software-in-the-loop test in YAML or Python, inject faults, run it in CI.</p></li>
+<li><a href="speed.html">Speed</a><p>Measured against QEMU, including the case where QEMU is much faster.</p></li>
+</ul>
+
+<h2 id="try">Try it in the browser</h2>
+<p>The <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/">DEVKIT-MPC5744P in a web page</a> runs this simulator as WebAssembly. It shows the board with its LEDs, buttons, potentiometer and CAN bus. Nothing is installed, and your firmware stays in the browser.</p>
+
+<h2 id="get">Get it</h2>
+<p>You need Rust 1.98.1. The example programs are in a submodule and contain ELF files.</p>
+<pre><code>git clone https://github.com/dapperfu/e200-rs
+cd e200-rs
+cargo build --release --locked -p e200-cli
+git submodule update --init firmware/DEVKIT-MPC5744P-Examples
+target/release/e200-sim test scenarios/blink5.yaml</code></pre>
+<pre class="out"><code>blink5_leds: pass</code></pre>
+
+<h2 id="boards">Boards and chips</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Board</th><th scope="col">Chip</th></tr></thead>
+<tbody>
+<tr><th scope="row">DEVKIT-MPC5744P Rev E1</th><td>MPC5744P, LQFP144</td></tr>
+<tr><th scope="row">DEVKIT-MPC5748G Rev B and Rev D</th><td>MPC5748G, LQFP176</td></tr>
+</tbody></table></div>
+
+<div class="note">
+<p><strong>What a result means.</strong> Nothing has been compared with hardware, and the timing is not qualified. A passed test finds errors in logic. It does not replace a test on the board.</p>
+</div>
+<p>The full documentation is <a href="https://github.com/dapperfu/e200-rs#where-to-go-next">in the repository</a>.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

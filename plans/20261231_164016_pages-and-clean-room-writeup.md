@@ -15,7 +15,7 @@ Prompt: on the README and GitHub Pages do a full writeup of why a cleanroom impl
 
 - [x] Save this plan
 - [x] Write `docs/style.css`
-- [ ] Write `docs/index.html`
+- [x] Write `docs/index.html`
 - [ ] Write `docs/why.html`
 - [ ] Write `docs/emulate.html`
 - [ ] Write `docs/sil.html`
