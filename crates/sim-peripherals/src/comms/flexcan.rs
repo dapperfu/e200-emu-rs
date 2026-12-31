@@ -10,6 +10,7 @@ use crate::{
     Capability, CapabilityStatus, ClockInput, Ctx, DmaLine, Effect, IrqLine, Peripheral, Port,
     ResetKind, Token,
 };
+use e200_memory::Width;
 use serde::{Deserialize, Serialize};
 use sim_kernel::{Rate, SimTime, TickClock};
 use sim_nets::{Drive, Logic};
@@ -2049,6 +2050,11 @@ fn send(request: CanRequest, ctx: &mut Ctx) {
 
 impl Peripheral for FlexCan {
     word_registers!();
+
+    fn steady(&self, offset: u32, _: Width) -> bool {
+        // MCR, the interrupt masks and the interrupt flags.
+        matches!(offset & !3, 0x00 | 0x24..=0x30)
+    }
 
     fn reset(&mut self, kind: ResetKind, ctx: &mut Ctx) {
         self.leave_bus(ctx);
