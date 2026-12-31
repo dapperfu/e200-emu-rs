@@ -252,11 +252,14 @@ impl Memory {
             _ => self.upset_state(addr, width),
         }
     }
-    fn heal(&mut self, off: u32, len: u32) {
-        if !self.upsets.is_empty() && len > 0 {
+    /// Removes the faults of the doublewords in a range. Returns whether there was one.
+    fn heal(&mut self, off: u32, len: u32) -> bool {
+        let before = self.upsets.len();
+        if before > 0 && len > 0 {
             let last = off + (len - 1);
             self.upsets.retain(|g, _| g + 7 < off || *g > last);
         }
+        self.upsets.len() != before
     }
 
     pub fn read(&self, addr: u32, width: Width) -> Result<u64, BusErrorKind> {
@@ -286,6 +289,11 @@ impl Memory {
     }
 
     pub fn write(&mut self, addr: u32, width: Width, data: u64) -> Result<(), BusErrorKind> {
+        self.replace(addr, width, data).map(|_| ())
+    }
+
+    /// Writes and tells whether that changed anything.
+    pub fn replace(&mut self, addr: u32, width: Width, data: u64) -> Result<bool, BusErrorKind> {
         let len = width.bytes();
         let off = self
             .offset(addr, u64::from(len))
@@ -297,10 +305,18 @@ impl Memory {
         if self.tracks_ecc() && !full && self.ecc(addr, width) == Ecc::Uncorrectable {
             return Err(BusErrorKind::DataError);
         }
-        self.heal(off, len);
+        // Good check bits are written back even when the data stays.
+        let healed = self.heal(off, len);
         let at = (off % PAGE) as usize;
         let bytes = data.to_be_bytes();
         let bytes = &bytes[8 - len as usize..];
+        let same = |old: &[u8]| old == bytes;
+        if (self.page(off).data.get(at..at + len as usize)).is_some_and(same)
+            && (!self.tracks_ecc() || self.valid(off, len))
+            && !healed
+        {
+            return Ok(false);
+        }
         if let Some(to) = self.page(off).data.get_mut(at..at + len as usize) {
             to.copy_from_slice(bytes);
         } else {
@@ -311,7 +327,7 @@ impl Memory {
         for g in Self::granules(off, len) {
             self.mark_valid(g);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Debugger read of the intended contents: no ECC check, no side effect.

@@ -415,6 +415,9 @@ pub trait SimControl {
     fn restore(&mut self, bytes: &[u8]) -> Control<()>;
     fn coverage(&self) -> Coverage;
     fn set_trace(&mut self, select: TraceSelect);
+    /// Whether to skip the rounds of an idle loop that change nothing. The results are the same
+    /// either way. On by default where it exists.
+    fn skip_idle(&mut self, _on: bool) {}
     fn trace(&self, cursor: u64, max: usize) -> TraceBatch;
 
     fn read_register(&self, core: &CoreRef, reg: Register) -> Control<u64>;

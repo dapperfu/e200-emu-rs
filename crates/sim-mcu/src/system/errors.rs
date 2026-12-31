@@ -137,6 +137,8 @@ impl System {
     /// Reference: Req: MEM-012, plans/20261230_215228_e200-sim-parallel-build.md
     #[cold]
     pub(super) fn ram_errors(&mut self, found: Errors, access: Access, master: MasterId) {
+        // A loop that reads a faulty cell is not idle: each round reports again.
+        self.interfere();
         let by = self.reader(master, access);
         for (addr, ecc) in found.into_iter().flatten() {
             let source = self.ram_source(addr, by, access);
@@ -199,6 +201,7 @@ impl System {
     /// Reference: Req: MEM-012, SAFE-001, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
     pub fn upset(&mut self, addr: u32, bits: u8) -> Result<(), String> {
         self.can_upset(addr, bits)?;
+        self.interfere();
         let target = self.flash_address(addr);
         let ram = self.st.rams.iter().position(|m| m.contains(addr, 1));
         let done = match (ram, target) {
@@ -243,6 +246,7 @@ impl System {
             return false;
         }
         self.st.checks[core] = level;
+        self.interfere();
         if let Some(to) = self.layout.checks.get(&(core as u8)) {
             self.deliver(*to, level);
             self.settle();
@@ -400,6 +404,18 @@ mod tests {
         s.read(a + 14, Width::Word, Access::Read, cpu).unwrap();
         let second = [0x2C, 0x34].map(|o| word(&s, "MEMU", o));
         assert_eq!(second, [u64::from(a) + 8, u64::from(a) + 16]);
+        // Each access that meets a fault counts, so that no loop over it looks idle.
+        let changes = |s: &System| s.outside(0).changes;
+        for addr in [a + 8, a + 9] {
+            let before = changes(&s);
+            s.read(addr, Width::Byte, Access::Read, cpu).unwrap();
+            assert!(changes(&s) > before);
+        }
+        let before = changes(&s);
+        s.read(a, Width::Byte, Access::Read, cpu).unwrap();
+        assert_eq!(changes(&s), before);
+        s.upset(a, 1).unwrap();
+        assert!(changes(&s) > before);
         // Core data memory has its own source, 0.
         s.upset(0x5080_0000, 1).unwrap();
         access(&mut s, 0x5080_0000, Access::Read, 0).unwrap();
