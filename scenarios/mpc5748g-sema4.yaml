@@ -1,0 +1,39 @@
+# sema4: two cores share gate 0 of the SEMA42.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+#
+# Expected values:
+# - Core 0 takes the gate while SW2 (PE12) is pressed and lights DS4 (PA10). Core 1 does the same with
+#   SW4 (PA3) and DS11 (PA4). All LEDs light while low.
+# - Only the holder of the gate lights its LED. When SW4 is pressed while core 0 holds the gate, DS11
+#   stays off until SW2 opens.
+# - The SIRC stops as in mpc5748g-hello-pll, so there is no reset.
+schema: 1
+name: mpc5748g_sema4
+description: The gate of the SEMA42 lets one core at a time light its LED.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/sema4.elf
+
+duration: 50ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 6ms, press: {part: dut.SW2, for: 10ms}}
+  - {at: 11ms, press: {part: dut.SW4, for: 10ms}}
+
+assertions:
+  - {id: off-0, requirements: [ACC-012], level_at: {signal: dut.DS4, at: 5ms, equals: high}}
+  - {id: off-1, requirements: [ACC-012], level_at: {signal: dut.DS11, at: 5ms, equals: high}}
+  - {id: core-0-holds, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [7ms, 16ms], equals: low}}
+  - {id: core-1-waits, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [7ms, 16ms], equals: high}}
+  - {id: core-1-holds, requirements: [ACC-012], level_throughout: {signal: dut.DS11, between: [17ms, 21ms], equals: low}}
+  - {id: core-0-released, requirements: [ACC-012], level_at: {signal: dut.DS4, at: 17ms, equals: high}}
+  - {id: core-1-released, requirements: [ACC-012], level_at: {signal: dut.DS11, at: 22ms, equals: high}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
