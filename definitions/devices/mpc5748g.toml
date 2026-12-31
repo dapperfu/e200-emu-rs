@@ -736,6 +736,7 @@ model = "pcm"
 base = 0xFC028000
 size = 0x4000
 reset = "module"
+no_clock = { bus = "RM Tables 9-5 and 9-6 do not list this block. The model counts no clock." }
 
 [[peripheral]]
 name = "PRAM_2"
@@ -759,6 +760,7 @@ model = "sema4"
 base = 0xFC03C000
 size = 0x4000
 reset = "module"
+no_clock = { bus = "RM Tables 9-5 and 9-6 do not list this block. The model counts no clock." }
 param = { gates = 16 }
 
 [[peripheral]]
@@ -1014,6 +1016,7 @@ size = 0x4000
 pctl = 15
 reset = "module"
 clock = { bus = "F80", timer = "ENET_TIME_CLK" }
+no_clock = { protocol = "It comes from the PHY through a pad (RM Table 9-5). No model supplies that clock, so the block sends no frame." }
 irq = { group0 = 210, group1 = 211, group2 = 212, group3 = 213, group4 = 214, group5 = 215, group6 = 216, group7 = 217, group8 = 218 }
 dma = [
   { signal = "timer0", mux = "DMAMUX_0", slot = 55 },
@@ -1028,6 +1031,7 @@ base = 0xFFCC8000
 size = 0x4000
 reset = "module"
 clock = { bus = "F80", timer = "ENET_TIME_CLK" }
+no_clock = { protocol = "It comes from the PHY through a pad (RM Table 9-5). No model supplies that clock, so the block sends no frame." }
 irq = { group0 = 201, group1 = 202, group2 = 203, group3 = 204, group4 = 205, group5 = 206, group6 = 207, group7 = 208, group8 = 209 }
 dma = [
   { signal = "timer0", mux = "DMAMUX_1", slot = 51 },
@@ -1789,6 +1793,7 @@ model = "ircosc"
 base = 0xFFFB0000
 size = 0x40
 reset = "power-up"
+clock = { bus = "S40" } # RM Table 9-6
 
 [[peripheral]]
 name = "FXOSC"
@@ -1797,6 +1802,7 @@ base = 0xFFFB0040
 size = 0x40
 reg_prot = true
 reset = "power-up"
+clock = { bus = "S40" } # RM Table 9-6
 irq = { counter = 257 }
 
 [[peripheral]]
@@ -1806,6 +1812,7 @@ base = 0xFFFB0080
 size = 0x40
 reg_prot = true
 reset = "module"
+clock = { bus = "S40" } # RM Table 9-6
 irq = { loss_of_lock = 480 }
 
 [[peripheral]]
@@ -1814,6 +1821,7 @@ model = "ircosc"
 base = 0xFFFB00C0
 size = 0x40
 reset = "power-up"
+clock = { bus = "S40" } # RM Table 9-6
 
 [[peripheral]]
 name = "SXOSC"
@@ -1822,6 +1830,7 @@ base = 0xFFFB0100
 size = 0x40
 reg_prot = true
 reset = "power-up"
+clock = { bus = "S40" } # RM Table 9-6
 irq = { counter = 258 }
 
 [[peripheral]]
@@ -1841,6 +1850,7 @@ window = 0x180
 size = 0x3E80
 reg_prot = true
 reset = "power-up"
+clock = { bus = "S40" } # RM Table 9-6
 note = "Registers start at offset 0x180. The memory map prints an end address that does not fit its size, so the rest of the slot is used. Some registers have another reset domain."
 
 [[peripheral]]
@@ -1850,6 +1860,7 @@ base = 0xFFFB8000
 size = 0x4000
 reg_prot = true
 reset = "module"
+clock = { bus = "S40" } # RM Table 9-6
 irq = { safe = 251, mode_transition = 252, invalid_mode = 253, invalid_config = 254 }
 
 [[peripheral]]
@@ -1869,6 +1880,7 @@ model = "c55fmc"
 base = 0xFFFE0000
 size = 0x4000
 reset = "module"
+clock = { bus = "S40" } # RM Table 9-6
 irq = { done = 185 }
 
 [[peripheral]]
@@ -1912,6 +1924,7 @@ model = "sscm"
 base = 0xFFFF8000
 size = 0x4000
 reset = "survives-short"
+clock = { bus = "S40" } # RM Table 9-6
 
 [[peripheral]]
 name = "PBRIDGE_B"

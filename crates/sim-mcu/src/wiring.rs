@@ -198,6 +198,28 @@ pub fn dma(model: &str, signal: &str) -> Option<DmaLine> {
     }
 }
 
+/// The clock inputs without which a model stands still, in the names of [`clock`].
+pub fn clock_inputs(model: &str, split: bool) -> &'static [&'static str] {
+    match model {
+        "adc" => &["adc"],
+        "bctu" | "edma" | "emios" | "i2c" | "intc" => &["bus"],
+        "cmu" => &["reference", "crystal", "monitored"],
+        "ctu" | "etimer" | "flexpwm" => &["motor"],
+        "dspi" if split => &["baud"],
+        "dspi" => &["bus"],
+        "enet" => &["protocol", "bus"],
+        "fccu" => &["safe"],
+        "flexcan" => &["crystal", "pll"],
+        "linflexd" => &["baud"],
+        "pit" => &["bus", "rti"],
+        "sgen" => &["protocol"],
+        "siul2" => &["filter"],
+        "stm" => &["bus", "crystal"],
+        "swt" => &["counter"],
+        _ => &[],
+    }
+}
+
 /// Clock input of a model. `split` marks a device whose DSPI and LINFlexD have a baud clock
 /// beside the bus clock.
 pub fn clock(model: &str, role: &str, split: bool) -> Option<ClockInput> {
@@ -359,6 +381,22 @@ mod tests {
             note("to", &to, &r.to.signal, sink(&to, &r.to.signal).is_some());
         }
         missing
+    }
+
+    /// The list of needed inputs and the table of all inputs name the same ones.
+    #[test]
+    fn every_clock_input_is_needed() {
+        for d in [mpc5744p().unwrap(), mpc5748g().unwrap()] {
+            let split = d.name() == "MPC5748G";
+            for p in d.silicon.peripheral.iter() {
+                let needed = clock_inputs(&p.model, split);
+                assert!(needed.iter().all(|r| clock(&p.model, r, split).is_some()));
+                for role in p.clock.keys() {
+                    let used = clock(&p.model, role, split).is_some();
+                    assert_eq!(used, needed.contains(&role.as_str()), "{} {role}", p.name);
+                }
+            }
+        }
     }
 
     /// A name that no model knows must be on this list, so that a new definition entry or a

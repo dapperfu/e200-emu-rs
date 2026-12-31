@@ -83,6 +83,7 @@ pub(super) fn device(d: &Device, file: &str, pad_file: &str) -> Vec<DefinitionEr
     memories(r, s, &modules);
     overlaps(r, s);
     peripherals(r, s, &clocks);
+    clock_inputs(r, s, !crate::layout::is_p(d));
     for x in &s.route {
         let entry = format!(
             "route {}.{} to {}.{}",
@@ -333,6 +334,37 @@ fn clock_tree<'a>(
         r.add(format!("clock {name}"), "the clock tree has a loop");
     }
     names
+}
+
+/// Purpose: Refuse a modeled block that would stand still because its clock was forgotten.
+/// Rationale: Without a clock a model does nothing, and nothing else reports it. The eDMA of the
+/// MPC5748G was such a block.
+/// Constraints: A block that uses no time in the simulator needs an entry too, so that the
+/// omission of a clock is always a decision with a source.
+/// Reference: Req: MCU-003, plans/20261230_215228_e200-sim-parallel-build.md
+fn clock_inputs(r: &mut Report<'_>, s: &DeviceFile, split: bool) {
+    for p in s.peripheral.iter().filter(|p| p.model != "unmodeled") {
+        let entry = format!("peripheral {}", p.name);
+        let inputs = crate::wiring::clock_inputs(&p.model, split);
+        for input in inputs {
+            let known = p.clock.contains_key(*input) || p.no_clock.contains_key(*input);
+            r.check(known, &entry, || {
+                format!("the clock input `{input}` has no clock and no reason in `no_clock`")
+            });
+        }
+        let any = !(inputs.is_empty() && p.clock.is_empty() && p.no_clock.is_empty());
+        r.check(any, &entry, || {
+            "the block has no clock and no reason in `no_clock`".to_owned()
+        });
+        for (input, reason) in &p.no_clock {
+            r.check(!p.clock.contains_key(input), &entry, || {
+                format!("the clock input `{input}` is in `clock` and in `no_clock`")
+            });
+            r.check(!reason.trim().is_empty(), &entry, || {
+                format!("`no_clock` gives no reason for `{input}`")
+            });
+        }
+    }
 }
 
 fn peripherals(r: &mut Report<'_>, s: &DeviceFile, clocks: &BTreeSet<&str>) {

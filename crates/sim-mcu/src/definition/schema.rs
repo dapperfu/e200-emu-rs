@@ -376,6 +376,10 @@ pub struct Peripheral {
     /// Clock input of the model to node of the clock tree.
     #[serde(default)]
     pub clock: BTreeMap<String, String>,
+    /// Clock input without a node to the reason and its source. A block that is not on this
+    /// list needs every clock input of its model.
+    #[serde(default)]
+    pub no_clock: BTreeMap<String, String>,
     /// Interrupt line to INTC vector number.
     #[serde(default)]
     pub irq: BTreeMap<String, u16>,
