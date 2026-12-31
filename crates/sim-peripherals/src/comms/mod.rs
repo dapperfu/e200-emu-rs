@@ -5,5 +5,7 @@
 mod regs;
 
 pub mod can;
+pub mod dmamux;
+pub mod edma;
 pub mod flexcan;
 pub mod linflexd;
