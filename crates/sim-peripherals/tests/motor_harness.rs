@@ -93,6 +93,19 @@ impl<P: Peripheral> Bench<P> {
     pub fn trigger(&mut self, sink: u16, level: bool) {
         self.call(|d, c| d.trigger(sink, level, c));
     }
+    pub fn frame(&mut self, channel: u16, bytes: &[u8]) {
+        self.call(|d, c| d.frame(channel, bytes, c));
+    }
+    /// `(time, bytes)` of every frame sent on a channel.
+    pub fn frames(&self, channel: u16) -> Vec<(u64, Vec<u8>)> {
+        self.log
+            .iter()
+            .filter_map(|(t, e)| match e {
+                Effect::Frame { channel: c, bytes } if *c == channel => Some((*t, bytes.clone())),
+                _ => None,
+            })
+            .collect()
+    }
     pub fn dma_done(&mut self, line: DmaLine) {
         self.call(|d, c| d.dma_done(line, c));
     }
