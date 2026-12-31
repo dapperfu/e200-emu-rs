@@ -72,7 +72,8 @@ fn until(end: u64, signals: &[(&str, &str)]) -> Record {
     }
 }
 
-/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-007, SCN-014, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-014.
 #[test]
 fn resets() {
     let mut r = record(&[]);
