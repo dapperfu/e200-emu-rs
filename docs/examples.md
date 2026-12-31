@@ -107,7 +107,10 @@ int main(void)
     STM_0_CR = 1u;                 /* count */
 
 #ifdef USE_WATCHDOG
-    /* Fault input 14 of the FCCU is the reset request of SWT_0. Let it reset the chip. */
+    /* Fault input 14 of the FCCU is the reset request of SWT_0. Let it reset the chip.
+     * NOT A TEMPLATE FOR HARDWARE. This works in the simulator. The chip wants CTRLK and CTRL
+     * written with consecutive instructions, which C does not guarantee
+     * (MPC5744P Reference Manual Addendum Rev. 2, 3.6.3; Reference Manual Rev. 6, 69.6.2). */
     FCCU_TRANS_LOCK = 0xBCu;       /* unlock the configuration */
     FCCU_CTRLK = 0x913756AFu;
     FCCU_CTRL = 1u;                /* OP1: configuration state */
@@ -135,6 +138,8 @@ int main(void)
     }
 }
 ```
+
+**Do not copy the FCCU part to hardware.** It works in the simulator, which does not check the distance between the two writes. The manual requires that FCCU_CTRLK and FCCU_CTRL are written with consecutive instructions (MPC5744P Reference Manual Rev. 6, 69.6.2, and Addendum Rev. 2, 3.6.3). A C compiler may put other instructions between them, and in the build shown here it did so in both pairs. On a chip, write such a pair in assembly and check the disassembly.
 
 The start-up code and the linker script come from the [acceptance programs](../firmware/acceptance). They stop the watchdog, set up the stack and write the boot header. Save this as `mine/build.sh`:
 
@@ -366,6 +371,25 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 <prvIdleTask+0x1a>
 
 This is the same result as in example 1: reading and breakpoints change nothing.
 
+**Check the line table before you trust source lines.** A debugger takes them from the ELF file, and the compiler can write them wrong. This was measured with clang 24.0.0git, commit `e757016a91a7`, with VLE code at `-O0` and `-O1`. The table ends before the code does, so later instructions get a wrong line or none, and a breakpoint on a source line can stop in the wrong place. Breakpoints on addresses are not affected.
+
+Compare the end of the table with the end of the function, here for the program of example 2:
+
+```sh
+target/release/e200-sim inspect mine/blink.elf --symbols | grep ' main$'
+"$LLVM_DIR/bin/llvm-dwarfdump" --debug-line mine/blink.elf | grep end_sequence
+```
+
+```text
+0x01000050  0x00000040  main
+0x0000000001000050     36      0      0   0             0       0  is_stmt end_sequence
+0x000000000100007c     59      9      0   0             0       0  end_sequence
+```
+
+`main` is 0x40 bytes long and ends at 0x01000090. The table ends at 0x0100007C, 20 bytes too early. Both addresses should be equal. If they differ, the table is wrong. If they agree, single lines can still be wrong. `readelf --debug-dump=decodedline` shows the same table. For a single place, compare the source line in the output of `disasm` with the instruction, as in [example 9](#9-a-run-that-stops-at-something-unmodeled).
+
+`Blink5.elf` was built with another commit, `575de68f54d8`. Its table for `blink_task` runs to the end of the function.
+
 ## 7. Drive a run from Python
 
 A scenario has fixed stimuli. A script can react to what the firmware does. Save this as `mine/press.py`:
@@ -452,7 +476,7 @@ The exit status is 3. The program did nothing wrong. The simulator refuses to gu
     1000074:  a144      se_lhz r4, 2(r4)
    ```
 
-   Without the `grep`, the output also names source lines. They are as good as the line table that the compiler wrote. The clang used here writes a wrong one for VLE code: it names line 55 for this read, which stands in line 47.
+   Without the `grep`, the output also names source lines. They are as good as the line table that the compiler wrote. The clang used here writes a wrong one for VLE code: it names line 58 for this read, which stands in line 50. [Example 6](#6-debug-through-the-gdb-protocol) shows how to check a table.
 
 2. See what is known about the block:
 
