@@ -29,11 +29,12 @@ Release build of a041322 on an 8-core x86-64 host with AVX2. Samples of the prog
 ## TODO
 
 - [x] Save this plan
-- [ ] Work out the facts of an instruction once, when it is decoded
-- [ ] Find clock edges without a 128-bit division where the period is a whole number of picoseconds
+- [ ] Work out the facts of an instruction once, when it is decoded. Tried and dropped: blink5 3.95 to 3.92 s, mpc5748g-emios 4.85 to 4.88 s
+- [ ] Find clock edges without a 128-bit division where the period is a whole number of picoseconds. Tried and dropped with the above
 - [ ] Run the cores of one device in turn without going back to the board
-- [ ] Skip loops that poll a register whose value cannot change before the next event
-- [ ] Skip loops of several cores together
+- [x] Skip loops that poll a register whose value cannot change before the next event (ff17679)
+- [x] Skip loops of several cores together (37c8c55)
+- [ ] Skip loops that count in memory, by computing the effect of many rounds
 - [ ] Shorten the way of a fetch and a load through the memories
 - [ ] Measure SIMD and builds: x86-64-v3, WebAssembly simd128, profile-guided optimization
 - [ ] Compare all reports, run all tests, write the numbers down
