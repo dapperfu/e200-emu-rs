@@ -24,33 +24,95 @@ pub enum DecodeError {
     Unimplemented { id: &'static str, word: u32 },
 }
 
+type Forms = Vec<&'static InsnDef>;
+
+/// Slots selected by `word >> shift & mask`, each with the few forms that can match there.
+#[derive(Debug)]
+struct Bucket {
+    shift: u32,
+    mask: u32,
+    slots: Vec<Forms>,
+}
+
+impl Bucket {
+    /// Purpose: Keep the candidate list of a crowded primary opcode short.
+    /// Rationale: Extended opcodes sit in a different place in each format, so the position that
+    /// separates the forms best is measured instead of written down per opcode.
+    fn new(forms: &[&'static InsnDef]) -> Self {
+        let split = |shift: u32, mask: u32| Bucket {
+            shift,
+            mask,
+            slots: (0..=mask)
+                .map(|slot| {
+                    let agrees =
+                        |d: &&&InsnDef| (slot << shift ^ d.value) & d.mask & mask << shift == 0;
+                    forms.iter().filter(agrees).copied().collect()
+                })
+                .collect(),
+        };
+        if forms.len() <= 2 {
+            return split(0, 0);
+        }
+        // Bits 21:31 hold the extended opcode of X, XO and SPE forms, bits 16:23 that of the
+        // VLE D8, SCI8, I16A and I16L forms.
+        let longest = |b: &Bucket| b.slots.iter().map(Vec::len).max();
+        let (low, high) = (split(0, 0x7FF), split(8, 0xFF));
+        if longest(&high) < longest(&low) {
+            high
+        } else {
+            low
+        }
+    }
+
+    fn find(&self, word: u32) -> Option<&'static InsnDef> {
+        let slot = self.slots.get((word >> self.shift & self.mask) as usize)?;
+        slot.iter().find(|d| word & d.mask == d.value).copied()
+    }
+}
+
 /// Decoder for one profile and one encoding mode.
+///
+/// Reference: Req: ISA-005, ISA-029, CPU-006, CPU-007, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Debug)]
 pub struct Decoder {
     vle: bool,
-    /// Candidates by primary opcode (the top 6 bits), highest priority first.
-    buckets: Vec<Vec<&'static InsnDef>>,
+    /// The form for every halfword. Empty outside VLE mode.
+    short: Vec<Option<&'static InsnDef>>,
+    /// 32-bit forms by primary opcode (the top 6 bits).
+    long: Vec<Bucket>,
 }
 
 impl Decoder {
     pub fn new(profile: &CoreProfile, vle: bool) -> Self {
-        let mut buckets = vec![Vec::new(); 64];
-        for d in INSNS {
-            let mode = if vle { d.vle } else { d.booke };
-            if !mode || !d.requires.iter().all(|f| profile.has(*f)) {
-                continue;
-            }
-            let shift = u32::from(d.width) - 6;
-            for (op, b) in buckets.iter_mut().enumerate() {
-                if (op as u32) & (d.mask >> shift) == d.value >> shift {
-                    b.push(d);
-                }
-            }
+        let mut live: Forms = INSNS
+            .iter()
+            .filter(|d| if vle { d.vle } else { d.booke })
+            .filter(|d| d.requires.iter().all(|f| profile.has(*f)))
+            .collect();
+        live.sort_by_key(|d| (-i32::from(d.priority), d.id));
+        let of = |width: u8, op: u32| -> Forms {
+            let shift = u32::from(width) - 6;
+            live.iter()
+                .filter(|d| d.width == width && op & d.mask >> shift == d.value >> shift)
+                .copied()
+                .collect()
+        };
+        let short = if vle {
+            (0..64)
+                .flat_map(|op| {
+                    let forms = of(16, op);
+                    (op << 10..(op + 1) << 10)
+                        .map(move |w| forms.iter().find(|d| w & d.mask == d.value).copied())
+                })
+                .collect()
+        } else {
+            vec![]
+        };
+        Decoder {
+            vle,
+            short,
+            long: (0..64).map(|op| Bucket::new(&of(32, op))).collect(),
         }
-        for b in &mut buckets {
-            b.sort_by_key(|d| (-i32::from(d.priority), d.id));
-        }
-        Decoder { vle, buckets }
     }
 
     /// VLE instruction length in bytes, from the first halfword.
@@ -65,20 +127,15 @@ impl Decoder {
 
     /// Decodes a right-aligned encoding fetched from `pc`.
     pub fn decode(&self, word: u32, pc: u32) -> Result<Op, DecodeError> {
-        let width = if self.vle && word <= 0xFFFF && Self::vle_length(word as u16) == 2 {
-            16
+        let is_short = self.vle && word <= 0xFFFF && Self::vle_length(word as u16) == 2;
+        let (width, def) = if is_short {
+            (16, self.short.get(word as usize).copied().flatten())
         } else {
-            32
+            let bucket = self.long.get((word >> 26) as usize);
+            (32, bucket.and_then(|b| b.find(word)))
         };
-        let bucket = &self.buckets[(word >> (width - 6)) as usize & 63];
-        let Some(def) = bucket
-            .iter()
-            .find(|d| u32::from(d.width) == width && word & d.mask == d.value)
-        else {
-            return Err(DecodeError::Illegal {
-                word,
-                width: width as u8,
-            });
+        let Some(def) = def else {
+            return Err(DecodeError::Illegal { word, width });
         };
         if def.handler.is_none() {
             return Err(DecodeError::Unimplemented { id: def.id, word });
