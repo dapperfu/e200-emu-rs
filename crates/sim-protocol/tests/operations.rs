@@ -350,6 +350,19 @@ fn stops_are_reported() {
 }
 
 #[test]
+fn a_run_that_ends_early_does_not_look_complete() {
+    let mut c = Client::new();
+    c.sim
+        .script_stop(SimTime(5000), StopReason::TimeReached)
+        .unwrap();
+    let r = c.ok("RUN_UNTIL", json!({"until": "9000"}));
+    assert_eq!(
+        (&r["time"], &r["stop"]["reason"]),
+        (&json!("5000"), &json!("resource_limit"))
+    );
+}
+
+#[test]
 fn edges_keep_order_and_precision() {
     let mut c = Client::new();
     let r = c.ok("CAPTURE", json!({"endpoints": ["dut.PB0", "dut.PA0"]}));

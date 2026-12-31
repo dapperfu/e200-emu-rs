@@ -688,8 +688,7 @@ fn advance(
     let end = run.until.min(slice_end);
     let Some((core, left)) = &mut run.count else {
         let stop = sim.run_until(end)?;
-        let go_on = stop == StopReason::TimeReached && end < run.until && sim.now() >= end;
-        return Ok((!go_on).then_some(stop));
+        return Ok(after_slice(sim, stop, end, run.until));
     };
     let chunk = (*left).min(o.slice_instructions.max(1));
     let before = sim.retired(core)?;
@@ -706,13 +705,37 @@ fn advance(
             *left -= chunk;
             *left == 0
         }
-        StopReason::TimeReached if end < run.until && sim.now() >= end => {
-            *left = left.saturating_sub(retired);
-            *left == 0
-        }
-        _ => return Ok(Some(stop)),
+        stop => match after_slice(sim, stop, end, run.until) {
+            None => {
+                *left = left.saturating_sub(retired);
+                *left == 0
+            }
+            some => return Ok(some),
+        },
     };
     Ok(finished.then(|| StopReason::StepDone { core: core.clone() }))
+}
+
+/// The reason to end a run after a slice to `end`, or `None` to go on to `until`.
+///
+/// Reaching a time before `until` is a limit of the simulation. It must not look like a
+/// completed run (SAFE-009).
+fn after_slice(
+    sim: &dyn SimControl,
+    stop: StopReason,
+    end: SimTime,
+    until: SimTime,
+) -> Option<StopReason> {
+    let now = sim.now();
+    if stop != StopReason::TimeReached || now >= until {
+        return Some(stop);
+    }
+    if now >= end && runnable(sim).is_ok() {
+        return None;
+    }
+    Some(StopReason::ResourceLimit {
+        message: format!("the simulation stopped at {now}, before {until}"),
+    })
 }
 
 fn unconfigured() -> Failure {
