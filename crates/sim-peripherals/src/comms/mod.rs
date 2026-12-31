@@ -9,4 +9,5 @@ pub mod dmamux;
 pub mod dspi;
 pub mod edma;
 pub mod flexcan;
+pub mod i2c;
 pub mod linflexd;
