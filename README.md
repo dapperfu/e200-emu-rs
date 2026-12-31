@@ -34,6 +34,17 @@ e200-rs works without the window. [docs/ecosystem.md](docs/ecosystem.md) shows h
 
 A passed test does not replace a test on the board.
 
+## Install
+
+Download from the [latest release](https://github.com/dapperfu/e200-emu-rs/releases/latest), or see [all releases](https://github.com/dapperfu/e200-emu-rs/releases). The last two are kept.
+
+| System | File |
+|---|---|
+| Windows 10 and 11, x86-64 | The `.exe`. It adds `e200-sim` to the `PATH`. It is not signed, so Windows shows a warning |
+| Ubuntu 24.04 and 26.04, x86-64 | The `.deb`: `sudo apt install ./<file>` |
+
+Then open a new terminal and run `e200-sim --version`. The commands below use `target/release/e200-sim`, the program of your own build. With an installed one, write `e200-sim`.
+
 ## Build
 
 You need Rust 1.98.1, the version in the [CI workflow](.github/workflows/ci.yml). Other versions are [untested](docs/tested-environments.md). In the root of the clone:
