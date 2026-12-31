@@ -130,8 +130,9 @@ pub struct State {
     /// Reads and writes of each register.
     pub coverage: BTreeMap<(usize, u32), (u64, u64)>,
     pub reset: Option<(ResetKind, String)>,
-    /// Last flash line read by instruction fetches and by data accesses.
-    lines: [u32; 2],
+    /// Last flash line read by instruction fetches and by data accesses, then the last SRAM
+    /// word that each of the first two cores fetched while its reads had a wait state.
+    lines: [u32; 4],
 }
 
 /// Device time of the access in progress. It costs a division, so it is worked out only for a
@@ -185,6 +186,12 @@ pub struct System {
     fccu: Option<Slot>,
     pflash: Option<Slot>,
     flash_waits: u32,
+    /// Wait states of a read by a Z4 core, for each RAM.
+    ram_waits: Vec<u32>,
+    /// Numbers of the Z4 cores.
+    fast_cores: Vec<u8>,
+    /// Controller of each RAM.
+    ram_controllers: Vec<Option<Slot>>,
     /// Slots of the crossbar integrity checkers.
     checkers: [Option<Slot>; 2],
     /// A checker injects errors, so each access must be shown to it.
@@ -227,6 +234,17 @@ impl System {
                 (m.base, m.base + (m.size - 1), back)
             })
             .collect();
+        let ram_controllers = factory::ram_definitions(&device)
+            .map(|m| slot(&device, &m.wait_states.as_ref()?.module))
+            .collect::<Vec<_>>();
+        let z4 = |c: &&crate::definition::Core| c.programmable && c.profile.starts_with("e200z4");
+        let fast_cores = device
+            .silicon
+            .core
+            .iter()
+            .filter(z4)
+            .map(|c| c.id)
+            .collect();
         // The definition check guarantees these blocks. Slot 0 keeps the function total.
         let flash = find("c55fmc").unwrap_or(0);
         let me = find("mc_me").unwrap_or(0);
@@ -265,7 +283,7 @@ impl System {
             guessed: false,
             coverage: BTreeMap::new(),
             reset: None,
-            lines: [1; 2],
+            lines: [1; 4],
         };
         let mut s = System {
             siul2: find("siul2"),
@@ -292,6 +310,9 @@ impl System {
             me,
             intc,
             flash_waits: 0,
+            ram_waits: vec![0; ram_controllers.len()],
+            ram_controllers,
+            fast_cores,
             checkers: ["XBIC_0", "XBIC_1"].map(|name| slot(&device, name)),
             injecting: false,
             device,
@@ -926,6 +947,11 @@ impl System {
             Some(v >> 8 & 0x1F)
         });
         self.flash_waits = waits.unwrap_or(0);
+        // PRCR1[FT_DIS], bit 31.
+        for (waits, controller) in self.ram_waits.iter_mut().zip(&self.ram_controllers) {
+            let v = controller.and_then(|s| self.units[s].model()?.peek(0, Width::Word));
+            *waits = v.unwrap_or(0) & 1;
+        }
     }
 
     fn access(
@@ -966,7 +992,8 @@ impl System {
             self.check_crossbar(addr, attrs.master);
         }
         let len = width.bytes();
-        if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
+        if let Some(n) = self.st.rams.iter().position(|m| m.contains(addr, len)) {
+            let m = &mut self.st.rams[n];
             // A write of the whole doubleword does not read it, and repairs it.
             let whole = access == Access::Write && len == 8 && addr.is_multiple_of(8);
             let upset = !whole && m.is_upset(addr, width);
@@ -993,10 +1020,10 @@ impl System {
             if upset || r.is_err() {
                 self.ram_errors(found, access, attrs.master);
             }
-            return r.map_err(error).map(|data| BusResponse {
-                data,
-                wait_states: 0,
-            });
+            let wait_states = self.ram_wait(n, addr, access, attrs.master);
+            return r
+                .map_err(error)
+                .map(|data| BusResponse { data, wait_states });
         }
         self.changes += 1;
         if let Some(target) = self.flash_address(addr) {
@@ -1030,7 +1057,13 @@ impl System {
     /// that is answered here: RAM and flash while the protection unit is off.
     /// Reference: Req: MCU-010, plans/20261230_215228_e200-sim-parallel-build.md
     #[inline]
-    fn read_memory(&mut self, addr: u32, width: Width, access: Access) -> Option<BusResponse> {
+    fn read_memory(
+        &mut self,
+        addr: u32,
+        width: Width,
+        access: Access,
+        master: MasterId,
+    ) -> Option<BusResponse> {
         if let Some(s) = self.smpu
             && let Some(Block::Smpu(p)) = self.units[s].block()
             && p.enabled()
@@ -1052,15 +1085,39 @@ impl System {
             return Some(BusResponse { data, wait_states });
         }
         let len = width.bytes();
-        let ram = self.st.rams.iter().find(|m| m.contains(addr, len))?;
+        let n = self.st.rams.iter().position(|m| m.contains(addr, len))?;
+        let ram = &self.st.rams[n];
         if ram.is_upset(addr, width) {
             return None;
         }
         let data = ram.read(addr, width).ok()?;
-        Some(BusResponse {
-            data,
-            wait_states: 0,
-        })
+        let wait_states = self.ram_wait(n, addr, access, master);
+        Some(BusResponse { data, wait_states })
+    }
+
+    /// Purpose: Give the wait states of a RAM access: one for a read while PRCR1[FT_DIS] is 1.
+    /// Rationale: A fetch brings 64 bits, so the second word of a doubleword costs nothing.
+    /// Assumptions: A fetch at a lower address is a branch, which reads the doubleword again. An
+    /// instruction that branches to itself is not told apart from two in one word.
+    /// Constraints: Only the Z4 cores have the clock of the RAM controller. The manuals do not
+    /// say how a wait state appears to a master with a slower clock, and a store buffer hides
+    /// that of a small write from a Z4 core. docs/timing.md lists what is left out.
+    /// Reference: MPC5744PRM Rev. 6, 30.3.1.2; MPC5748GRM Rev. 7.1, 72.4.1.2 and Table 9-5
+    /// Reference: Req: MEM-016, MODE-008, plans/20261230_215228_e200-sim-parallel-build.md
+    #[inline]
+    fn ram_wait(&mut self, ram: usize, addr: u32, access: Access, master: MasterId) -> u32 {
+        let waits = self.ram_waits[ram];
+        if waits == 0 || access == Access::Write || !self.fast_cores.contains(&master.0) {
+            return 0;
+        }
+        if access == Access::Fetch
+            && let Some(last) = self.st.lines.get_mut(2 + usize::from(master.0))
+        {
+            let buffered = *last & !7 == addr & !7 && *last <= addr;
+            *last = addr;
+            return if buffered { 0 } else { waits };
+        }
+        waits
     }
 
     fn flash_access(
@@ -1077,7 +1134,7 @@ impl System {
             return Err(BusErrorKind::Unmapped);
         };
         if access == Access::Write {
-            self.st.lines = [1; 2];
+            self.st.lines[..2].fill(1);
             return match f.interlock_write(addr, width, data) {
                 InterlockResult::Accepted | InterlockResult::Ignored => Ok(BusResponse::default()),
                 InterlockResult::Error => Err(BusErrorKind::Denied),
@@ -1147,7 +1204,9 @@ impl System {
                 } else {
                     self.call(slot, |m, c| m.read(offset, width, c))
                 };
-                if write && Some(slot) == self.pflash {
+                if write
+                    && (Some(slot) == self.pflash || self.ram_controllers.contains(&Some(slot)))
+                {
                     self.refresh_waits();
                 }
                 if write && self.checkers.contains(&Some(slot)) {
@@ -1338,7 +1397,7 @@ impl Bus for System {
             && !self.injecting
             && self.stack.is_empty()
             && self.outbox.is_empty()
-            && let Some(r) = self.read_memory(addr, width, access)
+            && let Some(r) = self.read_memory(addr, width, access, attrs.master)
         {
             return Ok(r);
         }

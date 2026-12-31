@@ -338,15 +338,21 @@ fn flash(device: &Device) -> FlashStore {
     FlashStore(regions.filter_map(new).collect())
 }
 
+/// The definitions of `rams`, in the same order. The definition check refuses a region that
+/// `rams` would leave out.
+pub fn ram_definitions(device: &Device) -> impl Iterator<Item = &crate::definition::Memory> {
+    use crate::definition::MemoryKind::*;
+    let ram = device.silicon.memory.iter();
+    ram.filter(|m| matches!(m.kind, Sram | LocalData))
+}
+
 /// RAM regions with unknown contents.
 ///
 /// Assumptions: The manuals do not say which resets keep the RAM. Here it survives a functional
 /// reset, and loses its contents and its ECC bits in a destructive or power-on reset.
 /// Reference: Req: MCU-007, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn rams(device: &Device) -> Vec<Memory> {
-    use crate::definition::MemoryKind::*;
-    let ram = device.silicon.memory.iter();
-    ram.filter(|m| matches!(m.kind, Sram | LocalData))
+    ram_definitions(device)
         .filter_map(|m| {
             let kind = MemoryKind::Sram {
                 ecc: true,

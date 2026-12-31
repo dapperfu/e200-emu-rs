@@ -46,7 +46,7 @@ e200-sim run blink.elf --board DEVKIT-MPC5744P --time 100ms --json
 - **Crystals and voltages.** `--crystal XOSC=20MHz` replaces the crystal of the board, or adds one where there is no board. `--environment adc_reference=5V` does the same for a voltage around the device. [Scenarios](scenarios.md) lists the names and ranges. The report shows both under `configuration`.
 - **Idle loops.** When a round of a loop leaves the core, memory and devices as they were, `run`, `test` and `serve` skip the rounds up to the next event. Results, counts and times are the same as without. `--no-idle-skip` executes every round.
 - **Strict mode** is on unless `--no-strict` is given. It refuses debugger writes and stops on everything that is not modeled. `--allow-unmodeled FIRST-LAST` lets registers without a model read as zero and needs `--no-strict`. `LAST` belongs to the range.
-- **Timing** is `functional` or `instruction-timed`. Cycle-accurate timing does not exist.
+- **Timing** is `functional` or `instruction-timed`. Cycle-accurate timing does not exist. [timing.md](timing.md) lists the access times of `instruction-timed`.
 
 Numbers are decimal or start with `0x`, and may contain `_`. Times have a unit, as in `1.5ms`.
 

@@ -70,6 +70,7 @@ Then test your own ELF: [docs/examples.md](docs/examples.md#2-test-your-own-prog
 | Firmware that was run, and how to build it | [acceptance.md](docs/acceptance.md) |
 | Add a core, board or device | [extending.md](docs/extending.md), [definitions.md](docs/definitions.md) |
 | Update to a new version | [migration.md](docs/migration.md) |
+| Access times: what is stated, what is modeled | [timing.md](docs/timing.md) |
 | What is not done or not tested | [open-requirements.md](docs/open-requirements.md), [tested-environments.md](docs/tested-environments.md) |
 | Work on the simulator | [interfaces.md](docs/interfaces.md), [verification.md](docs/verification.md) |
 
