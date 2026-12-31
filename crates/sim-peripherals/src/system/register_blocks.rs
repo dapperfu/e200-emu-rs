@@ -121,7 +121,7 @@ impl RegisterBlock {
         Self::words(
             regs,
             Rule::Flash,
-            "RWSC sets the wait states of instruction-timed runs. One line each is buffered for code and data, whatever the buffer fields say. PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
+            "RWSC, the line buffers and prefetch set the time of instruction-timed runs. A prefetched line is assumed to be there at the next read. APC, ARBM and conflicts between ports take no time, and a buffer never returns outdated data (docs/timing.md). PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
         )
     }
     /// RAM controller, P 30.2 and G 72.2.
