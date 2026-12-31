@@ -121,7 +121,7 @@ impl RegisterBlock {
         Self::words(
             regs,
             Rule::Flash,
-            "Wait states, buffers and PFAPR protection have no effect; PFCRCR[GRMEN] is unsupported",
+            "RWSC sets the wait states of instruction-timed runs. One line each is buffered for code and data, whatever the buffer fields say. PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
         )
     }
     /// RAM controller, P 30.2 and G 72.2.
@@ -129,7 +129,7 @@ impl RegisterBlock {
         Self::words(
             vec![Reg::new("PRAMC_PRCR1", 0, 0x200, 0x3C1)],
             Rule::None,
-            "Wait states and arbitration have no effect",
+            "FT_DIS adds a wait state to SRAM reads of the Z4 cores in instruction-timed runs. The wait state of small writes, bursts and arbitration have no effect",
         )
     }
     /// Peripheral bridge 0 or 1, P 7.4.5.5 and chapter 19. Table 7-15 leaves out PACRE, so
