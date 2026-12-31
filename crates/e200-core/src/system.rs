@@ -433,6 +433,10 @@ impl System {
         }
     }
 
+    /// Whether internal debug mode is on. Without it no compare hits.
+    pub fn debugs(&self) -> bool {
+        self.get(num::DBCR0) & dbcr0::IDM != 0
+    }
     pub fn compare(&self, msr: u32) -> Compare<'_> {
         let r = |a: usize, b: usize| self.regs.get(a..b).unwrap_or(&[]);
         Compare {
@@ -460,9 +464,12 @@ impl System {
     }
 
     pub fn timebase_runs(&self) -> bool {
+        if !self.model.has_timers() || self.get(num::HID0) & hid0::TBEN == 0 {
+            return false;
+        }
         let frozen = self.get(num::DBCR0) & dbcr0::FT != 0
             && self.get(num::DBSR) & !crate::debug::dbsr::STATUS != 0;
-        self.model.has_timers() && self.get(num::HID0) & hid0::TBEN != 0 && !frozen
+        !frozen
     }
     pub fn tick_timers(&mut self, ticks: u64) {
         if let Some(level) = self.timers.advance(ticks) {

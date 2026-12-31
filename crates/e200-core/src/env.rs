@@ -269,7 +269,9 @@ impl<'a> Env<'a> {
         if reservation && !ea.is_multiple_of(n) {
             return Err(Exception::Alignment { ea, store });
         }
-        self.dac |= self.sys.compare(cpu.msr).data(ea, store);
+        if self.sys.debugs() {
+            self.dac |= self.sys.compare(cpu.msr).data(ea, store);
+        }
         if self.debugger.watches(ea, n, store) {
             self.watch = Some(ea);
         }

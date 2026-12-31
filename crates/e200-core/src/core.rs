@@ -569,6 +569,17 @@ impl Core {
         if self.fatal_check() {
             return self.checkstop();
         }
+        self.step_free(bus, ack)
+    }
+
+    /// Purpose: Do a step when the caller knows that [`Self::interrupt_pending`] is false.
+    /// Rationale: The device asks that before each step, and the answer takes a while.
+    /// Reference: Req: CPU-020, plans/20261231_111250_simulation-speed.md
+    pub fn step_free(&mut self, bus: &mut dyn Bus, ack: &mut dyn InterruptAck) -> StepResult {
+        debug_assert!(!self.interrupt_pending());
+        if self.state == RunState::Checkstop {
+            return self.result();
+        }
         if self.state != RunState::Running {
             return StepResult {
                 reset: self.sys.reset_request.take(),
@@ -579,7 +590,11 @@ impl Core {
         if self.debugger.breaks_at(pc) {
             return self.stopped(StopReason::Breakpoint, None);
         }
-        let hit = self.sys.compare(self.cpu.msr).instruction(pc);
+        // The compares work only with DBCR0[IDM].
+        let hit = match self.sys.debugs() {
+            true => self.sys.compare(self.cpu.msr).instruction(pc),
+            false => 0,
+        };
         if hit != 0 {
             self.sys.record_debug(self.cpu.msr, hit);
             if self.pending() == Some(Interrupt::Debug) {
@@ -706,7 +721,7 @@ impl Core {
         let cycles = self
             .latency()
             .map_or(1, |l| l.cycles(op.def.timing, flow, work));
-        let mut r = self.retire(op, flow, cycles);
+        let mut r = self.retire(pc.wrapping_add(u32::from(op.def.width / 8)), flow, cycles);
         if let Some(ea) = watch {
             r.stop = self
                 .stopped(StopReason::Watchpoint { ea }, Some(op.word))
@@ -718,9 +733,9 @@ impl Core {
     /// Moves the PC, applies the state changes of a finished instruction and counts it.
     ///
     /// Reference: Req: CPU-020, CPU-026, CPU-028, IMPL-007, plans/20261230_215228_e200-sim-parallel-build.md
-    fn retire(&mut self, op: &Op, flow: Flow, cycles: u32) -> StepResult {
+    fn retire(&mut self, next: u32, flow: Flow, cycles: u32) -> StepResult {
         self.cpu.pc = match flow {
-            Flow::Next | Flow::Wait => op.next_pc(),
+            Flow::Next | Flow::Wait => next,
             Flow::Branch(to) | Flow::Return(to) => to,
         };
         self.entering = false;
