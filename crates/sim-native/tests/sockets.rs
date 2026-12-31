@@ -147,6 +147,15 @@ fn tcp_clients_follow_each_other() {
 }
 
 #[test]
+fn a_client_that_connects_right_after_a_close_is_served() {
+    let (server, at) = Running::start(Options::default, loopback);
+    for _ in 0..300 {
+        tcp(at).hello();
+    }
+    server.end();
+}
+
+#[test]
 fn a_second_client_is_refused_even_during_a_run() {
     let (server, at) = Running::start(Options::default, loopback);
     let mut a = tcp(at);

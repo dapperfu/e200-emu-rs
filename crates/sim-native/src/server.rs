@@ -1,5 +1,5 @@
-use crate::link::Received;
-use crate::listen::{Exposure, Listener, listen_tcp};
+use crate::link::{Link, Received};
+use crate::listen::{Exposure, Incoming, Listener, listen_tcp};
 use sim_mcu::control::SimControl;
 use sim_protocol::{Disconnect, Options, Session, Target};
 use std::io;
@@ -115,17 +115,20 @@ impl Server {
                 "the server has no listener",
             ));
         }
+        let mut next = None;
         while !s.stop.load(Ordering::Relaxed) {
             pump(&mut s, target);
-            let next = self.listeners.iter().find_map(Listener::accept);
-            let Some((incoming, peer)) = next else {
+            let waiting = next.take();
+            let Some((incoming, peer)) = waiting.or_else(|| accept(&self.listeners)) else {
                 std::thread::sleep(IDLE);
                 continue;
             };
             match incoming.open(self.options.max_line) {
                 Ok(mut link) => {
                     (s.report)(Event::Connected { peer: peer.clone() });
-                    let left = self.client(link.as_mut(), target, &mut s);
+                    let session = Session::new(self.options.clone(), self.previous.take());
+                    let left;
+                    (left, next) = client(session, &self.listeners, link.as_mut(), target, &mut s);
                     self.previous = Some(left.clone());
                     (s.report)(Event::Disconnected { peer, left });
                     if s.once {
@@ -140,52 +143,62 @@ impl Server {
         }
         Ok(())
     }
+}
 
-    fn refuse_others(&self, s: &mut Serve<'_>) {
-        for (incoming, peer) in self.listeners.iter().filter_map(Listener::accept) {
-            incoming.refuse();
-            (s.report)(Event::Refused {
-                peer,
-                reason: "another client is connected".into(),
-            });
-        }
-    }
+type Waiting<'a> = Option<(Incoming<'a>, String)>;
 
-    fn client(
-        &self,
-        link: &mut dyn crate::link::Link,
-        target: &mut dyn Target,
-        s: &mut Serve<'_>,
-    ) -> Disconnect {
-        let mut session = Session::new(self.options.clone(), self.previous.clone());
-        let mut checked = Instant::now();
-        while !s.stop.load(Ordering::Relaxed) {
-            if !session.running() || checked.elapsed() >= CHECK {
-                checked = Instant::now();
-                self.refuse_others(s);
-                if session.accepts_input() {
-                    let wait = if session.busy() { Duration::ZERO } else { IDLE };
-                    match link.receive(wait) {
-                        Received::Nothing => {}
-                        Received::Line(l) => {
-                            // There is room, `accepts_input` was true.
-                            let _ = session.push(l);
-                        }
-                        Received::Closed { partial } => {
-                            return session.disconnect(target, partial);
-                        }
+fn accept(listeners: &[Listener]) -> Waiting<'_> {
+    listeners.iter().find_map(Listener::accept)
+}
+
+/// Serves one client. Returns how it left, and a new client that came after it left.
+fn client<'a>(
+    mut session: Session,
+    listeners: &'a [Listener],
+    link: &mut dyn Link,
+    target: &mut dyn Target,
+    s: &mut Serve<'_>,
+) -> (Disconnect, Waiting<'a>) {
+    let mut checked = Instant::now();
+    while !s.stop.load(Ordering::Relaxed) {
+        if !session.running() || checked.elapsed() >= CHECK {
+            checked = Instant::now();
+            // Accept first and read second. A client that closed before the new one connected
+            // is then seen to be gone, and the new one is not refused.
+            let other = accept(listeners);
+            if session.accepts_input() {
+                let wait = if session.busy() || other.is_some() {
+                    Duration::ZERO
+                } else {
+                    IDLE
+                };
+                match link.receive(wait) {
+                    Received::Nothing => {}
+                    Received::Line(l) => {
+                        // There is room, `accepts_input` was true.
+                        let _ = session.push(l);
+                    }
+                    Received::Closed { partial } => {
+                        return (session.disconnect(target, partial), other);
                     }
                 }
             }
-            if let Some(reply) = session.poll(target)
-                && link.send(&reply).is_err()
-            {
-                return session.disconnect(target, false);
+            if let Some((incoming, peer)) = other {
+                incoming.refuse();
+                (s.report)(Event::Refused {
+                    peer,
+                    reason: "another client is connected".into(),
+                });
             }
-            pump(s, target);
         }
-        session.disconnect(target, false)
+        if let Some(reply) = session.poll(target)
+            && link.send(&reply).is_err()
+        {
+            break;
+        }
+        pump(s, target);
     }
+    (session.disconnect(target, false), None)
 }
 
 fn pump(s: &mut Serve<'_>, target: &mut dyn Target) {
