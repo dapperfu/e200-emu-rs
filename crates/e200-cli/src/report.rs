@@ -106,6 +106,8 @@ impl Run<'_> {
         let mut out = vec![
             "This is a simulation. It does not show equivalence to hardware or tool qualification.",
             timing,
+            "A pad function that is present from reset does not count as used, also when it has \
+             no model.",
         ];
         out.extend(self.limitation);
         if sim.describe().capabilities.iter().any(|c| c.1 != "modeled") {
@@ -115,7 +117,10 @@ impl Run<'_> {
             out.push("The run was not strict.");
         }
         if !sim.qualifying() {
-            out.push("A debugger changed the state, so the run is no evidence.");
+            out.push(
+                "A debugger changed the state or the program used an unmodeled part, so the run \
+                 is no evidence.",
+            );
         }
         if !self.live.is_empty() {
             out.push("A live interface took part, so the run cannot be repeated.");
