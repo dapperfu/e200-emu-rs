@@ -71,14 +71,14 @@ impl io::Write for Log {
 }
 
 fn all(sim: &FakeSim) -> Vec<CanFrame> {
-    sim.can_frames("can0", 0, usize::MAX).unwrap().0
+    sim.can_frames("dut.CAN0", 0, usize::MAX).unwrap().frames
 }
 
 #[test]
 fn live_frames_get_virtual_time_and_a_recording_repeats_them() {
     let (port, log) = (Port::default(), Log::default());
     let mut live = fake(100);
-    let mut bridge = CanBridge::new(port.clone(), "can0", Some(Box::new(log.clone())));
+    let mut bridge = CanBridge::new(port.clone(), "dut.CAN0", Some(Box::new(log.clone())));
     // Host frames arrive between slices of different lengths.
     for (i, until) in [5000u64, 5001, 90_000].into_iter().enumerate() {
         port.0
@@ -108,12 +108,12 @@ fn live_frames_get_virtual_time_and_a_recording_repeats_them() {
 fn simulated_frames_go_out_once() {
     let port = Port::default();
     let mut sim = fake(100);
-    sim.can_send("can0", frame(1, 0, "dut.CAN0")).unwrap();
-    let mut bridge = CanBridge::new(port.clone(), "can0", None);
+    sim.can_send("dut.CAN0", frame(1, 0, "dut.CAN0")).unwrap();
+    let mut bridge = CanBridge::new(port.clone(), "dut.CAN0", None);
     // What was there before the bridge stays inside.
     bridge.pump(&mut sim);
     let start = sim.snapshot().unwrap();
-    sim.can_send("can0", frame(2, 0, "dut.CAN0")).unwrap();
+    sim.can_send("dut.CAN0", frame(2, 0, "dut.CAN0")).unwrap();
     bridge.pump(&mut sim);
     bridge.pump(&mut sim);
     let ids = |p: &Port| p.0.borrow().sent.iter().map(|f| f.id).collect::<Vec<_>>();
@@ -123,11 +123,11 @@ fn simulated_frames_go_out_once() {
     bridge.pump(&mut sim);
     sim.restore(&start).unwrap();
     bridge.pump(&mut sim);
-    sim.can_send("can0", frame(3, 0, "dut.CAN0")).unwrap();
+    sim.can_send("dut.CAN0", frame(3, 0, "dut.CAN0")).unwrap();
     bridge.pump(&mut sim);
     assert_eq!(ids(&port), [2, 3]);
     port.0.borrow_mut().broken = true;
-    sim.can_send("can0", frame(4, 0, "dut.CAN0")).unwrap();
+    sim.can_send("dut.CAN0", frame(4, 0, "dut.CAN0")).unwrap();
     bridge.pump(&mut sim);
     let s = bridge.stats();
     assert_eq!((s.sent, s.dropped_out), (2, 1));
@@ -141,7 +141,7 @@ fn frames_the_simulation_refuses_are_counted_and_not_recorded() {
     for i in 0..5 {
         port.0.borrow_mut().waiting.push_back(frame(i, 0, ""));
     }
-    let mut bridge = CanBridge::new(port, "can0", Some(Box::new(log.clone())));
+    let mut bridge = CanBridge::new(port, "dut.CAN0", Some(Box::new(log.clone())));
     bridge.pump(&mut sim);
     let s = bridge.stats();
     assert_eq!((s.admitted, s.dropped_in), (2, 3));
@@ -156,11 +156,16 @@ fn a_bad_recording_schedules_nothing() {
         )
     };
     for bad in [
-        format!("{}\n{}", line(5, "can0", 1), line(4, "can0", 1)),
-        format!("{}\n{}", line(5, "can0", 1), line(6, "no", 1)),
-        format!("{}\n{}", line(5, "can0", 1), line(6, "can0", 0x800)),
-        format!("{}\nx", line(5, "can0", 1)),
-        [line(5, "can0", 1), line(6, "can0", 1), line(7, "can0", 1)].join("\n"),
+        format!("{}\n{}", line(5, "dut.CAN0", 1), line(4, "dut.CAN0", 1)),
+        format!("{}\n{}", line(5, "dut.CAN0", 1), line(6, "no", 1)),
+        format!("{}\n{}", line(5, "dut.CAN0", 1), line(6, "dut.CAN0", 0x800)),
+        format!("{}\nx", line(5, "dut.CAN0", 1)),
+        [
+            line(5, "dut.CAN0", 1),
+            line(6, "dut.CAN0", 1),
+            line(7, "dut.CAN0", 1),
+        ]
+        .join("\n"),
     ] {
         let mut sim = fake(2);
         assert!(replay(&mut sim, bad.as_bytes()).is_err(), "{bad}");
@@ -197,10 +202,11 @@ fn a_vcan_interface_carries_frames_both_ways() {
         ..frame(id, 0, source)
     };
     let mut sim = fake(1000);
-    let mut bridge = CanBridge::new(port, "can0", None);
+    let mut bridge = CanBridge::new(port, "dut.CAN0", None);
     bridge.pump(&mut sim);
     peer.send(&extended(to_sim, "")).unwrap();
-    sim.can_send("can0", extended(to_host, "dut.CAN0")).unwrap();
+    sim.can_send("dut.CAN0", extended(to_host, "dut.CAN0"))
+        .unwrap();
     let mut received = None;
     for _ in 0..200 {
         bridge.pump(&mut sim);

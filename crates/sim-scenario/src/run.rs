@@ -6,7 +6,8 @@ use crate::plan::{Action, Plan};
 use crate::report::{Completion, Contention, Report, Verdict, result};
 use sim_kernel::SimTime;
 use sim_mcu::control::{
-    Control, EdgeBatch, Fidelity, Image, SimConfig, SimControl, StopReason, TraceSelect,
+    Control, ControlError, EdgeBatch, Fidelity, Image, SimConfig, SimControl, StopReason,
+    TraceSelect,
 };
 use sim_trace::{
     Channel, DeviceRecord, Evidence, FirmwareRecord, Point, State, Trace, Wave, hex, sha256,
@@ -307,12 +308,17 @@ impl Recorder {
         }
         for (network, (cursor, frames)) in &mut self.frames {
             loop {
-                let (new, next) = sim.can_frames(network, *cursor, BATCH)?;
-                *cursor = next;
-                if new.is_empty() {
+                let batch = sim.can_frames(network, *cursor, BATCH)?;
+                if batch.lost > 0 {
+                    return Err(ControlError::Invalid {
+                        message: format!("{} frames of {network} were lost", batch.lost),
+                    });
+                }
+                *cursor = batch.next;
+                if batch.frames.is_empty() {
                     break;
                 }
-                frames.extend(new);
+                frames.extend(batch.frames);
             }
         }
         Ok(())

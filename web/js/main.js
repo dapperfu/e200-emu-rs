@@ -46,6 +46,7 @@ const ctx = {
   record: (name) => waves.add([name]),
   core: () => core.core,
   refresh,
+  fail,
   /** Asks before a debugger write. Returns the text, or null when it was refused. */
   confirmWrite(text, value) {
     if (ctx.status?.strict) {

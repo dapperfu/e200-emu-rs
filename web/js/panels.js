@@ -59,6 +59,7 @@ export function can(ctx) {
       const got = await ctx.call("canFrames", network(), cursor);
       if (!got) return;
       cursor = got.next;
+      if (got.lost !== "0") ctx.fail({ kind: "lost", message: `${got.lost} CAN frames were lost. The list has a gap.` });
       frames.push(...got.frames);
       if (!got.frames.length) break;
     }

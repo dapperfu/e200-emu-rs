@@ -52,6 +52,10 @@ The protocol cannot write guest memory or registers. That is left to the debugge
 
 **Signals.** An observed state is `low`, `high`, `high_z` or `unknown`. Contention is a separate flag. A drive is `released`, `low`, `high`, `unknown` or `analog` with `microvolts`. Its `strength` is `strong` unless `weak` is given.
 
+**Unmodeled registers.** `allow_unmodeled` lists address ranges as `start` and `end`. Both addresses are part of the range.
+
+**CAN frames and trace events.** `lost` in the answers of `CAN_RECEIVE` and `TRACE` counts records that were dropped before they were read, as for edges.
+
 **Edges.** `seq` counts every captured edge of the simulation. `EDGE_BATCH` reads from `cursor` and returns `next`, the cursor for the next call. `more` says that further edges are ready. `lost` counts edges that the capture buffer dropped before they were read, so nothing is lost silently. `from` and `to` limit the times. After `RESTORE` the edges of the restored state are valid, so start again from an old cursor or 0.
 
 **CAN.** `data` is hexadecimal. A remote frame has as many zero bytes as its length code says.

@@ -479,10 +479,11 @@ impl Session {
             }
             R::CanReceive(p) => {
                 let max = asked(p.max, o.max_batch)?;
-                let (frames, next) = sim.can_frames(&p.network, p.cursor.0, max)?;
+                let batch = sim.can_frames(&p.network, p.cursor.0, max)?;
                 body(ops::CanResult {
-                    frames: frames.into_iter().map(Into::into).collect(),
-                    next: Dec(next),
+                    frames: batch.frames.into_iter().map(Into::into).collect(),
+                    next: Dec(batch.next),
+                    lost: Dec(batch.lost),
                 })
             }
             R::Snapshot(p) => {
@@ -563,9 +564,10 @@ impl Session {
                 done(sim)
             }
             R::Trace(p) => {
-                let (events, next) = sim.trace(p.cursor.0, asked(p.max, o.max_batch)?);
+                let batch = sim.trace(p.cursor.0, asked(p.max, o.max_batch)?);
                 body(ops::TraceResult {
-                    events: events
+                    events: batch
+                        .events
                         .into_iter()
                         .map(|e| TraceEvent {
                             seq: Dec(e.seq),
@@ -574,7 +576,8 @@ impl Session {
                             text: e.text,
                         })
                         .collect(),
-                    next: Dec(next),
+                    next: Dec(batch.next),
+                    lost: Dec(batch.lost),
                 })
             }
         };
