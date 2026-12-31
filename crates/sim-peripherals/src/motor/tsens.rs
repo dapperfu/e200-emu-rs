@@ -6,7 +6,7 @@
 /// Purpose: The outputs of one sensor for a junction temperature that the scenario sets.
 /// Assumptions: The analog output is what makes the formula of Figure 37-2 return that
 /// temperature. The manual gives no hysteresis width, so the flags have none.
-/// Reference: Req: MCU-018, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-022, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tsens {
     /// Calibration constants K1 to K4, the same as in the test flash of the scenario.
