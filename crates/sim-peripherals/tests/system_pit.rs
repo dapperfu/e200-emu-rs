@@ -24,6 +24,7 @@ fn p(hz: u64) -> Bench<Pit> {
     b
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_reserved_space() {
     let mut b = p(50_000_000);
@@ -39,6 +40,7 @@ fn reset_values_and_reserved_space() {
 }
 
 /// The worked example of RM 44.5: a 50 MHz clock and periods of 5.12 ms and 30 ms.
+/// Verifies MCU-008, MCU-014.
 #[test]
 fn manual_example_periods() {
     let mut b = p(50_000_000);
@@ -81,6 +83,7 @@ fn manual_example_periods() {
 }
 
 /// RM 44.6: 100 MHz, 6 s times 10 is one minute.
+/// Verifies MCU-014.
 #[test]
 fn chained_minute() {
     let mut b = p(100_000_000);
@@ -98,6 +101,7 @@ fn chained_minute() {
     assert_eq!(b.events, 10);
 }
 
+/// Verifies MCU-014.
 #[test]
 fn lifetime_timer_latches_the_low_word() {
     let mut b = p(100_000_000);
@@ -114,6 +118,7 @@ fn lifetime_timer_latches_the_low_word() {
     assert_eq!(b.r(cval(0)), u32::MAX - 105);
 }
 
+/// Verifies MCU-014.
 #[test]
 fn load_value_applies_after_the_expiry_or_a_restart() {
     let mut b = p(1_000_000);
@@ -130,6 +135,7 @@ fn load_value_applies_after_the_expiry_or_a_restart() {
     assert_eq!(b.r(cval(0)), 19);
 }
 
+/// Verifies MCU-014.
 #[test]
 fn module_disable_freeze_and_clock_loss_pause_the_count() {
     let mut b = p(1_000_000);
@@ -159,6 +165,7 @@ fn module_disable_freeze_and_clock_loss_pause_the_count() {
 }
 
 /// MPC5748G RM 51.6: a 10 MHz RTI clock and LDVAL 004C_4B3Fh give 500 ms.
+/// Verifies MCU-014.
 #[test]
 fn rti_runs_from_its_own_clock() {
     let mut b = Bench::new(Pit::new(PitConfig::MPC5748G));
