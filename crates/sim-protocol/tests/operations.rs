@@ -15,6 +15,7 @@ use std::rc::Rc;
 /// 2^53 + 1, the first integer a JavaScript number cannot hold.
 const BIG: u64 = (1 << 53) + 1;
 
+/// Verifies SIL-001.
 #[test]
 fn hello_and_limits_report_the_server() {
     let mut c = Client::new();
@@ -51,6 +52,7 @@ fn describe_and_ready_report_the_simulation() {
     assert_eq!(c.ok("READY", json!({}))["qualifying"], false);
 }
 
+/// Verifies SNAP-011.
 #[test]
 fn a_live_interface_is_reported() {
     let mut c = Client::with(Options {
@@ -349,6 +351,7 @@ fn stops_are_reported() {
     c.fails("STEP", json!({"device": "dut", "core": 0}), "invalid_state");
 }
 
+/// Verifies RES-002.
 #[test]
 fn a_run_that_ends_early_does_not_look_complete() {
     let mut c = Client::new();
@@ -362,6 +365,7 @@ fn a_run_that_ends_early_does_not_look_complete() {
     );
 }
 
+/// Verifies SIL-024, TIME-002.
 #[test]
 fn edges_keep_order_and_precision() {
     let mut c = Client::new();
