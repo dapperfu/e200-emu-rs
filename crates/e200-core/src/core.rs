@@ -326,6 +326,35 @@ impl Core {
         self.sys.record_debug(self.cpu.msr, enabled);
     }
 
+    /// Whether equal state means equal behavior. A running time base would make time a part of
+    /// the state.
+    pub fn repeatable(&self) -> bool {
+        !self.sys.timebase_runs()
+    }
+    /// Copies the state without the decode cache.
+    pub fn copy(&self) -> Core {
+        Core {
+            cpu: self.cpu.clone(),
+            sys: self.sys.clone(),
+            decoded: DecodeCache::default(),
+            debugger: Debugger::default(),
+            ..*self
+        }
+    }
+    /// Whether both would behave in the same way from now on.
+    pub fn same_state(&self, other: &Core) -> bool {
+        self.cpu == other.cpu
+            && self.state == other.state
+            && self.entering == other.entering
+            && self.sys == other.sys
+    }
+    /// Purpose: Count instructions that a caller knows to change nothing else.
+    /// Reference: Req: TIME-004, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn repeated(&mut self, instructions: u64, cycles: u64) {
+        self.retired = self.retired.wrapping_add(instructions);
+        self.cycles = self.cycles.wrapping_add(cycles);
+    }
+
     /// Lets time pass while the core does not execute.
     ///
     /// Reference: Req: CPU-027, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md

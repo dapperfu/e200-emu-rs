@@ -3,6 +3,7 @@
 use crate::args::{Args, Command, opt};
 use crate::engine;
 use crate::exit::{Exit, Failure, Outcome, Result, config};
+use crate::select::NO_SKIP;
 use e200_debug::{Firmware, MAX_FILE};
 use sim_mcu::control::{Fidelity, Image, SimConfig, SimControl};
 use sim_native::files;
@@ -41,12 +42,14 @@ pub const TEST: Command = Command {
             "Write the verdicts of all scenarios as JUnit XML.",
         ),
         opt("json", "", "Print the JSON report. For one scenario."),
+        NO_SKIP,
     ]],
 };
 
 /// Builds simulations for the scenario runner and remembers why it could not.
 struct Devices {
     build: engine::Build,
+    skip_idle: bool,
     failure: Option<Failure>,
 }
 
@@ -60,7 +63,11 @@ impl Factory for Devices {
             .map_err(|e| e.to_string())
     }
     fn build(&mut self, config: &SimConfig) -> std::result::Result<Box<dyn SimControl>, String> {
-        (self.build)(config).map_err(|e| {
+        let built = (self.build)(config).map(|mut sim| {
+            sim.skip_idle(self.skip_idle);
+            sim
+        });
+        built.map_err(|e| {
             let message = e.message.clone();
             self.failure = Some(e);
             message
@@ -117,6 +124,7 @@ fn test_with(args: &Args, build: engine::Build) -> Result<Outcome> {
     for path in &args.operands {
         let mut devices = Devices {
             build,
+            skip_idle: !args.flag("no-idle-skip"),
             failure: None,
         };
         let mut firmware =

@@ -2,12 +2,12 @@
 
 use crate::args::{Args, Command, many, opt};
 use crate::execute::{self, CAN, Outside, REMOTE, exposure};
-use crate::exit::{Outcome, Result, config};
+use crate::exit::{Failure, Outcome, Result, config};
 use crate::run::{BOOT, boot};
-use crate::select::{self, DEVICE, SETTINGS, TARGET};
+use crate::select::{self, DEVICE, NO_SKIP, SETTINGS, TARGET};
 use crate::{engine, firmware};
 use e200_debug::Firmware;
-use sim_mcu::control::ControlError;
+use sim_mcu::control::{ControlError, SimConfig};
 use sim_native::{Adapter, Event, Serve, Server};
 use sim_protocol::{Configurable, Fixed, Options, Target};
 use std::io::ErrorKind;
@@ -41,6 +41,7 @@ pub const SERVE: Command = Command {
             REMOTE,
             opt("once", "", "End when the first client leaves."),
             opt("verbose", "", "Report clients that connect and leave."),
+            NO_SKIP,
         ],
         TARGET,
         BOOT,
@@ -83,6 +84,12 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
     if let (Some((path, fw)), Some(t)) = (&program, &target) {
         firmware::check(path, fw, t.profile)?;
     }
+    let skip_idle = !args.flag("no-idle-skip");
+    let build = move |config: &SimConfig| {
+        let mut sim = build(config)?;
+        sim.skip_idle(skip_idle);
+        Ok(sim)
+    };
     let mut sim = target.map(|t| build(&t.config)).transpose()?;
     let mut outside = Outside::open(args)?;
     if let Some(sim) = &mut sim {
@@ -105,8 +112,9 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
         // A bridge belongs to the networks of this simulation, so a client cannot replace it.
         Some(mut sim) => answer(args, &mut server, &mut Fixed(sim.as_mut()), &mut outside),
         None => {
-            let build =
-                move |c| build(&c).map_err(|e| ControlError::Invalid { message: e.message });
+            let build = move |c| {
+                build(&c).map_err(|e: Failure| ControlError::Invalid { message: e.message })
+            };
             let mut target = Configurable {
                 sim: None,
                 build: Box::new(build),
