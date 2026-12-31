@@ -25,7 +25,7 @@ Estimates, marked as such in the netlist: the resistance of a pad driver, from t
 ## TODO
 
 - [x] Save this plan
-- [ ] Require the circuit model and the sources of its values
+- [x] Require the circuit model and the sources of its values
 - [ ] Write the netlist
 - [ ] Add the crate that solves the netlist
 - [ ] Couple the circuit to a running simulation
