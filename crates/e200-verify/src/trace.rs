@@ -171,8 +171,9 @@ fn is_test_file(path: &str) -> bool {
 }
 
 /// Whether a recorded test belongs to a source file. Integration tests match by their root file,
-/// unit tests by the module path that the file name implies.
-fn in_file(source: &str, name: &str, path: &str) -> bool {
+/// unit tests by the module path that the file name implies. `x_tests.rs` holds the module
+/// `x::tests`, which `x.rs` includes with a `path` attribute.
+pub fn in_file(source: &str, name: &str, path: &str) -> bool {
     if source == path {
         return true;
     }
@@ -185,7 +186,11 @@ fn in_file(source: &str, name: &str, path: &str) -> bool {
     path.strip_prefix(dir)
         .and_then(|p| p.strip_prefix('/'))
         .and_then(|p| p.strip_suffix(".rs"))
-        .map(|p| p.strip_suffix("/mod").unwrap_or(p).replace('/', "::") + "::")
+        .map(|p| match p.strip_suffix("_tests") {
+            Some(module) => format!("{module}/tests"),
+            None => p.strip_suffix("/mod").unwrap_or(p).to_string(),
+        })
+        .map(|p| p.replace('/', "::") + "::")
         .is_some_and(|module| name.starts_with(&module))
 }
 
