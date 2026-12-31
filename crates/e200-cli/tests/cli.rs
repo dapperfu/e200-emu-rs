@@ -451,7 +451,7 @@ fn catalogs_name_what_is_not_modeled() {
     );
     let device = "capabilities --json --device MPC5744P";
     assert_eq!(status(device, "core 0 e200z4251n3"), "unverified");
-    assert_eq!(status(device, "PBRIDGE_1: register file"), "partial");
+    assert_eq!(status(device, "PBRIDGE_1: registers only"), "partial");
     assert_eq!(status(device, "SENT_1"), "unsupported");
     status("capabilities --json --profile e200z6", "group booke");
 }
