@@ -444,6 +444,44 @@ fn signals_of_assertions_are_captured_once() {
     assert_eq!(p.capture, ["net:n", "dut.LED_RED"]);
 }
 
+/// Verifies CFG-002, CFG-007, CFG-008.
+#[test]
+fn crystals_and_voltages_are_checked_and_recorded() {
+    let with = |fields: &str| HEAD.replace("    firmware", &format!("    {fields}\n    firmware"));
+    let text = with("crystals: {XOSC: 20MHz}\n    environment: {adc_reference: 5V}");
+    let p = Scenario::parse(&text).unwrap().plan().unwrap();
+    let d = &p.config.devices[0];
+    assert_eq!(d.crystals, [("XOSC".to_owned(), 20_000_000)]);
+    assert_eq!(d.environment, [("adc_reference".to_owned(), 5_000_000)]);
+    let given = |path: &str| {
+        let mut all = p.settings.iter();
+        all.find(|s| s.path == path && !s.default)
+            .map(|s| s.value.as_str())
+    };
+    assert_eq!(given("devices.dut.crystals.XOSC"), Some("20 MHz"));
+    let reference = given("devices.dut.environment.adc_reference");
+    assert_eq!(reference, Some("5 V"));
+
+    for (fields, want) in [
+        ("crystals: {XOSC: 41MHz}", "outside the range of XOSC"),
+        ("crystals: {XOSC: 8000000.5Hz}", "whole Hz"),
+        ("crystals: {XOSC: 5000MHz}", "whole Hz"),
+        ("crystals: {Y1: 8MHz}", "no crystal oscillator 'Y1'"),
+        (
+            "environment: {adc_reference: 3.1V}",
+            "outside the range of adc_reference",
+        ),
+        ("environment: {temperature: 25V}", "only adc_reference"),
+    ] {
+        let e = errors(&with(fields));
+        assert!(e[0].message.contains(want), "{fields}: {}", e[0].message);
+    }
+    let text = with("environment: {adc_reference: 5V}")
+        + "stimuli: [{at: 1ms, turn: {part: dut.RV1, to: 5%}}]\n";
+    let e = errors(&text);
+    assert!(e[0].message.contains("changes the voltage of `RV1`"));
+}
+
 #[test]
 fn a_changed_jumper_that_sets_a_voltage_needs_an_explicit_one() {
     let text = HEAD.replace("    firmware", "    jumpers: {J19: [2-3]}\n    firmware")
