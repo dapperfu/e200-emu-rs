@@ -31,7 +31,8 @@
 # - The commands begin at 90 ms, after S.
 # - daq-calibrated counts the samples from 1330 to 1800 ms. They come at S + n * 50 ms. S lies between 30 and
 #   50 ms after a multiple of 50 ms in both cases, which gives 10.
-# - All windows hold for both readings of PFLIM = 0.
+# - All windows hold for both readings of PFLIM = 0. With the other reading the commands at 1310 and 1315 ms
+#   meet the tick jump described below, so daq-period and daq-calibrated would fail for that reason.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
