@@ -76,7 +76,7 @@ e200-sim core test.elf --profile e200z4251n3 --gdb 127.0.0.1:3333 --halt-on-rese
 e200-sim test scenarios/blink5.yaml --capture blink.vcd --junit blink.xml
 ```
 
-[scenarios.md](scenarios.md) describes the files. Firmware paths are relative to the current directory. `--check` reads the files, prints nothing when they are correct, and does not look for the firmware. `--junit` covers all scenarios. `--capture` (VCD), `--report` and `--json` work with one. No VCD file is written for a scenario that did not start.
+[scenarios.md](scenarios.md) describes the files. Firmware paths are relative to the current directory. `--check` reads the files, prints nothing when they are correct, and does not look for the firmware. `--junit` covers all scenarios. `--capture` (VCD), `--report` and `--json` work with one. Several scenarios run at the same time, one for each processor. `--jobs N` sets another number, for example to use less memory. The output is the same and keeps the order of the files. No VCD file is written for a scenario that did not start.
 
 ## Serving test programs
 
