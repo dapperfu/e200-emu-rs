@@ -214,6 +214,7 @@ impl FakeSim {
     fn finish(&mut self, reason: StopReason) -> StopReason {
         self.state = match reason {
             StopReason::Unsupported { .. } | StopReason::Internal { .. } => SimState::Error,
+            StopReason::ResourceLimit { .. } => SimState::Completed,
             StopReason::Breakpoint { .. } | StopReason::Watchpoint { .. } => SimState::Halted,
             _ => SimState::Paused,
         };
@@ -298,6 +299,7 @@ impl SimControl for FakeSim {
         }
         self.core.regs.insert("Pc".into(), image.entry.into());
         self.state = SimState::Ready;
+        self.stop = None;
         Ok(())
     }
     fn reset(&mut self, _device: Option<&str>) -> Control<()> {
@@ -318,13 +320,17 @@ impl SimControl for FakeSim {
                 message: "the requested time is in the past".into(),
             });
         }
-        while let Some((_, e)) = limit(self.sched.pop_due(until))? {
+        let end = self.config.limits.time.map_or(until, |t| t.min(until));
+        while let Some((_, e)) = limit(self.sched.pop_due(end))? {
             if let Some(reason) = self.apply(e) {
                 return Ok(self.finish(reason));
             }
         }
-        limit(self.sched.advance_to(until))?;
-        Ok(self.finish(StopReason::TimeReached))
+        limit(self.sched.advance_to(end.max(self.now())))?;
+        Ok(self.finish(match end < until {
+            true => StopReason::limit("time", end),
+            false => StopReason::TimeReached,
+        }))
     }
     fn step(&mut self, core: &CoreRef) -> Control<StopReason> {
         self.core0(core)?;
