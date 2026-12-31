@@ -5,7 +5,7 @@
 //!
 //! Trigger sinks: `n` is the level of non-critical fault input `n`, and `CHIP_MODE + m` reports
 //! that the MC_ME entered mode `m`. Interrupt lines: `IRQ_ALARM` and `IRQ_CONFIG_TIMEOUT`.
-//! Ports 0 and 1 are EOUT0 and EOUT1.
+//! Ports 0 and 1 are EOUT0 and EOUT1. Port `ERROR_INPUT` is the error input pin of the MPC5748G.
 use super::regs::*;
 use crate::{Capability, CapabilityStatus::*, ClockInput, Ctx, Peripheral, Port, ResetKind, Token};
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,11 @@ use sim_kernel::Rate;
 use sim_nets::{Drive, Logic};
 
 pub const CHIP_MODE: u16 = 0x100;
+pub const ERROR_INPUT: Port = Port(2);
+/// Fault input behind that pin.
+///
+/// Reference: MPC5748GRM Rev. 7.1, Table 76-2
+pub const ERROR_INPUT_FAULT: u16 = 54;
 
 pub const IRQ_ALARM: usize = 0;
 pub const IRQ_CONFIG_TIMEOUT: usize = 1;
@@ -670,7 +675,10 @@ impl Peripheral for Fccu {
             }
         }
     }
-    fn input(&mut self, port: Port, level: Logic, _ctx: &mut Ctx) {
+    fn input(&mut self, port: Port, level: Logic, ctx: &mut Ctx) {
+        if port == ERROR_INPUT {
+            self.trigger(ERROR_INPUT_FAULT, level.known() == Some(true), ctx);
+        }
         if let Some(l) = self.st.pin_levels.get_mut(usize::from(port.0)) {
             *l = level.known().unwrap_or(false);
         }

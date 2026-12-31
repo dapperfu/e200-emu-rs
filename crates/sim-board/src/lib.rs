@@ -10,4 +10,4 @@ mod network;
 mod snapshot;
 
 pub use assembly::{board, board_names};
-pub use bench::Bench;
+pub use bench::{Bench, CellFault};

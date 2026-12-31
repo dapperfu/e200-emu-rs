@@ -191,3 +191,27 @@ fn glitch_filter_rejects_short_pulses() {
     b.run_ns(10_000);
     assert_eq!(b.events, 4, "two events for each edge");
 }
+
+/// Verifies MCU-011, MCU-031. MPC5744PRM Addendum Rev. 2, Table 2-22, NCF[32].
+#[test]
+fn external_interrupt_0_is_the_error_input() {
+    let mut b = siul();
+    let levels = |b: &Bench<Siul2>| {
+        let all = b.log.iter().filter_map(|(_, e)| match e {
+            Effect::Trigger { source, level } => Some((*source, *level)),
+            _ => None,
+        });
+        all.collect::<Vec<_>>()
+    };
+    pin(&mut b, EIRQ, true);
+    pin(&mut b, EIRQ, false);
+    assert_eq!(levels(&b), [], "no edge is selected");
+    b.w(0x28, 3);
+    pin(&mut b, EIRQ + 1, true);
+    assert_eq!(levels(&b), [], "another interrupt");
+    pin(&mut b, EIRQ, true);
+    pin(&mut b, EIRQ, false);
+    assert_eq!(levels(&b), [(ERROR_INPUT, true)], "the flag stays");
+    b.w(0x10, 1);
+    assert_eq!(levels(&b)[1..], [(ERROR_INPUT, false)]);
+}

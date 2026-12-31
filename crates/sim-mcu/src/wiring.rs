@@ -89,6 +89,7 @@ pub fn input(model: &str, signal: &str) -> Option<Port> {
         "linflexd" if signal.ends_with("RXD") || signal.ends_with("RX") => linflexd::PORT_RX,
         "i2c" => i2c_port(signal, i2c::PORT_SCL_IN, i2c::PORT_SDA_IN)?,
         "ctu" if signal == "EXT_IN" => ctu::EXT_IN,
+        "fccu" if signal == "EIN_ERR" => fccu::ERROR_INPUT,
         "siul2" => Port(siul2::EIRQ + num(signal, "EIRQ").or_else(|| num(signal, "REQ"))?),
         "wkpu" => match signal {
             "NMI" | "NMI0" => wkpu::NMI,
@@ -271,6 +272,7 @@ pub fn source(model: &str, signal: &str) -> Vec<Source> {
         ("swt", "FIRST_TIMEOUT" | "TIMEOUT") => t(Some(system::TRIGGER_TIMEOUT)),
         ("plldig", "PLL0_LOSS_OF_LOCK" | "LOSS_OF_LOCK") => t(Some(plldig::LOSS_OF_LOCK)),
         ("plldig", "PLL1_LOSS_OF_LOCK") => t(Some(plldig::LOSS_OF_LOCK + 1)),
+        ("siul2", "EIRQ0") => t(Some(siul2::ERROR_INPUT)),
         ("mc_rgm", "SAFE_MODE") => t(Some(mc_rgm::SAFE_REQUEST)),
         ("memu", _) => {
             let kinds = ["RAM", "PERIPHERAL", "FLASH"];
@@ -392,7 +394,6 @@ mod tests {
                     "from pflash ECC_EDC",
                     "from pflash TRANSACTION",
                     "from pram ALARM",
-                    "from siul2 EIRQ0",
                     "from smpu TRANSACTION",
                     "from sscm CONFIGURATION",
                     "from sscm DCF_PARITY",
@@ -525,7 +526,6 @@ mod tests {
                     "in enet ENET0",
                     "in enet ENET1",
                     "in enet MII",
-                    "in fccu EIN",
                     "in unmodeled FR",
                     "in unmodeled MLBCLK",
                     "in unmodeled MLBDAT",

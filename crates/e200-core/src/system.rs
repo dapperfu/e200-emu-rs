@@ -32,11 +32,18 @@ pub mod mcsr {
     pub const LD: u32 = 1 << 15;
     pub const ST: u32 = 1 << 14;
     pub const G: u32 = 1 << 13;
+    /// The address in MCAR came from user mode. Only the MPC57xx cores have it, and nothing sets it yet.
+    pub const U: u32 = 1 << 17;
     pub const BUS_IRERR: u32 = 1 << 4;
     pub const BUS_DRERR: u32 = 1 << 3;
     pub const BUS_WRERR: u32 = 1 << 2;
-    /// Causes that stay pending until software clears them.
-    pub const ASYNC: u32 = MCP | EXCP_ERR | BUS_IRERR | BUS_DRERR | BUS_WRERR;
+    /// Bits that describe an error. Every other bit that is set takes a machine check once
+    /// MSR[ME] is set.
+    /// Reference: e200z4RM Rev. 0, 5.4; MPC5744PRM Rev. 6, 15.8.3
+    pub const STATUS: u32 = MAV | MEA | U;
+    /// The "Async Mchk" and "Error Report" bits, which drive the machine check output.
+    /// Reference: e200z4RM Rev. 0, 2.4.7
+    pub const OUTPUT: u32 = MCP | EXCP_ERR | BUS_IRERR | BUS_DRERR | BUS_WRERR | IF | LD | ST | G;
 }
 
 pub mod num {

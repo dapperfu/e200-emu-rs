@@ -11,7 +11,8 @@
 //! multiplexer: after each call it reads the changes with `take_pad_updates`.
 //!
 //! Interrupt line `v` combines the external interrupts `8v` to `8v + 7`. DMA line `n` belongs to
-//! external interrupt `n`. Trigger sink `OUTPUT_POWER_DOWN` follows the PDO state of the MC_ME.
+//! external interrupt `n`. Trigger source `ERROR_INPUT` is the flag of external interrupt 0, which
+//! the MPC5744P uses as its error input pin. Trigger sink `OUTPUT_POWER_DOWN` follows the PDO state of the MC_ME.
 use super::regs::*;
 use crate::{
     Capability, CapabilityStatus::*, ClockInput, Ctx, DmaLine, Effect, Peripheral, Port, ResetKind,
@@ -24,6 +25,7 @@ use std::collections::BTreeSet;
 
 pub const EIRQ: u16 = 0x200;
 pub const OUTPUT_POWER_DOWN: u16 = 0;
+pub const ERROR_INPUT: u16 = 0;
 /// Clock of the glitch filters.
 pub const CLOCK_FILTER: ClockInput = ClockInput(0);
 
@@ -130,6 +132,7 @@ struct St {
     dirty: BTreeSet<usize>,
     irq: Lines,
     dma: Vec<bool>,
+    out_signals: Signals,
 }
 
 impl State for St {
@@ -211,6 +214,7 @@ impl Siul2 {
                 power_down: false,
                 dirty: BTreeSet::new(),
                 irq: Lines::new(4),
+                out_signals: Signals::default(),
                 dma: vec![false; DMA_LINES],
             },
             map,
@@ -359,7 +363,15 @@ impl Siul2 {
             self.put(DISR, self.val(DISR) | self.val(enable) & 1 << n);
         }
     }
+    /// Purpose: Bring the interrupt, DMA and fault outputs in line with the flags.
+    /// Assumptions: The FCCU sees flag 0 itself, after the filter and the edge selection and
+    /// before the interrupt enable. The manual names external interrupt 0 as the error input
+    /// pin and does not say from which stage it is taken.
+    /// Reference: MPC5744PRM Addendum Rev. 2, Table 2-22; MPC5744PRM Rev. 6, 16.3.4.2
+    /// Reference: Req: MCU-011, MCU-031, plans/20261230_215228_e200-sim-parallel-build.md
     fn update_requests(&mut self, ctx: &mut Ctx) {
+        let error = self.val(DISR) & 1 != 0;
+        self.st.out_signals.set(ERROR_INPUT, error, ctx);
         let on = self.val(DISR) & self.val(DIRER);
         let (irq, dma) = (on & !self.val(DIRSR), on & self.val(DIRSR));
         for v in 0..4 {

@@ -305,7 +305,7 @@ struct State {
 
 /// Purpose: One SAR ADC instance.
 /// Assumptions: AD_clk phases start at the bus clock tick of the request.
-/// Reference: Req: MCU-008, MCU-009, MCU-018, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-008, MCU-009, MCU-021, MCU-022, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug)]
 pub struct Adc {
     config: AdcConfig,

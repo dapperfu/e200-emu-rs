@@ -297,7 +297,7 @@ struct State {
 /// Purpose: An eMIOS module of the MPC5748G.
 /// Assumptions: See the module documentation. Values that the manual calls unpredictable are
 /// refused.
-/// Reference: Req: MCU-008, MCU-009, MCU-017, MCU-032, TIME-015, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-008, MCU-009, MCU-032, TIME-015, TIME-016, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug)]
 pub struct Emios {
     /// Types of channels 1 to 7 and of channels 9 to 15.
