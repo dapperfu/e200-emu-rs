@@ -130,14 +130,15 @@ fn unmapped(addr: u32, width: Width, access: Access) -> BusError {
 
 /// Level of the machine check output of a core.
 ///
-/// Constraints: The "Error Report" bits IF, LD, ST and G count as well on hardware. They are left
-/// out because the core model does not let software clear them. It sets none of them without an
-/// "Async Mchk" bit, so only a program that clears those bits alone sees a difference.
-/// Reference: e200z4RM Rev. 0, 2.4.7 and 13.3.16.6
+/// Constraints: "Async Mchk" and "Error Report" bits of MCSR assert it. The NMI bit and the status
+/// bits do not. It stays high until software has cleared those bits.
+/// Assumptions: The manuals of the MPC5744P and MPC5748G do not describe this output. The rule of
+/// the e200z4 and e200z7 core manuals is taken for their cores too.
+/// Reference: e200z4RM Rev. 0, 2.4.7 and 13.3.16.6; e200z759n3CRM Rev. 2, 14.2.16.6
 fn has_machine_check(core: &Core) -> bool {
     const MCSR: u16 = 572;
     let syndrome = core.debug_read_spr(MCSR).unwrap_or(0);
-    syndrome & mcsr::ASYNC != 0
+    syndrome & mcsr::OUTPUT != 0
 }
 
 struct FromIntc<'a>(&'a mut System, usize);
