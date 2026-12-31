@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why e200-rs is not a QEMU fork</title>
+<meta name="description" content="Why e200-rs was written from the manuals instead of continuing with QEMU: test hooks in the design, the browser as a target, one clock, and what it costs.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html" aria-current="page">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="https://github.com/dapperfu/e200-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<h1>Why start again instead of extending QEMU</h1>
+<p class="lead">Before e200-rs, this firmware ran on a fork of QEMU with a test bridge added to it. That worked. But testing embedded firmware is mostly about pins, time and faults, and in QEMU those had to be added from outside.</p>
+
+<p>There were three reasons to start again:</p>
+<ol>
+<li><strong>Hooks in the design.</strong> Driving a pin, cutting a wire and flipping a bit are operations of the simulator, not patches to it.</li>
+<li><strong>The browser.</strong> The same engine compiles to WebAssembly and runs in a web page without a server.</li>
+<li><strong>Speed where tests spend it.</strong> Tests stop often and wait a lot. e200-rs is faster at both, though <a href="speed.html#busy">not at busy code</a>.</li>
+</ol>
+
+<h2 id="hooks">Hooks in the design, not added later</h2>
+<p>QEMU is built to run operating systems and their software fast, on many processors. A test bench needs other things: the exact time of an edge, two drivers that fight over a wire, a button that bridges to a pad which the firmware has not configured yet.</p>
+
+<div class="pair">
+<div class="was">
+<h3>QEMU fork with a bridge</h3>
+<ul>
+<li>One socket for pins, and a second one (QMP) to reset or stop the machine</li>
+<li>CAN went to an interface of the host, whose timing came from the host</li>
+<li>The UART had a channel of its own</li>
+<li>At most 4096 timed drives could wait in the bridge</li>
+<li>Free-running or in lockstep, as two modes</li>
+</ul>
+</div>
+<div>
+<h3>e200-rs</h3>
+<ul>
+<li>One interface for pins, time, reset, CAN, faults and snapshots</li>
+<li>CAN networks are simulated, on the same clock as the core</li>
+<li>The UART is read at its pin, as a receiver would</li>
+<li>Timed drives are events of the simulator itself</li>
+<li>Time moves only when the test asks for it</li>
+</ul>
+</div>
+</div>
+<p class="source">The left side follows the user documentation of the earlier tool. <a href="https://github.com/dapperfu/e200-rs/blob/main/docs/protocol-migration.md">Moving from qemu-eabivle-sil</a> compares the two in detail.</p>
+
+<p>The scenario runner, the socket protocol, the debugger and the web page all use that one interface, <code>SimControl</code>. A new hook is therefore written once. These are the ones that depend on being inside:</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Hook</th><th scope="col">Where it acts</th><th scope="col">Why it belongs there</th></tr></thead>
+<tbody>
+<tr><th scope="row">Pins and wires</th><td>Between pad and board</td><td>All drivers of a net are resolved together. A wrong pin setting shows as a wrong pin, and a conflict shows as a conflict</td></tr>
+<tr><th scope="row">Time</th><td>The event queue</td><td>Core, timers, CAN and test share one clock in picoseconds, so the same run gives the same result again</td></tr>
+<tr><th scope="row">Memory faults</th><td>The ECC of flash and SRAM</td><td>A bad cell is found when it is read, and a write repairs it, as in a real memory</td></tr>
+<tr><th scope="row">Core faults</th><td>Registers and bus of one core</td><td>The lockstep checker compares both cores, and the fault goes to the FCCU of the firmware</td></tr>
+<tr><th scope="row">Snapshots</th><td>The whole simulation</td><td>A test can return to a state instead of starting from reset</td></tr>
+<tr><th scope="row">Missing models</th><td>Every register access</td><td>The run stops and names the register, so a test cannot pass on a guess</td></tr>
+</tbody></table></div>
+
+<h2 id="browser">The browser is a normal target</h2>
+<p>The engine does no input or output of its own. Sockets, files and CAN interfaces of the host are in separate crates. What remains compiles to WebAssembly as it is.</p>
+<ul>
+<li><strong>No server and no upload.</strong> The page loads the engine once, and the firmware stays on your computer.</li>
+<li><strong>The same results.</strong> The CI workflow has a job that runs programs natively and as WebAssembly and requires equal records.</li>
+<li><strong>Usable speed.</strong> Four measured scenarios took 1.5 to 2.0 times as long as the native build.</li>
+<li><strong>A small download.</strong> The module has 7.3 MB, about 2 MB when compressed.</li>
+</ul>
+<p>An interpreter makes this simple, because it creates no machine code while it runs. QEMU gets its speed by doing exactly that. QEMU has had <a href="https://wiki.qemu.org/ChangeLog/10.1">experimental support for WebAssembly</a> since version 10.1. We have not tried it with the e200 fork.</p>
+<p>Try it: <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/">the DEVKIT-MPC5744P in a web page</a>.</p>
+
+<h2 id="clean-room">What "clean room" means here</h2>
+<ul>
+<li>The instructions and peripherals are written from the manuals of NXP. <a href="https://github.com/dapperfu/e200-rs/blob/main/docs/references.md">References</a> lists them.</li>
+<li>The project does not open the source of QEMU. This is <a href="https://github.com/dapperfu/e200-rs/blob/main/docs/verification.md#comparison-with-qemu">a written rule</a>.</li>
+<li>QEMU runs beside e200-rs as a closed program. Random instructions run in both, and each difference is settled with the manual.</li>
+<li>Every crate forbids <code>unsafe</code> Rust.</li>
+</ul>
+<p>The comparison works because the two are independent. A copied mistake would agree with itself. It is an engineering rule and not a legal statement.</p>
+
+<h2 id="cost">What it costs</h2>
+<ul>
+<li><strong>Busy code runs slower.</strong> QEMU executed 680 million instructions per second in our test, and e200-rs 24 million when it could skip nothing.</li>
+<li><strong>Every peripheral had to be written again.</strong> Some are still missing, such as FlexRay. <code>e200-sim capabilities --device MPC5744P</code> lists what is there.</li>
+<li><strong>Two chips only.</strong> QEMU covers many processors.</li>
+<li><strong>Nothing has been compared with hardware.</strong> Agreement with a manual is not agreement with a chip.</li>
+</ul>
+<p>QEMU remains the better tool for long computations that rarely touch a pin, and for any other processor.</p>
+
+<p>Next: <a href="emulate.html">run a program</a>, <a href="sil.html">write a test</a> or <a href="speed.html">see the measurements</a>. The original design is in the <a href="e200-sim-architecture/index.html">architecture proposal</a>.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
