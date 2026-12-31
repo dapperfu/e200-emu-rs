@@ -33,7 +33,7 @@ python3 tools/firmware/uart_text.py fault.vcd PD9 19200 'sw1=0 sw2=0 .* state=li
 | Hello_World_PLL_Interrupt | `hello-world-pll-interrupt` | 9 of 9 | Three PIT interrupts, software interrupt |
 | Hello_World_FreeRTOS | `hello-world-freertos` | 12 of 12 | Three tasks with their own delays |
 | HeartBeatCAN | `heartbeat-can` | 26 of 26 | Four CAN counters, breathing LED |
-| Blink5 | `blink5` | 8 of 8 | Independent LED rates |
+| Blink5 | `blink5` | 13 of 13 | Independent LED rates |
 | Buttons_Pot_CAN | `buttons-pot-can` | 15 of 15 | Buttons, dimmed LED, CAN |
 | Buttons_Pot_CAN | `buttons-pot-can-xcp` | 8 of 8 | XCP polling, a DAQ list that follows a button |
 | Turn_Signal | `turn-signal` | 18 of 18 | Lane change, held signal, hazard lights |
