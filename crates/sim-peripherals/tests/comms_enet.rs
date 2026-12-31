@@ -142,6 +142,7 @@ fn crc_check_value() {
     assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut rig = Rig::default();
@@ -187,6 +188,7 @@ fn reset_values() {
     assert_eq!(rig.rd(p, OPD), 0x0001_5678);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn transmit_pads_and_times_the_frame() {
     let mut rig = rig();
@@ -215,6 +217,7 @@ fn transmit_pads_and_times_the_frame() {
     assert_eq!(rig.events, 1);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn back_to_back_frames_keep_the_gap() {
     let mut rig = rig();
@@ -235,6 +238,7 @@ fn back_to_back_frames_keep_the_gap() {
     assert_eq!(half(&rig, TX_RING + 8), 0);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn rmii_rates() {
     for (mode, factor) in [(0x100, 1), (0x300, 10)] {
@@ -249,6 +253,7 @@ fn rmii_rates() {
     }
 }
 
+/// Verifies MCU-030.
 #[test]
 fn receive_into_two_buffers() {
     let mut rig = rig();
@@ -280,6 +285,7 @@ fn receive_into_two_buffers() {
     assert_eq!(look(&rig, RX_RING + 8, 4), [0x28, 0x00, 0, 101]);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn address_filter() {
     let group = [0x01, 0x00, 0x5E, 0x00, 0x00, 0x01];
@@ -320,6 +326,7 @@ fn address_filter() {
 const HASH_GROUP: u32 = 54;
 const HASH_NEAR: u32 = 17;
 
+/// Verifies MCU-030.
 #[test]
 fn length_crc_and_padding() {
     let mut rig = rig();
@@ -361,6 +368,7 @@ fn udp() -> Vec<u8> {
     body(MAC, 0x0800, &ip)
 }
 
+/// Verifies MCU-030.
 #[test]
 fn checksum_insertion_and_verification() {
     let mut rig = rig();
@@ -402,6 +410,7 @@ fn checksum_insertion_and_verification() {
     assert_eq!(half(&rig, RX_RING + 8), 0xA000);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn ip_padding_and_alignment() {
     let mut rig = rig();
@@ -417,6 +426,7 @@ fn ip_padding_and_alignment() {
     assert_eq!(look(&rig, RX_DATA + 16, 30), ip);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn pause_frames() {
     let mut rig = rig();
@@ -454,6 +464,7 @@ fn pause_frames() {
     assert_eq!(rig.frames[1].2, sealed(expected));
 }
 
+/// Verifies MCU-030.
 #[test]
 fn graceful_stop() {
     let mut rig = rig();
@@ -471,6 +482,7 @@ fn graceful_stop() {
     assert_eq!(rig.frames.len(), 2);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn management_frames() {
     let mut rig = rig();
@@ -509,6 +521,7 @@ fn management_frames() {
     assert_eq!(rig.unsupported.len(), 1);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn two_macs_over_a_cable() {
     let mut rig = rig();
@@ -533,6 +546,7 @@ fn two_macs_over_a_cable() {
     assert_eq!(rig.frames.len(), 1);
 }
 
+/// Verifies MCU-030.
 #[test]
 fn magic_packet() {
     let mut rig = rig();
@@ -548,6 +562,7 @@ fn magic_packet() {
     assert_eq!(half(&rig, RX_RING), 0x8000);
 }
 
+/// Verifies MCU-030, MCU-033.
 #[test]
 fn errors_and_disable() {
     // A descriptor outside memory.
@@ -582,6 +597,7 @@ fn errors_and_disable() {
     }
 }
 
+/// Verifies MCU-030.
 #[test]
 fn fifo_overflow() {
     let mut rig = rig();
