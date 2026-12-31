@@ -471,6 +471,13 @@ fn correct_scenarios_pass_the_check_in_silence() {
 
 /// Starts a program that listens, and connects to the port it reports.
 fn debugged(line: &str) -> (Child, TcpStream) {
+    let (child, at) = listening(line);
+    let s = TcpStream::connect(at).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    (child, s)
+}
+
+fn listening(line: &str) -> (Child, String) {
     let mut child = command(line)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -482,9 +489,7 @@ fn debugged(line: &str) -> (Child, TcpStream) {
     let at = first.trim_end().strip_prefix("gdb: listening on ");
     let at = at.unwrap_or_else(|| panic!("{first}"));
     assert!(at.starts_with("127.0.0.1:"));
-    let s = TcpStream::connect(at).unwrap();
-    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
-    (child, s)
+    (child, at.to_owned())
 }
 
 /// Sends one packet and returns the body of the reply.
@@ -618,4 +623,36 @@ fn an_allowed_register_without_a_model_is_named_as_the_reason() {
         (&false.into(), &true.into())
     );
     assert!(!r["limitations"].to_string().contains("debugger"));
+}
+
+/// The small debugger client names a refused read, goes on with the next command and fails.
+#[test]
+fn the_python_debugger_client_prints_a_refusal() {
+    let (mut child, at) = listening(&format!(
+        "core ELF --profile {PROFILE} --gdb 127.0.0.1:0 --halt-on-reset"
+    ));
+    let o = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tools/firmware/rsp.py"
+        ))
+        .args([&at, "mem=0xFFFF0000,4", "regs"])
+        .output();
+    let Ok(o) = o else {
+        eprintln!("NOT RUN: there is no python3");
+        child.kill().unwrap();
+        return;
+    };
+    let _ = child.wait_with_output();
+    let (out, err) = (
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr),
+    );
+    assert!(!err.contains("Traceback"), "{err}");
+    assert!(
+        err.contains("mem=0xFFFF0000,4: the simulator refuses it with E"),
+        "{err}"
+    );
+    assert!(out.contains("pc "), "{out}");
+    assert_eq!(o.status.code(), Some(1));
 }
