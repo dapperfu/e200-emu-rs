@@ -192,6 +192,7 @@ dependencies = [
  "sim-mcu",
  "sim-protocol",
  "sim-scenario",
+ "sim-trace",
  "toml",
  "wasmi",
 ]
