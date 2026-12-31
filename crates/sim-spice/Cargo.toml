@@ -20,3 +20,7 @@ sim-native.workspace = true
 sim-nets.workspace = true
 sim-scenario.workspace = true
 spice-rs.workspace = true
+
+[[bin]]
+name = "e200-spice"
+path = "src/main.rs"
