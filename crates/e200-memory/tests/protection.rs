@@ -24,6 +24,7 @@ fn tlb_translates_and_checks_permission() {
     let hit = |allowed| {
         Ok(Translation {
             real: 0x5000_1234,
+            write_through: false,
             cache_inhibited: false,
             guarded: false,
             little_endian: false,

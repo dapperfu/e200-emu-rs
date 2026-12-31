@@ -23,6 +23,7 @@ const VALID: u32 = 1 << 31;
 const IPROT: u32 = 1 << 30;
 const TS: u32 = 1 << 12;
 const VLE: u32 = 1 << 5;
+const W: u32 = 1 << 4;
 const I: u32 = 1 << 3;
 const G: u32 = 1 << 1;
 const E: u32 = 1;
@@ -70,6 +71,7 @@ impl Entry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Translation {
     pub real: u32,
+    pub write_through: bool,
     pub cache_inhibited: bool,
     pub guarded: bool,
     pub little_endian: bool,
@@ -179,6 +181,7 @@ impl Tlb {
         } + u32::from(user);
         Ok(Translation {
             real: (e.mas3 & 0xFFFF_FC00 & !off) | (ea & off),
+            write_through: e.mas2 & W != 0,
             cache_inhibited: e.mas2 & I != 0,
             guarded: e.mas2 & G != 0,
             little_endian: e.mas2 & E != 0,
