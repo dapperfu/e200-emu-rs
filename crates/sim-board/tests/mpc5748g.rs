@@ -97,6 +97,7 @@ fn registers() -> Vec<Segment> {
 }
 
 /// Verifies MCU-013, FW-004: number, clock, start address and enable bit of each core.
+/// Verifies MCU-007.
 #[test]
 fn the_boot_header_starts_the_cores_it_enables() {
     for enabled in [&[0][..], &[0, 1], &[0, 2], &[0, 1, 2]] {
@@ -253,6 +254,7 @@ fn sharing() -> Vec<Segment> {
 }
 
 /// Verifies MCU-014, CPU-024 and SNAP-001 for several cores.
+/// Verifies ARCH-004, MEM-015.
 #[test]
 fn cores_share_memory_and_interrupt_each_other() {
     let play = |pause: Option<u64>| {
@@ -308,6 +310,7 @@ fn clock_out(b: &Bench) -> u64 {
 /// Verifies ACC-012, CPU-001. From the source: each core makes the pad of its LED an output,
 /// which is low, and core 0 puts FIRC/10 on PG7. Nothing services SWT_0, which ends after
 /// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device.
+/// Verifies MCU-007, MCU-015.
 #[test]
 fn hello() {
     let Some(mut b) = example("hello") else {
