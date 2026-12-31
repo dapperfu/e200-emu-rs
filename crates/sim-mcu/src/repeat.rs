@@ -17,7 +17,7 @@ pub struct Round {
 struct Anchor {
     core: Core,
     changes: u64,
-    lines: [u32; 2],
+    lines: [u32; 4],
     tick: u64,
 }
 
@@ -41,7 +41,7 @@ pub struct Search {
 #[derive(Clone, Copy)]
 pub struct Outside {
     pub changes: u64,
-    pub lines: [u32; 2],
+    pub lines: [u32; 4],
     pub tick: u64,
 }
 
