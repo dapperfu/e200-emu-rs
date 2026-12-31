@@ -2,7 +2,7 @@
 
 Requirements of the [SRS](../reqs/e200-sim-SRS.md) that no recorded test covers. `e200-verify trace` calls them Not Run. In each part, what matters most for testing firmware on the MPC5744P and MPC5748G comes first. Nobody but the author has reviewed this list.
 
-A requirement that has a test can still have gaps. Those are in [verification-status.toml](../reqs/verification-status.toml).
+A requirement that has a test can still have gaps. Those are in [verification-status.toml](../reqs/verification-status.toml). `e200-sim capabilities --device NAME` lists the blocks and fault inputs without a model.
 
 ## No code, or an important part is missing
 
@@ -28,7 +28,7 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 | MODE-002 | A device without firmware refuses to run. So far only the state is checked |
 | TIME-004, TIME-016 | Order of core, stimulus, clock and interrupt at one time. A timer that goes on while its core waits |
 | MEM-009 | Order and side effects of byte, halfword and word accesses |
-| ISA-012 | Instructions of the e200z2 core of the MPC5748G. The core is only built and reset |
+| ISA-012 | Instructions of the e200z2 core of the MPC5748G. Only short programs run on it |
 | ISA-018, ISA-002, ISA-004 | Contents of the profiles. The build refuses duplicate identifiers and forms without a source |
 | TIME-020, API-003, ENV-002 | `e200-verify equivalence` compares native and WebAssembly runs, outside the recorded tests |
 | RES-005 | Tracing that is off or limited to some channels |
