@@ -61,7 +61,7 @@
   <div><dt>Program</dt><dd id="s-program">None</dd></div>
 </dl>
 
-<p id="demo-banner" class="banner" hidden><strong>Scripted demo.</strong> The activity on this page is made-up data, not a simulation. No firmware runs, and nothing here is evidence.</p>
+<p id="demo-banner" class="banner" hidden><strong>Scripted demo.</strong> The activity on this page is made-up data, not a simulation. No firmware runs, wiring and faults have no effect, and nothing here is evidence.</p>
 <section id="error" class="error" role="alert" hidden>
   <h2 id="error-title"></h2>
   <p id="error-text"></p>
@@ -228,7 +228,7 @@
     <canvas id="wave" tabindex="0" role="img" aria-label="Recorded waveforms. The table below gives the values at the cursors." aria-describedby="wave-keys"></canvas>
     <p id="wave-keys" class="note">Click sets cursor A, Shift+click sets B. Wheel zooms, drag pans. Keys: arrows, + and -, A and B set a cursor at the center, N and P go to an edge of the selected channel, F shows all.</p>
     <p id="w-cursors" class="readout" role="status"></p>
-    <table><thead><tr><th>Channel</th><th>At A</th><th>At B</th><th>Edges A to B</th><th>Frequency</th><th>High time</th></tr></thead><tbody id="w-rows"></tbody></table>
+    <table><thead><tr><th>Channel</th><th>At A</th><th>At B</th><th id="w-range">Edges in view</th><th>Frequency</th><th>High time</th></tr></thead><tbody id="w-rows"></tbody></table>
   </section>
 </main>
 
