@@ -9,6 +9,7 @@ use e200_isa::msr;
 /// CE, EE, ME, DE and RI.
 const ALL_ON: u32 = 0x0002_9202;
 
+/// Verifies ISA-010, ISA-011, ISA-013, ISA-014, ISA-015, ISA-016.
 #[test]
 fn system_call_vectors_and_returns_on_every_model() {
     for name in MODELS {
@@ -53,6 +54,7 @@ fn program_interrupt_syndromes() {
     assert_eq!(Rig::new("e200z0h").fault(mfspr(22)).1, 0x0004_0020);
 }
 
+/// Verifies MEM-007.
 #[test]
 fn alignment_sets_dear_and_store_bit() {
     let mut r = Rig::new(Z4);
@@ -211,6 +213,7 @@ fn reserved_msr_bits_stay_clear() {
     assert_eq!(r.core.cpu.msr, 0x0206_FB36);
 }
 
+/// Verifies ISA-017.
 #[test]
 fn load_bus_error_per_model() {
     const OUTSIDE: u32 = 0x2_0000;
@@ -239,6 +242,7 @@ fn load_bus_error_per_model() {
     }
 }
 
+/// Verifies ISA-017.
 #[test]
 fn old_cores_checkstop_without_me() {
     let mut r = Rig::new("e200z0h");
