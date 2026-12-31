@@ -169,7 +169,8 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("etimer", _) => Block::other(ETimer::new(n == 0, p.dma.len())),
         ("adc", _) => Block::other(Adc::new(match (is_p, n) {
             (true, _) => AdcConfig::mpc5744p(n < 2, vref, supply),
-            (_, 0) => AdcConfig::mpc5748g_adc0(vref, supply),
+            // Its reference is bonded to its supply. MPC5748G Data Sheet Rev. 6, Table 5, note 7.
+            (_, 0) => AdcConfig::mpc5748g_adc0(supply, supply),
             _ => AdcConfig::mpc5748g_adc1(vref, supply),
         })),
         ("ctu", _) if n == 0 => Block::other(Ctu::ctu0()),
