@@ -532,3 +532,19 @@ fn chip_mode_history() {
     }
     assert_eq!(b.r(0xEC), 0x0080_8384);
 }
+
+/// Verifies MCU-031. MPC5748GRM Rev. 7.1, Table 76-2, NCF[54].
+#[test]
+fn error_input_pin_of_the_mpc5748g() {
+    let mut b = Bench::new(Fccu::new(FccuConfig::MPC5748G));
+    let pin = |b: &mut Bench<Fccu>, l| b.call(|d, c| d.input(fccu::ERROR_INPUT, l, c));
+    let faults = |b: &mut Bench<Fccu>| {
+        b.w(CTRL, 10);
+        (b.r(NCF_S0), b.r(NCF_S0 + 4))
+    };
+    pin(&mut b, Logic::Low);
+    assert_eq!(faults(&mut b), (0, 0));
+    pin(&mut b, Logic::High);
+    pin(&mut b, Logic::Low);
+    assert_eq!(faults(&mut b), (0, 1 << 22), "the flag stays");
+}
