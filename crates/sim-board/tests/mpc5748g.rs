@@ -1,0 +1,368 @@
+//! The three cores of the MPC5748G. The words come from powerpc-eabivle-as 4.9.
+//!
+//! Reference: MPC5748GRM Rev. 7.1, 38.3.90 to 38.3.95 (CCTLn, CADDRn), 57.1.3 (boot header)
+mod support;
+use sim_board::Bench;
+use sim_kernel::SimTime;
+use sim_mcu::control::*;
+use sim_nets::{Drive, Logic};
+use support::*;
+
+const FLASH: u32 = 0x0100_0000;
+const HEADER: u32 = 0x00FA_0000;
+const US: u64 = 1_000_000;
+
+fn code(offset: u32, words: &[u32]) -> Segment {
+    data(FLASH + offset, words)
+}
+fn data(address: u32, words: &[u32]) -> Segment {
+    Segment {
+        address,
+        data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+        zero_fill: 0,
+    }
+}
+
+/// Starts a program behind a boot header that enables the cores in `enabled`.
+fn boot(enabled: &[u8], mut segments: Vec<Segment>) -> Bench {
+    // Table 57-5: CPU2, CPU0 and CPU1 are bits 31, 30 and 28.
+    let bit = |core: &u8| [2, 8, 1][usize::from(*core)];
+    let flags: u32 = enabled.iter().map(bit).sum();
+    let vectors = [FLASH, FLASH + 0x100, FLASH + 0x200];
+    let header = [
+        0x005A_0000 | flags,
+        vectors[2],
+        0,
+        0,
+        vectors[0],
+        vectors[1],
+    ];
+    segments.push(data(HEADER, &header));
+    let image = Image {
+        entry: FLASH,
+        segments,
+        sha256: [7; 32],
+    };
+    let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
+    config.fidelity = Fidelity::Functional;
+    loaded(config, &image)
+}
+fn core(n: u8) -> CoreRef {
+    CoreRef {
+        device: "dut".into(),
+        core: n,
+    }
+}
+fn gpr(b: &Bench, n: u8, r: u8) -> u64 {
+    b.read_register(&core(n), Register::Gpr(r)).unwrap()
+}
+fn retired(b: &Bench) -> [u64; 3] {
+    [0, 1, 2].map(|n| b.retired(&core(n)).unwrap())
+}
+fn run(b: &mut Bench, t: SimTime) {
+    assert_eq!(b.run_until(t), Ok(StopReason::TimeReached));
+}
+
+/// Core 0 reads its MC_ME registers. The others load a number.
+fn registers() -> Vec<Segment> {
+    vec![
+        code(
+            0x0,
+            &[
+                0x707F_E7FB, // e_lis r3,65531
+                0x7070_C000, // e_or2i r3,32768
+                0x5943_01C6, // e_lhz r10,454(r3)
+                0x5963_01C8, // e_lhz r11,456(r3)
+                0x5983_01CA, // e_lhz r12,458(r3)
+                0x51A3_01E4, // e_lwz r13,484(r3)
+                0x51C3_01E8, // e_lwz r14,488(r3)
+                0x51E3_01EC, // e_lwz r15,492(r3)
+                0x5203_01C0, // e_lwz r16,448(r3)
+                0xE800_4400, // se_b 0x24; se_nop
+            ],
+        ),
+        code(
+            0x100,
+            &[
+                0x4913_E800, // se_li r3,17; se_b 0x102
+            ],
+        ),
+        code(
+            0x200,
+            &[
+                0x4A23_E800, // se_li r3,34; se_b 0x202
+            ],
+        ),
+    ]
+}
+
+/// Verifies MCU-013, FW-004: number, clock, start address and enable bit of each core.
+#[test]
+fn the_boot_header_starts_the_cores_it_enables() {
+    for enabled in [&[0][..], &[0, 1], &[0, 2], &[0, 1, 2]] {
+        let mut b = boot(enabled, registers());
+        run(&mut b, SimTime(100 * US));
+        let on = |n: u8| enabled.contains(&n);
+        // The FIRC runs at 16 MHz. S160 is not divided and S80 is halved after reset.
+        for (n, clock) in [(0, 1600), (1, 1600), (2, 800)] {
+            let expected = if on(n) { clock } else { 0 };
+            assert_eq!(retired(&b)[usize::from(n)], expected, "core {n}");
+        }
+        for n in 0..3u8 {
+            let start = FLASH + 0x100 * u32::from(n);
+            let (run, address) = if on(n) { (8, start) } else { (0, 0) };
+            assert_eq!(gpr(&b, 0, 10 + n), run, "CCTL{}", n + 1);
+            assert_eq!(gpr(&b, 0, 13 + n), address.into(), "CADDR{}", n + 1);
+            assert_eq!(gpr(&b, 0, 16) >> (n + 1) & 1, u64::from(on(n)), "CS");
+        }
+        assert_eq!(gpr(&b, 1, 3), if on(1) { 0x11 } else { 0 });
+        assert_eq!(gpr(&b, 2, 3), if on(2) { 0x22 } else { 0 });
+    }
+}
+
+/// Verifies MCU-013: core 0 enables core 2 in DRUN only, and then core 1 in RUN0 only.
+#[test]
+fn a_mode_change_starts_and_stops_cores() {
+    let mut segments = registers();
+    segments[0] = code(
+        0x0,
+        &[
+            0x707F_E7FB, // e_lis r3,65531
+            0x7070_C000, // e_or2i r3,32768
+            0x4884_5C83, // se_li r4,8; e_sth r4,458(r3)
+            0x01CA_70A0, // e_lis r5,256
+            0xE100_70A0, // e_or2i r5,513
+            0xC201_54A3, // e_stw r5,492(r3)
+            0x01EC_70C6, // e_lis r6,12288
+            0xE000_7800, // e_bl 46
+            0x0029_7080, // e_li r4,24
+            0x0018_5C83, // e_sth r4,454(r3)
+            0x01C6_4904, // se_li r4,16
+            0x5C83_01C8, // e_sth r4,456(r3)
+            0x70A0_E100, // e_lis r5,256
+            0x70A0_C101, // e_or2i r5,257
+            0x54A3_01E8, // e_stw r5,488(r3)
+            0x70C8_E000, // e_lis r6,16384
+            0x7800_0007, // e_bl 46
+            0xE800_0167, // se_b 44; change: se_mr r7,r6
+            0x70EB_C2F0, // e_or2i r7,23280
+            0x54E3_0004, // e_stw r7,4(r3)
+            0x0167_70F4, // se_mr r7,r6; e_or2i r7,42255
+            0xC50F_54E3, // e_stw r7,4(r3)
+            0x0004_50E3, // wait: e_lwz r7,0(r3)
+            0x0000_70E1, // e_and2is. r7,2048
+            0xE800_7A02, // e_bne 5a
+            0xFFF8_0004, // se_blr
+        ],
+    );
+    let mut b = boot(&[0], segments);
+    run(&mut b, SimTime(100 * US));
+    assert_eq!((gpr(&b, 1, 3), gpr(&b, 2, 3)), (0x11, 0x22));
+    let before = retired(&b);
+    run(&mut b, SimTime(200 * US));
+    let after = retired(&b);
+    assert_eq!(after[0] - before[0], 1600);
+    assert_eq!(after[1] - before[1], 1600);
+    assert!(before[2] > 0);
+    assert_eq!(after[2], before[2]);
+}
+
+/// Each core adds 1000 to a word with a reservation. Then core 0 sends core 1 an interrupt.
+fn sharing() -> Vec<Segment> {
+    vec![
+        code(
+            0x0,
+            &[
+                0x707F_E7FB, // e_lis r3,65531
+                0x7070_C000, // e_or2i r3,32768
+                0x7128_E000, // e_lis r9,16384
+                0x480E_480F, // se_li r30,0; se_li r31,0
+                0x1BC9_0900, // e_stmw r30,0(r9)
+                0x4884_5C83, // se_li r4,8; e_sth r4,456(r3)
+                0x01C8_5C83, // e_sth r4,458(r3)
+                0x01CA_70A0, // e_lis r5,256
+                0xE100_70A0, // e_or2i r5,257
+                0xC101_54A3, // e_stw r5,488(r3)
+                0x01E8_70A0, // e_lis r5,256
+                0xE100_70A0, // e_or2i r5,513
+                0xC201_54A3, // e_stw r5,492(r3)
+                0x01EC_70E6, // e_lis r7,12288
+                0xE000_70EB, // e_or2i r7,23280
+                0xC2F0_54E3, // e_stw r7,4(r3)
+                0x0004_70E6, // e_lis r7,12288
+                0xE000_70F4, // e_or2i r7,42255
+                0xC50F_54E3, // e_stw r7,4(r3)
+                0x0004_7800, // e_bl 300
+                0x02B3_50A9, // all: e_lwz r5,0(r9)
+                0x0000_7025, // e_cmp16i r5,3000
+                0x9BB8_7A02, // e_bne 52
+                0xFFF8_70FF, // e_lis r7,64516
+                0xE404_70A0, // e_lis r5,0
+                0xE000_70A8, // e_or2i r5,16385
+                0xC001_5CA7, // e_sth r5,106(r7)
+                0x006A_4826, // se_li r6,2
+                0x34C7_0045, // e_stb r6,69(r7)
+                0xE800_4400, // se_b 74; se_nop
+            ],
+        ),
+        code(
+            0x100,
+            &[
+                0x7128_E000, // e_lis r9,16384
+                0x70FF_E404, // e_lis r7,64516
+                0x70A0_E100, // e_lis r5,256
+                0x70A2_C000, // e_or2i r5,4096
+                0x7CBF_0BA6, // mtivpr r5
+                0x7800_01ED, // e_bl 300
+                0x4806_54C7, // se_li r6,0; e_stw r6,20(r7)
+                0x0014_7C00, // wrteei 1
+                0x8146_E800, // se_b 122
+            ],
+        ),
+        code(
+            0x200,
+            &[
+                0x7128_E000, // e_lis r9,16384
+                0x7800_00FD, // e_bl 300
+                0xE800_4400, // se_b 208; se_nop
+            ],
+        ),
+        code(
+            0x300,
+            &[
+                0x7100_03E8, // count: e_li r8,1000
+                0x7D09_03A6, // mtctr r8
+                0x7CA0_4828, // again: lwarx r5,0,r9
+                0x2005_7CA0, // se_addi r5,1; stwcx. r5,0,r9
+                0x492D_7A02, // e_bne 308
+                0xFFF6_7A20, // e_bdnz 308
+                0xFFF2_0004, // se_blr
+            ],
+        ),
+        code(
+            0x1040,
+            &[
+                0x53E7_0024, // e_lwz r31,36(r7)
+                0x4816_34C7, // se_li r6,1; e_stb r6,69(r7)
+                0x0045_54C7, // e_stw r6,52(r7)
+                0x0034_53A9, // e_lwz r29,0(r9)
+                0x0000_0008, // se_rfi
+            ],
+        ),
+    ]
+}
+
+/// Verifies MCU-014, CPU-024 and SNAP-001 for several cores.
+#[test]
+fn cores_share_memory_and_interrupt_each_other() {
+    let play = |pause: Option<u64>| {
+        let mut b = boot(&[0], sharing());
+        if let Some(at) = pause {
+            run(&mut b, SimTime(at * US));
+            let saved = b.snapshot().unwrap();
+            b = boot(&[0], sharing());
+            b.restore(&saved).unwrap();
+        }
+        run(&mut b, SimTime(5000 * US));
+        b
+    };
+    let b = play(None);
+    // The handler has seen software interrupt 1 and the sum of all three cores.
+    assert_eq!(gpr(&b, 1, 29), 3000);
+    assert_eq!(gpr(&b, 0, 29), 0);
+    let state = b.snapshot().unwrap();
+    assert!(state == play(None).snapshot().unwrap(), "two runs differ");
+    assert!(
+        state == play(Some(150)).snapshot().unwrap(),
+        "a restored run differs"
+    );
+}
+
+/// A program of DEVKIT-MPC5748G-Examples, built by `tools/firmware/build-mpc5748g.sh`.
+fn example(name: &str) -> Option<Bench> {
+    let root = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/firmware/mpc5748g"
+    );
+    let path = std::path::Path::new(root).join(name).with_extension("elf");
+    if !path.exists() {
+        not_run(&format!("{} was not built", path.display()));
+        return None;
+    }
+    let mut config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
+    (config.strict, config.fidelity) = (true, Fidelity::Functional);
+    Some(loaded(config, &program(&path)))
+}
+/// The LEDs that are on. All of them are active low (DEVKIT-MPC5748G schematic, SCH-29030).
+fn lit(b: &Bench) -> Vec<&'static str> {
+    let leds = ["DS4", "DS5", "DS6", "DS7", "DS8", "DS9", "DS10", "DS11"];
+    let on = |n: &&str| b.observe(&format!("dut.{n}")).unwrap().logic == Logic::Low;
+    leds.into_iter().filter(on).collect()
+}
+/// Time between the last two edges of PG7.
+fn clock_out(b: &Bench) -> u64 {
+    let e = b.edges(0, 100_000).edges;
+    e[e.len() - 1].time.0 - e[e.len() - 2].time.0
+}
+
+/// Verifies ACC-012, CPU-001. From the source: each core makes the pad of its LED an output,
+/// which is low, and core 0 puts FIRC/10 on PG7. Nothing services SWT_0, which ends after
+/// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device.
+#[test]
+fn hello() {
+    let Some(mut b) = example("hello") else {
+        return;
+    };
+    run(&mut b, ms(1));
+    b.capture(&["dut.PG7".into()]).unwrap();
+    run(&mut b, SimTime(1010 * US));
+    assert_eq!(clock_out(&b), 312_500);
+    run(&mut b, ms(19));
+    assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+    run(&mut b, SimTime(20_100 * US));
+    assert!(lit(&b).is_empty());
+    run(&mut b, ms(22));
+    assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+    assert!(b.qualifying());
+}
+
+/// Verifies ACC-012, TIME-014. From the source: the same LEDs, with PLL_PHI0 = 160 MHz as system
+/// clock and a tenth of it on PG7. The new mode stops the SIRC, and with it the watchdog.
+#[test]
+fn hello_pll() {
+    let Some(mut b) = example("hello_pll") else {
+        return;
+    };
+    run(&mut b, ms(3));
+    let before = retired(&b);
+    b.capture(&["dut.PG7".into()]).unwrap();
+    run(&mut b, ms(4));
+    let after = retired(&b);
+    assert_eq!(clock_out(&b), 31_250);
+    let rates = [0, 1, 2].map(|n| after[n] - before[n]);
+    assert_eq!(rates, [160_000, 160_000, 80_000]);
+    run(&mut b, ms(50));
+    assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
+}
+
+/// Verifies ACC-012, MCU-014. From the source: core 0 lights DS4 while SW2 is pressed and it
+/// holds gate 0, and core 1 lights DS11 in the same way for SW4.
+#[test]
+fn sema4() {
+    let Some(mut b) = example("sema4") else {
+        return;
+    };
+    let set = |b: &mut Bench, sw: &str, on: bool, until: u64| {
+        let end = format!("dut.{sw}");
+        b.drive(sw, &end, Drive::strong(on), None).unwrap();
+        run(b, ms(until));
+        lit(b)
+    };
+    run(&mut b, ms(5));
+    assert!(lit(&b).is_empty());
+    assert_eq!(set(&mut b, "SW2", true, 6), ["DS4"]);
+    // Core 0 holds the gate, so core 1 has to wait.
+    assert_eq!(set(&mut b, "SW4", true, 7), ["DS4"]);
+    assert_eq!(set(&mut b, "SW2", false, 8), ["DS11"]);
+    assert!(set(&mut b, "SW4", false, 9).is_empty());
+}
