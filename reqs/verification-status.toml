@@ -105,7 +105,7 @@ reason = "Frames and descriptors are tested. The 1588 timer, half duplex and the
 
 [requirement.MCU-031]
 coverage = "partial"
-reason = "A few faults and reactions are tested. Most fault inputs have no source: 62 on the MPC5744P and 63 on the MPC5748G, as the capability list names them."
+reason = "A few faults and reactions are tested. Most fault inputs have no source: 53 on the MPC5744P and 51 on the MPC5748G, as the capability list names them."
 
 [requirement.MCU-033]
 coverage = "partial"
