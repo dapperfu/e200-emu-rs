@@ -203,6 +203,34 @@ fn small_loops() {
         ("pin", &pin),
         ("count", &count),
     ];
+    // The same count, run from SRAM with a wait state for each read.
+    let waiting = Image {
+        entry: 0x4000_0000,
+        segments: vec![Segment {
+            address: 0x4000_0000,
+            data: [
+                0x707F_E402_u32, // e_lis r3,0xFC02
+                0x70A0_0001,     // e_li r5,1
+                0x54A3_0000,     // e_stw r5,0(r3)   PRCR1: FT_DIS
+                0x7088_E000,     // e_lis r4,0x4000
+                0x1BC4_0940,     // e_stmw r30,0x40(r4)   sets the ECC bits
+                0x50C4_0040,     // loop: e_lwz r6,0x40(r4)
+                0x1CC6_0001,     // e_add16i r6,r6,1
+                0x54C4_0040,     // e_stw r6,0x40(r4)
+                0x70C0_0000,     // e_li r6,0
+                0x79FF_FFF0,     // e_b loop
+            ]
+            .iter()
+            .flat_map(|w| w.to_be_bytes())
+            .collect(),
+            zero_fill: 0,
+        }],
+        sha256: [7; 32],
+    };
+    let b = compare("waiting", &devkit(), &waiting, &["PC11"], ms(3));
+    let core = b.describe().cores[0].0.clone();
+    let count = b.read_memory(&core, 0x4000_0040, 4).unwrap();
+    assert!(u32::from_be_bytes(count.try_into().unwrap()) > 1000);
     for (name, words) in programs {
         for fidelity in [Fidelity::Functional, Fidelity::InstructionTimed] {
             let mut config = devkit();

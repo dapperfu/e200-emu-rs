@@ -193,8 +193,8 @@ impl State {
 
 /// Purpose: moves data between memory and peripherals without the core.
 /// Rationale: the example firmware feeds serial ports and converters by DMA.
-/// Assumptions: a bus access takes one cycle plus the wait states that the device adds through
-/// the time of `bus_complete`; resuming a preempted channel costs no extra cycle; data of a
+/// Assumptions: a bus access takes one cycle, without the wait states of the memory, because the
+/// manuals do not say how these appear at the slower clock of the DMA (docs/timing.md); resuming a preempted channel costs no extra cycle; data of a
 /// failed read is zero.
 /// Constraints: master ID replication and ECC of the descriptor memory are not modeled.
 /// Reference: Req: MCU-029, plans/20261230_215228_e200-sim-parallel-build.md
@@ -943,7 +943,7 @@ impl Peripheral for Edma {
             (
                 "eDMA cycle timing",
                 Partial,
-                "Start-up and shut-down of MPC5744P RM 22.4.4; crossbar wait states come from the device",
+                "Start-up and shut-down of MPC5744P RM 22.4.4; wait states of memory and crossbar have no effect",
             ),
             (
                 "eDMA CSR[BWC] high-priority elevation",

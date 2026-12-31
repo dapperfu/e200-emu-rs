@@ -121,7 +121,7 @@ impl RegisterBlock {
         Self::words(
             regs,
             Rule::Flash,
-            "Wait states, buffers and PFAPR protection have no effect; PFCRCR[GRMEN] is unsupported",
+            "RWSC sets the wait states of instruction-timed runs. One line each is buffered for code and data, whatever the buffer fields say. PFAPR protection has no effect; PFCRCR[GRMEN] is unsupported",
         )
     }
     /// RAM controller, P 30.2 and G 72.2.
@@ -129,7 +129,7 @@ impl RegisterBlock {
         Self::words(
             vec![Reg::new("PRAMC_PRCR1", 0, 0x200, 0x3C1)],
             Rule::None,
-            "Wait states and arbitration have no effect",
+            "FT_DIS adds a wait state to SRAM reads of the Z4 cores in instruction-timed runs. The wait state of small writes, bursts and arbitration have no effect",
         )
     }
     /// Peripheral bridge 0 or 1, P 7.4.5.5 and chapter 19. Table 7-15 leaves out PACRE, so
@@ -228,7 +228,11 @@ impl RegisterBlock {
         };
         add("AIPS_PACR", 0x100, &pacr);
         add("AIPS_OPACR", 0x140, &opacr);
-        Self::words(regs, Rule::None, "Access rights are not enforced")
+        Self::words(
+            regs,
+            Rule::None,
+            "Access rights are not enforced. Register accesses take no extra time: the manuals give no usable number (docs/timing.md)",
+        )
     }
     /// Crossbar switch, P chapter 17. The manual refers to a chip-specific CRS reset value but
     /// does not give it.
@@ -253,7 +257,7 @@ impl RegisterBlock {
         )
     }
     fn crossbar(regs: Vec<Reg>, masters: u32) -> Self {
-        let note = "Arbitration has no effect; locks and priority checks are modeled";
+        let note = "Arbitration, parking and waiting for another master take no time (docs/timing.md); locks and priority checks are modeled";
         Self::words(regs, Rule::Crossbar { masters }, note)
     }
     /// Power control unit, P chapter 58.
