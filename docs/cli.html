@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command line - e200-rs</title>
+<meta name="description" content="e200-sim is the native program of the simulator. Build it with cargo build --release -p e200-cli. The program is target/release/e200-sim.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Use the simulator</p>
+<h1>Command line</h1>
+<p><code>e200-sim</code> is the native program of the simulator. Build it with <code>cargo build --release -p e200-cli</code>. The program is <code>target/release/e200-sim</code>.</p>
+<p><code>e200-sim --help</code> lists the commands, and <code>e200-sim COMMAND --help</code> describes the options of one.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Command</th><th scope="col">Purpose</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>run FILE</code></th><td>Run firmware on a device or board</td></tr>
+<tr><th scope="row"><code>core FILE</code></th><td>Run a program on one core with plain memory</td></tr>
+<tr><th scope="row"><code>gdb FILE</code></th><td>Load firmware and wait for GDB or LLDB</td></tr>
+<tr><th scope="row"><code>test SCENARIO...</code></th><td>Run or check scenario files</td></tr>
+<tr><th scope="row"><code>serve [FILE]</code></th><td>Serve the SIL protocol</td></tr>
+<tr><th scope="row"><code>inspect FILE</code></th><td>Identity, segments, symbols and profile check of an ELF file</td></tr>
+<tr><th scope="row"><code>disasm FILE</code></th><td>Disassembly with symbols and source lines</td></tr>
+<tr><th scope="row"><code>devices</code>, <code>boards [NAME]</code></th><td>List the definitions</td></tr>
+<tr><th scope="row"><code>capabilities</code></th><td>Show what is modeled and what is not</td></tr>
+</tbody>
+</table></div>
+<p>Every result comes from the firmware that was named. There is no demonstration mode.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#exit-status">Exit status</a></li>
+<li><a href="#running-firmware">Running firmware</a></li>
+<li><a href="#run-modes">Run modes</a></li>
+<li><a href="#debugging">Debugging</a></li>
+<li><a href="#scenarios">Scenarios</a></li>
+<li><a href="#serving-test-programs">Serving test programs</a></li>
+<li><a href="#network-and-can">Network and CAN</a></li>
+<li><a href="#json-output">JSON output</a></li>
+<li><a href="#capabilities">Capabilities</a></li>
+<li><a href="#tests">Tests</a></li>
+</ul></nav>
+<h2 id="exit-status">Exit status</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Status</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">0</th><td>Success. For <code>run</code> and <code>core</code>: the end that was asked for was reached. For <code>test</code>: every scenario passed</td></tr>
+<tr><th scope="row">1</th><td>An assertion failed</td></tr>
+<tr><th scope="row">2</th><td>Error in the command line, a file or the configuration. Nothing was simulated</td></tr>
+<tr><th scope="row">3</th><td>Simulation error, or a stop before the requested end</td></tr>
+<tr><th scope="row">4</th><td>Inconclusive: the observations do not decide an assertion</td></tr>
+<tr><th scope="row">5</th><td>Not available in this build, such as CAN on macOS</td></tr>
+</tbody>
+</table></div>
+<p>With several scenarios, the status is the first that applies of 2, 5, 3, 1, 4 and 0. A signal such as Ctrl-C ends the program at once, without a report.</p>
+<p>Results go to standard output. Everything else goes to standard error: errors, the addresses of listeners and lost CAN frames.</p>
+<h2 id="running-firmware">Running firmware</h2>
+<pre><code class="language-text">e200-sim run blink.elf --board DEVKIT-MPC5744P --time 100ms --json
+</code></pre>
+<ul>
+<li><strong>Target.</strong> <code>--board</code> implies the device and the package. Without a board, use <code>--package</code> or <code>--device</code>. A board is named <code>DEVKIT-MPC5744P-rev-E1</code>. The revision can be left out when only one is defined.</li>
+<li><strong>End.</strong> <code>--time</code>, <code>--instructions</code> or both. The first one reached ends the run with status 0. Without <code>--time</code>, the run stops with status 3 after one second of virtual time, so that a sleeping core cannot run forever.</li>
+<li><strong>Start.</strong> <code>--boot header</code> finds the start as the boot ROM does and is the default. <code>--boot entry</code> uses the ELF entry point.</li>
+<li><strong>Watchdog.</strong> SWT_0 runs after a reset, as on a chip without a DCF record for it. <code>--watchdog off</code> stands for a chip whose record turns it off. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2). The report names the setting, and lists every reset with its cause under <code>resets</code>.</li>
+<li><strong>Lockstep.</strong> <code>--lockstep on</code> runs the checker core of the MPC5744P behind core 0 and compares every output, <code>--lockstep-delay CYCLES</code> sets the distance. A difference goes to the FCCU, and the firmware decides what happens. <code>--lockstep disabled</code> stands for a chip whose DCF record turns the checker off. The default <code>off</code> does not simulate it, because it costs <a href="performance.html">time</a>. <a href="scenarios.html">Scenarios</a> has the details.</li>
+<li><strong>Crystals and voltages.</strong> <code>--crystal XOSC=20MHz</code> replaces the crystal of the board, or adds one where there is no board. <code>--environment adc_reference=5V</code> does the same for a voltage around the device. <a href="scenarios.html">Scenarios</a> lists the names and ranges. The report shows both under <code>configuration</code>.</li>
+<li><strong>Idle loops.</strong> When a round of a loop leaves the core, memory and devices as they were, <code>run</code>, <code>test</code> and <code>serve</code> skip the rounds up to the next event. Results, counts and times are the same as without. <code>--no-idle-skip</code> executes every round.</li>
+<li><strong>Strict mode</strong> is on unless <code>--no-strict</code> is given. It refuses debugger writes and stops on everything that is not modeled. <code>--allow-unmodeled FIRST-LAST</code> lets registers without a model read as zero and needs <code>--no-strict</code>. <code>LAST</code> belongs to the range.</li>
+<li><strong>Timing</strong> is <code>functional</code> or <code>instruction-timed</code>. Cycle-accurate timing does not exist. <a href="timing.html">Access times</a> lists the access times of <code>instruction-timed</code>.</li>
+</ul>
+<p>Numbers are decimal or start with <code>0x</code>, and may contain <code>_</code>. Times have a unit, as in <code>1.5ms</code>.</p>
+<h3 id="without-a-device">Without a device</h3>
+<pre><code class="language-text">e200-sim core test.elf --profile e200z4251n3 --memory 0x40000000:0x60000 --instructions 10000
+</code></pre>
+<p>The core starts at the ELF entry point. Memory exists in 4 KiB steps around the segments of the file and where <code>--memory BASE:SIZE</code> adds it. All of it is writable, reads as zero at first and has no wait states. An access elsewhere, a reset request or a checkstop ends the run with status 3. There are no peripherals and no external interrupts. Virtual time comes from <code>--clock</code>, 100 MHz by default. The last instruction may end just after <code>--time</code>.</p>
+<h2 id="run-modes">Run modes</h2>
+<p><code>--pace</code> decides how virtual time relates to real time, for <code>run</code>, <code>core</code> and <code>serve</code>:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Mode</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>wall</code></th><td>Virtual time never gets ahead of the clock on the wall. The default with a live CAN interface</td></tr>
+<tr><th scope="row"><code>fast</code></th><td>No waiting. The default otherwise</td></tr>
+<tr><th scope="row"><code>step</code></th><td>Like <code>qemu -S -s</code>. The run waits for a debugger before the first instruction, and time moves only when the debugger steps or continues. A continue keeps to the wall clock. The listener is 127.0.0.1:3333 unless <code>--gdb</code> names another. Not for <code>serve</code>, where the client decides when time moves</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>The program waits only between slices of a run, so the firmware computes the same in every mode.</li>
+<li>A computer that is too slow falls behind. Up to 20 ms are made up for. More is lost, and a message on standard error tells how much. The busy start-up code of a program can cause this once.</li>
+<li>To step without waiting for the wall clock, use <code>--pace fast --gdb ADDR --halt-on-reset</code>.</li>
+</ul>
+<h2 id="debugging">Debugging</h2>
+<p><code>--gdb ADDR</code> accepts one debugger during a run. With <code>--halt-on-reset</code>, the program waits for it before the first instruction. When the debugger detaches, the run goes on to its end. When it kills the target, the run ends with status 3. With <code>--halt-on-reset</code> and neither <code>--time</code> nor <code>--instructions</code>, the program ends with status 0 when the debugger leaves.</p>
+<p><code>e200-sim gdb FILE</code> is the same as <code>run</code> with <code>--gdb 127.0.0.1:3333 --halt-on-reset</code> and no end. To debug a program without a device:</p>
+<pre><code class="language-text">e200-sim core test.elf --profile e200z4251n3 --gdb 127.0.0.1:3333 --halt-on-reset
+</code></pre>
+<p><a href="debugging.html">Debugging firmware</a> describes the debuggers. Writing registers or memory needs <code>--no-strict</code> and makes the run no evidence. With <code>core</code> on a profile with an MMU, the debugger cannot write memory.</p>
+<h2 id="scenarios">Scenarios</h2>
+<pre><code class="language-text">e200-sim test scenarios/blink5.yaml --capture blink.vcd --junit blink.xml
+</code></pre>
+<p><a href="scenarios.html">Scenarios</a> describes the files. Firmware paths are relative to the current directory. <code>--check</code> reads the files, prints nothing when they are correct, and does not look for the firmware. <code>--junit</code> covers all scenarios. <code>--capture</code> (VCD), <code>--report</code> and <code>--json</code> work with one. Several scenarios run at the same time, one for each processor. <code>--jobs N</code> sets another number, for example to use less memory. The output is the same and keeps the order of the files. No VCD file is written for a scenario that did not start.</p>
+<h2 id="serving-test-programs">Serving test programs</h2>
+<pre><code class="language-text">e200-sim serve blink.elf --board DEVKIT-MPC5744P --tcp 127.0.0.1:5000
+</code></pre>
+<p><a href="protocol.html">SIL protocol</a> describes the protocol. <code>--tcp</code>, <code>--unix</code> and <code>--websocket</code> can be combined. Without any of them, the server picks a free TCP port on 127.0.0.1 and prints it. Without a target, the client configures the simulation. With one, it cannot replace it. <code>--once</code> ends the program after the first client.</p>
+<h2 id="network-and-can">Network and CAN</h2>
+<p>Nothing outside the program is reachable unless an option names it.</p>
+<ul>
+<li><strong>No listener has a login or encryption.</strong> Addresses other than loopback need <code>--expose-to-network</code>. Everyone who reaches the port then controls the simulation and can read the firmware.</li>
+<li><code>--can NETWORK=IFACE</code>, as in <code>--can dut.CAN0=vcan0</code>, joins one simulated CAN network to a host interface. <code>--can-host</code> joins all of them, see below.</li>
+<li>The program never creates, starts or configures an interface. When one cannot be used, the run does not start, and the message has the command that helps.</li>
+<li>An interface that is not virtual needs <code>--allow-physical-can</code>, because frames then reach real hardware. On Linux, <code>vcan</code> and <code>vxcan</code> count as virtual. With the broker, its own record of the interface decides.</li>
+<li>A run with a live interface cannot be repeated, and its report says so. <code>--can-record FILE</code> stores the frames that came in, and <code>--can-replay FILE</code> repeats them without the interface.</li>
+</ul>
+<h3 id="every-can-bus-of-a-chip">Every CAN bus of a chip</h3>
+<p><code>--can-host</code> takes one interface for each CAN network of each device. A list that leaves one out is an error that names it. The MPC5744P has three networks, the MPC5748G eight. A network has the name on the board, such as <code>CAN0</code>, or else that of the controller, such as <code>CAN_1</code>.</p>
+<pre><code class="language-text">e200-sim run app.elf --board DEVKIT-MPC5744P --time 10s --can-host dut.CAN0=vcan0,dut.CAN_1=vcan1,dut.CAN_2=vcan2
+</code></pre>
+<ul>
+<li><strong>Linux</strong> uses SocketCAN: <code>vcan0</code>, <code>can0</code> and so on. Every tool that opens the same interface takes part.</li>
+<li><strong>Windows</strong> uses the broker of <a href="https://github.com/dapperfu/vcan-gui">vcan-gui</a> at 127.0.0.1:29536. Start it with <code>vcanctl up</code>, or with the window. <code>--can-broker ADDR</code> names another address, and selects the broker on Linux too.</li>
+<li>Networks that get the same interface hear each other, as on one wire. This also joins two chips.</li>
+<li>With <code>serve</code> and no target, the list is checked when the client configures the devices. Do not also join these networks with <code>CONNECT</code>, because they lose their names.</li>
+<li>While a debugger holds the program, no frames move. Frames from the host wait, and can be lost when there are many.</li>
+<li>The broker clears the flag ESI of CAN FD frames that the simulation sends.</li>
+<li>The broker was tested on Linux only. Nobody has run this program on Windows yet.</li>
+</ul>
+<h2 id="json-output">JSON output</h2>
+<p>Every JSON document has <code>format</code> and <code>schema</code>. Schema 1 is described here. Times, counts and clock rates are decimal strings, because JavaScript numbers are exact only up to 2^53. Addresses are numbers.</p>
+<p>The report of <code>run</code>, <code>gdb</code> and <code>core</code> has the format <code>e200-sim-run</code>:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Field</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>outcome</code></th><td><code>completed</code>, <code>stopped</code> or <code>debugged</code></td></tr>
+<tr><th scope="row"><code>stop</code>, <code>message</code></th><td>Why it ended, for programs and for people. <code>stop.reason</code> is as in the SIL protocol, or <code>debugger</code></td></tr>
+<tr><th scope="row"><code>state</code></th><td>State of the simulation at the end</td></tr>
+<tr><th scope="row"><code>time_ps</code>, <code>cores</code></th><td>Virtual time, and for each core its retired instructions, program counter and symbol</td></tr>
+<tr><th scope="row"><code>firmware</code></th><td>Path, SHA-256, entry point and boot mode</td></tr>
+<tr><th scope="row"><code>memory_cell_faults</code></th><td>Memory cells that a test made faulty. Absent without such a fault. <code>run</code> has no option for one, a <a href="scenarios.html">scenario</a> has</td></tr>
+<tr><th scope="row"><code>core_faults</code></th><td>Faults that a test put into a core, with their outcome. Absent without one</td></tr>
+<tr><th scope="row"><code>lockstep</code></th><td>For each device with a checker core that is not off: its mode, delay and the first mismatch. Absent without one</td></tr>
+<tr><th scope="row"><code>configuration</code>, <code>defaults</code></th><td>The effective configuration, and the settings that were not given</td></tr>
+<tr><th scope="row"><code>machine</code></th><td>Memory and clock of a bare core, otherwise null</td></tr>
+<tr><th scope="row"><code>qualifying</code></th><td>False when a debugger or a client changed the state, or the program used something without a model. <code>limitations</code> names the reason</td></tr>
+<tr><th scope="row"><code>reproducible</code></th><td>Whether the same command gives the same result again. False with a live interface or after a debugger write. A run with <code>--allow-unmodeled</code> can be repeated although it is no evidence</td></tr>
+<tr><th scope="row"><code>debugger</code>, <code>live_interfaces</code></th><td>What took part from outside</td></tr>
+<tr><th scope="row"><code>limitations</code></th><td>What the result does not show</td></tr>
+<tr><th scope="row"><code>capabilities</code></th><td>What the device model covers, with the status <code>modeled</code>, <code>partial</code>, <code>unsupported</code> or <code>not-applicable</code>. Empty on a bare core</td></tr>
+<tr><th scope="row"><code>coverage</code></th><td>Executed instruction forms and accessed registers. Null when nothing was recorded, as on a bare core</td></tr>
+</tbody>
+</table></div>
+<p>The report contains no date and no host data, so equal runs give equal reports. <code>test --json</code> prints the report of <code>sim-scenario</code>.</p>
+<h2 id="capabilities">Capabilities</h2>
+<p><code>capabilities</code> gives each feature a state. <code>--device NAME</code> lists the blocks of a device and <code>--profile NAME</code> the instruction groups of a core.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">State</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>supported</code></th><td>Verified against a reference in a qualification run. No feature has this state yet</td></tr>
+<tr><th scope="row"><code>unverified</code></th><td>Modeled from the manuals, without such evidence</td></tr>
+<tr><th scope="row"><code>partial</code></th><td>Modeled in part, as the note says. Also without evidence</td></tr>
+<tr><th scope="row"><code>unsupported</code></th><td>Not modeled. Using it stops the simulation</td></tr>
+<tr><th scope="row"><code>not applicable</code></th><td>Has no meaning in a simulation</td></tr>
+</tbody>
+</table></div>
+<h2 id="tests">Tests</h2>
+<p>The tests that run Blink5 need the firmware submodule, or <code>E200_FIRMWARE</code> with the path of another checkout of it. Without the file, <code>cargo test</code> lists them as ignored.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

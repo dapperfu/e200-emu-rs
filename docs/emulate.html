@@ -47,7 +47,7 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
 <tr><th scope="row">needs another crystal</th><td><code>--crystal XOSC=20MHz</code></td></tr>
 <tr><th scope="row">relies on a watchdog that is off</th><td><code>--watchdog off</code>, as on a chip whose DCF record turns it off</td></tr>
 </tbody></table></div>
-<p><code>--json</code> prints a full report with every reset and its cause. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/cli.md">Command line</a> describes all options.</p>
+<p><code>--json</code> prints a full report with every reset and its cause. <a href="https://dapperfu.github.io/e200-emu-rs/cli.html">Command line</a> describes all options.</p>
 
 <h3 id="stops">When the run stops early</h3>
 <p>The simulator does not guess. If the firmware uses a register that has no model, the run ends with exit status 3 and a message like this one:</p>

@@ -1,4 +1,4 @@
-//! `e200-sim`: the command line of the simulator. `docs/cli.md` describes it.
+//! `e200-sim`: the command line of the simulator. `docs/cli.html` describes it.
 #![forbid(unsafe_code)]
 
 #[macro_use]
