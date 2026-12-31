@@ -281,8 +281,11 @@ impl SimControl for FakeSim {
     fn pending_events(&self) -> usize {
         self.sched.len()
     }
-    fn qualifying(&self) -> bool {
-        !self.dirty
+    fn flaws(&self) -> Vec<Flaw> {
+        self.dirty
+            .then_some(Flaw::GuestChanged)
+            .into_iter()
+            .collect()
     }
     fn load(&mut self, device: &str, image: &Image, _boot: BootMode) -> Control<()> {
         self.core0(&CoreRef {

@@ -101,7 +101,7 @@ function showStatus() {
   set("s-stop", ctx.running || !s.stop ? "-" : s.stop.message);
   set("s-fidelity", s.demo ? "None: scripted" : s.fidelity);
   set("s-strict", s.strict ? "On" : "Off");
-  set("s-evidence", s.demo ? "Not qualifying: scripted demo" : s.changed ? "Not qualifying: a debugger changed state" : s.qualifying ? "Qualifying" : "Not qualifying");
+  set("s-evidence", s.demo ? "Not qualifying: scripted demo" : s.flaws.length ? `Not qualifying: ${s.flaws.join(", ")}` : s.qualifying ? "Qualifying" : "Not qualifying");
   set("s-retired", s.cores.map((c) => c.retired ?? "-").join(" / "));
   set("s-program", s.demo ? "None: scripted" : program ?? "None");
   $("s-program").title = s.sha256 ? `SHA-256 ${s.sha256}` : "";

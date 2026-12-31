@@ -1284,8 +1284,13 @@ impl SimControl for Bench {
         let devices = self.units.iter().map(|u| u.mcu.sys.st.events.len());
         self.world.events.len() + devices.sum::<usize>()
     }
-    fn qualifying(&self) -> bool {
-        !self.world.dirty && !self.units.iter().any(|u| u.mcu.sys.st.guessed)
+    fn flaws(&self) -> Vec<Flaw> {
+        let guessed = self.units.iter().any(|u| u.mcu.sys.st.guessed);
+        let flaws = [
+            (self.world.dirty, Flaw::GuestChanged),
+            (guessed, Flaw::NoModel),
+        ];
+        flaws.into_iter().filter(|f| f.0).map(|f| f.1).collect()
     }
 
     fn resets(&self) -> &[ResetCount] {

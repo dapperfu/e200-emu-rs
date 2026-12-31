@@ -566,3 +566,56 @@ fn a_debugger_is_optional_without_halt_on_reset() {
     let (code, r) = finish(child);
     assert_eq!((code, &r["debugger"]), (3, &true.into()));
 }
+
+/// A big-endian PowerPC ELF with one segment, which is also the entry.
+fn elf(name: &str, address: u32, words: &[u32]) -> PathBuf {
+    let size = 4 * words.len() as u32;
+    let mut b = vec![0x7F, b'E', b'L', b'F', 1, 2, 1];
+    b.resize(16, 0);
+    let half = |b: &mut Vec<u8>, list: &[u16]| list.iter().for_each(|h| b.extend(h.to_be_bytes()));
+    let word = |b: &mut Vec<u8>, list: &[u32]| list.iter().for_each(|w| b.extend(w.to_be_bytes()));
+    half(&mut b, &[2, 20]); // Executable, PowerPC.
+    word(&mut b, &[1, address, 52, 0, 0]);
+    half(&mut b, &[52, 32, 1, 40, 0, 0]);
+    // One loadable segment, readable and executable. The flag marks VLE code.
+    word(
+        &mut b,
+        &[1, 84, address, address, size, size, 0x1000_0005, 4],
+    );
+    word(&mut b, words);
+    file(name, &b)
+}
+
+/// The report names the true reason why a run is no evidence. A run without outside influence
+/// can be repeated, also when it is no evidence.
+/// Verifies MODE-013, SAFE-008.
+#[test]
+fn an_allowed_register_without_a_model_is_named_as_the_reason() {
+    let program = elf(
+        "unmodeled.elf",
+        0x0100_0000,
+        &[
+            0x707F_E403, // e_lis r3,0xFC03
+            0x5083_8000, // e_lwz r4,-0x8000(r3)     PCM
+            0xE800_4400, // se_b .; se_nop
+        ],
+    );
+    let line = format!(
+        "run {} --device MPC5744P --boot entry --time 1us --no-strict --allow-unmodeled \
+         0xFC028000-0xFC02BFFF",
+        program.display()
+    );
+    let (code, text, _) = run(&line);
+    assert_eq!(code, 0, "{text}");
+    assert!(
+        text.contains("not evidence: the program used a part without a model"),
+        "{text}"
+    );
+    assert!(!text.contains("debugger"), "{text}");
+    let r = json(&format!("{line} --json"));
+    assert_eq!(
+        (&r["qualifying"], &r["reproducible"]),
+        (&false.into(), &true.into())
+    );
+    assert!(!r["limitations"].to_string().contains("debugger"));
+}

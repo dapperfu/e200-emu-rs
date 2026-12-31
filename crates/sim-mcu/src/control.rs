@@ -352,6 +352,26 @@ impl std::error::Error for ControlError {}
 
 pub type Control<T> = Result<T, ControlError>;
 
+/// Why a run is no evidence.
+///
+/// Reference: Req: MODE-013, SAFE-008, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flaw {
+    /// A debugger or a client wrote registers or memory.
+    GuestChanged,
+    /// The program used a register or an output function without a model, and the run went on.
+    NoModel,
+}
+
+impl std::fmt::Display for Flaw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Flaw::GuestChanged => "a debugger or a client changed the state",
+            Flaw::NoModel => "the program used a part without a model",
+        })
+    }
+}
+
 /// A configured simulation. A failed call changes nothing (SIL-026).
 pub trait SimControl {
     fn config(&self) -> &SimConfig;
@@ -361,8 +381,11 @@ pub trait SimControl {
     fn now(&self) -> SimTime;
     fn retired(&self, core: &CoreRef) -> Control<u64>;
     fn pending_events(&self) -> usize;
-    /// False once a debugger changed guest state or something without a model was used (MODE-013).
-    fn qualifying(&self) -> bool;
+    /// Everything that keeps the run from being evidence.
+    fn flaws(&self) -> Vec<Flaw>;
+    fn qualifying(&self) -> bool {
+        self.flaws().is_empty()
+    }
     /// Resets since the program was loaded, without the one that started it.
     fn resets(&self) -> &[ResetCount] {
         &[]
