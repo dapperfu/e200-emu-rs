@@ -260,6 +260,7 @@ dependencies = [
  "e200-isa",
  "e200-memory",
  "serde",
+ "serde-saphyr",
  "serde_json",
  "sim-board",
  "sim-kernel",

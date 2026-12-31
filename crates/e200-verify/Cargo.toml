@@ -28,3 +28,6 @@ sim-mcu.workspace = true
 sim-protocol.workspace = true
 sim-scenario.workspace = true
 wasmi = "1"
+
+[dev-dependencies]
+serde-saphyr.workspace = true
