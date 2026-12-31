@@ -1,0 +1,385 @@
+//! The operations every front end uses: debugger, scenarios, SIL protocol, browser and CLI.
+//!
+//! Purpose: Give all adapters one set of operations and one set of semantics.
+//! Reference: Req: INT-009, API-001, API-003, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+
+use serde::{Deserialize, Serialize};
+use sim_kernel::SimTime;
+use sim_nets::{Drive, Logic};
+use std::fmt;
+
+/// Lifecycle state (MODE-001).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SimState {
+    Unconfigured,
+    Ready,
+    Running,
+    Paused,
+    Halted,
+    Completed,
+    Error,
+}
+
+/// Why the simulation is not running (MODE-005).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StopReason {
+    /// The requested time was reached.
+    TimeReached,
+    InstructionLimit,
+    Breakpoint {
+        core: CoreRef,
+        pc: u32,
+    },
+    Watchpoint {
+        core: CoreRef,
+        address: u32,
+        write: bool,
+    },
+    StepDone {
+        core: CoreRef,
+    },
+    PauseRequested,
+    /// Behavior that is not modeled. Always an error in strict mode.
+    Unsupported {
+        message: String,
+    },
+    /// A configured limit other than time or instructions.
+    ResourceLimit {
+        message: String,
+    },
+    /// A fault in the simulator, not in the guest.
+    Internal {
+        message: String,
+    },
+}
+
+/// One core of one device. `device` is the instance name given in the configuration.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct CoreRef {
+    pub device: String,
+    pub core: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fidelity {
+    Functional,
+    InstructionTimed,
+    CycleAccurate,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BootMode {
+    /// Search flash for the boot header, as the device does (FW-004).
+    BootHeader,
+    /// Start at the image entry point (FW-005).
+    Entry,
+}
+
+/// A loadable program. Loaders for file formats produce this.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Image {
+    pub entry: u32,
+    pub segments: Vec<Segment>,
+    /// SHA-256 of the source file, for evidence.
+    pub sha256: [u8; 32],
+}
+
+/// Bytes at a physical address. `zero_fill` more bytes follow them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Segment {
+    pub address: u32,
+    pub data: Vec<u8>,
+    pub zero_fill: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceConfig {
+    /// Instance name, the prefix of its endpoints, such as `dut`.
+    pub name: String,
+    pub device: String,
+    pub revision: String,
+    pub package: Option<String>,
+    pub board: Option<String>,
+    /// Named board jumpers changed from their default, with the pins now joined.
+    pub jumpers: Vec<(String, Vec<String>)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Limits {
+    pub time: Option<SimTime>,
+    pub instructions: Option<u64>,
+    pub queued_events: usize,
+    pub captured_edges: usize,
+    pub guest_memory: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            time: None,
+            instructions: None,
+            queued_events: 1 << 20,
+            captured_edges: 1 << 22,
+            guest_memory: 1 << 28,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SimConfig {
+    pub devices: Vec<DeviceConfig>,
+    pub fidelity: Fidelity,
+    pub strict: bool,
+    /// Address ranges where unmodeled registers read as zero. Not allowed in strict mode.
+    pub allow_unmodeled: Vec<(u32, u32)>,
+    pub limits: Limits,
+}
+
+/// Endpoints are strings: `<device>.<alias>` for a pad, package pin, connector pin or board
+/// part, and `net:<name>` for a named net.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndpointInfo {
+    pub name: String,
+    /// The silicon pad behind the endpoint, when there is one.
+    pub pad: Option<String>,
+    pub net: Option<String>,
+    pub drivable: bool,
+    /// Pad kind, or the reason the endpoint cannot be driven.
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Description {
+    pub cores: Vec<(CoreRef, String)>,
+    pub endpoints: Vec<EndpointInfo>,
+    pub nets: Vec<String>,
+    pub can_networks: Vec<String>,
+    /// Feature, status (modeled, partial, unsupported, not-applicable) and note.
+    pub capabilities: Vec<(String, String, String)>,
+}
+
+/// The state of an endpoint, with the pad's own drive kept apart (PAD-022).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Observation {
+    pub time: SimTime,
+    pub logic: Logic,
+    pub microvolts: Option<i64>,
+    pub pad_drive: Option<Drive>,
+    pub contention: bool,
+}
+
+/// One captured transition. `seq` increases by one per edge over the whole simulation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Edge {
+    pub seq: u64,
+    pub time: SimTime,
+    /// Index into the channel list returned by `channels`.
+    pub channel: u32,
+    pub logic: Logic,
+    pub microvolts: Option<i64>,
+    pub contention: bool,
+}
+
+/// Edges from a cursor. `lost` counts edges dropped before `edges` begins (SIL-024).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EdgeBatch {
+    pub edges: Vec<Edge>,
+    pub next: u64,
+    pub lost: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FaultSpec {
+    /// Open the connection of an endpoint.
+    Disconnect {
+        endpoint: String,
+    },
+    /// Join the nets of two endpoints.
+    Short {
+        a: String,
+        b: String,
+    },
+    StuckHigh {
+        endpoint: String,
+    },
+    StuckLow {
+        endpoint: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanFrame {
+    pub time: SimTime,
+    pub id: u32,
+    pub extended: bool,
+    pub remote: bool,
+    pub fd: bool,
+    pub data: Vec<u8>,
+    /// Sender: `<device>.<controller>`, or `external`.
+    pub source: String,
+}
+
+/// A recorded event for instruction and peripheral tracing (SCN-019).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceEvent {
+    pub seq: u64,
+    pub time: SimTime,
+    pub source: String,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TraceSelect {
+    pub instructions: bool,
+    pub registers: bool,
+    pub interrupts: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Coverage {
+    /// Instruction form id and execution count.
+    pub instructions: Vec<(String, u64)>,
+    /// Peripheral instance, register offset, reads and writes.
+    pub registers: Vec<(String, u32, u64, u64)>,
+}
+
+/// Registers a debugger can name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Register {
+    Gpr(u8),
+    Pc,
+    Lr,
+    Ctr,
+    Cr,
+    Xer,
+    Msr,
+    Acc,
+    Spefscr,
+    Spr(u16),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum BreakKind {
+    Execute,
+    Read,
+    Write,
+    Access,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ControlError {
+    /// The operation is not valid in the current state.
+    State {
+        state: SimState,
+        operation: String,
+    },
+    UnknownName {
+        name: String,
+    },
+    Invalid {
+        message: String,
+    },
+    /// Strict mode forbids it, such as a debugger write (MODE-012).
+    Strict {
+        operation: String,
+    },
+    Unsupported {
+        message: String,
+    },
+    /// A snapshot that does not fit this configuration or is damaged.
+    Snapshot {
+        message: String,
+    },
+}
+
+impl fmt::Display for ControlError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::State { state, operation } => {
+                write!(f, "{operation} is not possible in state {state:?}")
+            }
+            Self::UnknownName { name } => write!(f, "unknown name '{name}'"),
+            Self::Invalid { message } => f.write_str(message),
+            Self::Strict { operation } => write!(f, "strict mode does not allow {operation}"),
+            Self::Unsupported { message } => write!(f, "not supported: {message}"),
+            Self::Snapshot { message } => write!(f, "snapshot rejected: {message}"),
+        }
+    }
+}
+impl std::error::Error for ControlError {}
+
+pub type Control<T> = Result<T, ControlError>;
+
+/// A configured simulation. A failed call changes nothing (SIL-026).
+pub trait SimControl {
+    fn config(&self) -> &SimConfig;
+    fn describe(&self) -> Description;
+    fn state(&self) -> SimState;
+    fn stop_reason(&self) -> Option<&StopReason>;
+    fn now(&self) -> SimTime;
+    fn retired(&self, core: &CoreRef) -> Control<u64>;
+    fn pending_events(&self) -> usize;
+    /// False once a debugger changed guest state (MODE-013).
+    fn qualifying(&self) -> bool;
+
+    fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
+    /// Power-on reset of one device, or of all. Virtual time continues.
+    fn reset(&mut self, device: Option<&str>) -> Control<()>;
+    /// Runs through every event at or before `until` (TIME-010).
+    fn run_until(&mut self, until: SimTime) -> Control<StopReason>;
+    /// Retires one instruction on `core`. Everything else runs on in virtual time (SIL-008).
+    fn step(&mut self, core: &CoreRef) -> Control<StopReason>;
+    /// Runs until `count` more instructions retire on `core`, or `until`.
+    fn run_instructions(
+        &mut self,
+        core: &CoreRef,
+        count: u64,
+        until: SimTime,
+    ) -> Control<StopReason>;
+
+    /// Joins endpoints to a named net, creating it if needed.
+    fn connect(&mut self, net: &str, endpoints: &[String]) -> Control<()>;
+    fn disconnect(&mut self, endpoint: &str) -> Control<()>;
+    /// Sets the contribution of the external driver `source` at `endpoint`, now or at `at`.
+    /// `Drive::Released` releases it (PAD-018).
+    fn drive(
+        &mut self,
+        source: &str,
+        endpoint: &str,
+        drive: Drive,
+        at: Option<SimTime>,
+    ) -> Control<()>;
+    /// Applies or removes a named fault, now or at `at`.
+    fn fault(&mut self, name: &str, fault: Option<FaultSpec>, at: Option<SimTime>) -> Control<()>;
+    fn observe(&self, endpoint: &str) -> Control<Observation>;
+
+    /// Starts capturing endpoints. Returns their channel numbers.
+    fn capture(&mut self, endpoints: &[String]) -> Control<Vec<u32>>;
+    fn channels(&self) -> &[String];
+    fn edges(&self, cursor: u64, max: usize) -> EdgeBatch;
+
+    /// Queues a frame from outside the simulation. Time 0 or past times mean now.
+    fn can_send(&mut self, network: &str, frame: CanFrame) -> Control<()>;
+    /// Frames completed on a network since `cursor`, and the next cursor.
+    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<(Vec<CanFrame>, u64)>;
+
+    fn snapshot(&self) -> Control<Vec<u8>>;
+    fn restore(&mut self, bytes: &[u8]) -> Control<()>;
+    fn coverage(&self) -> Coverage;
+    fn set_trace(&mut self, select: TraceSelect);
+    fn trace(&self, cursor: u64, max: usize) -> (Vec<TraceEvent>, u64);
+
+    fn read_register(&self, core: &CoreRef, reg: Register) -> Control<u64>;
+    fn write_register(&mut self, core: &CoreRef, reg: Register, value: u64) -> Control<()>;
+    /// Reads memory without side effects. Fails where that is impossible (FW-012).
+    fn read_memory(&self, core: &CoreRef, address: u32, len: usize) -> Control<Vec<u8>>;
+    fn write_memory(&mut self, core: &CoreRef, address: u32, data: &[u8]) -> Control<()>;
+    fn set_breakpoint(
+        &mut self,
+        core: &CoreRef,
+        kind: BreakKind,
+        address: u32,
+        len: u32,
+    ) -> Control<()>;
+    fn clear_breakpoint(&mut self, core: &CoreRef, kind: BreakKind, address: u32) -> Control<()>;
+}
