@@ -1,6 +1,6 @@
 # Buttons_Pot_CAN: buttons toggle LEDs, the potentiometer dims green, everything goes out on CAN.
 #
-# STATUS: checked by the parser only. It has not run on a device model yet.
+# STATUS: passes with the tracked firmware on the bench (crates/sim-board/tests/scenarios.rs).
 #
 # Expected values come from examples/applications/Buttons_Pot_CAN_MPC5744P/src:
 # - led.c: PIT_0 counts 1569 cycles of 40 MHz per step and 255 steps per period, so the green PWM
