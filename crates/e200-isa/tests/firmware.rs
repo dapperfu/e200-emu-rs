@@ -1,7 +1,7 @@
 //! Verifies ISA-023, ISA-024 against the example firmware in the submodules.
 //!
 //! The submodules are optional. `E200_FIRMWARE` names another checkout of them.
-use e200_isa::{CoreProfile, Decoder, Feature, INSNS};
+use e200_isa::{CoreProfile, Decoder};
 use std::path::{Path, PathBuf};
 
 fn elf_files(dir: &Path, found: &mut Vec<PathBuf>) {
@@ -55,9 +55,6 @@ fn firmware_code_decodes() {
     }
     files.sort();
     let decoder = Decoder::new(CoreProfile::by_name("e200z4251n3").unwrap(), true);
-    let has_efpu = INSNS
-        .iter()
-        .any(|d| d.requires.contains(&Feature::EfpuScalar));
     let (mut count, mut wrong) = (0, vec![]);
     for file in &files {
         let elf = std::fs::read(file).unwrap();
@@ -86,8 +83,7 @@ fn firmware_code_decodes() {
                         padding_allowed = ends.contains(&m);
                         true
                     }
-                    // Primary opcode 4 belongs to the EFPU inventory, which may be absent.
-                    Err(_) => w >> 26 == 4 && !has_efpu,
+                    Err(_) => false,
                 };
                 if !fine {
                     let file = file.file_name().unwrap().display();
