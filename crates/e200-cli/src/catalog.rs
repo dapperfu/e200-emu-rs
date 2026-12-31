@@ -8,6 +8,7 @@ use e200_core::Model;
 use e200_isa::{CoreProfile, PROFILES, coverage};
 use serde_json::{Value, json};
 use sim_board::definition::{Endpoint, PACKAGES};
+use sim_mcu::control::{DeviceConfig, Fidelity, Limits, SimConfig};
 use sim_mcu::definition::Device;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -144,7 +145,9 @@ pub const CAPABILITIES: Command = Command {
     about: "Show what is modeled, what is not, and what was never compared with hardware.",
     notes: "supported    verified against a reference in a qualification run\n\
             unverified   modeled from the manuals, without such evidence\n\
-            unsupported  not modeled. Using it stops the simulation",
+            partial      modeled in part, see the note. Also not verified\n\
+            unsupported  not modeled. Using it stops the simulation\n\
+            not applicable  has no meaning in a simulation",
     options: &[&[
         opt("device", "NAME", "Show the blocks of a device."),
         opt(
@@ -180,13 +183,13 @@ fn row(feature: impl Into<String>, supported: bool, note: impl Into<String>) -> 
 pub fn capabilities(args: &Args) -> Result<Outcome> {
     let rows = match (args.get("device"), args.get("profile")) {
         (Some(_), Some(_)) => return Err(config("--device and --profile exclude each other")),
-        (Some(d), None) => device_rows(&select::device(d)?),
+        (Some(d), None) => device_rows(&select::device(d)?)?,
         (None, Some(p)) => profile_rows(select::profile(p)?),
         (None, None) => overview()?,
     };
     let mut text = String::new();
     for r in &rows {
-        let _ = write!(text, "{:<11}  {}", r.status, r.feature);
+        let _ = write!(text, "{:<14}  {}", r.status, r.feature);
         text += &if r.note.is_empty() {
             "\n".into()
         } else {
@@ -207,21 +210,19 @@ pub fn capabilities(args: &Args) -> Result<Outcome> {
 }
 
 fn overview() -> Result<Vec<Row>> {
-    let mut rows = vec![match engine::available() {
-        Ok(()) => row("device simulation", true, ""),
-        Err(e) => row("device simulation", false, e.message),
-    }];
-    rows.push(row(
-        "functional timing",
-        true,
-        "nominal costs without meaning on hardware",
-    ));
-    rows.push(row(
-        "instruction-timed timing",
-        true,
-        "latencies from core manuals",
-    ));
-    rows.push(row("cycle-accurate timing", false, ""));
+    let mut rows = vec![
+        row(
+            "functional timing",
+            true,
+            "nominal costs without meaning on hardware",
+        ),
+        row(
+            "instruction-timed timing",
+            true,
+            "latencies from core manuals",
+        ),
+        row("cycle-accurate timing", false, ""),
+    ];
     for d in select::devices()? {
         let missing = d.unmodeled().count();
         let blocks = d.silicon.peripheral.len();
@@ -229,11 +230,7 @@ fn overview() -> Result<Vec<Row>> {
             "{missing} of {blocks} blocks have no model. See --device {}",
             d.name()
         );
-        rows.push(row(
-            format!("device {}", d.name()),
-            engine::available().is_ok(),
-            note,
-        ));
+        rows.push(row(format!("device {}", d.name()), true, note));
     }
     for p in PROFILES {
         let counts = totals(p);
@@ -257,7 +254,8 @@ fn totals(p: &CoreProfile) -> (usize, usize) {
     r.groups.values().fold((0, 0), sum)
 }
 
-fn device_rows(d: &Device) -> Vec<Row> {
+/// The device model itself says what it covers.
+fn device_rows(d: &Device) -> Result<Vec<Row>> {
     let cores = d.silicon.core.iter().map(|c| {
         let known = CoreProfile::by_name(&c.profile).is_some_and(|p| Model::of(p).is_some());
         let note = c
@@ -269,13 +267,35 @@ fn device_rows(d: &Device) -> Vec<Row> {
             note.unwrap_or_default(),
         )
     });
-    let blocks = d.silicon.peripheral.iter().map(|p| {
-        let note = p.note.clone().unwrap_or_default();
-        row(format!("block {}", p.name), p.model != "unmodeled", note)
+    let config = SimConfig {
+        devices: vec![DeviceConfig {
+            name: select::DEVICE.into(),
+            device: d.name().into(),
+            revision: d.silicon.revision.clone(),
+            package: None,
+            board: None,
+            jumpers: vec![],
+        }],
+        fidelity: Fidelity::Functional,
+        strict: true,
+        allow_unmodeled: vec![],
+        limits: Limits::default(),
+    };
+    let described = engine::build(&config)?.describe().capabilities;
+    let prefix = format!("{}.", select::DEVICE);
+    let blocks = described.into_iter().map(|(feature, status, note)| Row {
+        feature: feature.strip_prefix(&prefix).unwrap_or(&feature).into(),
+        status: match status.as_str() {
+            "modeled" => "unverified",
+            "partial" => "partial",
+            "not-applicable" => "not applicable",
+            _ => "unsupported",
+        },
+        note,
     });
     let gaps = d.silicon.missing.iter().chain(&d.pads.missing);
     let gaps = gaps.map(|m| row("reference", false, m));
-    cores.chain(blocks).chain(gaps).collect()
+    Ok(cores.chain(blocks).chain(gaps).collect())
 }
 
 fn profile_rows(p: &CoreProfile) -> Vec<Row> {

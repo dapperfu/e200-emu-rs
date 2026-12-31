@@ -83,13 +83,7 @@ fn serve_with(args: &Args, build: engine::Build) -> Result<Outcome> {
     if let (Some((path, fw)), Some(t)) = (&program, &target) {
         firmware::check(path, fw, t.profile)?;
     }
-    let mut sim = match target {
-        Some(t) => Some(build(&t.config)?),
-        None => {
-            engine::available()?;
-            None
-        }
-    };
+    let mut sim = target.map(|t| build(&t.config)).transpose()?;
     let mut outside = Outside::open(args)?;
     if let Some(sim) = &mut sim {
         if let Some((path, fw)) = &program {
