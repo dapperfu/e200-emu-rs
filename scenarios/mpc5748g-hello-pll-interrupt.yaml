@@ -1,24 +1,30 @@
-# hello_pll_interrupt: Three PIT channels interrupt one core each, and core 0 one more by software.
+# hello_pll_interrupt: No LED blinks, because the interrupts select the wrong cores.
 #
 # The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
 # The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
 # before the first run.
 #
 # Expected values:
-# - The PIT has 40 MHz: F40, a quarter of the system clock of 160 MHz (RM, table 9-6). A channel
-#   expires every LDVAL + 1 clocks.
-# - PIT0, 40 000 000, core 0: toggles DS4 every second.
-# - PIT1, 20 000 000, core 1: toggles DS5 every 500 ms.
-# - PIT2, 10 000 000, core 2: toggles DS6 every 250 ms.
-# - initGPIO() switches the LEDs off, so the first toggle lights them.
-# - PIT0_isr() raises software interrupt 1 at every fourth call, and core 1 toggles DS7. The fourth call
-#   switches DS4 off after 4 s.
-# - The start-up takes less than 20 ms. 5 us are allowed for the time to an interrupt handler.
+# - The program wants to toggle DS4, DS5 and DS6 every 1000, 500 and 250 ms from PIT0, PIT1 and PIT2 on
+#   core 0, 1 and 2, and DS7 from software interrupt 1. The first version of this file, before the first
+#   run, expected that.
+# - It cannot work. MPC5748G.h declares PRC_SELN0, PRC_SELN1 and PRC_SELN2 as fields of one bit (RM,
+#   INTC_PSRn), and pit.c assigns 0x8, 0x4 and 0x2 to them. The lowest bit of each is 0, so no source
+#   gets the core that was meant.
+# - PSR226 (PIT0) becomes 0x000A: no core. PSR227 (PIT1) becomes 0x8009 and PSR228 (PIT2) 0x800B: core 0,
+#   which is selected by reset.
+# - PIT2 is the first to expire, after 250 ms at 40 MHz (F40, RM table 9-6). Core 0 has only dummy() for
+#   vector 228, an endless loop.
+# - So all LEDs stay off after initGPIO(), which is done within 20 ms.
+# - Core 1 and 2 are reset by hw_init() on core 0 and set up the PIT while core 0 waits for the PLL. They
+#   come after the clock of the PIT only because each first clears its RAM with 2048 e_stmw of 32
+#   registers, 18 clocks each (2 + n / 2, e200z4 core manual). Functional timing takes one clock for it,
+#   and the run then stops at a PIT without a clock.
 # - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
 #   there is no reset although nothing services it.
 schema: 1
 name: mpc5748g_hello_pll_interrupt
-description: Three PIT channels interrupt one core each, and core 0 one more by software.
+description: No LED blinks, because the interrupts select the wrong cores.
 
 devices:
   dut:
@@ -28,16 +34,13 @@ devices:
     firmware:
       path: target/firmware/mpc5748g/hello_pll_interrupt.elf
 
-duration: 4300ms
-timing: functional
+duration: 600ms
+timing: instruction-timed
 strict: true
 
 assertions:
-  - {id: ds4-first, requirements: [ACC-012], edge_count: {signal: dut.DS4, between: [20ms, 1000ms], edge: any, count: 0}}
-  - {id: ds4, requirements: [ACC-012], edge_order: {between: [20ms, 4300ms], order: [{signal: dut.DS4, edge: falling}, {signal: dut.DS4, edge: rising}, {signal: dut.DS4, edge: falling}, {signal: dut.DS4, edge: rising}]}}
-  - {id: ds4-width, requirements: [ACC-012], pulse_width: {signal: dut.DS4, level: low, between: [1100ms, 4300ms], equals: 1s, tolerance: 5us}}
-  - {id: ds5, requirements: [ACC-012], period: {signal: dut.DS5, between: [600ms, 4300ms], equals: 1s, tolerance: 5us}}
-  - {id: ds6, requirements: [ACC-012], period: {signal: dut.DS6, between: [300ms, 4300ms], equals: 500ms, tolerance: 5us}}
-  - {id: ds7-once, requirements: [ACC-012], edge_count: {signal: dut.DS7, between: [20ms, 4300ms], edge: any, count: 1}}
-  - {id: ds7-by-software, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS4, edge: rising, between: [3900ms, 4300ms]}}, within: 5us, signal: dut.DS7, edge: falling}}
+  - {id: ds4-off, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [20ms, 600ms], equals: dark}}
+  - {id: ds5-off, requirements: [ACC-012], level_throughout: {signal: dut.DS5, between: [20ms, 600ms], equals: dark}}
+  - {id: ds6-off, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [20ms, 600ms], equals: dark}}
+  - {id: ds7-off, requirements: [ACC-012], level_throughout: {signal: dut.DS7, between: [20ms, 600ms], equals: dark}}
   - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
