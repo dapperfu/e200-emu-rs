@@ -25,7 +25,7 @@ Prompt: Add github actions to create both a Windows 10/11 install and an Ubuntu 
 - [x] Build the Windows installer
 - [x] Add the release workflow, which keeps two releases
 - [x] Link the releases from the README
-- [ ] Link the releases from GitHub Pages
+- [x] Link the releases from GitHub Pages
 - [ ] Describe how to make a release
 
 ## Questions

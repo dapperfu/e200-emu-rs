@@ -44,7 +44,10 @@
 <h2 id="try">Try it in the browser</h2>
 <p>The <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/">DEVKIT-MPC5744P in a web page</a> runs this simulator as WebAssembly. It shows the board with its LEDs, buttons, potentiometer and CAN bus. Nothing is installed, and your firmware stays in the browser.</p>
 
-<h2 id="get">Get it</h2>
+<h2 id="install">Install it</h2>
+<p>Download the <a href="https://github.com/dapperfu/e200-emu-rs/releases/latest">latest release</a>: an installer for Windows 10 and 11, or a deb for Ubuntu 24.04 and 26.04, both for x86-64. The Windows installer is not signed, so Windows shows a warning. The last two versions are on the <a href="https://github.com/dapperfu/e200-emu-rs/releases">releases page</a>.</p>
+
+<h2 id="get">Build it</h2>
 <p>You need Rust 1.98.1. The example programs are in a submodule and contain ELF files.</p>
 <pre><code>git clone https://github.com/dapperfu/e200-emu-rs
 cd e200-emu-rs
