@@ -234,17 +234,26 @@ fn a_snapshot_continues_the_same_run() {
 #[test]
 fn can_frames_are_checked_and_listed_once() {
     let mut lab = demo();
-    assert!(lab.can_send("dut.CAN0", 0x800, false, false, &[]).is_err());
-    assert!(
-        lab.can_send("dut.CAN0", 0x800, true, false, &[0; 9])
-            .is_err()
-    );
-    assert!(lab.can_send("dut.CAN0", 1, false, true, &[1]).is_err());
-    lab.can_send("dut.CAN0", 0x7FF, false, false, &[1, 2])
-        .unwrap();
+    let mut send = |id, data: &[u8], flags: &[&str]| {
+        let flags: Vec<String> = flags.iter().map(|f| f.to_string()).collect();
+        lab.can_send("dut.CAN0", id, data, &flags)
+    };
+    assert!(send(0x800, &[], &[]).is_err());
+    assert!(send(0x800, &[0; 9], &["extended"]).is_err());
+    assert!(send(1, &[1], &["remote"]).is_err());
+    assert!(send(1, &[], &["remote", "fd"]).is_err());
+    assert!(send(1, &[0; 9], &["fd"]).is_err());
+    assert!(send(1, &[], &["brs"]).is_err());
+    assert!(send(1, &[], &["fast"]).is_err());
+    send(0x7FF, &[1, 2], &[]).unwrap();
+    send(1, &[3; 12], &["fd", "brs"]).unwrap();
     run(&mut lab, 10 * MS);
-    let v = lab.can_frames("dut.CAN0", "0").unwrap();
-    assert_eq!(v["next"], "2");
+    let mut v = lab.can_frames("dut.CAN0", "0").unwrap();
+    assert_eq!(v["next"], "3");
+    let fd = v["frames"].as_array_mut().unwrap().remove(1);
+    assert_eq!(fd["data"].as_array().unwrap().len(), 12);
+    let flags = ["fd", "brs", "esi"].map(|k| fd[k].as_bool().unwrap());
+    assert_eq!(flags, [true, true, false]);
     assert_eq!(
         (&v["frames"][0]["id"], &v["frames"][0]["source"]),
         (&0x7FF.into(), &"external".into())
@@ -254,7 +263,7 @@ fn can_frames_are_checked_and_listed_once() {
         (&0x123.into(), &"10000000000".into())
     );
     assert_eq!(
-        lab.can_frames("dut.CAN0", "2").unwrap()["frames"]
+        lab.can_frames("dut.CAN0", "3").unwrap()["frames"]
             .as_array()
             .unwrap()
             .len(),
@@ -385,4 +394,18 @@ fn firmware_runs() {
     let rows = lab.disassembly(0, None, 20).unwrap();
     let rows = rows["rows"].as_array().unwrap();
     assert!(rows.iter().any(|r| r["line"].is_u64()), "{rows:?}");
+}
+
+/// Verifies MEM-012, SAFE-002.
+#[test]
+fn a_faulty_memory_cell_shows_in_the_status() {
+    let mut lab = demo();
+    assert_eq!(lab.status()["memoryCellFaults"], serde_json::json!([]));
+    assert!(lab.fault_memory_cell(0x4000_0000, 3).is_err());
+    lab.fault_memory_cell(0x4000_0004, 1).unwrap();
+    run(&mut lab, MS);
+    assert_eq!(
+        lab.status()["memoryCellFaults"],
+        serde_json::json!([{"time": "0", "device": "dut", "address": 0x4000_0004, "wrongBits": 1}])
+    );
 }

@@ -164,6 +164,10 @@ impl Lab {
     pub fn fault(&mut self, kind: &str, endpoint: &str, other: &str, on: bool) -> Js<()> {
         js(self.0.fault(kind, endpoint, other, on))
     }
+    #[wasm_bindgen(js_name = faultMemoryCell)]
+    pub fn fault_memory_cell(&mut self, address: u32, wrong_bits: u8) -> Js<()> {
+        js(self.0.fault_memory_cell(address, wrong_bits))
+    }
     pub fn capture(&mut self, endpoints: Vec<String>) -> Js<Vec<u32>> {
         js(self.0.capture(&endpoints))
     }
@@ -178,15 +182,8 @@ impl Lab {
         js(self.0.can_frames(network, cursor)).map(|v| v.to_string())
     }
     #[wasm_bindgen(js_name = canSend)]
-    pub fn can_send(
-        &mut self,
-        network: &str,
-        id: u32,
-        extended: bool,
-        remote: bool,
-        data: &[u8],
-    ) -> Js<()> {
-        js(self.0.can_send(network, id, extended, remote, data))
+    pub fn can_send(&mut self, network: &str, id: u32, data: &[u8], flags: Vec<String>) -> Js<()> {
+        js(self.0.can_send(network, id, data, &flags))
     }
     pub fn snapshot(&self) -> Js<Vec<u8>> {
         js(self.0.snapshot())

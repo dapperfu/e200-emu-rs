@@ -19,8 +19,18 @@ export function wiring(ctx) {
     item("wires", `${net}: ${ends.join(" to ")}`, `Disconnect ${ends[1]}`, () => ctx.call("disconnect", ends[1]));
     ctx.refresh();
   });
-  $("fault-kind").onchange = () => { $("fault-other").hidden = $("fault-kind").value !== "short"; };
+  const cell = () => $("fault-kind").value === "memory-cell";
+  $("fault-kind").onchange = () => {
+    $("fault-other").hidden = $("fault-kind").value !== "short";
+    $("fault-end").hidden = $("fault-a").disabled = cell();
+    $("fault-cell").hidden = !cell();
+  };
   onSubmit("fault", async () => {
+    // The status shows these faults, because nothing here can take one back.
+    if (cell()) return ctx.guard(async () => {
+      await ctx.call("faultMemoryCell", parseNumber($("fault-address").value), Number($("fault-bits").value));
+      ctx.refresh();
+    });
     const kind = $("fault-kind").value, a = ctx.endpoint($("fault-a").value);
     const b = kind === "short" ? ctx.endpoint($("fault-b").value) : "";
     if (await ctx.call("fault", kind, a, b, true) === null) return;
@@ -69,8 +79,9 @@ export function can(ctx) {
   $("can-filter").oninput = show;
   $("can-clear").onclick = () => { frames = []; show(); };
   onSubmit("can-send", () => ctx.guard(async () => {
+    const flags = ["extended", "remote", "fd", "brs", "esi"].filter((f) => $(`can-${f}`).checked);
     const id = parseNumber($("can-id").value), data = parseBytes($("can-data").value);
-    await ctx.call("canSend", network(), id, $("can-extended").checked, $("can-remote").checked, data);
+    await ctx.call("canSend", network(), id, data, flags);
     await ctx.refresh();
   }));
   return {
