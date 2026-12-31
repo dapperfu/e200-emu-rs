@@ -43,14 +43,16 @@ fn blink5_toggles_board_pins() {
 }
 
 /// Every tracked program runs for 300 ms with the potentiometer in the middle, without an
-/// access that has no model.
+/// access that has no model and without an output function that has none.
 ///
 /// Reference: Req: ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
 #[test]
 fn every_program_runs() {
     for path in elf_files() {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let mut b = loaded(devkit(), &program(&path));
+        let mut config = devkit();
+        config.strict = true;
+        let mut b = loaded(config, &program(&path));
         let start = std::time::Instant::now();
         let stop = b.run_until(ms(300));
         let core = CoreRef {

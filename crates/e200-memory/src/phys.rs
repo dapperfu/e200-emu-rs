@@ -1,5 +1,6 @@
 use crate::{BusErrorKind, Width};
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
 
 const PAGE: u32 = 4096;
@@ -58,7 +59,49 @@ pub struct Memory {
     kind: MemoryKind,
     base: u32,
     size: u32,
-    pages: BTreeMap<u32, Page>,
+    pages: Pages,
+}
+
+/// The pages of a region by number, with `None` for pages never written.
+///
+/// Rationale: Every fetch and load looks up a page, so the lookup is an index. The stored form
+/// is a map of the pages that exist, which keeps snapshots small.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Pages(Vec<Option<Box<Page>>>);
+
+impl Pages {
+    fn get(&self, n: u32) -> Option<&Page> {
+        self.0.get(n as usize)?.as_deref()
+    }
+}
+
+impl Serialize for Pages {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let used = (0u32..)
+            .zip(&self.0)
+            .filter_map(|(n, p)| Some((n, p.as_deref()?)));
+        used.collect::<BTreeMap<u32, &Page>>().serialize(s)
+    }
+}
+impl<'de> Deserialize<'de> for Pages {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let used = BTreeMap::<u32, Page>::deserialize(d)?;
+        let count = used
+            .last_key_value()
+            .map_or(0, |(n, _)| n.saturating_add(1));
+        if count > MAX_REGION / PAGE {
+            return Err(D::Error::custom("a memory page is outside every region"));
+        }
+        let mut pages = vec![];
+        pages.resize_with(count as usize, || None);
+        for (n, p) in used {
+            if p.data.len() != PAGE as usize || p.valid.len() != (PAGE / GRANULE / 64) as usize {
+                return Err(D::Error::custom("a memory page has a wrong size"));
+            }
+            pages[n as usize] = Some(Box::new(p));
+        }
+        Ok(Pages(pages))
+    }
 }
 
 impl Memory {
@@ -72,7 +115,7 @@ impl Memory {
             kind,
             base,
             size,
-            pages: BTreeMap::new(),
+            pages: Pages::default(),
         })
     }
     pub fn base(&self) -> u32 {
@@ -86,7 +129,7 @@ impl Memory {
     }
     /// Host pages in use, for resource reports.
     pub fn resident_pages(&self) -> usize {
-        self.pages.len()
+        self.pages.0.iter().flatten().count()
     }
 
     pub fn contains(&self, addr: u32, len: u32) -> bool {
@@ -108,7 +151,7 @@ impl Memory {
     }
     fn byte(&self, off: u32) -> u8 {
         self.pages
-            .get(&(off / PAGE))
+            .get(off / PAGE)
             .and_then(|p| p.data.get((off % PAGE) as usize))
             .copied()
             .unwrap_or_else(|| self.fill())
@@ -116,15 +159,22 @@ impl Memory {
     fn granule_valid(&self, off: u32) -> bool {
         let g = off % PAGE / GRANULE;
         self.pages
-            .get(&(off / PAGE))
+            .get(off / PAGE)
             .and_then(|p| p.valid.get((g / 64) as usize))
             .is_some_and(|w| w >> (g % 64) & 1 == 1)
     }
     fn page(&mut self, off: u32) -> &mut Page {
         let fill = self.fill();
-        self.pages.entry(off / PAGE).or_insert_with(|| Page {
-            data: vec![fill; PAGE as usize],
-            valid: vec![0; (PAGE / GRANULE / 64) as usize],
+        let n = (off / PAGE) as usize;
+        let pages = &mut self.pages.0;
+        if pages.len() <= n {
+            pages.resize_with(n + 1, || None);
+        }
+        pages[n].get_or_insert_with(|| {
+            Box::new(Page {
+                data: vec![fill; PAGE as usize],
+                valid: vec![0; (PAGE / GRANULE / 64) as usize],
+            })
         })
     }
     fn put(&mut self, off: u32, v: u8) {
@@ -154,6 +204,11 @@ impl Memory {
         Ok(self.assemble(off, len))
     }
     fn assemble(&self, off: u32, len: u32) -> u64 {
+        let at = (off % PAGE) as usize;
+        let page = self.pages.get(off / PAGE);
+        if let Some(bytes) = page.and_then(|p| p.data.get(at..at + len as usize)) {
+            return bytes.iter().fold(0, |v, b| v << 8 | u64::from(*b));
+        }
         (0..len).fold(0, |v, i| v << 8 | u64::from(self.byte(off + i)))
     }
 
@@ -169,8 +224,15 @@ impl Memory {
         if self.tracks_ecc() && !full && !Self::granules(off, len).all(|g| self.granule_valid(g)) {
             return Err(BusErrorKind::DataError);
         }
-        for i in 0..len {
-            self.put(off + i, (data >> (8 * (len - 1 - i))) as u8);
+        let at = (off % PAGE) as usize;
+        let bytes = data.to_be_bytes();
+        let bytes = &bytes[8 - len as usize..];
+        if let Some(to) = self.page(off).data.get_mut(at..at + len as usize) {
+            to.copy_from_slice(bytes);
+        } else {
+            for (o, b) in (off..).zip(bytes) {
+                self.put(o, *b);
+            }
         }
         for g in Self::granules(off, len) {
             self.mark_valid(g);
@@ -220,7 +282,7 @@ impl Memory {
             .offset(addr, u64::from(len))
             .ok_or(MemoryError::OutOfRange)?;
         for o in off..off + len {
-            if self.pages.contains_key(&(o / PAGE)) {
+            if self.pages.get(o / PAGE).is_some() {
                 self.put(o, 0xFF);
             }
         }
@@ -246,7 +308,7 @@ impl Memory {
             ) => keep_functional,
         };
         if !keep {
-            self.pages.clear();
+            self.pages.0.clear();
         }
     }
 }

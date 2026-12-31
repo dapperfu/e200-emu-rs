@@ -211,7 +211,8 @@ fn parse_drive(level: &str) -> Control<Drive> {
 
 /// What can be selected, before any simulation exists.
 pub fn catalog() -> Value {
-    let (boards, packages) = targets();
+    // The definitions are part of the program and are tested, so they load.
+    let (boards, packages) = targets().unwrap_or_default();
     json!({"boards": boards, "packages": packages, "gaps": backend::gaps()})
 }
 
@@ -411,7 +412,7 @@ impl Lab {
         Ok(json!(rows))
     }
 
-    fn symbol(&self, address: u32) -> Option<&backend::Symbol> {
+    fn symbol(&self, address: u32) -> Option<backend::Symbol> {
         self.program.as_ref()?.symbol(address)
     }
 
@@ -447,7 +448,7 @@ impl Lab {
                 "address": at,
                 "bytes": bytes,
                 "text": text,
-                "symbol": self.symbol(at).filter(|s| s.address == at).map(|s| &s.name),
+                "symbol": self.symbol(at).filter(|s| s.address == at).map(|s| s.name),
                 "breakpoint": self.breakpoints.iter().any(|b| b.0 == core && b.1 == BreakKind::Execute && b.2 == at),
             }));
             // The scan from the symbol to the PC is bounded by the 4096 bytes allowed above.
@@ -523,7 +524,7 @@ impl Lab {
             "available": true,
             "file": at.map(|l| &l.file),
             "line": at.map(|l| l.line),
-            "symbol": self.symbol(pc).map(|s| &s.name),
+            "symbol": self.symbol(pc).map(|s| s.name),
             "text": text,
         }))
     }
@@ -787,7 +788,7 @@ impl Lab {
         if self.demo {
             return invalid("the demo is scripted and cannot run a scenario");
         }
-        let outcomes = json!(backend::run_scenario(self.sim.as_mut(), text)?);
+        let outcomes = json!(backend::run_scenario(self.program.as_ref(), text)?);
         self.outcomes = Some(outcomes.clone());
         Ok(outcomes)
     }
@@ -804,14 +805,7 @@ impl Lab {
             cursor = batch.next;
             edges.extend(batch.edges);
         }
-        let channels = self.sim.channels();
-        let mut analog = vec![false; channels.len()];
-        for e in edges.iter().filter(|e| e.microvolts.is_some()) {
-            if let Some(a) = analog.get_mut(e.channel as usize) {
-                *a = true;
-            }
-        }
-        backend::vcd(channels, &edges, &analog)
+        backend::vcd(self.sim.as_ref(), &edges)
     }
 
     /// Everything that describes this run, as JSON text.

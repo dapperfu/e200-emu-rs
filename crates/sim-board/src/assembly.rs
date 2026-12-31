@@ -2,7 +2,7 @@
 use crate::definition::{self as defs, Active, Board, Endpoint, Package, Pin, package};
 use sim_mcu::control::{Control, ControlError, DeviceConfig, Fidelity, SimConfig};
 use sim_mcu::definition::{self as silicon, DefinitionError, Device, PadKind as Kind};
-use sim_mcu::{Mcu, McuOptions, SignalKey, Surroundings, constant, port_signal};
+use sim_mcu::{DEAD, Mcu, McuOptions, SignalKey, Surroundings, constant, port_signal};
 use sim_nets::{Drive, Level, Logic, Rails, Strength, Thresholds};
 use sim_pads::{
     DriverMode, InputDef, InputId, InputSelect, InputSource, OutputSource, PadBank, PadConfig,
@@ -27,6 +27,10 @@ pub struct Unit {
     pub disabled: BTreeSet<(InputId, u8)>,
     /// GPIO outputs, which are low after reset, and all other outputs, which are off.
     pub signals: Vec<(SignalKey, Drive)>,
+    /// Output functions without a model, by MSCR and SSS.
+    pub undriven: BTreeMap<(u16, u8), String>,
+    /// Pads that can put out a clock: MSCR, SSS and signal.
+    pub clocks: BTreeMap<(u16, u8), SignalKey>,
     /// Jumpers set as the configuration asks.
     pub jumpers: BTreeSet<String>,
     /// Constant drives of board parts, by pad.
@@ -47,20 +51,27 @@ fn definition(errors: Vec<DefinitionError>) -> ControlError {
     }
 }
 
-/// Purpose: Find a board by the name `<name>-rev-<revision>`, such as `DEVKIT-MPC5744P-rev-E1`.
-/// Constraints: Case does not count. The bare name is enough only when the board has one
-/// revision: no revision is ever chosen silently.
-/// Reference: Req: BOARD-003, BOARD-004, plans/20261230_215228_e200-sim-parallel-build.md
-pub fn board(name: &str) -> Control<Board> {
+fn boards() -> Control<Vec<Board>> {
     let all = [
         defs::devkit_mpc5744p,
         defs::devkit_mpc5748g_rev_b,
         defs::devkit_mpc5748g_rev_d,
     ];
-    let boards = all.iter().map(|load| load().map_err(definition));
-    let mut boards: Vec<Board> = boards.collect::<Control<_>>()?;
-    let full = |b: &Board| format!("{}-rev-{}", b.file.name, b.file.revision);
-    let names: Vec<String> = boards.iter().map(full).collect();
+    all.iter().map(|load| load().map_err(definition)).collect()
+}
+
+/// Every name that [`board`] accepts, with its revision.
+pub fn board_names() -> Control<Vec<String>> {
+    Ok(boards()?.iter().map(Board::full_name).collect())
+}
+
+/// Purpose: Find a board by the name `<name>-rev-<revision>`, such as `DEVKIT-MPC5744P-rev-E1`.
+/// Constraints: Case does not count. The bare name is enough only when the board has one
+/// revision: no revision is ever chosen silently.
+/// Reference: Req: BOARD-003, BOARD-004, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn board(name: &str) -> Control<Board> {
+    let mut boards = boards()?;
+    let names: Vec<String> = boards.iter().map(Board::full_name).collect();
     if let Some(i) = names.iter().position(|n| n.eq_ignore_ascii_case(name)) {
         return Ok(boards.swap_remove(i));
     }
@@ -208,6 +219,8 @@ impl Unit {
             imcrs: BTreeMap::new(),
             disabled: BTreeSet::new(),
             signals: vec![],
+            undriven: BTreeMap::new(),
+            clocks: BTreeMap::new(),
             jumpers,
             parts: vec![],
             can: vec![],
@@ -237,6 +250,12 @@ impl Unit {
             let mut sources = BTreeMap::from([(0, source(gpio))]);
             for o in &p.out {
                 let key = layout.output(device, &o.module, &o.signal);
+                if key == DEAD {
+                    let function = format!("{}.{}", o.module, o.signal);
+                    self.undriven.insert((p.mscr, o.sss), function);
+                } else if layout.pad_clocks.values().any(|k| *k == key) {
+                    self.clocks.insert((p.mscr, o.sss), key);
+                }
                 outputs.insert(key);
                 sources.insert(o.sss, source(key));
             }
@@ -296,8 +315,16 @@ impl Unit {
             self.inputs.insert(i.imcr, id);
             self.imcrs.insert(id, i.imcr);
         }
-        self.signals
-            .extend(outputs.into_iter().map(|k| (k, Drive::Released)));
+        // The manuals give no level for a clock output while its clock is off.
+        let clocks: BTreeSet<SignalKey> = layout.pad_clocks.values().copied().collect();
+        self.signals.extend(outputs.into_iter().map(|k| {
+            let drive = if clocks.contains(&k) {
+                STOPPED
+            } else {
+                Drive::Released
+            };
+            (k, drive)
+        }));
         Ok(bank)
     }
 
@@ -414,6 +441,12 @@ impl Unit {
         names
     }
 }
+
+/// A clock output whose clock is off.
+pub const STOPPED: Drive = Drive::Active {
+    level: Level::Unknown,
+    strength: Strength::Strong,
+};
 
 /// The reset pin, the only dedicated signal with a model.
 pub const RESET: &str = "RESET_B";

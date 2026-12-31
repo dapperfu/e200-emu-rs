@@ -401,22 +401,25 @@ impl<A: FlashArray> C55fmc<A> {
     /// Whether the array can serve a read. A read of a busy partition sets RWE and must end
     /// with a bus error.
     pub fn read_allowed(&mut self, addr: u32) -> bool {
+        // Every instruction fetch comes here, and the flash is nearly always idle.
+        if self.is(DONE) {
+            return true;
+        }
         let addr = addr & !self.cfg.mirror;
         let partition = match self.block(addr) {
             Some(b) => b.partition,
             None => UTEST.partition,
         };
-        let busy = !self.is(DONE)
-            && if self.is(PGM) {
-                self.st.program.as_ref().is_some_and(|p| {
-                    let target = if p.utest { None } else { self.block(p.base) };
-                    target.map_or(UTEST.partition, |b| b.partition) == partition
-                })
-            } else {
-                self.erased_blocks()
-                    .iter()
-                    .any(|b| b.partition == partition)
-            };
+        let busy = if self.is(PGM) {
+            self.st.program.as_ref().is_some_and(|p| {
+                let target = if p.utest { None } else { self.block(p.base) };
+                target.map_or(UTEST.partition, |b| b.partition) == partition
+            })
+        } else {
+            self.erased_blocks()
+                .iter()
+                .any(|b| b.partition == partition)
+        };
         if busy {
             self.change(RWE, true);
         }

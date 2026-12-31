@@ -220,6 +220,6 @@ showStatus();
 const catalog = await ctx.call("catalog");
 model = scope(catalog?.gaps ?? []);
 if (catalog) {
-  const group = (label, kind, names) => el("optgroup", { label }, ...names.map((n) => el("option", { value: n, textContent: n, "data-kind": kind })));
+  const group = (label, kind, names) => el("optgroup", { label }, ...names.map((n) => el("option", { value: n, textContent: n.replace("-rev-", " Rev "), "data-kind": kind })));
   $("target").replaceChildren(group("Boards", "board", catalog.boards), group("Device packages", "package", catalog.packages));
 }

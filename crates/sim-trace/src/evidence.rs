@@ -39,7 +39,7 @@ pub struct Evidence {
     pub firmware: Vec<FirmwareRecord>,
     pub fidelity: String,
     pub strict: bool,
-    /// False once a debugger changed guest state.
+    /// False once a debugger changed guest state or something without a model was used.
     pub qualifying: bool,
     /// The effective configuration, in path order.
     pub settings: Vec<Setting>,

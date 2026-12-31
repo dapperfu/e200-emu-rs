@@ -10,7 +10,7 @@
 //! Each step settles all nets and all signals between blocks before the next one starts.
 //!
 //! Reference: Req: TIME-001, TIME-004, TIME-005, TIME-006, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
-use crate::assembly::{Place, RESET, Unit};
+use crate::assembly::{Place, RESET, STOPPED, Unit, board};
 use crate::hits::{Hits, Probe};
 use crate::network::{Member, Network};
 use crate::snapshot;
@@ -18,7 +18,7 @@ use e200_core::{Core, RunState, Watchpoint};
 use e200_isa::{Decoder, Op};
 use e200_memory::Width;
 use serde::{Deserialize, Serialize};
-use sim_kernel::{Phase, Scheduler, SimTime};
+use sim_kernel::{Phase, Scheduler, SimTime, TickClock};
 use sim_mcu::control::*;
 use sim_mcu::{Outgoing, PadSetting, Pause, Saved};
 use sim_nets::{
@@ -31,7 +31,7 @@ use sim_pads::{
 };
 use sim_peripherals::CapabilityStatus;
 use sim_peripherals::comms::can::{self, CanRequest};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::{Debug, Display};
 
 /// Trace events kept.
@@ -89,6 +89,30 @@ pub(crate) struct World {
     /// A debugger changed the guest.
     dirty: bool,
     hits: Vec<Hits>,
+    clocks: Vec<PinClock>,
+}
+
+/// A clock that a device offers to its pads.
+///
+/// Purpose: Show a clock at a pin without paying for its edges in every run.
+/// Rationale: The level is a function of the time alone. Edges are made only while `live`: a
+/// pad puts the clock out and a channel, an input buffer, another endpoint or a fault can tell.
+/// Otherwise the level is brought up to date when a run ends, so that observation changes
+/// nothing else.
+/// Assumptions: The duty cycle is one half, and the clock starts with its low half when its
+/// rate changes. The manuals give neither.
+/// Reference: MPC5744PRM Rev. 6, 27.3.28 to 27.3.30
+/// Reference: Req: MCU-013, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Serialize, Deserialize)]
+struct PinClock {
+    device: usize,
+    signal: u32,
+    /// Ticks at twice the rate, one for each edge.
+    clock: Option<TickClock>,
+    shown: Option<u64>,
+    /// Pads that put it out, and whether the input buffer of the pad is on.
+    pads: Vec<(PadId, bool)>,
+    live: bool,
 }
 
 /// Purpose: Run any number of devices, boards and networks on one virtual time.
@@ -113,6 +137,7 @@ enum Turn {
     Own,
     Device(usize),
     Can(usize),
+    Clock(usize),
 }
 
 /// The core whose instruction starts first.
@@ -134,7 +159,14 @@ fn odd(e: impl Debug) -> ControlError {
 }
 
 impl Bench {
-    pub fn new(config: SimConfig) -> Control<Self> {
+    /// Purpose: Build the devices, boards and nets of a configuration.
+    /// Constraints: `config` afterwards returns each board with its revision, whatever form the
+    /// caller used, so that every record of a run names the revision.
+    /// Reference: Req: BOARD-004, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn new(mut config: SimConfig) -> Control<Self> {
+        for name in config.devices.iter_mut().filter_map(|d| d.board.as_mut()) {
+            *name = board(name)?.full_name();
+        }
         if config.strict && !config.allow_unmodeled.is_empty() {
             return Err(ControlError::Strict {
                 operation: "ranges where unmodeled registers read as zero".into(),
@@ -165,6 +197,7 @@ impl Bench {
                 held: vec![],
                 dirty: false,
                 hits: vec![],
+                clocks: vec![],
             },
             units: vec![],
             banks: vec![],
@@ -223,6 +256,15 @@ impl Bench {
         w.hits.push(Hits::default());
         let cores = (0..unit.mcu.cores()).filter_map(|n| unit.mcu.core(n));
         let decoders = cores.map(|core| Decoder::new(core.profile(), true));
+        let clocks: BTreeSet<u32> = unit.clocks.values().copied().collect();
+        w.clocks.extend(clocks.into_iter().map(|signal| PinClock {
+            device: index,
+            signal,
+            clock: None,
+            shown: None,
+            pads: vec![],
+            live: false,
+        }));
         self.decoders.push(decoders.collect());
         self.banks.push(bank);
         self.resets.push(reset);
@@ -345,9 +387,23 @@ impl Bench {
                 fabric.set_signal(now, bank, SignalId(signal), drive)
             }
             Outgoing::Pad { mscr, config } => match unit.pads.get(&mscr) {
-                Some(pad) => fabric.configure(now, bank, *pad, pad_config(config)),
+                Some(pad) => {
+                    let pad = *pad;
+                    let r = fabric.configure(now, bank, pad, pad_config(config));
+                    self.spread(r);
+                    return self.selected(now, i, mscr, pad, config);
+                }
                 None => return,
             },
+            Outgoing::Clock { signal, rate } => {
+                let mut clocks = self.world.clocks.iter_mut();
+                if let Some(c) = clocks.find(|c| (c.device, c.signal) == (i, signal)) {
+                    let double = rate.and_then(|r| r.multiplied_by(2));
+                    c.clock = double.map(|r| TickClock::new(now, r));
+                    c.shown = None;
+                }
+                fabric.set_signal(now, bank, SignalId(signal), STOPPED)
+            }
             Outgoing::Input {
                 imcr,
                 select,
@@ -374,6 +430,93 @@ impl Bench {
             }
         };
         self.spread(r);
+    }
+
+    /// Purpose: Notice an output function without a model, and a clock at a pad.
+    /// Rationale: A pad that floats because of a gap in the simulator looks like a fault of the
+    /// program. A strict run stops. Any other run goes on, but does not qualify as evidence.
+    /// Constraints: The function that a pad has from reset, such as the JTAG output TDO, is no
+    /// choice of the program. The capability list names it.
+    /// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+    fn selected(&mut self, now: SimTime, i: usize, mscr: u16, pad: PadId, config: PadSetting) {
+        let key = (mscr, config.source);
+        let on = config.output_enable;
+        let mut idle = vec![];
+        for c in self.world.clocks.iter_mut().filter(|c| c.device == i) {
+            c.pads.retain(|p| p.0 != pad);
+            if on && self.units[i].clocks.get(&key) == Some(&c.signal) {
+                c.pads.push((pad, config.input_enable || config.analog));
+            }
+            if c.pads.is_empty() && c.shown.take().is_some() {
+                idle.push(SignalId(c.signal));
+            }
+        }
+        for signal in idle {
+            let fabric = &mut self.world.fabric;
+            let r = fabric.set_signal(now, self.banks[i], signal, STOPPED);
+            self.spread(r);
+        }
+        self.watch_clocks();
+        self.show_clocks(now);
+        let bank = self.world.fabric.bank(self.banks[i]);
+        let reset = bank.and_then(|b| b.def(pad)).map(|d| &d.reset);
+        let by_reset = reset.is_some_and(|r| r.select == config.source && r.output_enable);
+        let undriven = self.units[i].undriven.get(&key);
+        let Some(function) = undriven.filter(|_| on && !by_reset) else {
+            return;
+        };
+        let name = self.pad_name(i, pad);
+        let sss = config.source;
+        let text = format!("the output function {function} (SSS {sss}) has no model");
+        if self.config.strict {
+            let message = self.explain(i, &format!("{name}: {text}"));
+            self.broken
+                .get_or_insert(StopReason::Unsupported { message });
+        } else {
+            self.world.dirty = true;
+            self.note(now, name, text);
+        }
+    }
+
+    /// Finds the clocks whose edges something can notice.
+    fn watch_clocks(&mut self) {
+        let w = &mut self.world;
+        let nets = w.fabric.nets();
+        let faults = nets.faults().next().is_some();
+        for c in &mut w.clocks {
+            let bank = self.banks[c.device];
+            c.live = c.pads.iter().any(|(pad, input)| {
+                let Some(pin) = w.fabric.pin(bank, *pad) else {
+                    return false;
+                };
+                let net = nets.attached_net(pin);
+                let joined = net.map_or(&[][..], |n| nets.joined_nets(n));
+                let watched = w.targets.iter().any(|t| match t {
+                    Target::Net(n) => joined.contains(n),
+                    Target::Pin { pin: p, .. } => *p == pin,
+                });
+                let alone = |n| nets.observers(Node::Net(n)).iter().all(|e| *e == pin);
+                *input || faults || watched || joined.len() > 1 || !net.is_none_or(alone)
+            });
+        }
+    }
+
+    /// Brings the clocks at the pins to their level at `now`.
+    fn show_clocks(&mut self, now: SimTime) {
+        for n in 0..self.world.clocks.len() {
+            let c = &mut self.world.clocks[n];
+            let Some(tick) = c.clock.map(|k| k.ticks_at(now)) else {
+                continue;
+            };
+            if c.pads.is_empty() || c.shown == Some(tick) {
+                continue;
+            }
+            c.shown = Some(tick);
+            let (bank, signal) = (self.banks[c.device], SignalId(c.signal));
+            let drive = Drive::strong(tick % 2 == 1);
+            let r = (self.world.fabric).set_signal(now, bank, signal, drive);
+            self.spread(r);
+        }
     }
 
     /// Settles a change of the nets that did not come from a pad.
@@ -535,6 +678,11 @@ impl Bench {
     // Time
 
     fn apply(&mut self, now: SimTime, stimulus: Stimulus) {
+        self.change(now, stimulus);
+        self.watch_clocks();
+        self.show_clocks(now);
+    }
+    fn change(&mut self, now: SimTime, stimulus: Stimulus) {
         let nets = self.world.fabric.nets_mut();
         let r = match stimulus {
             Stimulus::Drive(end, drive) => nets.set_drive(now, end, drive),
@@ -594,7 +742,12 @@ impl Bench {
         let units = units.filter_map(|(i, u)| Some((u.mcu.next_event()?, Turn::Device(i))));
         let can = self.world.networks.iter().enumerate();
         let can = can.filter_map(|(i, n)| Some((n.next_event()?, Turn::Can(i))));
-        own.into_iter().chain(units).chain(can).min()
+        let clocks = self.world.clocks.iter().enumerate();
+        let clocks = clocks.filter(|(_, c)| c.live).filter_map(|(i, c)| {
+            let edge = c.clock?.edge(c.shown.map_or(0, |s| s + 1)).ok()?;
+            Some((edge, Turn::Clock(i)))
+        });
+        (own.into_iter().chain(units).chain(can).chain(clocks)).min()
     }
 
     fn run_event(&mut self, now: SimTime, turn: Turn) {
@@ -605,6 +758,7 @@ impl Bench {
                 Err(e) => self.internal(format!("{e:?}")),
             },
             Turn::Device(i) => self.units[i].mcu.run_event(now),
+            Turn::Clock(_) => self.show_clocks(now),
             Turn::Can(n) => {
                 let units = &self.units;
                 let name = |(d, slot): Member| {
@@ -667,6 +821,9 @@ impl Bench {
         if left == 0 {
             return StopReason::InstructionLimit;
         }
+        self.watch_clocks();
+        self.show_clocks(self.world.now);
+        self.drain(self.world.now);
         loop {
             if let Some(reason) = self.broken.clone() {
                 return reason;
@@ -810,6 +967,8 @@ impl Bench {
         }
     }
     fn finish(&mut self, reason: StopReason) -> StopReason {
+        self.show_clocks(self.world.now);
+        self.drain(self.world.now);
         self.world.state = match reason {
             StopReason::Unsupported { .. } | StopReason::Internal { .. } => SimState::Error,
             StopReason::Breakpoint { .. } | StopReason::Watchpoint { .. } => SimState::Halted,
@@ -831,6 +990,10 @@ impl Bench {
     fn present(&mut self, i: usize) {
         let now = self.world.now;
         let bank = self.banks[i];
+        for c in self.world.clocks.iter_mut().filter(|c| c.device == i) {
+            (c.clock, c.shown, c.live) = (None, None, false);
+            c.pads.clear();
+        }
         let r = self.world.fabric.reset(now, bank);
         self.spread(r);
         for (signal, drive) in self.units[i].signals.clone() {
@@ -1027,6 +1190,15 @@ impl SimControl for Bench {
             for alias in u.names() {
                 let info = self.endpoint_info(format!("{}.{alias}", u.name));
                 d.endpoints.push(info);
+            }
+            if !u.clocks.is_empty() {
+                d.capabilities.push((
+                    format!("{}.clock output pins", u.name),
+                    "partial".into(),
+                    "assumed: a duty cycle of one half, a start with the low half, and an \
+                     unknown level while the clock is off"
+                        .into(),
+                ));
             }
             for c in u.mcu.sys.capabilities() {
                 let status = match c.status {

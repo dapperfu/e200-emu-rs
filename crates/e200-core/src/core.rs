@@ -602,8 +602,8 @@ impl Core {
     /// Reference: e200z4RM Rev. 0, 2.4.11
     /// Reference: Req: CPU-008, IMPL-007, plans/20261230_215228_e200-sim-parallel-build.md
     fn legal(&self, op: &Op) -> Result<(), Exception> {
-        let off = op.def.mnemonic.ends_with("rfdi")
-            && !debug_apu(self.sys.model, self.sys.get(num::HID0));
+        let off = !debug_apu(self.sys.model, self.sys.get(num::HID0))
+            && op.def.mnemonic.ends_with("rfdi");
         if off { Err(Exception::Illegal) } else { Ok(()) }
     }
 

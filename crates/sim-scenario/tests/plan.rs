@@ -258,9 +258,9 @@ fn references_and_ranges_are_checked() {
     refused(&format!("assertions: [{twice}, {twice}]\n"), "used twice");
     let board = |name: &str| HEAD.replace("DEVKIT-MPC5744P", name);
     let one = |text: String| errors(&text)[0].to_string();
-    assert!(one(board("DEVKIT-MPC5748G")).contains("has several revisions"));
+    assert!(one(board("DEVKIT-MPC5748G")).contains("has the revisions B and D"));
     assert!(one(board("DEVKIT-MPC5748G-rev-D")).contains("the board carries MPC5748G"));
-    assert!(one(board("OTHER")).contains("board `OTHER` is not known"));
+    assert!(one(board("OTHER")).contains("no board 'OTHER'"));
     assert!(one(HEAD.replace("100ms", "0ms")).contains("duration must be above zero"));
 }
 

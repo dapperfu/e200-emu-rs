@@ -124,7 +124,7 @@ impl<'a> Env<'a> {
         let next = pc.wrapping_add(2);
         let mut second = page;
         second.real = page.real.wrapping_add(2);
-        if next & (PAGE - 1) == 0 || self.sys.mpu.is_some() {
+        if next & (PAGE - 1) == 0 || self.sys.mpu.as_ref().is_some_and(Mpu::enabled) {
             second = self
                 .sys
                 .translate(cpu, next, 2, Permission::Execute)

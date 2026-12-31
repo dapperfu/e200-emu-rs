@@ -2,7 +2,7 @@
 
 A page that runs the simulator in the browser. The engine is the same Rust code as in the native build, compiled to WebAssembly. There is no server part.
 
-**State of this build:** the page works with the scripted demo only. The device model, the ELF and DWARF reader and the scenario engine are not connected yet. The page says so when you try to use them, and lists them under Model scope.
+The scripted demo needs no firmware. A board or a bare package runs your own ELF file.
 
 ## Build and open
 
@@ -72,16 +72,9 @@ The worker takes `{id, method, args}` and answers `{id, result}` or `{id, error}
 - An error is an object with `kind` and `message`. The kinds follow `ControlError`.
 - After a panic the engine is unusable. The page reports the message and starts a new worker for the next simulation.
 
-### Connecting the missing parts
+### Scenarios
 
-Change only `backend.rs`, then remove the matching line from `gaps`:
-
-| Function | To be provided by |
-|---|---|
-| `build` | the simulation of `sim-board` |
-| `load_elf`, `Program` | `e200-debug` |
-| `check_scenario`, `run_scenario` | `sim-scenario` |
-| `vcd` | `sim-trace`, in place of the small writer here |
+A scenario runs in a simulation of its own, so it does not touch the one on the page. A browser cannot open the firmware path in the file, so load the program first. The runner compares it with the SHA-256 in the scenario. The page cannot pause a scenario.
 
 ## Tests
 

@@ -94,6 +94,10 @@ pub struct Board {
 }
 
 impl Board {
+    /// Name with the revision, such as `DEVKIT-MPC5744P-rev-E1`.
+    pub fn full_name(&self) -> String {
+        format!("{}-rev-{}", self.file.name, self.file.revision)
+    }
     pub fn load(
         board: Text<'_>,
         package: Text<'_>,
