@@ -1,0 +1,298 @@
+//! Skipping the rounds of an idle loop must not change anything. Each program runs with and without
+//! it, and in slices of random length. The snapshots hold registers, memory, devices, edges, trace,
+//! and the count of every instruction, and must be equal byte for byte.
+//!
+//! Reference: Req: TIME-004, TIME-011, SNAP-001, plans/20261230_215228_e200-sim-parallel-build.md
+mod support;
+use sim_board::Bench;
+use sim_kernel::SimTime;
+use sim_mcu::control::*;
+use sim_nets::Drive;
+use std::path::{Path, PathBuf};
+use support::*;
+
+/// Xorshift, 64 bits.
+struct Random(u64);
+impl Random {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % n
+    }
+}
+
+/// Drives a switch at times that fit no instruction.
+fn switch(b: &mut Bench, end: SimTime) {
+    let known = |name| b.observe(name).is_ok();
+    let switch = if known("dut.SW1") {
+        "dut.SW1"
+    } else {
+        "dut.SW2"
+    };
+    let mut random = Random(0x5EED);
+    let mut t = 0;
+    for n in 0..12 {
+        t += random.below(end.0 / 8);
+        b.drive(
+            "finger",
+            switch,
+            Drive::strong(n % 2 == 0),
+            Some(SimTime(t)),
+        )
+        .unwrap();
+    }
+}
+
+/// Some programs have no boot header.
+fn with(config: SimConfig, image: &Image) -> Bench {
+    let mut b = Bench::new(config).unwrap();
+    if b.load("dut", image, BootMode::BootHeader).is_err() {
+        b.load("dut", image, BootMode::Entry).unwrap();
+    }
+    b
+}
+
+fn compare(name: &str, config: &SimConfig, image: &Image, pins: &[&str], end: SimTime) -> Bench {
+    let start = |skip| {
+        let mut b = with(config.clone(), image);
+        b.skip_idle(skip);
+        b.set_trace(TraceSelect {
+            interrupts: true,
+            ..TraceSelect::default()
+        });
+        let pins: Vec<String> = pins.iter().map(|p| format!("dut.{p}")).collect();
+        b.capture(&pins).unwrap();
+        switch(&mut b, end);
+        b
+    };
+    let mut plain = start(false);
+    assert_eq!(plain.run_until(end), Ok(StopReason::TimeReached), "{name}");
+    let expected = plain.snapshot().unwrap();
+
+    let mut skipping = start(true);
+    skipping.run_until(end).unwrap();
+    assert!(skipping.snapshot().unwrap() == expected, "{name}: skipping");
+    assert_eq!(skipping.coverage(), plain.coverage(), "{name}");
+
+    for seed in 1..=2 {
+        let mut random = Random(seed * 0x9E37_79B9);
+        let mut sliced = start(true);
+        while sliced.now() < end {
+            // From picoseconds to milliseconds.
+            let longest = 10u64.pow(random.below(10) as u32 + 1);
+            let next = sliced.now().0 + random.below(longest) + 1;
+            // Now and then the slice is a number of instructions.
+            if random.below(4) == 0 {
+                let core = CoreRef {
+                    device: "dut".into(),
+                    core: 0,
+                };
+                let n = random.below(3000) + 1;
+                let before = sliced.retired(&core).unwrap();
+                let stop = sliced.run_instructions(&core, n, end).unwrap();
+                let done = sliced.retired(&core).unwrap() - before;
+                match stop {
+                    StopReason::InstructionLimit => assert_eq!(done, n, "{name}"),
+                    _ => assert_eq!((stop, sliced.now()), (StopReason::TimeReached, end)),
+                }
+            } else {
+                sliced.run_until(SimTime(next).min(end)).unwrap();
+            }
+        }
+        assert!(
+            sliced.snapshot().unwrap() == expected,
+            "{name}: slices {seed}"
+        );
+    }
+    plain
+}
+
+fn small(words: &[u32]) -> Image {
+    Image {
+        entry: 0x0100_0000,
+        segments: vec![Segment {
+            address: 0x0100_0000,
+            data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+            zero_fill: 0,
+        }],
+        sha256: [7; 32],
+    }
+}
+
+/// The words come from powerpc-eabivle-as 4.9. With `branch` = 0xE806 the program calls a function
+/// that writes the same words to its stack each time. With 0xE80E it counts down in memory.
+fn memory(branch: u32) -> [u32; 14] {
+    [
+        0x7028_E000,           // e_lis r1,0x4000
+        0x7020_C100,           // e_or2i r1,0x0100
+        0x1B01_0900,           // e_stmw r24,0(r1)
+        branch << 16 | 0x1821, // se_b main or delay; same: e_stwu r1,-16(r1)
+        0x06F0_5021,           // e_lwz r1,0(r1)
+        0x0000_0004,           // se_blr
+        0x1C21_0010,           // main: e_add16i r1,r1,16
+        0x79FF_FFF3,           // idle: e_bl same
+        0x5081_FFF8,           // e_lwz r4,-8(r1)
+        0xD041_E8FB,           // se_stw r4,0(r1); se_b idle
+        0x70C0_0064,           // delay: e_li r6,100
+        0xD161_2406,           // again: se_stw r6,4(r1); se_subi r6,1
+        0x2A06_E2FD,           // se_cmpi r6,0; se_bne again
+        0xE8FA_4400,           // se_b delay; se_nop
+    ]
+}
+
+#[test]
+fn small_loops() {
+    // Built to break the search. While bit 8 of the timer is 0, the loop leaves all registers as
+    // they were, but each round reads another time.
+    let timer = [
+        0x707F_E406, // e_lis r3,0xFC06
+        0x7070_C000, // e_or2i r3,0x8000         STM_0
+        0x4814_5483, // se_li r4,1; e_stw r4,0(r3)   CR: TEN
+        0x0000_5083, // loop: e_lwz r4,4(r3)     CNT
+        0x0004_1884, // e_andi. r4,r4,0x100
+        0xC901_E602, // se_beq over
+        0x200E_4804, // se_addi r30,1; over: se_li r4,0
+        0x2A04_E8F8, // se_cmpi r4,0; se_b loop
+    ];
+    // The switch changes in the middle of a round, and the loop writes the same level each time.
+    let pin = [
+        0x707F_E7FC, // e_lis r3,0xFFFC          SIUL2
+        0x7080_E200, // e_lis r4,0x0200          OBE
+        0x5483_02EC, // e_stw r4,0x2EC(r3)       MSCR43 = PC11
+        0x70A0_E008, // e_lis r5,0x0008          IBE
+        0x54A3_03B0, // e_stw r5,0x3B0(r3)       MSCR92 = PF12
+        0x30C3_155C, // loop: e_lbz r6,0x155C(r3)  GPDI92
+        0x34C3_132B, // e_stb r6,0x132B(r3)      GPDO43
+        0xE8FC_4400, // se_b loop; se_nop
+    ];
+    // Counts in memory, with the same registers after each round.
+    let count = [
+        0x7028_E000, // e_lis r1,0x4000
+        0x1B81_0900, // e_stmw r28,0(r1)
+        0xC041_2004, // loop: se_lwz r4,0(r1); se_addi r4,1
+        0xD041_4804, // se_stw r4,0(r1); se_li r4,0
+        0xE8FC_4400, // se_b loop; se_nop
+    ];
+    let (idle, delay) = (memory(0xE806), memory(0xE80E));
+    let programs: [(&str, &[u32]); 5] = [
+        ("idle", &idle),
+        ("delay", &delay),
+        ("timer", &timer),
+        ("pin", &pin),
+        ("count", &count),
+    ];
+    for (name, words) in programs {
+        for fidelity in [Fidelity::Functional, Fidelity::InstructionTimed] {
+            let mut config = devkit();
+            config.fidelity = fidelity;
+            let b = compare(name, &config, &small(words), &["PC11"], ms(3));
+            let core = b.describe().cores[0].0.clone();
+            let pc = b.read_register(&core, Register::Pc).unwrap();
+            assert!(
+                (0x0100_0000..0x0100_0040).contains(&pc),
+                "{name}: an exception"
+            );
+            let counted = b.read_register(&core, Register::Gpr(30)).unwrap();
+            assert_eq!(counted > 0, name == "timer", "{name}");
+            assert_eq!(b.edges(0, 100).edges.len() > 5, name == "pin", "{name}");
+        }
+    }
+}
+
+/// Without skipping, an hour of an idle loop would take an hour or more.
+#[test]
+fn an_idle_hour_is_short() {
+    let mut config = devkit();
+    config.fidelity = Fidelity::Functional;
+    let mut b = with(config, &small(&memory(0xE806)));
+    b.run_until(ms(3_600_000)).unwrap();
+    let core = b.describe().cores[0].0.clone();
+    // One instruction in each cycle of 16 MHz.
+    assert_eq!(b.retired(&core), Ok(3_600 * 16_000_000));
+}
+
+#[test]
+fn every_tracked_program() {
+    for path in elf_files() {
+        on_the_devkit(&path);
+    }
+}
+
+/// Programs that tools/firmware/build.sh builds. The FreeRTOS one spends its time in an idle loop.
+#[test]
+fn built_programs() {
+    for name in [
+        "HeartBeatCAN",
+        "Hello_World",
+        "Hello_World_FreeRTOS",
+        "Hello_World_PLL_Interrupt",
+        "RGB_LED_Blink",
+    ] {
+        if let Some(path) = built(&format!("elf/{name}.elf")) {
+            on_the_devkit(&path);
+        }
+    }
+}
+
+fn on_the_devkit(path: &Path) {
+    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+    let pins = ["LED_RED", "LED_GREEN", "LED_BLUE", "PD9"];
+    compare(&name, &devkit(), &program(path), &pins, ms(100));
+}
+
+#[test]
+fn programs_with_three_cores() {
+    let config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
+    for name in ["hello", "hello_pll", "sema4"] {
+        if let Some(path) = built(&format!("mpc5748g/{name}.elf")) {
+            let pins = ["DS4", "DS6", "DS8", "DS11"];
+            // Beyond the first watchdog reset of hello.
+            compare(name, &config, &program(&path), &pins, ms(23));
+        }
+    }
+}
+
+fn built(name: &str) -> Option<PathBuf> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/firmware");
+    let path = Path::new(root).join(name);
+    if !path.exists() {
+        not_run(&format!("{} was not built", path.display()));
+        return None;
+    }
+    Some(path)
+}
+
+/// A breakpoint or watchpoint in the loop stops at the same instruction and time.
+#[test]
+fn breakpoints_in_an_idle_loop() {
+    // The call, and the word that `same` stores.
+    for (kind, address) in [
+        (BreakKind::Execute, 0x0100_001C),
+        (BreakKind::Write, 0x4000_0100),
+        (BreakKind::Read, 0x4000_0108),
+    ] {
+        let stops = [false, true].map(|skip| {
+            let mut b = with(devkit(), &small(&memory(0xE806)));
+            b.skip_idle(skip);
+            b.run_until(ms(1)).unwrap();
+            let core = b.describe().cores[0].0.clone();
+            b.set_breakpoint(&core, kind, address, 4).unwrap();
+            [2, 3].map(|t| (b.run_until(ms(t)), b.now(), b.retired(&core)))
+        });
+        assert_eq!(stops[0], stops[1]);
+        for (stop, ..) in &stops[0] {
+            let stop = stop.as_ref().unwrap();
+            let execute = matches!(stop, StopReason::Breakpoint { .. });
+            let access = matches!(stop, StopReason::Watchpoint { .. });
+            assert!(
+                if kind == BreakKind::Execute {
+                    execute
+                } else {
+                    access
+                },
+                "{stop:?}"
+            );
+        }
+    }
+}

@@ -8,6 +8,7 @@ mod factory;
 pub mod fake;
 mod layout;
 mod mcu;
+mod repeat;
 mod system;
 mod unit;
 pub mod wiring;

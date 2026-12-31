@@ -17,6 +17,7 @@ use crate::control::{BootMode, Fidelity, Image};
 use crate::definition::Device;
 use crate::factory::{self, Surroundings};
 use crate::layout::slot;
+use crate::repeat::Search;
 use crate::system::{CoreOp, Outgoing, State, System};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_core::{
@@ -72,6 +73,9 @@ pub enum Pause {
 pub trait Observer {
     /// Called before each instruction with its address and the clock edge where it starts.
     fn instruction(&mut self, _core: u8, _pc: u32, _clock: &TickClock, _tick: u64) {}
+    /// The instructions at `path` run `times` more times. Not called while `instruction` has to
+    /// see each time.
+    fn repeat(&mut self, _core: u8, _path: &[u32], _times: u64) {}
     fn interrupt(&mut self, _core: u8, _taken: &Taken, _time: SimTime) {}
 }
 /// Records nothing.
@@ -89,6 +93,8 @@ pub struct Mcu {
     mode: BootMode,
     entry: u32,
     pub boot: Option<BootInfo>,
+    /// Skip the rounds of an idle loop that change nothing.
+    pub skip_idle: bool,
 }
 
 /// Bus of a step that takes an interrupt. The step makes no access.
@@ -166,6 +172,7 @@ impl Mcu {
             mode: BootMode::BootHeader,
             entry: 0,
             boot: None,
+            skip_idle: true,
         })
     }
 
@@ -444,9 +451,23 @@ impl Mcu {
         let last = clock.ticks_at(SimTime(limit.0 - 1));
         let mut retired = 0;
         let mut pause = Pause::Continue;
+        let mut search = Search::default();
         while lane.tick <= last && retired < instructions {
+            if self.skip_idle
+                && let Some(round) = search.step(&lane.core, self.sys.outside(lane.tick))
+            {
+                // At least one instruction is left, so that the run ends as usual.
+                let length = round.path.len() as u64;
+                let times = (last - lane.tick) / round.ticks;
+                let times = times.min((instructions - retired - 1) / length);
+                lane.core.repeated(times * length, times * round.ticks);
+                observer.repeat(n as u8, &round.path, times);
+                lane.tick += times * round.ticks;
+                retired += times * length;
+            }
             self.sys.set_tick(clock, lane.tick);
             let r: StepResult = if lane.core.interrupt_pending() {
+                self.sys.interfere();
                 lane.core
                     .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
             } else {
@@ -454,6 +475,8 @@ impl Mcu {
                 let r = lane.core.step_with(&mut self.sys, &mut Autovector);
                 if r.retired {
                     observer.instruction(n as u8, pc, &clock, lane.tick);
+                } else {
+                    self.sys.interfere();
                 }
                 r
             };

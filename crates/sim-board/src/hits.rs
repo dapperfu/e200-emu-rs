@@ -21,7 +21,7 @@ pub struct Hits {
 }
 
 impl Hits {
-    fn count(&mut self, core: u8, pc: u32) {
+    fn count(&mut self, core: u8, pc: u32, times: u64) {
         let key = (core, pc >> 12);
         let page = match self.last {
             Some((k, page)) if k == key => page,
@@ -34,7 +34,7 @@ impl Hits {
                 page
             }
         };
-        self.counts[page][pc as usize >> 1 & (PAGE - 1)] += 1;
+        self.counts[page][pc as usize >> 1 & (PAGE - 1)] += times;
     }
     /// Core, address and count of every executed instruction.
     pub fn iter(&self) -> impl Iterator<Item = (u8, u32, u64)> + '_ {
@@ -54,7 +54,12 @@ pub struct Probe<'a> {
 
 impl Observer for Probe<'_> {
     fn instruction(&mut self, core: u8, pc: u32, _: &TickClock, _: u64) {
-        self.hits.count(core, pc);
+        self.hits.count(core, pc, 1);
+    }
+    fn repeat(&mut self, core: u8, path: &[u32], times: u64) {
+        for pc in path {
+            self.hits.count(core, *pc, times);
+        }
     }
     fn interrupt(&mut self, _: u8, taken: &Taken, time: SimTime) {
         if let Some(t) = &mut self.taken {

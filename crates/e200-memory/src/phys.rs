@@ -224,6 +224,11 @@ impl Memory {
     }
 
     pub fn write(&mut self, addr: u32, width: Width, data: u64) -> Result<(), BusErrorKind> {
+        self.replace(addr, width, data).map(|_| ())
+    }
+
+    /// Writes and tells whether that changed anything.
+    pub fn replace(&mut self, addr: u32, width: Width, data: u64) -> Result<bool, BusErrorKind> {
         let len = width.bytes();
         let off = self
             .offset(addr, u64::from(len))
@@ -238,6 +243,12 @@ impl Memory {
         let at = (off % PAGE) as usize;
         let bytes = data.to_be_bytes();
         let bytes = &bytes[8 - len as usize..];
+        let same = |old: &[u8]| old == bytes;
+        if (self.page(off).data.get(at..at + len as usize)).is_some_and(same)
+            && (!self.tracks_ecc() || self.valid(off, len))
+        {
+            return Ok(false);
+        }
         if let Some(to) = self.page(off).data.get_mut(at..at + len as usize) {
             to.copy_from_slice(bytes);
         } else {
@@ -248,7 +259,7 @@ impl Memory {
         for g in Self::granules(off, len) {
             self.mark_valid(g);
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Debugger read: no ECC check, no side effect.
