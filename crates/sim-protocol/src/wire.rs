@@ -481,6 +481,9 @@ wire! {
         pub first: Dec,
         pub last: Dec,
     }
+
+    /// A memory cell that a test made faulty.
+    pub struct CellFault { pub time: Dec, pub device: String, pub address: u32, pub wrong_bits: u8 }
 }
 
 fn yes() -> bool {
@@ -496,6 +499,17 @@ impl From<&c::ResetCount> for ResetCount {
             count: Dec(r.count),
             first: r.first.into(),
             last: r.last.into(),
+        }
+    }
+}
+
+impl From<&c::CellFault> for CellFault {
+    fn from(f: &c::CellFault) -> Self {
+        CellFault {
+            time: f.time.into(),
+            device: f.device.clone(),
+            address: f.address,
+            wrong_bits: f.wrong_bits,
         }
     }
 }
@@ -557,6 +571,9 @@ wire! {
         Short { a: String, b: String },
         StuckHigh { endpoint: String },
         StuckLow { endpoint: String },
+        /// A faulty memory cell: one or two wrong bits in the doubleword of SRAM or flash at
+        /// `address`. This is no write. `clear` does not end it, a write by the guest does.
+        MemoryCell { device: String, address: u32, wrong_bits: u8 },
     }
 
     /// A CAN frame. The data of a remote frame is that many zero bytes, for its length code.
@@ -589,6 +606,15 @@ impl Fault {
             Fault::Short { a, b } => c::FaultSpec::Short { a, b },
             Fault::StuckHigh { endpoint } => c::FaultSpec::StuckHigh { endpoint },
             Fault::StuckLow { endpoint } => c::FaultSpec::StuckLow { endpoint },
+            Fault::MemoryCell {
+                device,
+                address,
+                wrong_bits,
+            } => c::FaultSpec::MemoryCell {
+                device,
+                address,
+                wrong_bits,
+            },
         })
     }
 }

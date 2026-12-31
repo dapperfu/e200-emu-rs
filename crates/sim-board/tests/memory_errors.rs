@@ -7,6 +7,7 @@ mod support;
 use sim_board::Bench;
 use sim_kernel::SimTime;
 use sim_mcu::control::*;
+use sim_scenario::{Factory, Verdict, run as run_scenario};
 use support::*;
 
 const FLASH: u32 = 0x0100_0000;
@@ -256,17 +257,21 @@ fn injected_faults_are_checked_and_declared() {
         assert!(b.fault_cells("dut", address, bits, None).is_err());
     }
     assert!(b.fault_cells("other", SRAM, 1, None).is_err());
-    let declared = |b: &Bench| {
-        let all = b.describe().capabilities;
-        all.into_iter()
-            .filter(|c| c.1 == "injected")
-            .collect::<Vec<_>>()
+    assert!(b.cell_faults().is_empty());
+    let fault = |address, wrong_bits| FaultSpec::MemoryCell {
+        device: "dut".into(),
+        address,
+        wrong_bits,
     };
-    assert_eq!(declared(&b), []);
-    b.fault_cells("dut", 0x5080_0008, 1, None).unwrap();
-    let (feature, _, note) = declared(&b).remove(0);
-    assert_eq!(feature, "dut.memory cell fault at 0x50800008");
-    assert_eq!(note, "1 wrong bits from 0 ps on");
+    let refused = b.fault("cell", Some(fault(MEMU, 1)), None).unwrap_err();
+    let reason = "no memory with ECC at 0xFFF50000 on MPC5744P";
+    assert_eq!(refused.to_string(), reason);
+    b.fault("cell", Some(fault(0x5080_0008, 1)), None).unwrap();
+    let declared: Vec<String> = b.cell_faults().iter().map(|f| f.to_string()).collect();
+    assert_eq!(
+        declared,
+        ["injected memory cell fault: dut at 0x50800008, 1 wrong bits, from 0 ps on"]
+    );
     let trace = b.trace(0, 100).events;
     assert!(
         trace
@@ -351,4 +356,120 @@ fn an_idle_loop_over_a_faulty_cell_is_not_skipped() {
             assert!(plain.0 > 50, "{} reports", plain.0);
         }
     }
+}
+
+/// Purpose: A program that lets the FCCU answer a corrected SRAM error with an NMI, turns LED_RED
+/// off and reads the SRAM. The NMI handler turns LED_RED on.
+/// Reference: MPC5744PRM Rev. 6, 69.6.2; Addendum Rev. 2, Table 2-22 (fault 15)
+fn lamp() -> Image {
+    let handler = [
+        0x7000_0000, // e_li r0,0
+        0x3408_132B, // e_stb r0,0x132B(r8)     GPDO43, active low
+        0x7800_0000, // e_b .
+    ];
+    let start = [
+        0x711F_E7FC, // e_lis r8,0xFFFC
+        0x7000_0001, // e_li r0,1
+        0x3408_132B, // e_stb r0,0x132B(r8)
+        0x7000_E200, // e_lis r0,0x0200         OBE
+        0x5408_02EC, // e_stw r0,0x2EC(r8)      MSCR43
+        0x70BF_E3F5, // e_lis r5,0xFBF5
+        0x70B0_C000, // e_or2i r5,0x8000
+        0x7000_E100, // e_lis r0,0x0100
+        0x7C1F_0BA6, // mtivpr r0
+        0x7000_00BC, // e_li r0,0xBC
+        0x5405_00F0, // e_stw r0,0xF0(r5)       TRANS_LOCK
+        0x7012_E137, // e_lis r0,0x9137
+        0x700A_C6AF, // e_or2i r0,0x56AF
+        0x5405_0004, // e_stw r0,4(r5)          CTRLK
+        0x7000_0001, // e_li r0,1
+        0x5405_0000, // e_stw r0,0(r5)          to CONFIG
+        0x701F_E7FF, // e_lis r0,0xFFFF
+        0x700F_C7FF, // e_or2i r0,0x7FFF
+        0x5405_00A4, // e_stw r0,0xA4(r5)       NCF_TOE0: fault 15 without the alarm state
+        0x7000_0000, // e_li r0,0
+        0x7010_C000, // e_or2i r0,0x8000
+        0x5405_010C, // e_stw r0,0x10C(r5)      NMI_EN0, fault 15
+        0x7010_E25A, // e_lis r0,0x825A
+        0x7002_C32B, // e_or2i r0,0x132B
+        0x5405_0004, // e_stw r0,4(r5)          CTRLK
+        0x7000_0002, // e_li r0,2
+        0x5405_0000, // e_stw r0,0(r5)          to NORMAL
+        0x7068_E000, // e_lis r3,0x4000
+        0x50C3_0000, // e_lwz r6,0(r3)
+        0x79FF_FFFC, // e_b .-4
+    ];
+    let mut image = reader(READ_SRAM);
+    let code = |offset: u32, words: &[u32]| Segment {
+        address: FLASH + offset,
+        data: words.iter().flat_map(|w| w.to_be_bytes()).collect(),
+        zero_fill: 0,
+    };
+    image.segments[1] = code(0x40, &handler);
+    image.segments[2] = code(0x100, &start);
+    image
+}
+
+struct Lamp;
+
+impl Factory for Lamp {
+    fn fidelity(&self, config: &SimConfig) -> Fidelity {
+        config.fidelity
+    }
+    fn image(&mut self, _: &[u8]) -> Result<Image, String> {
+        Ok(lamp())
+    }
+    fn build(&mut self, config: &SimConfig) -> Result<Box<dyn SimControl>, String> {
+        let bench = Bench::new(config.clone()).map_err(|e| e.to_string())?;
+        Ok(Box::new(bench))
+    }
+}
+
+/// Purpose: A scenario injects a corrected SRAM error and sees the answer that the firmware
+/// configured in the FCCU, here an NMI whose handler lights an LED. Without the fault the LED
+/// stays dark, and the report lists the fault in its own field.
+/// Reference: Req: MEM-012, MCU-031, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MEM-012, MCU-031, SAFE-001, SAFE-002.
+#[test]
+fn a_scenario_sees_the_configured_answer_to_a_corrected_error() {
+    let play = |stimulus: &str| {
+        let text = format!(
+            "schema: 1
+name: cell
+devices:
+  dut:
+    device: MPC5744P
+    revision: \"2\"
+    board: DEVKIT-MPC5744P
+    boot: entry
+    firmware: {{path: lamp}}
+duration: 300us
+strict: true
+stimuli:
+  - {{id: upset, at: 100us, {stimulus}}}
+assertions:
+  - {{id: dark, level_at: {{signal: dut.LED_RED, at: 99us, equals: dark}}}}
+  - {{id: lit, response: {{after: {{stimulus: upset}}, within: 10us, signal: dut.LED_RED, becomes: lit}}}}
+  - {{id: no-reset, resets: {{device: dut, count: 0}}}}
+"
+        );
+        let mut files = |_: &str| Ok(vec![0]);
+        run_scenario("cell", &text, &mut files, &mut Lamp)
+    };
+    let r = play("fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}");
+    assert_eq!(r.verdict, Verdict::Pass, "{r:#?}");
+    let f = &r.memory_cell_faults[..];
+    assert_eq!(f.len(), 1);
+    assert_eq!(
+        (f[0].time_ps.as_str(), f[0].device.as_str()),
+        ("100000000", "dut")
+    );
+    assert_eq!((f[0].address, f[0].wrong_bits), (0x4000_0004, 1));
+    assert!(r.to_json().contains("\"memory_cell_faults\": ["));
+    assert!(r.evidence.unwrap().qualifying);
+
+    let r = play("drive: {signal: dut.SW1, value: high}");
+    let verdicts: Vec<_> = r.assertions.iter().map(|a| a.verdict).collect();
+    assert_eq!(verdicts, [Verdict::Pass, Verdict::Fail, Verdict::Pass]);
+    assert!(!r.to_json().contains("memory_cell_faults"));
 }

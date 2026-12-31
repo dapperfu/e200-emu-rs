@@ -245,6 +245,7 @@ tagged! {
         "short" => Short([String; 2]),
         "stuck_high" => StuckHigh(String),
         "stuck_low" => StuckLow(String),
+        "memory_cell" => MemoryCell(MemoryCell),
     }
 }
 
@@ -357,6 +358,17 @@ impl std::str::FromStr for HexBytes {
         }
         Ok(HexBytes(out))
     }
+}
+
+/// A faulty memory cell. It is no way to write memory (SAFE-001).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryCell {
+    pub device: String,
+    /// Any address of the doubleword.
+    pub address: u32,
+    /// 1, which the ECC corrects, or 2, which it detects.
+    pub wrong_bits: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

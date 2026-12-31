@@ -105,6 +105,12 @@ impl Scenario {
     }
 }
 
+/// The definition of a device by its name, which a scenario may write in any case.
+fn definition(name: &str) -> Option<sim_mcu::definition::Device> {
+    let mut all = [mpc5744p(), mpc5748g()].into_iter().flatten();
+    all.find(|d| d.name().eq_ignore_ascii_case(name))
+}
+
 fn read<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ScenarioError> {
     serde_saphyr::from_str(text).map_err(|e| {
         let e = e.without_snippet();
@@ -393,8 +399,7 @@ impl<'a> Planner<'a> {
         if d.crystals.is_empty() && d.environment.is_empty() {
             return;
         }
-        let mut all = [mpc5744p(), mpc5748g()].into_iter().flatten();
-        let device = all.find(|x| x.name().eq_ignore_ascii_case(&d.device));
+        let device = definition(&d.device);
         for (clock, frequency) in &d.crystals {
             self.set(&format!("{path}.crystals.{clock}"), frequency);
             let hz = u32::try_from(frequency.0 / 1000);
@@ -884,6 +889,17 @@ impl<'a> Planner<'a> {
             FaultKind::StuckLow(e) => FaultSpec::StuckLow {
                 endpoint: self.signal(e),
             },
+            FaultKind::MemoryCell(c) => {
+                self.cell(c);
+                if f.until.is_some() {
+                    self.fail("only a write repairs a memory cell, so the fault takes no `until`");
+                }
+                FaultSpec::MemoryCell {
+                    device: c.device.clone(),
+                    address: c.address,
+                    wrong_bits: c.wrong_bits,
+                }
+            }
         });
         self.act(
             s.at.0,
@@ -892,12 +908,28 @@ impl<'a> Planner<'a> {
                 fault,
             },
         );
-        if let Some(until) = f.until {
+        if let Some(until) = f
+            .until
+            .filter(|_| !matches!(f.kind, FaultKind::MemoryCell(_)))
+        {
             self.inside(until);
             if until <= s.at {
                 self.fail("the fault ends before it begins");
             }
             self.act(until.0, Action::Fault { name, fault: None });
+        }
+    }
+
+    /// Checks the place of a faulty cell against the device definition.
+    ///
+    /// Reference: Req: MEM-012, CFG-007, plans/20261230_215228_e200-sim-parallel-build.md
+    fn cell(&mut self, c: &MemoryCell) {
+        let Some(d) = self.scenario.devices.get(&c.device) else {
+            return self.fail(format!("there is no device `{}`", c.device));
+        };
+        let device = definition(&d.device);
+        if let Some(Err(e)) = device.map(|x| x.check_cells(c.address, c.wrong_bits)) {
+            self.fail(e);
         }
     }
 

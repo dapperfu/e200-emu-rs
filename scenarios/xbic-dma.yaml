@@ -1,0 +1,95 @@
+# XBIC_DMA_MPC5744P: the crossbar integrity checker reports an injected error of a DMA transfer.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values, written before the first run ("RM" is the MPC5744P Reference Manual Rev. 6):
+# - The program enables slave port 2 (system RAM), selects slave 2 and logical master 2 (DMA) and the
+#   syndrome 0x0F, and sets EIR[EIE]. From then on each DMA access to the RAM is an error (RM 18.6).
+#   The syndrome of a good transfer is 0, so ESR[SYN] is 0x0F. ESR and EAR keep the last error until
+#   a reset (RM 18.5.3, 18.5.4). There is no bus error.
+# - Channel 0 reads 4 bytes at 0x40000000 and writes them to 0x40001000. Both are errors.
+# - The program reads ESR and EAR directly after it starts the channel. In functional timing each
+#   instruction takes one core clock, and register accesses have no bus delay. In the ELF, ESR is
+#   read 2, 4 and 8 clocks after the start and EAR 12 clocks after it. The DMA needs 2 + 4 of its
+#   clocks before the first access (RM 22.4.4.2), which are 12 or 13 core clocks.
+# - So the first round prints the registers from before its transfer: syndrome, master and slave are 0.
+#   The address is 0, or 0x40000000 if the DMA read falls on the clock of the EAR read. This depends on
+#   the phase of the two clocks, so both are accepted.
+# - The second round prints the error that the first one left: 0x0F, M2 and S2. The address is that of
+#   the write, 0x40001000, or again 0x40000000.
+# - A board has delays on the peripheral bus that no manual gives. There the first round may already
+#   show the error. This was not compared with a board.
+# - Text from src/main.c on PD9 in 19200 baud 8N1. Lines end with "\n\r", so the next one begins with
+#   a carriage return, written as "?". The introduction takes 126.6 ms, the second text 83.3 ms and
+#   each round 131.3 ms. The first round ends at 365.1 ms, the second at 581.8 ms.
+# - The checker reports to the FCCU, whose reaction to this fault is off after a reset, and the program
+#   does not turn it on. So nothing is reset.
+schema: 1
+name: xbic_dma
+description: An error injected into the DMA transfers is captured by the crossbar integrity checker.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/XBIC_DMA_MPC5744P.elf
+
+# The pull-ups stand for the idle lines of a terminal: PD9 sends, PD12 receives.
+components:
+  terminal_rx: {pull: {signal: dut.PD9, to: high}}
+  terminal_tx: {pull: {signal: dut.PD12, to: high}}
+
+duration: 700ms
+timing: functional
+strict: true
+
+stimuli:
+  # Character '1' (0x31) in 19200 baud 8N1, least significant bit first.
+  - id: first-key
+    at: 150ms
+    waveform:
+      signal: dut.PD12
+      points: [{after: 0ns, value: low}, {after: 52083ns, value: high}, {after: 104167ns, value: low}, {after: 260417ns, value: high}, {after: 364583ns, value: low}, {after: 468750ns, value: high}]
+  - id: second-key
+    at: 450ms
+    waveform:
+      signal: dut.PD12
+      points: [{after: 0ns, value: low}, {after: 52083ns, value: high}, {after: 104167ns, value: low}, {after: 260417ns, value: high}, {after: 364583ns, value: low}, {after: 468750ns, value: high}]
+
+assertions:
+  - id: first-round
+    requirements: [MCU-031, FW-001]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 450ms]
+      baud: 19200
+      lines:
+        - "?Welcome to the XDEVKIT-MPC5744P XBIC code example! XBIC is the crossbar integrity checker, which checks the consistency between signals on the master side and what comes out on the slave side,and vice versa."
+        - "?Press any key to continue..."
+        - "?DMA is configured to transfer PRAM to PRAM. XBIC is configured to inject an error for DMA-PRAM communication. DMA is master 5 (M5) and PRAM is slave 2 (S2)."
+        - "?DMA transfer of started."
+        - "?An error was detected. Syndrome 0x00000000."
+        - "?The master associated with the error is M0."
+        - "?The slave associated with the error is S0."
+        - "?The error was encountered at address 0x[04]0000000."
+        - "?Press any key to continue..."
+  - id: second-round
+    requirements: [MCU-031, FW-001]
+    uart_text:
+      signal: dut.PD9
+      between: [450ms, 700ms]
+      baud: 19200
+      lines:
+        - "?DMA transfer of started."
+        - "?An error was detected. Syndrome 0x0000000F."
+        - "?The master associated with the error is M2."
+        - "?The slave associated with the error is S2."
+        - "?The error was encountered at address 0x4000[01]000."
+        - "?Press any key to continue..."
+  - {id: waits-for-first-key, requirements: [FW-001], no_edge: {signal: dut.PD9, between: [130ms, 150ms]}}
+  - {id: waits-for-second-key, requirements: [FW-001], no_edge: {signal: dut.PD9, between: [370ms, 450ms]}}
+  - {id: waits-for-third-key, requirements: [FW-001], no_edge: {signal: dut.PD9, between: [590ms, 700ms]}}
+  - {id: no-reset, requirements: [MCU-031], resets: {device: dut, count: 0}}

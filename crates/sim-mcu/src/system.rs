@@ -62,6 +62,7 @@ pub enum Outgoing {
     },
 }
 
+mod crossbar;
 mod errors;
 
 /// The fields of an MSCR with an electrical meaning.
@@ -184,6 +185,10 @@ pub struct System {
     fccu: Option<Slot>,
     pflash: Option<Slot>,
     flash_waits: u32,
+    /// Slots of the crossbar integrity checkers.
+    checkers: [Option<Slot>; 2],
+    /// A checker injects errors, so each access must be shown to it.
+    injecting: bool,
 }
 
 /// Assumption: the flash port holds one 256-bit line for instructions and one for data. The
@@ -287,6 +292,8 @@ impl System {
             me,
             intc,
             flash_waits: 0,
+            checkers: ["XBIC_0", "XBIC_1"].map(|name| slot(&device, name)),
+            injecting: false,
             device,
         };
         let layout = s.layout.clone();
@@ -363,6 +370,7 @@ impl System {
             self.settle();
         }
         self.refresh_waits();
+        self.refresh_injection();
         self.touched = true;
     }
 
@@ -908,6 +916,7 @@ impl System {
     /// Rebuilds what follows from the state after a restore.
     pub fn renew(&mut self) {
         self.refresh_waits();
+        self.refresh_injection();
     }
 
     fn refresh_waits(&mut self) {
@@ -952,6 +961,9 @@ impl System {
                 self.changes += 1;
                 return Err(error(BusErrorKind::Denied));
             }
+        }
+        if self.injecting {
+            self.check_crossbar(addr, attrs.master);
         }
         let len = width.bytes();
         if let Some(m) = self.st.rams.iter_mut().find(|m| m.contains(addr, len)) {
@@ -1138,6 +1150,9 @@ impl System {
                 if write && Some(slot) == self.pflash {
                     self.refresh_waits();
                 }
+                if write && self.checkers.contains(&Some(slot)) {
+                    self.refresh_injection();
+                }
                 r.unwrap_or(Ok(0)).map_err(|e| e.kind)
             }
         };
@@ -1320,6 +1335,7 @@ impl Bus for System {
         attrs: Attrs,
     ) -> Result<BusResponse, BusError> {
         if !attrs.reservation
+            && !self.injecting
             && self.stack.is_empty()
             && self.outbox.is_empty()
             && let Some(r) = self.read_memory(addr, width, access)

@@ -313,6 +313,39 @@ pub enum FaultSpec {
     StuckLow {
         endpoint: String,
     },
+    /// Wrong bits in a doubleword of SRAM or flash. This is a faulty cell and not a write: the
+    /// content stays, and it shows only to a master that reads it. Nothing but a write of the
+    /// doubleword, an erase, a loss of the contents or a `load` ends it.
+    MemoryCell {
+        device: String,
+        /// Any address of the doubleword.
+        address: u32,
+        /// 1, which the ECC corrects, or 2, which it detects.
+        wrong_bits: u8,
+    },
+}
+
+/// Purpose: Record a fault of memory cells that a test injected, so that a run says so.
+/// Reference: Req: MEM-012, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellFault {
+    pub time: SimTime,
+    pub device: String,
+    /// Any address of the doubleword.
+    pub address: u32,
+    /// Wrong bits in the doubleword: 1, which the ECC corrects, or 2, which it detects.
+    pub wrong_bits: u8,
+}
+
+impl fmt::Display for CellFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (device, address, bits) = (&self.device, self.address, self.wrong_bits);
+        let time = self.time.0;
+        write!(
+            f,
+            "injected memory cell fault: {device} at 0x{address:08X}, {bits} wrong bits, from {time} ps on"
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -473,6 +506,11 @@ pub trait SimControl {
         &[]
     }
 
+    /// Injected faults of memory cells that took place since the program was loaded.
+    fn cell_faults(&self) -> &[CellFault] {
+        &[]
+    }
+
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
     /// Power-on reset of one device, or of all, to `Ready`. Virtual time continues, and
     /// breakpoints stay.
@@ -503,6 +541,7 @@ pub trait SimControl {
         at: Option<SimTime>,
     ) -> Control<()>;
     /// Applies or removes a named fault, now or at `at`.
+    /// Applies or removes the fault `name`. A [`FaultSpec::MemoryCell`] has no use for the name.
     fn fault(&mut self, name: &str, fault: Option<FaultSpec>, at: Option<SimTime>) -> Control<()>;
     fn observe(&self, endpoint: &str) -> Control<Observation>;
 

@@ -142,6 +142,7 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("sema4", _) => Block::Sema42(Sema42::new()),
         ("smpu", true) => Block::Smpu(Smpu::new(SmpuConfig::MPC5744P)),
         ("smpu", false) => Block::Smpu(Smpu::new(SmpuConfig::MPC5748G)),
+        ("xbic", _) => Block::Xbic(Xbic::new()),
         ("memu", _) => Block::Memu(Memu::new(match (is_p, n) {
             (false, 1) => MemuConfig::MPC5748G_1,
             _ => MemuConfig::MPC5744P,

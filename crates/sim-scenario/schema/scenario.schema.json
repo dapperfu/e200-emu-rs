@@ -827,7 +827,7 @@
     },
     "Fault": {
       "type": "object",
-      "description": "One electrical fault.",
+      "description": "One electrical fault, or a faulty memory cell.",
       "additionalProperties": false,
       "properties": {
         "until": {
@@ -854,6 +854,9 @@
         "stuck_low": {
           "type": "string",
           "description": "A net of this scenario, or <device>.<pin>."
+        },
+        "memory_cell": {
+          "$ref": "#/$defs/MemoryCell"
         }
       },
       "required": [],
@@ -877,7 +880,40 @@
           "required": [
             "stuck_low"
           ]
+        },
+        {
+          "required": [
+            "memory_cell"
+          ]
         }
+      ]
+    },
+    "MemoryCell": {
+      "type": "object",
+      "description": "Wrong bits in a doubleword of SRAM or flash. Not a write: only a read shows them, and a write repairs them.",
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "address": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Any address of the doubleword."
+        },
+        "wrong_bits": {
+          "enum": [
+            1,
+            2
+          ],
+          "description": "1 is corrected by the ECC, 2 are detected."
+        }
+      },
+      "required": [
+        "device",
+        "address",
+        "wrong_bits"
       ]
     },
     "Assertion": {
