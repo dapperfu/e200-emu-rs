@@ -71,6 +71,7 @@ fn commands(b: &Bench<Ctu>, port: u16) -> Vec<(u64, u8)> {
     f.map(|(t, d)| (t / CYC, d[0])).collect()
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut b = Bench::new(Ctu::ctu0());
@@ -137,6 +138,7 @@ fn falling_edges_and_equal_reload_and_stop() {
     assert_eq!(rises(&b, ctu::etimer_trigger(1)), [3 + 65_535]);
 }
 
+/// Verifies MCU-009.
 #[test]
 fn reload_needs_gre() {
     let mut b = bench();
@@ -252,6 +254,7 @@ fn list_bench() -> Bench<Ctu> {
     b
 }
 
+/// Verifies MCU-021.
 #[test]
 fn command_list_runs_until_lc() {
     let mut b = list_bench();
@@ -278,6 +281,7 @@ fn command_list_runs_until_lc() {
     assert_eq!(b.r32(FST), 0x2222);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn second_list_in_streaming_mode_is_an_overrun() {
     let mut b = list_bench();
@@ -292,6 +296,7 @@ fn second_list_in_streaming_mode_is_an_overrun() {
     assert_eq!(commands(&b, 0).len(), 2);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn parallel_lists() {
     let mut b = bench();
@@ -326,6 +331,7 @@ fn parallel_lists() {
     assert_eq!(b.r16(EFR), 1 << 5 | 1 << 2, "third list: ADC_OE");
 }
 
+/// Verifies MCU-010.
 #[test]
 fn fifo_threshold_full_and_overrun() {
     let mut b = bench();
@@ -358,6 +364,7 @@ fn fifo_threshold_full_and_overrun() {
     assert_eq!(b.r32(FST), 0x2222);
 }
 
+/// Verifies MCU-009.
 #[test]
 fn reload_by_dma() {
     let mut b = bench();
@@ -409,6 +416,7 @@ fn conversion_time_check() {
     assert_eq!(b.irqs(irqs::ERROR).last(), Some(&(95 * CYC, true)));
 }
 
+/// Verifies MCU-010.
 #[test]
 fn trigger_interrupt_lines() {
     let mut b = bench();
@@ -420,6 +428,7 @@ fn trigger_interrupt_lines() {
     assert_eq!(b.irqs(irqs::trigger(7)).len(), 2);
 }
 
+/// Verifies MCU-033.
 #[test]
 fn absent_features_are_refused() {
     let mut b = bench();
