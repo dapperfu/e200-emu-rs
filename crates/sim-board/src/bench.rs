@@ -18,7 +18,7 @@ use e200_core::{Core, RunState, Watchpoint};
 use e200_isa::{Decoder, Op};
 use e200_memory::Width;
 use serde::{Deserialize, Serialize};
-use sim_kernel::{Phase, Scheduler, SimTime, TickClock};
+use sim_kernel::{Phase, SchedError, Scheduler, SimTime, TickClock};
 use sim_mcu::control::*;
 use sim_mcu::{Outgoing, PadSetting, Pause, Saved};
 use sim_nets::{
@@ -353,6 +353,27 @@ impl Bench {
         });
     }
 
+    /// An event of the bench found no place in the queue.
+    fn lost(&mut self, e: SchedError) {
+        let SchedError::QueueFull { limit } = e else {
+            return self.internal(e);
+        };
+        let reason = StopReason::limit("queued_events", limit);
+        self.broken.get_or_insert(reason);
+    }
+
+    /// Why a device cannot go on.
+    fn failure(&self, i: usize, what: &str) -> StopReason {
+        if self.units[i].mcu.sys.full {
+            let limit = self.config.limits.queued_events;
+            let value = format!("{limit} ({})", self.explain(i, what));
+            return StopReason::limit("queued_events", value);
+        }
+        StopReason::Unsupported {
+            message: self.explain(i, what),
+        }
+    }
+
     fn note(&mut self, time: SimTime, source: String, text: String) {
         let w = &mut self.world;
         if w.trace.len() >= TRACE_LIMIT {
@@ -591,7 +612,7 @@ impl Bench {
             PadEvent::Wake { pad, at } => {
                 let wake = Stimulus::Wake(bank, pad);
                 if let Err(e) = self.world.events.schedule(at, Phase::Net, wake) {
-                    self.internal(format!("{e:?}"));
+                    self.lost(e);
                 }
                 return;
             }
@@ -758,7 +779,7 @@ impl Bench {
             Some(t) if t < now => Err(invalid("the requested time is in the past")),
             Some(t) if t > now => {
                 let r = self.world.events.schedule(t, Phase::Stimulus, stimulus);
-                r.map(|_| ()).map_err(odd)
+                r.map(|_| ()).map_err(invalid)
             }
             _ => {
                 self.apply(now, stimulus);
@@ -862,8 +883,7 @@ impl Bench {
             }
             for i in 0..self.units.len() {
                 if let Some(what) = &self.units[i].mcu.sys.problem {
-                    let message = self.explain(i, what);
-                    return StopReason::Unsupported { message };
+                    return self.failure(i, what);
                 }
             }
             let event = self.next_event();
@@ -882,7 +902,8 @@ impl Bench {
                 break;
             };
             if budget == 0 {
-                return StopReason::InstructionLimit;
+                let limit = self.config.limits.instructions.unwrap_or(0);
+                return StopReason::limit("instructions", limit);
             }
             let limit = end.min(event_time).min(next.before);
             let mine = goal.is_some_and(|g| (g.0, g.1) == (next.device, next.core));
@@ -907,6 +928,9 @@ impl Bench {
         if let Err(e) = self.world.events.advance_to(self.world.now) {
             self.internal(format!("{e:?}"));
         }
+        if end < until {
+            return StopReason::limit("time", end);
+        }
         StopReason::TimeReached
     }
 
@@ -925,9 +949,7 @@ impl Bench {
                     write: hit.is_some_and(|w| !w.load),
                 }
             }
-            Pause::Problem(what) => StopReason::Unsupported {
-                message: self.explain(next.device, &what),
-            },
+            Pause::Problem(what) => self.failure(next.device, &what),
         })
     }
 
@@ -1001,7 +1023,11 @@ impl Bench {
     fn finish(&mut self, reason: StopReason) -> StopReason {
         self.show_clocks(self.world.now);
         self.drain(self.world.now);
+        // After a lost event the state is not that of the hardware any more.
+        let lost = self.broken.is_some() || self.units.iter().any(|u| u.mcu.sys.full);
         self.world.state = match reason {
+            StopReason::ResourceLimit { .. } if !lost => SimState::Completed,
+            StopReason::ResourceLimit { .. } => SimState::Error,
             StopReason::Unsupported { .. } | StopReason::Internal { .. } => SimState::Error,
             StopReason::Breakpoint { .. } | StopReason::Watchpoint { .. } => SimState::Halted,
             _ => SimState::Paused,

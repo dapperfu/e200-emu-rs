@@ -399,7 +399,7 @@ fn a_waiting_core_lets_time_pass() {
 }
 
 /// Reference: Req: MODE-012, MODE-013, plans/20261230_215228_e200-sim-parallel-build.md
-/// Verifies ARCH-007, CFG-005, RES-001, SAFE-001, SIL-024, TIME-022.
+/// Verifies ARCH-007, CFG-005, SAFE-001, SIL-024, TIME-022.
 #[test]
 fn strict_mode_and_limits() {
     let mut c = devkit();
@@ -411,21 +411,12 @@ fn strict_mode_and_limits() {
     c.allow_unmodeled = vec![(0, 0)];
     assert!(strict(Bench::new(c).map(|_| ())));
 
-    let mut c = devkit();
-    c.limits.time = Some(us(30));
-    let mut b = start(c, &echo());
-    run(&mut b, us(100));
-    assert_eq!(b.now(), us(30));
+    let mut b = start(devkit(), &echo());
+    run(&mut b, us(30));
     assert_eq!(
         b.run_until(us(10)).unwrap_err().to_string(),
         "the requested time is in the past"
     );
-
-    let mut c = devkit();
-    c.limits.instructions = Some(1000);
-    let mut b = start(c, &echo());
-    assert_eq!(b.run_until(ms(1)), Ok(StopReason::InstructionLimit));
-    assert_eq!(b.retired(&core()), Ok(1000));
 
     // The buffer keeps the last edges and counts the others.
     let mut c = devkit();
@@ -444,6 +435,133 @@ fn strict_mode_and_limits() {
     run(&mut b, us(20));
     let batch = b.edges(1, 100);
     assert_eq!((batch.edges.len(), batch.lost, batch.next), (4, 5, 10));
+}
+
+/// Purpose: A used-up limit completes the simulation and names itself. One run and its parts end
+/// alike, and a run that asks for no more than the limit is an ordinary one.
+/// Reference: Req: MODE-001, MODE-003, RES-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, MODE-003, MODE-005, RES-001, RES-002.
+#[test]
+fn a_used_up_limit_completes_the_simulation() {
+    let mut time = devkit();
+    time.limits.time = Some(us(30));
+    let mut count = devkit();
+    count.limits.instructions = Some(1000);
+    for (config, message) in [
+        (
+            time,
+            "the configured limit `time` of 30000000 ps is reached",
+        ),
+        (
+            count,
+            "the configured limit `instructions` of 1000 is reached",
+        ),
+    ] {
+        let limit = Ok(StopReason::ResourceLimit {
+            message: message.into(),
+        });
+        let by_time = config.limits.time.is_some();
+        let mut b = start(config.clone(), &echo());
+        if by_time {
+            run(&mut b, us(30));
+        } else {
+            let asked = b.run_instructions(&core(), 1000, ms(1));
+            assert_eq!(asked, Ok(StopReason::InstructionLimit));
+            assert_eq!(b.state(), SimState::Paused);
+        }
+        let mut whole = start(config, &echo());
+        assert_eq!(whole.run_until(ms(1)), limit);
+        assert_eq!(b.run_until(ms(1)), limit);
+        assert!(b.snapshot() == whole.snapshot());
+        assert_eq!(b.state(), SimState::Completed);
+        assert_eq!(b.stop_reason(), limit.as_ref().ok());
+        if by_time {
+            assert_eq!(b.now(), us(30));
+        } else {
+            assert_eq!(b.retired(&core()), Ok(1000));
+        }
+
+        let refused = |r: Control<StopReason>| {
+            let state = SimState::Completed;
+            assert!(matches!(r, Err(ControlError::State { state: s, .. }) if s == state));
+        };
+        refused(b.run_until(ms(2)));
+        refused(b.step(&core()));
+        refused(b.run_instructions(&core(), 1, ms(2)));
+        // Neither time nor the count starts again.
+        b.reset(None).unwrap();
+        assert_eq!((b.state(), b.stop_reason()), (SimState::Ready, None));
+        assert_eq!(b.step(&core()), limit);
+        assert_eq!(b.state(), SimState::Completed);
+        b.load("dut", &echo(), BootMode::Entry).unwrap();
+        assert_eq!(b.state(), SimState::Ready);
+    }
+}
+
+/// Purpose: An event that finds no place ends the run in Error, because it is lost.
+/// Reference: Req: RES-002, SAFE-009, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, RES-001, RES-002.
+#[test]
+fn a_full_event_queue_names_the_limit() {
+    // The first device event: the watchdog starts at reset.
+    let mut c = devkit();
+    c.limits.queued_events = 0;
+    let mut b = start(c, &echo());
+    let Ok(StopReason::ResourceLimit { message }) = b.run_until(us(10)) else {
+        panic!("{:?}", b.stop_reason());
+    };
+    for part in ["`queued_events` of 0", "dut: event of ", "time 0 ps"] {
+        assert!(message.contains(part), "{message}");
+    }
+    assert_eq!(b.state(), SimState::Error);
+    assert!(b.run_until(us(20)).is_err());
+
+    // A stimulus that finds no place is refused, and the run goes on without it.
+    let mut c = devkit();
+    c.limits.queued_events = 40;
+    let mut b = start(c, &echo());
+    let drive = |b: &mut Bench, at: u64| {
+        let level = Drive::strong(at % 2 == 1);
+        b.drive("finger", "dut.SW1", level, Some(us(at)))
+    };
+    for at in 0..40 {
+        drive(&mut b, 101 + at).unwrap();
+    }
+    let e = drive(&mut b, 99).unwrap_err().to_string();
+    assert_eq!(e, "event queue limit of 40 reached");
+    run(&mut b, us(90));
+}
+
+/// Purpose: A device without firmware does not run, also when another device has some.
+/// Reference: Req: MODE-002, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies MODE-001, MODE-002.
+#[test]
+fn a_device_without_firmware_refuses_to_run() {
+    let board = "DEVKIT-MPC5744P-rev-E1";
+    let mut b = Bench::new(config(vec![device("dut", board), device("b", board)])).unwrap();
+    let refused = |b: &mut Bench| {
+        let runs = [
+            b.run_until(us(1)).map(|_| ()),
+            b.step(&core()).map(|_| ()),
+            b.run_instructions(&core(), 1, us(1)).map(|_| ()),
+            b.reset(None),
+        ];
+        for r in runs {
+            let e = r.unwrap_err().to_string();
+            assert!(e.ends_with("is not possible in state Unconfigured"), "{e}");
+        }
+        assert_eq!((b.now(), b.retired(&core())), (us(0), Ok(0)));
+        assert_eq!(b.state(), SimState::Unconfigured);
+    };
+    refused(&mut b);
+    b.load("dut", &echo(), BootMode::Entry).unwrap();
+    refused(&mut b);
+    // Empty flash has no boot header, so the start fails and the state stays.
+    let empty = Image::default();
+    assert!(b.load("b", &empty, BootMode::BootHeader).is_err());
+    refused(&mut b);
+    b.load("b", &echo(), BootMode::Entry).unwrap();
+    run(&mut b, us(1));
 }
 
 /// SENT has no model.
