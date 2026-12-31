@@ -29,7 +29,7 @@ pub mod xer {
 /// Register state that instructions touch directly. SPRs with side effects live in the core.
 ///
 /// Reference: Req: CPU-001, CPU-002, plans/20261230_215228_e200-sim-parallel-build.md
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CpuState {
     /// Low words are the 32-bit GPRs. High words exist on 64-bit profiles only.
     gpr: [u64; 32],
@@ -46,26 +46,6 @@ pub struct CpuState {
     pub csrr: [u32; 2],
     pub dsrr: [u32; 2],
     pub mcsrr: [u32; 2],
-}
-
-impl Default for CpuState {
-    fn default() -> Self {
-        CpuState {
-            gpr: [0; 32],
-            pc: 0,
-            lr: 0,
-            ctr: 0,
-            cr: 0,
-            xer: 0,
-            msr: 0,
-            acc: 0,
-            spefscr: 0,
-            srr: [0; 2],
-            csrr: [0; 2],
-            dsrr: [0; 2],
-            mcsrr: [0; 2],
-        }
-    }
 }
 
 impl CpuState {
