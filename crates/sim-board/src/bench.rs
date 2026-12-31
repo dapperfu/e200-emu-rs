@@ -52,18 +52,6 @@ enum Stimulus {
     Cells(CellFault),
 }
 
-/// Purpose: Record a fault of memory cells that a test injected, so that a run says so.
-/// Reference: Req: MEM-012, SAFE-002, plans/20261230_215228_e200-sim-parallel-build.md
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CellFault {
-    pub time: SimTime,
-    pub device: String,
-    /// Any address of the doubleword.
-    pub address: u32,
-    /// Wrong bits in the doubleword: 1, which the ECC corrects, or 2, which it detects.
-    pub wrong_bits: u8,
-}
-
 /// What an endpoint name stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Target {
@@ -818,10 +806,6 @@ impl Bench {
         };
         self.at(at, Stimulus::Cells(fault))
     }
-    /// The faults of memory cells that took place since the program was loaded.
-    pub fn cell_faults(&self) -> &[CellFault] {
-        &self.world.cells
-    }
     fn upset(&mut self, fault: CellFault) {
         let CellFault {
             time,
@@ -1354,14 +1338,6 @@ impl SimControl for Bench {
                 d.capabilities.push((feature, status.into(), c.note));
             }
         }
-        // The run report prints this list, so a run with such a fault declares it.
-        for f in &self.world.cells {
-            d.capabilities.push((
-                format!("{}.memory cell fault at 0x{:08X}", f.device, f.address),
-                "injected".into(),
-                format!("{} wrong bits from {} ps on", f.wrong_bits, f.time.0),
-            ));
-        }
         d
     }
 
@@ -1387,6 +1363,9 @@ impl SimControl for Bench {
 
     fn resets(&self) -> &[ResetCount] {
         &self.world.resets
+    }
+    fn cell_faults(&self) -> &[CellFault] {
+        &self.world.cells
     }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()> {
@@ -1559,6 +1538,11 @@ impl SimControl for Bench {
         };
         let fault = match fault {
             None => None,
+            Some(FaultSpec::MemoryCell {
+                device,
+                address,
+                wrong_bits,
+            }) => return self.fault_cells(&device, address, wrong_bits, at),
             Some(FaultSpec::Disconnect { endpoint }) => match self.target(&endpoint)? {
                 Target::Pin { pin, .. } => Some(Fault::Disconnect(pin)),
                 Target::Net(_) => return Err(invalid("only a pin can be disconnected")),

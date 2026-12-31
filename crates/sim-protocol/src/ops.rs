@@ -200,6 +200,9 @@ params! {
         /// Resets since the program was loaded, one entry for each kind and cause.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         resets: Vec<ResetCount>,
+        /// Memory cells that a test made faulty since the program was loaded.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        memory_cell_faults: Vec<CellFault>,
     }
     RunResult {
         time: Dec,

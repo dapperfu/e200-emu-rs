@@ -68,6 +68,7 @@ fn until(end: u64, signals: &[(&str, &str)]) -> Record {
         frames: BTreeMap::new(),
         end: SimTime(end * US + 1),
         resets: vec![],
+        cells: vec![],
         complete: true,
     }
 }
