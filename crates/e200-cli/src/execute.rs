@@ -228,8 +228,11 @@ pub fn run(sim: &mut dyn SimControl, goal: &Goal, outside: &mut Outside) -> Resu
             }
         }
         first = false;
-        if let Some(reason @ (StopReason::Unsupported { .. } | StopReason::Internal { .. })) =
-            sim.stop_reason()
+        if let Some(
+            reason @ (StopReason::Unsupported { .. }
+            | StopReason::Internal { .. }
+            | StopReason::ResourceLimit { .. }),
+        ) = sim.stop_reason()
         {
             return Ok(End::Stopped(reason.clone()));
         }
