@@ -8,8 +8,13 @@
 #   green off, within one tick of 1 ms.
 # - src/main.c xcp_loop_task(): a button counts after three samples 10 ms apart. SW1 is pressed 130 ms
 #   before it is read. Full travel of RV1 reads 4095. The four lowest bits are not compared.
-# - The scheduler starts 30 to 50 ms after reset. Before it, main() waits 30 ms for the ADC calibration:
-#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz (see heartbeat-can.yaml).
+# - Start of the scheduler: main() first waits for the ADC calibration. The manual gives its time only
+#   as about 12 ms at 40 MHz (MPC5744P RM Rev. 6, 36.5.10.1), so about 30 ms at the 16 MHz used here. It
+#   does not give the number of steps, and crates/sim-peripherals/src/motor/adc.rs is fitted to the same
+#   sentence. The windows allow a start from 30 to 50 ms after reset.
+# - Based on our own model, so no independent check of absolute time: blue-first, and the
+#   windows of the red-* and green-500 checks. The widths that these measure do not depend on it.
+#   The commands from 70 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
