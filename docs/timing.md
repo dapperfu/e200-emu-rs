@@ -69,9 +69,9 @@ Each port of the flash controller has eight buffers of 256 bits, in four sets of
 | BFEN = 0 clears the buffers of a port | P 31.4.1, G 73.5.1 |
 | An interlock write clears the buffers of the port that it uses | P 31.5.8.1, G 73.5 |
 
-**After a reset nothing is buffered**, because PFLIM is 0, although BFEN is 1. A program that never writes PFCR1 pays for each 64 bits of code. This follows the words "no prefetching or buffering is performed". The description of BFEN alone could be read as if hits were possible.
+**After a reset nothing is buffered**, because PFLIM is 0, although BFEN is 1. A program that never writes PFCR1 pays for each 64 bits of code. This follows the words "no prefetching or buffering is performed", the only direct statement of the manuals about PFLIM = 0. It is an **unconfirmed reading**: the description of BFEN alone could be read as if hits were possible, and nothing was compared with hardware.
 
-This reading decides more than any other. None of the example programs that were checked for it writes PFCR1 or turns a cache on, so their code comes from the array all the time. With the other reading, where BFEN alone lets a miss fill a buffer, they run faster: `RGB_LED_Blink` switches its LEDs on 10.1 ms after a reset with the first reading. A measurement of that time on a board would settle the question. Until then the times of such programs are uncertain: the first LED change of `RGB_LED_Blink` comes 1.8 times and that of `ECM1` 3.1 times as late as with the other reading.
+Of the 23 programs that the scenarios run, two write PFCR1. `Hello_World` stores 0x00152117 (RWSC = 1, PFLIM = 3, prefetch on) and `hello` of the MPC5748G does the same for its ports, both through a routine that they copy to RAM. From then on the simulator buffers and prefetches for them. The other 21 leave PFCR1 at its reset value and turn no cache on, so all their code comes from the array. The reading decides how fast these run: `RGB_LED_Blink` switches its LEDs on 10.1 ms after a reset, against 5.6 ms if BFEN alone were enough, and `ECM1` 50.2 ms against 16.1 ms. A measurement of one of these times on a board would settle the question.
 
 The manuals leave these points open. The simulator takes the simplest reading:
 
