@@ -6,19 +6,28 @@
 #   reading / 512 (src/adc.c): bit 0 red, bit 1 green, bit 2 blue. An LED is on while low.
 # - RV1 at 30 % reads 1228 or 1229 (0x4cc), colour 2, green. At 80 % it reads 3276 (0xccc), colour 6,
 #   green and blue. The six lowest bits are not compared. With led_blue_enable = 0, 6 becomes 2.
-# - The first text goes out before the scheduler starts: 96 characters of 0.521 ms at
-#   19200 baud, 50 ms. With the calibration (see below) and the first
-#   "counter=0" the ADC task runs first between 86 and 106 ms.
 # - Priority: the counter task is above the ADC task and polls the UART for "counter=N" and the line
 #   end, 11 characters or 5.8 ms. So a frame 0x101 can be 6 ms late once per second.
-# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
-#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
-#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
-#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
-#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
-# - Checks that depend on this start: the counter-*, adc-green,
-#   adc-cyan, adc-blue-masked and xcp-read-counter-1 checks, and the LED checks that begin at 110 ms.
-#   The commands from 150 ms on need the start before them.
+# - Start of the first text, S. All times from reset to there are worked out from the program and the MPC5744P
+#   RM Rev. 6, not read off a run:
+#   - The start-up code fills 384 KB of SRAM and 64 KB of local memory in 3584 rounds of e_stmw, e_addi and
+#     e_bdnz, 18 + 1 + 3 clocks (15.4), and clears 33 752 bytes of .bss with e_stbu and e_bdnz, 2 + 3 clocks, at
+#     16 MHz. PFCR1 stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so
+#     each doubleword of code costs 7 more clocks: a round takes 43 or 36 clocks and a byte 19. main() then
+#     starts after 49.6 ms. If BFEN alone were enough to buffer, it would start after 15.5 ms.
+#   - The XOSC counts 48 x 512 clocks of 40 MHz, 0.61 ms (chapters 13 and 29, EOCV = 0x30).
+#   - The calibration of the ADC runs the same test conversions as the self-test (36.5.10), whose
+#     capacitive test has 12 steps (36.5.10.2). With 512 samples of 22 + 56 clocks each, that is 12 ms at
+#     40 MHz, the time that 36.5.10.1 gives, and 29.95 ms at the 16 MHz used here. The manual does not say outright that
+#     the calibration has these 12 steps, and it calls the 12 ms approximate.
+#   - The other code of main(), also that after the text, is below 80 000 clocks, nearly all at 160 MHz: 0.5 ms.
+#   So S is 80.1 to 80.8 ms, or 46.1 to 46.6 ms if BFEN alone were enough. The manual gives no lock time of the PLL and
+#   no wait states of the peripherals. The windows leave 9 ms for them: they hold for S up to 90 ms.
+# - The first text has 98 characters of 10 bits, 51 ms at 19200 baud. The scheduler starts after it, up to 141 ms,
+#   and "counter=0" and the line end take 5.7 ms more. So the first frame 0x101 comes between 102 and 147 ms and
+#   the others 100 ms apart. The LEDs show the colour from 150 ms on, and the commands begin at 150 ms.
+# - Counter 1 follows 1000 ms after the start of the scheduler, up to 1147 ms, so it is read at 1150 ms.
+# - All windows hold for both readings of PFLIM = 0.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
@@ -56,7 +65,7 @@ stimuli:
   - {at: 300ms, turn: {part: dut.RV1, to: 80%}}
   - {at: 500ms, can: {network: dut.CAN0, id: 0x7E0, data: f6 00 00 00 40 00 00 16}}
   - {at: 505ms, can: {network: dut.CAN0, id: 0x7E0, data: f0 01 00}}
-  - {at: 1110ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 83 dc}}
+  - {at: 1150ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 83 dc}}
 
 assertions:
   - {id: counter-0, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x100, data: 00, between: [0ms, 150ms], count: 1}}
@@ -66,9 +75,9 @@ assertions:
   - {id: adc-green, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x101, data: 02 04 c0, mask: ff ff c0, between: [100ms, 300ms], count: 2}}
   - {id: adc-cyan, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x101, data: 06 0c c0, mask: ff ff c0, between: [401ms, 500ms], count: 1}}
   - {id: adc-blue-masked, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x101, data: 02 0c c0, mask: ff ff c0, between: [610ms, 1250ms], count: {min: 6, max: 7}}}
-  - {id: green-on, requirements: [ACC-007], level_throughout: {signal: dut.LED_GREEN, between: [110ms, 1250ms], equals: low}}
-  - {id: red-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_RED, between: [110ms, 1250ms], equals: high}}
-  - {id: blue-off-first, requirements: [ACC-007], level_throughout: {signal: dut.LED_BLUE, between: [110ms, 300ms], equals: high}}
+  - {id: green-on, requirements: [ACC-007], level_throughout: {signal: dut.LED_GREEN, between: [150ms, 1250ms], equals: low}}
+  - {id: red-off, requirements: [ACC-007], level_throughout: {signal: dut.LED_RED, between: [150ms, 1250ms], equals: high}}
+  - {id: blue-off-first, requirements: [ACC-007], level_throughout: {signal: dut.LED_BLUE, between: [150ms, 300ms], equals: high}}
   - {id: blue-on, requirements: [ACC-007], level_throughout: {signal: dut.LED_BLUE, between: [406ms, 500ms], equals: low}}
   - {id: blue-disabled, requirements: [ACC-007], level_throughout: {signal: dut.LED_BLUE, between: [611ms, 1250ms], equals: high}}
   - {id: xcp-silent, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, between: [150ms, 155ms], count: 0}}
@@ -78,7 +87,7 @@ assertions:
   - {id: xcp-read-color, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 02, between: [170ms, 175ms], count: 1}}
   - {id: xcp-point-blue-enable, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [500ms, 505ms], count: 1}}
   - {id: xcp-blue-off, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [505ms, 510ms], count: 1}}
-  - {id: xcp-read-counter-1, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 01, between: [1110ms, 1115ms], count: 1}}
+  - {id: xcp-read-counter-1, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 01, between: [1150ms, 1155ms], count: 1}}
   - id: uart-text
     requirements: [ACC-007]
     uart_text:
