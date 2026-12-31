@@ -63,6 +63,8 @@ A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `p
 
 `watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2).
 
+`lockstep` says what the checker core of the MPC5744P does. `off`, the default, does not simulate it. `on` runs it `lockstep_delay` core clock cycles behind core 0 (0 to 1000, default 2) and compares every output. A difference sets NCF[11] of the FCCU, or NCF[12] for the data memory at 0x50800000, and what follows is up to the firmware. `disabled` stands for a chip whose DCF record turns the checker off, which sets NCF[45]. The delay of the real chip is not in the manuals, so 2 is an assumption.
+
 `crystals` and `environment` replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.
 
 | Device | Name | Range | Source |
@@ -110,6 +112,12 @@ Each entry has `at`, optionally `id`, and one action.
 - {id: upset, at: 100us, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
 ```
 
+`core: {device, core, target, mask, mode, after_instructions}` makes the bits of `mask` wrong inside core 0 (`core: main`) or its `checker`. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `mode` is `flip` (default, once), `stuck_high` or `stuck_low`, and only the last two take `until`. `after_instructions` waits for so many more instructions of core 0. The checker needs `lockstep: on`.
+
+```yaml
+- {id: upset, at: 5ms, fault: {core: {device: dut, core: main, target: write_data, mask: 1}}}
+```
+
 A CAN network is named `<device>.<controller>`, with the controller name of the board definition, such as `dut.CAN0`.
 
 Every `source` is a separate driver, and all drivers of a net are resolved together. Actions without a `source` share the driver `stimulus`, so a later one replaces an earlier one. Without `count`, a repetition goes on to the end of the run. Actions at the same time happen in the order of the file. A stimulus after the end of the run is refused. All stimuli together may expand to at most 1 048 576 actions.
@@ -143,8 +151,9 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 | `can_frames` | The frames with this `id`, `data` and length, and with `fd`, `brs` and `esi` where given, match `count` (default at least 1) and `period` |
 | `uart_text` | A UART sends the `lines` on the pin. See below |
 | `resets` | `device` was reset `count` times after its start. With `cause`, only resets whose cause contains this text count |
+| `core_fault` | The core fault with the id `fault` had this `outcome` at the end: `detected`, `no_effect` (both cores have the same state) or `hidden` (they differ, and no output has shown it). `within` limits the time from the first wrong bit to the detection. Inconclusive when the fault never began or the cores were not compared |
 
-The report lists all resets under `resets`, whether checked or not. It lists faulty memory cells under `memory_cell_faults`, a field that is absent in a run without them.
+The report lists all resets under `resets`, whether checked or not. It lists faulty memory cells under `memory_cell_faults` and faults inside cores with their outcome under `core_faults`. Both fields are absent in a run without them.
 
 `equals` for a level is `low`, `high`, `high-z` or a voltage. For an LED of a board, such as `dut.LED_RED`, it can also be `lit` or `dark`, from the level and the polarity in the board definition. An LED without a driver is dark. With an unknown or analog level it is neither, and the assertion is inconclusive. `becomes` takes the same values except a voltage. Unknown cannot be expected.
 
