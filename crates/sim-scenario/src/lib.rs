@@ -10,6 +10,7 @@ mod format;
 mod plan;
 mod report;
 mod run;
+mod uart;
 mod units;
 
 pub use format::*;

@@ -7,16 +7,23 @@
 # - RV1 at 30 % reads 1228 or 1229 (0x4cc), colour 2, green. At 80 % it reads 3276 (0xccc), colour 6,
 #   green and blue. The six lowest bits are not compared. With led_blue_enable = 0, 6 becomes 2.
 # - The first text goes out before the scheduler starts: 96 characters of 0.521 ms at
-#   19200 baud, 50 ms. With the calibration and the first "counter=0" the ADC task runs first between 86 and 106 ms.
+#   19200 baud, 50 ms. With the calibration (see below) and the first
+#   "counter=0" the ADC task runs first between 86 and 106 ms.
 # - Priority: the counter task is above the ADC task and polls the UART for "counter=N" and the line
 #   end, 11 characters or 5.8 ms. So a frame 0x101 can be 6 ms late once per second.
-# - The scheduler starts 30 to 50 ms after reset. Before it, main() waits 30 ms for the ADC calibration:
-#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz (see heartbeat-can.yaml).
+# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
+#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
+#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
+#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
+#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
+# - Checks that depend on this start: the counter-*, adc-green,
+#   adc-cyan, adc-blue-masked and xcp-read-counter-1 checks, and the LED checks that begin at 110 ms.
+#   The commands from 150 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. Any other command before that gets no answer. SET_MTA and DOWNLOAD
 #   answer ff, SHORT_UPLOAD ff and the data, and an error fe and its code.
 # - The addresses are those of the symbol table of the ELF.
-# The text on the UART pin PD9 is checked by tools/firmware/uart_text.py from the VCD file.
+# - The text on the UART pin PD9 comes from the printf calls of src/main.c, 19200 baud 8N1.
 schema: 1
 name: freertos_xcp
 description: Counter, potentiometer colour and XCP server run side by side.
@@ -30,6 +37,10 @@ devices:
     firmware:
       path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/FreeRTOS_XCP_MPC5744P/FreeRTOS_XCP_MPC5744P.elf
       sha256: 2a7cdc0e133631685eb2e462182517f747c6c180897aac4936acdb8405298648
+
+# The transmit pin is High-Z until the firmware configures it. The pull-up stands for that of a receiver.
+components:
+  receiver: {pull: {signal: dut.PD9, to: high}}
 
 duration: 1250ms
 timing: instruction-timed
@@ -46,8 +57,6 @@ stimuli:
   - {at: 500ms, can: {network: dut.CAN0, id: 0x7E0, data: f6 00 00 00 40 00 00 16}}
   - {at: 505ms, can: {network: dut.CAN0, id: 0x7E0, data: f0 01 00}}
   - {at: 1110ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 83 dc}}
-
-capture: [dut.PD9]
 
 assertions:
   - {id: counter-0, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x100, data: 00, between: [0ms, 150ms], count: 1}}
@@ -70,3 +79,13 @@ assertions:
   - {id: xcp-point-blue-enable, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [500ms, 505ms], count: 1}}
   - {id: xcp-blue-off, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [505ms, 510ms], count: 1}}
   - {id: xcp-read-counter-1, requirements: [ACC-007], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 01, between: [1110ms, 1115ms], count: 1}}
+  - id: uart-text
+    requirements: [ACC-007]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 1250ms]
+      baud: 19200
+      lines:
+        - 'FreeRTOS_XCP_MPC5744P: counter on UART and CAN 0x100, ADC on CAN 0x101, XCP on CAN 0x7E0/0x7E1'
+        - 'counter=0'
+        - 'counter=1'

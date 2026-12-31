@@ -7,6 +7,7 @@
 
 use crate::format::*;
 use crate::report::{EvidenceItem, Verdict};
+use crate::uart::{Pattern, receive};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
 use sim_mcu::control::CanFrame;
@@ -94,6 +95,11 @@ fn compare(
     } else {
         Match::No(seen.to_string())
     }
+}
+
+fn quoted(lines: &[String]) -> String {
+    let all: Vec<_> = lines.iter().map(|l| format!("{l:?}")).collect();
+    all.join(", ")
 }
 
 fn describe(e: Expect) -> String {
@@ -267,6 +273,16 @@ pub fn evaluate(check: &Check, record: &Record) -> Outcome {
             (text, e.never_together(c))
         }
         Check::CanFrames(c) => e.can_frames(c),
+        Check::UartText(c) => {
+            let text = format!(
+                "{} sends these lines in this order at {} baud in {}: {}",
+                c.signal,
+                c.baud,
+                c.between,
+                quoted(&c.lines)
+            );
+            (text, e.uart_text(c))
+        }
     };
     Outcome {
         verdict,
@@ -697,6 +713,58 @@ impl<'a> Eval<'a> {
             }
         }
         open.map_or_else(|| pass("never at once"), unsure)
+    }
+
+    /// Purpose: Compare the text on a UART pin with the expected lines.
+    ///
+    /// Other lines may come between them. A line counts only with its line feed.
+    ///
+    /// Reference: Req: SCN-009, SCN-013, SCN-014, plans/20261230_215228_e200-sim-parallel-build.md
+    fn uart_text(&mut self, c: &UartText) -> Found {
+        let runs = self.wave(&c.signal).runs(span(&c.between));
+        let got = receive(&runs, c);
+        if let Some((start, what)) = got.error {
+            self.show(&c.signal, start.point);
+            let at = time(start.span.from.0);
+            return fail(format!("{what} in the character at {at}"));
+        }
+        let mut wanted = vec![];
+        for line in &c.lines {
+            match line.parse::<Pattern>() {
+                Ok(p) => wanted.push(p),
+                Err(why) => return (Verdict::Error, why.into()),
+            }
+        }
+        let mut found = 0;
+        let mut lines = vec![];
+        for line in got.bytes.split_inclusive(|r| r.byte == b'\n') {
+            let text: String = line.iter().map(|r| char::from(r.byte)).collect();
+            let Some(text) = text.strip_suffix('\n') else {
+                break;
+            };
+            let text = text.strip_suffix('\r').unwrap_or(text);
+            if wanted.get(found).is_some_and(|p| p.fits(text)) {
+                found += 1;
+                self.show(&c.signal, line[0].start.point);
+            }
+            lines.push(text.to_owned());
+        }
+        let seen = format!(
+            "{found} of {} expected lines among {}",
+            wanted.len(),
+            lines.len()
+        );
+        if let Some(why) = doubt(&runs) {
+            return unsure(format!("{seen}, but {why}"));
+        }
+        match c.lines.get(found) {
+            None => pass(seen),
+            Some(next) => {
+                let last = quoted(&lines[lines.len().saturating_sub(3)..]);
+                let next = quoted(std::slice::from_ref(next));
+                fail(format!("{seen}, {next} did not come. Last lines: {last}"))
+            }
+        }
     }
 
     fn can_frames(&mut self, c: &CanFrames) -> (String, Found) {

@@ -1,5 +1,5 @@
-/* Purpose: boot header and start-up code of the PWM fault acceptance program.
- * Reference: Req: SCN-015, MPC5744P Reference Manual Rev. 6, 56.4.5.2 (boot header), 43.4.3 (SWT)
+/* Purpose: boot header and start-up code of the acceptance programs.
+ * Reference: Req: SCN-015, ACC-010, MPC5744P Reference Manual Rev. 6, 56.4.5.2 (boot header), 43.4.3 (SWT)
  */
         .section .rchw, "a"
         .long   0x015A0000              /* VLE, BOOT_ID 5Ah */

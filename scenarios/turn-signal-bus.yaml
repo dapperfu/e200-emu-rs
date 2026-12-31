@@ -13,7 +13,8 @@
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
 #   MAX_DTO 0008, versions 01 01. SET_MTA and DOWNLOAD answer ff, SHORT_UPLOAD ff and the data.
 # - The addresses are those of the symbol table of the ELF.
-# The text on the UART pin PD9 is checked by tools/firmware/uart_text.py from the VCD file.
+# - The text on the UART pin PD9 comes from the printf calls of src/main.c, 19200 baud 8N1.
+# - The ADC calibration before the first text takes about 30 ms (see ecm1.yaml). The checks need it to end before 100 ms.
 schema: 1
 name: turn_signal_bus
 description: A lane change on CAN, and a signal to the right that XCP switches on.
@@ -28,6 +29,10 @@ devices:
       path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Turn_Signal_MPC5744P/Turn_Signal_MPC5744P.elf
       sha256: 2c90a03f8d59eb3de2c056bd6aec0923b1424c23801a2173d8c0bfb5f8ba25fe
 
+# The transmit pin is High-Z until the firmware configures it. The pull-up stands for that of a receiver.
+components:
+  receiver: {pull: {signal: dut.PD9, to: high}}
+
 duration: 1700ms
 timing: functional
 strict: true
@@ -41,8 +46,6 @@ stimuli:
   - {id: sim right, at: 1400ms, can: {network: dut.CAN0, id: 0x7E0, data: f0 02 01 02}}
   - {at: 1500ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 84 07}}
 
-capture: [dut.PD9]
-
 assertions:
   - {id: left-reacts, requirements: [ACC-005], response: {after: {stimulus: tap left}, not_before: 9ms, within: 21ms, signal: dut.LED_RED, edge: falling}}
   - {id: status-lane-change, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x141, data: 05 03 03 e8 00, between: [330ms, 1200ms], count: {min: 8, max: 9}}}
@@ -55,3 +58,16 @@ assertions:
   - {id: sim-right-not-left, requirements: [ACC-005], level_throughout: {signal: dut.LED_RED, between: [1422ms, 1700ms], equals: high}}
   - {id: xcp-read-mode, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 02, between: [1500ms, 1505ms], count: 1}}
   - {id: status-right, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x141, data: 02 00 03 e8 01, between: [1425ms, 1700ms], count: {min: 2, max: 3}}}
+  - id: uart-text
+    requirements: [ACC-005]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 1700ms]
+      baud: 19200
+      lines:
+        - 'Turn_Signal_MPC5744P: CAN 0x140 and 0x141, XCP on CAN 0x7E0/0x7E1'
+        - 'sw1=0 sw2=0 pot=0 red=0 green=1 blue=0 mode=off lane=0 left=0 period=1000 count=0'
+        - 'sw1=0 sw2=0 pot=0 red=1 green=0 blue=0 mode=left lane=1 left=3 period=1000 count=0'
+        - 'sw1=0 sw2=0 pot=0 red=0 green=0 blue=0 mode=left lane=1 left=3 period=1000 count=0'
+        - 'sw1=0 sw2=0 pot=0 red=1 green=0 blue=0 mode=left lane=1 left=2 period=1000 count=1'
+        - 'sw1=0 sw2=1 pot=0 red=0 green=0 blue=1 mode=right lane=0 left=0 period=1000 count=1'
