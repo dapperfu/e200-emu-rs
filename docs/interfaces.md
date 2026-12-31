@@ -28,6 +28,22 @@ Peripheral outputs reach a net only through the pad multiplexer and pad cell. Ne
 - `Phase` orders events that share a timestamp.
 - `Peripheral::clock_changed` carries a rate and no epoch. A model takes the call time as its epoch, so its edges can differ from the clock tree by less than one period. The offset is deterministic. The device also calls it when a clock is rephased at the same rate.
 
+## Running and observing
+
+These rules hold for every `SimControl`.
+
+- One run and the same run cut into parts give the same state, the same snapshot and the same ordered events.
+- `run_until`, `run_instructions` and `step` leave the state `Paused`. A breakpoint or watchpoint leaves it `Halted`. All of these can run on. Unsupported behavior or a fault of the simulator leaves it `Error`, which ends with `load`, `reset` or `restore`.
+- A run ends with `TimeReached` at the configured time limit, also when the caller asked for a later time. It ends with `InstructionLimit` when all cores together have retired the configured number of instructions.
+- `run_instructions` for a core that waits returns `TimeReached` at `until`. `step` gives such a core one second of virtual time.
+- A breakpoint stops before the instruction. The next run starts with that instruction and does not stop there again.
+- Breakpoints survive a reset, a `load` and a `restore`. They are not part of a snapshot.
+- `capture` records changes only. `observe` gives the state at the start.
+- `edges`, `can_frames` and `trace` return `lost`, the number of records dropped after the cursor and before the first one returned.
+- `allow_unmodeled` holds first and last addresses, both included.
+- A CAN frame from outside keeps the `source` it was sent with. Names of outside sources start with `external`.
+- CAN networks are named `<device>.<name>`, with the name from the board definition, such as `dut.CAN0`, or that of the controller when the board does not connect it.
+
 ## Errors
 
 | Condition | Result |
