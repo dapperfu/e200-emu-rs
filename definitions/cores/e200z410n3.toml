@@ -1,0 +1,10 @@
+name = "e200z410n3"
+family = "e200z4"
+gpr_bits = 32
+features = ["vle", "isel", "volatile_context", "wait", "machine_check_apu", "debug_apu", "reservation", "reservation_subword", "performance_monitor", "efpu_scalar", "efpu2", "saturation", "icache", "dcache", "mpu"]
+mpu_entries = 24
+icache_bytes = 8192
+dcache_bytes = 4096
+issue_width = 1
+reference = "AN4802 Rev. 0, tables 2, 3 and 5"
+notes = "MPC5746M rev. 2 cores 0 and 1. Volatile-context, wait, isel and subword reservation are provisional: AN4802 does not list them."

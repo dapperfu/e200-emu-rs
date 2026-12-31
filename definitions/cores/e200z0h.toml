@@ -1,0 +1,8 @@
+name = "e200z0h"
+family = "e200z0"
+gpr_bits = 32
+features = ["vle", "isel", "volatile_context", "wait", "debug_apu", "cache_line_lock", "reservation"]
+pvr = 0x817F0000
+issue_width = 1
+reference = "e200z0CORERM Rev. 0; EB696; RM0349, PVR reset value"
+notes = "Cache and cache-lock instructions are no-ops on this core except dcbz. The PVR is the one RM0349 gives for SPC570S."

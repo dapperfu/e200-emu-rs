@@ -1,0 +1,8 @@
+name = "e200z3"
+family = "e200z3"
+gpr_bits = 64
+features = ["vle", "booke", "isel", "debug_apu", "cache_line_lock", "mmu", "reservation", "spe", "spe_vle_extra", "efpu_scalar", "efpu_vector"]
+tlb_entries = 16
+issue_width = 1
+reference = "e200z3CORERM Rev. 2; EB689; MPC5534RM"
+notes = "Cache and cache-lock instructions are no-ops on this core except dcbz. 16-entry TLB, as in MPC5534."

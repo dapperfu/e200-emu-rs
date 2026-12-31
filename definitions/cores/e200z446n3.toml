@@ -1,0 +1,9 @@
+name = "e200z446n3"
+family = "e200z4"
+gpr_bits = 64
+features = ["vle", "booke", "isel", "volatile_context", "wait", "machine_check_apu", "debug_apu", "cache_line_lock", "icache", "mmu", "reservation", "reservation_subword", "spe", "spe_vle_extra", "efpu_scalar", "efpu_vector", "efpu2"]
+tlb_entries = 16
+icache_bytes = 4096
+issue_width = 2
+reference = "e200z4RM Rev. 0"
+notes = "Instruction cache only."

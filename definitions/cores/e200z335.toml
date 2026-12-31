@@ -1,0 +1,8 @@
+name = "e200z335"
+family = "e200z3"
+gpr_bits = 64
+features = ["vle", "booke", "isel", "volatile_context", "wait", "debug_apu", "cache_line_lock", "mmu", "reservation", "spe", "spe_vle_extra", "efpu_scalar", "efpu_vector"]
+tlb_entries = 8
+issue_width = 1
+reference = "e200z3CORERM Rev. 2; EB696"
+notes = "Cache and cache-lock instructions are no-ops on this core except dcbz. 8-entry TLB and a non-maskable interrupt."
