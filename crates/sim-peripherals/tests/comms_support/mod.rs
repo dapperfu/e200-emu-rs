@@ -46,6 +46,8 @@ pub struct Rig {
     pub bus_log: Vec<(SimTime, bool, u32, Width, u64)>,
     pub can: Option<CanBus>,
     pub wire: Option<CanWire>,
+    /// Wired-AND LIN bus of the first two models: their driven levels.
+    pub lin: Option<[bool; 2]>,
     pub outputs: Vec<(SimTime, usize, Port, bool)>,
     pub drives: Vec<(SimTime, usize, Port, Drive)>,
     pub irqs: Vec<(SimTime, usize, IrqLine, bool)>,
@@ -120,6 +122,13 @@ impl Rig {
                 self.outputs.push((self.now, i, port, level != Logic::Low));
                 if let (Some(w), true) = (&mut self.wire, port == Port(0)) {
                     w.set_txd(self.now, i, level != Logic::Low);
+                }
+                if let (Some(l), true) = (&mut self.lin, port == Port(0)) {
+                    l[i] = level != Logic::Low;
+                    let bus = Logic::from_bool(l[0] && l[1]);
+                    for k in 0..self.models.len() {
+                        self.nested(k, work, |m, c| m.input(Port(1), bus, c));
+                    }
                 }
                 let links: Vec<Link> = self.links.clone();
                 for l in links.iter().filter(|l| l.from == (i, port)) {
