@@ -1,0 +1,342 @@
+# Instruction semantics: mode | word | assembler text | state before | state after.
+# Words come from GNU as; states are worked out by hand from the manuals. The instruction is at 0x1000.
+# Values are hexadecimal. m2000=0102 is memory from 0x2000 on; other addresses miss the TLB.
+# to= is a branch target, ret= an interrupt return, exc= an exception. ? accepts any value.
+# State that no column names is zero before and must not change.
+# --- add and subtract
+booke | 7c642a14 | add r3,r4,r5 | r4=ffffffff r5=1 xer=a0000000 | r3=0
+booke | 7c642a15 | add. r3,r4,r5 | r4=1 r5=2 | r3=3 cr=40000000
+booke | 7c642a15 | add. r3,r4,r5 | r4=ffffffff r5=1 cr=ffffffff | r3=0 cr=2fffffff
+booke | 7c642e15 | addo. r3,r4,r5 | r4=7fffffff r5=1 | r3=80000000 cr=90000000 xer=c0000000
+booke | 7c642e14 | addo r3,r4,r5 | r4=1 r5=1 xer=c0000000 | r3=2 xer=80000000
+booke | 7c642e14 | addo r3,r4,r5 | r4=80000000 r5=80000000 | r3=0 xer=c0000000
+booke | 7c642814 | addc r3,r4,r5 | r4=ffffffff r5=1 | r3=0 xer=20000000
+booke | 7c642814 | addc r3,r4,r5 | r4=1 r5=1 xer=20000000 | r3=2 xer=0
+booke | 7c642914 | adde r3,r4,r5 | r4=ffffffff r5=0 xer=20000000 | r3=0
+booke | 7c642914 | adde r3,r4,r5 | r4=ffffffff r5=ffffffff xer=20000000 | r3=ffffffff
+booke | 7c642d14 | addeo r3,r4,r5 | r4=7fffffff r5=0 xer=20000000 | r3=80000000 xer=c0000000
+booke | 7c6401d4 | addme r3,r4 | r4=0 | r3=ffffffff
+booke | 7c6401d4 | addme r3,r4 | r4=1 | r3=0 xer=20000000
+booke | 7c6405d4 | addmeo r3,r4 | r4=80000000 | r3=7fffffff xer=e0000000
+booke | 7c640194 | addze r3,r4 | r4=ffffffff xer=20000000 | r3=0
+booke | 7c640595 | addzeo. r3,r4 | r4=7fffffff xer=20000000 | r3=80000000 cr=90000000 xer=c0000000
+booke | 7c642850 | subf r3,r4,r5 | r4=1 r5=3 | r3=2
+booke | 7c642c50 | subfo r3,r4,r5 | r4=1 r5=80000000 | r3=7fffffff xer=c0000000
+booke | 7c642810 | subfc r3,r4,r5 | r4=1 r5=1 | r3=0 xer=20000000
+booke | 7c642810 | subfc r3,r4,r5 | r4=2 r5=1 xer=20000000 | r3=ffffffff xer=0
+booke | 7c642910 | subfe r3,r4,r5 | r4=1 r5=1 | r3=ffffffff
+booke | 7c642910 | subfe r3,r4,r5 | r4=1 r5=1 xer=20000000 | r3=0
+booke | 7c6401d0 | subfme r3,r4 | r4=0 | r3=fffffffe xer=20000000
+booke | 7c6401d0 | subfme r3,r4 | r4=ffffffff | r3=ffffffff
+booke | 7c640190 | subfze r3,r4 | r4=0 xer=20000000 | r3=0
+booke | 7c640190 | subfze r3,r4 | r4=1 | r3=fffffffe
+booke | 7c6400d0 | neg r3,r4 | r4=1 | r3=ffffffff
+booke | 7c6404d1 | nego. r3,r4 | r4=80000000 | r3=80000000 cr=90000000 xer=c0000000
+booke | 7c6404d0 | nego r3,r4 | r4=0 xer=c0000000 | r3=0 xer=80000000
+booke | 3860ffff | addi r3,0,-1 | r0=5 | r3=ffffffff
+booke | 3864ffff | addi r3,r4,-1 | r4=5 xer=20000000 | r3=4
+booke | 3c608000 | addis r3,0,-32768 | r0=5 | r3=80000000
+booke | 3c640001 | addis r3,r4,1 | r4=2 | r3=10002
+booke | 3060ffff | addic r3,r0,-1 | r0=5 | r3=4 xer=20000000
+booke | 3464ffff | addic. r3,r4,-1 | r4=1 | r3=0 cr=20000000 xer=20000000
+booke | 20640005 | subfic r3,r4,5 | r4=5 | r3=0 xer=20000000
+booke | 20640005 | subfic r3,r4,5 | r4=6 xer=20000000 | r3=ffffffff xer=0
+booke | 2064ffff | subfic r3,r4,-1 | r4=ffffffff | r3=0 xer=20000000
+vle | 0443 | se_add r3,r4 | r3=1 r4=2 | r3=3
+vle | 0643 | se_sub r3,r4 | r3=5 r4=3 | r3=2
+vle | 0743 | se_subf r3,r4 | r3=5 r4=3 | r3=fffffffe
+vle | 0033 | se_neg r3 | r3=1 | r3=ffffffff
+vle | 21f8 | se_addi r24,32 | r24=1 | r24=21
+vle | 2000 | se_addi r0,1 | r0=ffffffff | r0=0
+vle | 2403 | se_subi r3,1 | r3=0 | r3=ffffffff
+vle | 27f3 | se_subi. r3,32 | r3=20 xer=20000000 | r3=0 cr=20000000
+vle | 1c608000 | e_add16i r3,r0,-32768 | r0=8000 | r3=0
+vle | 73e38fff | e_add2i. r3,-1 | r3=0 | r3=ffffffff cr=80000000
+vle | 73e397ff | e_add2is r3,-1 | r3=10001 | r3=1
+vle | 18608001 | e_addi r3,r0,1 | r0=5 | r3=6
+vle | 186489ff | e_addi. r3,r4,0xff00 | r4=100 | r3=10000 cr=40000000
+vle | 186494ff | e_addic r3,r4,-1 | r4=1 | r3=0 xer=20000000
+vle | 18649bff | e_addic. r3,r4,0xff000000 | r4=ffffff | r3=ffffffff cr=80000000
+vle | 1864b000 | e_subfic r3,r4,0 | r4=0 | r3=0 xer=20000000
+vle | 1864b800 | e_subfic. r3,r4,0 | r4=1 | r3=ffffffff cr=80000000
+vle | 70604000 | e_li r3,-524288 |  | r3=fff80000
+vle | 707f3fff | e_li r3,524287 |  | r3=7ffff
+vle | 7070e001 | e_lis r3,0x8001 |  | r3=80010000
+vle | 4ff3 | se_li r3,127 |  | r3=7f
+# --- multiply and divide
+booke | 7c6429d6 | mullw r3,r4,r5 | r4=ffffffff r5=2 | r3=fffffffe
+booke | 7c642dd7 | mullwo. r3,r4,r5 | r4=10000 r5=10000 | r3=0 cr=30000000 xer=c0000000
+booke | 7c642dd6 | mullwo r3,r4,r5 | r4=80000000 r5=ffffffff | r3=80000000 xer=c0000000
+booke | 7c642896 | mulhw r3,r4,r5 | r4=80000000 r5=80000000 | r3=40000000
+booke | 7c642897 | mulhw. r3,r4,r5 | r4=ffffffff r5=1 | r3=ffffffff cr=80000000
+booke | 7c642816 | mulhwu r3,r4,r5 | r4=ffffffff r5=ffffffff | r3=fffffffe
+booke | 7c642817 | mulhwu. r3,r4,r5 | r4=ffffffff r5=1 | r3=0 cr=20000000
+booke | 1c64fffd | mulli r3,r4,-3 | r4=7 | r3=ffffffeb
+booke | 7c642bd6 | divw r3,r4,r5 | r4=fffffff9 r5=2 | r3=fffffffd
+booke | 7c642fd6 | divwo r3,r4,r5 | r4=6 r5=3 xer=c0000000 | r3=2 xer=80000000
+booke | 7c642fd6 | divwo r3,r4,r5 | r4=80000000 r5=ffffffff | xer=c0000000 r3=?
+booke | 7c642fd6 | divwo r3,r4,r5 | r4=1 r5=0 | xer=c0000000 r3=?
+booke | 7c642f96 | divwuo r3,r4,r5 | r4=1 r5=0 | xer=c0000000 r3=?
+booke | 7c642bd6 | divw r3,r4,r5 | r4=1 r5=0 | r3=?
+booke | 7c642b96 | divwu r3,r4,r5 | r4=80000000 r5=ffffffff | r3=0
+booke | 7c642b97 | divwu. r3,r4,r5 | r4=fffffffe r5=2 | r3=7fffffff cr=40000000
+vle | 0543 | se_mullw r3,r4 | r3=3 r4=5 | r3=f
+vle | 73e3a7fe | e_mull2i r3,-2 | r3=5 | r3=fffffff6
+vle | 1864a101 | e_mulli r3,r4,0x100 | r4=3 | r3=300
+# --- compare and select
+booke | 7f832000 | cmpw cr7,r3,r4 | r3=80000000 r4=7fffffff | cr=8
+booke | 7f832040 | cmplw cr7,r3,r4 | r3=80000000 r4=7fffffff | cr=4
+booke | 7c032000 | cmpw cr0,r3,r4 | r3=5 r4=5 xer=80000000 cr=0fffffff | cr=3fffffff
+booke | 2c83ffff | cmpwi cr1,r3,-1 | r3=0 | cr=4000000
+booke | 2883ffff | cmplwi cr1,r3,0xffff | r3=0 | cr=8000000
+booke | 7c64289e | isel r3,r4,r5,2 | r4=11 r5=22 cr=20000000 | r3=11
+booke | 7c64289e | isel r3,r4,r5,2 | r4=11 r5=22 cr=dfffffff | r3=22
+booke | 7c602fde | isel r3,0,r5,31 | r0=11 r5=22 cr=1 | r3=0
+vle | 0c43 | se_cmp r3,r4 | r3=ffffffff r4=0 | cr=80000000
+vle | 0d43 | se_cmpl r3,r4 | r3=ffffffff r4=0 | cr=40000000
+vle | 0e43 | se_cmph r3,r4 | r3=18000 r4=7fff | cr=80000000
+vle | 0f43 | se_cmphl r3,r4 | r3=18000 r4=7fff | cr=40000000
+vle | 2bf3 | se_cmpi r3,31 | r3=ffffffff | cr=80000000
+vle | 23f3 | se_cmpli r3,32 | r3=20 | cr=20000000
+vle | 1823acff | e_cmpi cr1,r3,-1 | r3=ffffffff | cr=2000000
+vle | 18e3abff | e_cmpli cr3,r3,0xff000000 | r3=0 | cr=80000
+vle | 73e39fff | e_cmp16i r3,-1 | r3=0 | cr=40000000
+vle | 73e3afff | e_cmpl16i r3,0xffff | r3=ffffffff | cr=40000000
+vle | 73e3b7ff | e_cmph16i r3,-1 | r3=ffff | cr=20000000
+vle | 73e3bfff | e_cmphl16i r3,0xffff | r3=1fffe | cr=80000000
+vle | 7d03201c | e_cmph cr2,r3,r4 | r3=8000 r4=0 | cr=800000
+vle | 7d03205c | e_cmphl cr2,r3,r4 | r3=8000 r4=0 | cr=400000
+# --- logical
+booke | 7c832839 | and. r3,r4,r5 | r4=f0 r5=3c | r3=30 cr=40000000
+booke | 7c832878 | andc r3,r4,r5 | r4=f0 r5=3c | r3=c0
+booke | 7c832b78 | or r3,r4,r5 | r4=f0 r5=3c | r3=fc
+booke | 7c832b38 | orc r3,r4,r5 | r4=f0 r5=ffffff0f | r3=f0
+booke | 7c832a78 | xor r3,r4,r5 | r4=f0 r5=3c | r3=cc
+booke | 7c832a38 | eqv r3,r4,r5 | r4=f0 r5=3c | r3=ffffff33
+booke | 7c832bb8 | nand r3,r4,r5 | r4=f0 r5=3c | r3=ffffffcf
+booke | 7c8328f9 | nor. r3,r4,r5 | r4=f0 r5=3c xer=80000000 | r3=ffffff03 cr=90000000
+booke | 7083ffff | andi. r3,r4,0xffff | r4=ffff0000 | r3=0 cr=20000000
+booke | 74838000 | andis. r3,r4,0x8000 | r4=ffffffff | r3=80000000 cr=80000000
+booke | 6083ffff | ori r3,r4,0xffff | r4=1 | r3=ffff
+booke | 6483ffff | oris r3,r4,0xffff | r4=1 | r3=ffff0001
+booke | 6883ffff | xori r3,r4,0xffff | r4=1 | r3=fffe
+booke | 6c83ffff | xoris r3,r4,0xffff | r4=1 | r3=ffff0001
+booke | 7c830774 | extsb r3,r4 | r4=180 | r3=ffffff80
+booke | 7c830735 | extsh. r3,r4 | r4=ffff7fff | r3=7fff cr=40000000
+booke | 7c830034 | cntlzw r3,r4 | r4=0 | r3=20
+booke | 7c830035 | cntlzw. r3,r4 | r4=80000000 | r3=0 cr=20000000
+vle | 0023 | se_not r3 | r3=f | r3=fffffff0
+vle | 4443 | se_or r3,r4 | r3=1 r4=2 | r3=3
+vle | 4643 | se_and r3,r4 | r3=6 r4=3 | r3=2
+vle | 4743 | se_and. r3,r4 | r3=6 r4=3 | r3=2 cr=40000000
+vle | 4543 | se_andc r3,r4 | r3=6 r4=3 | r3=4
+vle | 2ff3 | se_andi r3,31 | r3=ffffffff | r3=1f
+vle | 0138 | se_mr r24,r3 | r3=7 | r24=7
+vle | 023f | se_mtar r23,r3 | r3=7 | r23=7
+vle | 0303 | se_mfar r3,r8 | r8=7 | r3=7
+vle | 00c3 | se_extzb r3 | r3=fff | r3=ff
+vle | 00d3 | se_extsb r3 | r3=80 | r3=ffffff80
+vle | 00e3 | se_extzh r3 | r3=fffff | r3=ffff
+vle | 00f3 | se_extsh r3 | r3=8000 | r3=ffff8000
+vle | 2c03 | se_bmaski r3,0 |  | r3=ffffffff
+vle | 2df3 | se_bmaski r3,31 |  | r3=7fffffff
+vle | 2c13 | se_bmaski r3,1 | r3=ff | r3=1
+vle | 6203 | se_bgeni r3,0 | r3=ff | r3=80000000
+vle | 65f3 | se_bseti r3,31 | r3=2 | r3=3
+vle | 61e3 | se_bclri r3,30 | r3=3 | r3=1
+vle | 6603 | se_btsti r3,0 | r3=80000000 | cr=40000000
+vle | 6613 | se_btsti r3,1 | r3=80000000 xer=80000000 cr=f | cr=3000000f
+vle | 1883cc00 | e_andi. r3,r4,0xffffff00 | r4=ff | r3=0 cr=20000000
+vle | 1883d2ff | e_ori r3,r4,0xff0000 | r4=1 | r3=ff0001
+vle | 1883e4ff | e_xori r3,r4,0xffffffff | r4=1 | r3=fffffffe
+vle | 707fc7ff | e_or2i r3,0xffff | r3=10000 | r3=1ffff
+vle | 7070d000 | e_or2is r3,0x8000 | r3=1 | r3=80000001
+vle | 7070c801 | e_and2i. r3,0x8001 | r3=ffffffff | r3=8001 cr=40000000
+vle | 7070e800 | e_and2is. r3,0x8000 | r3=ffffffff | r3=80000000 cr=80000000
+# --- shift and rotate
+booke | 7c832830 | slw r3,r4,r5 | r4=1 r5=1f | r3=80000000
+booke | 7c832830 | slw r3,r4,r5 | r4=1 r5=20 | r3=0
+booke | 7c832830 | slw r3,r4,r5 | r4=1 r5=40 | r3=1
+booke | 7c832c31 | srw. r3,r4,r5 | r4=80000000 r5=3f | r3=0 cr=20000000
+booke | 7c832c30 | srw r3,r4,r5 | r4=80000000 r5=1f | r3=1
+booke | 7c832e30 | sraw r3,r4,r5 | r4=80000001 r5=1 | r3=c0000000 xer=20000000
+booke | 7c832e30 | sraw r3,r4,r5 | r4=80000000 r5=1 xer=20000000 | r3=c0000000 xer=0
+booke | 7c832e30 | sraw r3,r4,r5 | r4=80000000 r5=20 | r3=ffffffff xer=20000000
+booke | 7c832e30 | sraw r3,r4,r5 | r4=7fffffff r5=3f xer=20000000 | r3=0 xer=0
+booke | 7c830670 | srawi r3,r4,0 | r4=ffffffff xer=20000000 | r3=ffffffff xer=0
+booke | 7c83fe71 | srawi. r3,r4,31 | r4=80000001 | r3=ffffffff cr=80000000 xer=20000000
+booke | 5483463e | rlwinm r3,r4,8,24,31 | r4=12345678 | r3=12
+booke | 548307c1 | rlwinm. r3,r4,0,31,0 | r4=ffffffff | r3=80000001 cr=80000000
+booke | 5c83283e | rlwnm r3,r4,r5,0,31 | r4=80000001 r5=21 | r3=3
+booke | 5083442e | rlwimi r3,r4,8,16,23 | r3=aaaaaaaa r4=55 | r3=aaaa55aa
+vle | 7483273f | e_rlwinm r3,r4,4,28,31 | r4=a0000000 | r3=a
+vle | 7483001e | e_rlwimi r3,r4,0,0,15 | r3=1234 r4=abcd0000 | r3=abcd1234
+vle | 7c832a30 | e_rlw r3,r4,r5 | r4=80000001 r5=1 | r3=3
+vle | 7c83fa71 | e_rlwi. r3,r4,31 | r4=1 | r3=80000000 cr=80000000
+vle | 7c83f870 | e_slwi r3,r4,31 | r4=3 | r3=80000000
+vle | 7c83fc71 | e_srwi. r3,r4,31 | r4=80000000 | r3=1 cr=40000000
+vle | 4243 | se_slw r3,r4 | r3=1 r4=20 | r3=0
+vle | 4043 | se_srw r3,r4 | r3=80000000 r4=1f | r3=1
+vle | 4143 | se_sraw r3,r4 | r3=80000001 r4=1 | r3=c0000000 xer=20000000
+vle | 6c43 | se_slwi r3,4 | r3=1 | r3=10
+vle | 6843 | se_srwi r3,4 | r3=80000000 | r3=8000000
+vle | 6a13 | se_srawi r3,1 | r3=ffffffff | r3=ffffffff xer=20000000
+# --- loads and stores
+booke | 8864ffff | lbz r3,-1(r4) | r4=2001 m2000=80ff | r3=80
+booke | 88602000 | lbz r3,0x2000(0) | r0=5 m2000=80 | r3=80
+booke | 8c640001 | lbzu r3,1(r4) | r4=2000 m2001=7f | r3=7f r4=2001
+booke | a0640000 | lhz r3,0(r4) | r4=2000 m2000=8001 | r3=8001
+booke | a8640000 | lha r3,0(r4) | r4=2000 m2000=8001 | r3=ffff8001
+booke | ac640002 | lhau r3,2(r4) | r4=2000 m2002=7fff | r3=7fff r4=2002
+booke | 80640004 | lwz r3,4(r4) | r4=2000 m2004=01020304 | r3=1020304
+booke | 7c64282e | lwzx r3,r4,r5 | r4=2004 r5=fffffffc m2000=01020304 | r3=1020304
+booke | 7c60282e | lwzx r3,0,r5 | r0=4 r5=2000 m2000=01020304 | r3=1020304
+booke | 7c64286e | lwzux r3,r4,r5 | r4=2000 r5=4 m2004=01020304 | r3=1020304 r4=2004
+booke | 7c6428ee | lbzux r3,r4,r5 | r4=2000 r5=4 m2004=ff | r3=ff r4=2004
+booke | 7c642a6e | lhzux r3,r4,r5 | r4=2000 r5=4 m2004=ffff | r3=ffff r4=2004
+booke | 7c642aee | lhaux r3,r4,r5 | r4=2000 r5=4 m2004=ffff | r3=ffffffff r4=2004
+booke | 7c642e2c | lhbrx r3,r4,r5 | r4=2000 m2000=0180 | r3=8001
+booke | 7c642c2c | lwbrx r3,r4,r5 | r4=2000 m2000=01020304 | r3=4030201
+booke | 98640000 | stb r3,0(r4) | r3=12345678 r4=2000 m2000=ffff | m2000=78ff
+booke | b0640000 | sth r3,0(r4) | r3=12345678 r4=2000 m2000=ffffff | m2000=5678ff
+booke | 9464fff8 | stwu r3,-8(r4) | r3=12345678 r4=2008 m2000=00000000 | m2000=12345678 r4=2000
+booke | 9484fff8 | stwu r4,-8(r4) | r4=2008 m2000=00000000 | m2000=00002008 r4=2000
+booke | 7c64292e | stwx r3,r4,r5 | r3=1 r4=2000 r5=4 m2004=00000000 | m2004=00000001
+booke | 7c6429ee | stbux r3,r4,r5 | r3=1 r4=2000 r5=4 m2004=00 | m2004=01 r4=2004
+booke | 7c642f2c | sthbrx r3,r4,r5 | r3=12345678 r4=2000 m2000=0000 | m2000=7856
+booke | 7c642d2c | stwbrx r3,r4,r5 | r3=12345678 r4=2000 m2000=00000000 | m2000=78563412
+booke | bbc40000 | lmw r30,0(r4) | r4=2000 m2000=0000000100000002 | r30=1 r31=2
+booke | bbc40001 | lmw r30,1(r4) | r4=2000 | exc=Alignment
+booke | bba40000 | lmw r29,0(r4) | r4=2000 m2000=0000000100000002 | r29=1 r30=2 exc=DataTlb
+booke | bfc40004 | stmw r30,4(r4) | r4=2000 r30=1 r31=2 m2004=0000000000000000 | m2004=0000000100000002
+booke | bfc40000 | stmw r30,0(r4) | r4=2000 r30=1 r31=2 m2000=00000000 | m2000=00000001 exc=DataTlb
+vle | 8f34 | se_lbz r3,15(r4) | r4=2000 m200f=80 | r3=80
+vle | af34 | se_lhz r3,30(r4) | r4=2000 m201e=8000 | r3=8000
+vle | cf34 | se_lwz r3,60(r4) | r4=2000 m203c=80000000 | r3=80000000
+vle | c030 | se_lwz r3,0(r0) | r0=2000 m2000=00000007 | r3=7
+vle | 9134 | se_stb r3,1(r4) | r3=ffff r4=2000 m2000=000000 | m2000=00ff00
+vle | b134 | se_sth r3,2(r4) | r3=ffffabcd r4=2000 m2002=0000 | m2002=abcd
+vle | d134 | se_stw r3,4(r4) | r3=1 r4=2000 m2004=00000000 | m2004=00000001
+vle | 50602000 | e_lwz r3,0x2000(0) | r0=5 m2000=00000007 | r3=7
+vle | 3864fffe | e_lha r3,-2(r4) | r4=2002 m2000=8000 | r3=ffff8000
+vle | 5864fffe | e_lhz r3,-2(r4) | r4=2002 m2000=8000 | r3=8000
+vle | 3064fffe | e_lbz r3,-2(r4) | r4=2002 m2000=80 | r3=80
+vle | 54640004 | e_stw r3,4(r4) | r3=1 r4=2000 m2004=00000000 | m2004=00000001
+vle | 5c640004 | e_sth r3,4(r4) | r3=1 r4=2000 m2004=ffff | m2004=0001
+vle | 34640004 | e_stb r3,4(r4) | r3=1 r4=2000 m2004=ff | m2004=01
+vle | 18640280 | e_lwzu r3,-128(r4) | r4=2080 m2000=00000007 | r3=7 r4=2000
+vle | 1864037f | e_lhau r3,127(r4) | r4=2000 m207f=8000 | r3=ffff8000 r4=207f
+vle | 182106f0 | e_stwu r1,-16(r1) | r1=2010 m2000=00000000 | m2000=00002010 r1=2000
+vle | 18640401 | e_stbu r3,1(r4) | r3=5 r4=2000 m2001=00 | m2001=05 r4=2001
+vle | 1be408fc | e_lmw r31,-4(r4) | r4=2004 m2000=00000009 | r31=9
+vle | 1be40904 | e_stmw r31,4(r4) | r4=2000 r31=9 m2004=00000000 | m2004=00000009
+vle | 18011000 | e_lmvgprw 0(r1) | r1=2000 m2000=0000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b | r0=1 r3=2 r4=3 r5=4 r6=5 r7=6 r8=7 r9=8 r10=9 r11=a r12=b
+vle | 18211104 | e_stmvsprw 4(r1) | r1=2000 cr=1 lr=2 ctr=3 xer=80000000 m2004=00000000000000000000000000000000 | m2004=00000001000000020000000380000000
+vle | 18211000 | e_lmvsprw 0(r1) | r1=2000 m2000=00000001000000020000000380000000 | cr=1 lr=2 ctr=3 xer=80000000
+vle | 18811000 | e_lmvsrrw 0(r1) | r1=2000 m2000=0000000100000002 | srr0=1 srr1=2
+vle | 18a11000 | e_lmvcsrrw 0(r1) | r1=2000 m2000=0000000100000002 | csrr0=1 csrr1=2
+vle | 18c11000 | e_lmvdsrrw 0(r1) | r1=2000 m2000=0000000100000002 | dsrr0=1 dsrr1=2
+vle | 18e11000 | e_lmvmcsrrw 0(r1) | r1=2000 m2000=0000000100000002 | mcsrr0=1 mcsrr1=2
+vle | 18811100 | e_stmvsrrw 0(r1) | r1=2000 srr0=1 srr1=2 m2000=0000000000000000 | m2000=0000000100000002
+vle | 18811100 | e_stmvsrrw 0(r1) | r1=2000 msr=4000 | exc=Privileged
+booke | 7c642828 | lwarx r3,r4,r5 | r4=2000 r5=2 | exc=Alignment
+booke | 7c64292d | stwcx. r3,r4,r5 | r3=1 r4=2000 m2000=00000000 xer=80000000 | cr=10000000
+# --- branches
+booke | 48000008 | b .+8 | lr=5 | to=1008
+booke | 4bfffffd | bl .-4 | lr=5 | to=ffc lr=1004
+booke | 48000102 | ba 0x100 |  | to=100
+booke | 4bffffff | bla -4 |  | to=fffffffc lr=1004
+booke | 41820008 | bc 12,2,.+8 | cr=20000000 | to=1008
+booke | 41820008 | bc 12,2,.+8 | cr=dfffffff |
+booke | 40820009 | bcl 4,2,.+8 | cr=20000000 | lr=1004
+booke | 409f0008 | bc 4,31,.+8 | cr=fffffffe | to=1008
+booke | 42000008 | bdnz .+8 | ctr=1 | ctr=0
+booke | 42000008 | bdnz .+8 | ctr=0 | ctr=ffffffff to=1008
+booke | 42400008 | bdz .+8 | ctr=1 | ctr=0 to=1008
+booke | 41020008 | bdnzt 2,.+8 | ctr=5 | ctr=4
+booke | 41020008 | bdnzt 2,.+8 | ctr=5 cr=20000000 | ctr=4 to=1008
+booke | 40420008 | bdzf 2,.+8 | ctr=1 | ctr=0 to=1008
+booke | 42800102 | bca 20,0,0x100 |  | to=100
+booke | 4e800020 | blr | lr=2003 | to=2002
+booke | 4e800021 | blrl | lr=2000 | to=2000 lr=1004
+booke | 4d800020 | bclr 12,0 | lr=2000 |
+booke | 4e000020 | bdnzlr | lr=2000 ctr=2 | ctr=1 to=2000
+booke | 4e800420 | bctr | ctr=2001 | to=2000
+booke | 4d800421 | bcctrl 12,0 | ctr=2000 cr=80000000 | to=2000 lr=1004
+vle | e880 | se_b .-256 |  | to=f00
+vle | e97f | se_bl .+254 |  | to=10fe lr=1002
+vle | e204 | se_bc 0,2,.+8 | cr=20000000 |
+vle | e604 | se_bc 1,2,.+8 | cr=20000000 | to=1008
+vle | e1ff | se_bc 0,1,.-2 |  | to=ffe
+vle | 79fffffe | e_b .-2 |  | to=ffe
+vle | 78ffffff | e_bl .+16777214 |  | to=1000ffe lr=1004
+vle | 7a060008 | e_bc 0,6,.+8 |  | to=1008
+vle | 7a1e0008 | e_bc 1,14,.+8 | cr=00020000 | to=1008
+vle | 7a1e0009 | e_bcl 1,14,.+8 |  | lr=1004
+vle | 7a200008 | e_bc 2,0,.+8 | ctr=2 | ctr=1 to=1008
+vle | 7a300008 | e_bc 3,0,.+8 | ctr=2 | ctr=1
+vle | 7a308000 | e_bc 3,0,.-32768 | ctr=1 | ctr=0 to=ffff9000
+vle | 0004 | se_blr | lr=2003 | to=2002
+vle | 0005 | se_blrl | lr=2000 | to=2000 lr=1002
+vle | 0006 | se_bctr | ctr=2002 | to=2002
+vle | 0007 | se_bctrl | ctr=2002 | to=2002 lr=1002
+# --- condition register
+booke | 4c011202 | crand 0,1,2 | cr=60000000 | cr=e0000000
+booke | 4c011102 | crandc 0,1,2 | cr=60000000 |
+booke | 4ffeea42 | creqv 31,30,29 |  | cr=1
+booke | 4c0111c2 | crnand 0,1,2 | cr=e0000000 | cr=60000000
+booke | 4c011042 | crnor 0,1,2 |  | cr=80000000
+booke | 4c011382 | cror 0,1,2 | cr=20000000 | cr=a0000000
+booke | 4c011342 | crorc 0,1,2 | cr=20000000 |
+booke | 4c000182 | crxor 0,0,0 | cr=ffffffff | cr=7fffffff
+vle | 7c011202 | e_crand 0,1,2 | cr=60000000 | cr=e0000000
+vle | 7c011102 | e_crandc 0,1,2 | cr=40000000 | cr=c0000000
+vle | 7c000242 | e_creqv 0,0,0 |  | cr=80000000
+vle | 7c0111c2 | e_crnand 0,1,2 | cr=60000000 |
+vle | 7c011042 | e_crnor 0,1,2 | cr=20000000 |
+vle | 7c011382 | e_cror 0,1,2 |  |
+vle | 7c011342 | e_crorc 0,1,2 |  | cr=80000000
+vle | 7c011182 | e_crxor 0,1,2 | cr=40000000 | cr=c0000000
+booke | 4c1c0000 | mcrf cr0,cr7 | cr=1234567a | cr=a234567a
+vle | 7f800020 | e_mcrf cr7,cr0 | cr=a2345670 | cr=a234567a
+booke | 7c800400 | mcrxr cr1 | xer=e0000005 cr=f0ffffff | cr=feffffff xer=5
+booke | 7c600026 | mfcr r3 | cr=12345678 | r3=12345678
+booke | 7c681120 | mtcrf 0x81,r3 | r3=12345678 cr=ffffffff | cr=1ffffff8
+# --- traps, returns and system state
+booke | 7e032008 | tw 16,r3,r4 | r3=ffffffff r4=0 | exc=Trap
+booke | 7d032008 | tw 8,r3,r4 | r3=ffffffff r4=0 |
+booke | 7c432008 | tw 2,r3,r4 | r3=ffffffff r4=0 |
+booke | 7c232008 | tw 1,r3,r4 | r3=ffffffff r4=0 | exc=Trap
+booke | 7c832008 | tw 4,r3,r4 | r3=1 r4=1 | exc=Trap
+booke | 7f632008 | tw 27,r3,r4 | r3=1 r4=1 |
+booke | 0c83ffff | twi 4,r3,-1 | r3=ffffffff | exc=Trap
+booke | 44000002 | sc |  | exc=SystemCall
+vle | 0002 | se_sc |  | exc=SystemCall
+vle | 7c000048 | e_sc |  | exc=SystemCall
+vle | 0000 | se_illegal |  | exc=Illegal
+booke | 4c000064 | rfi | srr0=2003 srr1=8000 msr=200 | ret=2002 msr=8000
+booke | 4c000066 | rfci | csrr0=2000 csrr1=8000 | ret=2000 msr=8000
+booke | 4c00004e | rfdi | dsrr0=2000 dsrr1=8000 | ret=2000 msr=8000
+booke | 4c00004c | rfmci | mcsrr0=2000 mcsrr1=8000 | ret=2000 msr=8000
+vle | 0008 | se_rfi | srr0=2002 srr1=8000 msr=200 | ret=2002 msr=8000
+vle | 0009 | se_rfci | csrr0=2002 csrr1=1 | ret=2002 msr=1
+vle | 000a | se_rfdi | dsrr0=2002 dsrr1=1 | ret=2002 msr=1
+vle | 000b | se_rfmci | mcsrr0=2002 mcsrr1=1 | ret=2002 msr=1
+booke | 4c000064 | rfi | srr0=2000 msr=4000 | exc=Privileged
+booke | 7c6000a6 | mfmsr r3 | msr=8200 | r3=8200
+booke | 7c6000a6 | mfmsr r3 | msr=4000 | exc=Privileged
+booke | 7c600124 | mtmsr r3 | r3=1000 msr=8200 | msr=1000
+booke | 7c600124 | mtmsr r3 | r3=0 msr=4000 | exc=Privileged
+booke | 7c600106 | wrtee r3 | r3=8000 msr=200 | msr=8200
+booke | 7c600106 | wrtee r3 | r3=ffff7fff msr=8200 | msr=200
+booke | 7c008146 | wrteei 1 | msr=200 | msr=8200
+booke | 7c000146 | wrteei 0 | msr=8200 | msr=200
+booke | 7c000146 | wrteei 0 | msr=c000 | exc=Privileged
+vle | 0083 | se_mflr r3 | lr=7 | r3=7
+vle | 0093 | se_mtlr r3 | r3=7 | lr=7
+vle | 00a3 | se_mfctr r3 | ctr=7 | r3=7
+vle | 00b3 | se_mtctr r3 | r3=7 | ctr=7
+vle | 7c00007c | wait |  | wait
+booke | 7c6424aa | lswi r3,r4,4 |  | exc=UnimplementedOperation
+booke | c8240000 | lfd f1,0(r4) |  | exc=FpUnavailable
+booke | fc22182a | fadd f1,f2,f3 | msr=2000 | exc=UnimplementedOperation
