@@ -42,6 +42,22 @@ Millions of guest instructions per second, summed over all cores.
 
 "Every round" is `--no-idle-skip`. With it, Blink5 needs 6.4 s for one simulated second, and without it 0.5 s.
 
+## Lockstep
+
+Seconds of elapsed time, the lowest of three runs, each with one program at a time. `--lockstep on` has the default delay of 2 cycles.
+
+| Program | Simulated | Off | On | Factor |
+|---|---|---|---|---|
+| Hello_World_FreeRTOS, functional | 1 s | 0.06 | 0.10 | 1.7 |
+| Hello_World_FreeRTOS, instruction-timed | 1 s | 0.06 | 0.09 | 1.4 |
+| HeartBeatCAN, functional | 1 s | 0.54 | 1.13 | 2.1 |
+| HeartBeatCAN, instruction-timed | 1 s | 0.40 | 0.75 | 1.9 |
+| Hello_World_FreeRTOS, `--no-idle-skip` (two runs) | 0.15 s | 1.0 | 2.7 | 2.6 |
+
+With lockstep off, the reports of the 39 scenarios are equal to the byte with those before the checker was added.
+
+Idle loops are skipped while both cores are equal. A hidden fault makes them differ, so from then on every round is executed. The last row shows what that costs: a program that sleeps in a loop then runs slower than real time.
+
 ## WebAssembly
 
 `node tools/speed/wasm.mjs PKG SCENARIO...` runs a scenario in the engine of the web page. PKG is an output folder of wasm-pack. The memory is that of the engine, or the largest of the native process.
