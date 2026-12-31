@@ -127,7 +127,7 @@ These are the defaults. `HELLO` and `LIMITS` report the actual values.
 - Admitted frames can be recorded, one JSON object per line. `replay` schedules a recording at the same virtual times, which makes the run repeatable without the interface. Do not restore snapshots while recording.
 - Frames that come from outside, also those from `CAN_SEND`, are not forwarded to the host.
 - The bridge counts frames that either side refused. The kernel can drop frames when its receive buffer is full, and the bridge cannot see that.
-- The bit-rate switch flag of CAN FD frames is not kept.
+- The flags `brs` (bit rate switch) and `esi` (error state indicator) of CAN FD frames are kept in both directions.
 
 On other systems `SocketCan::open` fails with `Unsupported`.
 
