@@ -68,7 +68,12 @@ impl EvidenceItem {
         } else {
             format!("{:03X}", f.id)
         };
-        let mark = if f.remote { "R" } else { "" };
+        // As in the log format of can-utils: `##` and a digit with BRS as bit 0 and ESI as bit 1.
+        let mark = match (f.fd, f.remote) {
+            (true, _) => format!("#{}", u8::from(f.brs) | u8::from(f.esi) << 1),
+            (_, true) => "R".into(),
+            _ => String::new(),
+        };
         EvidenceItem {
             source: format!("{network} from {}", f.source),
             time_ps: f.time.0.to_string(),

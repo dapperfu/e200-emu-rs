@@ -135,6 +135,8 @@ fn can_between_boards_and_outside() {
         extended: false,
         remote: false,
         fd: false,
+        brs: false,
+        esi: false,
         data: vec![1, 2, 3],
         source: "external:test".into(),
     };

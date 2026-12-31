@@ -57,10 +57,13 @@ class Run:
 
 @dataclass(frozen=True)
 class Observation:
+    """`led` is `on`, `off` or `unknown` for an LED of the board, such as `dut.LED_RED`."""
+
     endpoint: str
     state: str
     microvolts: int | None
     contention: bool
+    led: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,8 @@ class CanFrame:
     extended: bool = False
     remote: bool = False
     fd: bool = False
+    brs: bool = False
+    esi: bool = False
 
 
 def _optional(value: str | None) -> int | None:
@@ -246,7 +251,11 @@ class Client:
         r = self.call("OBSERVE", endpoints=endpoints)
         return [
             Observation(
-                o["endpoint"], o["state"], _optional(o.get("microvolts")), o["contention"]
+                o["endpoint"],
+                o["state"],
+                _optional(o.get("microvolts")),
+                o["contention"],
+                o.get("led"),
             )
             for o in r["observations"]
         ]
@@ -277,7 +286,7 @@ class Client:
     def can_send(
         self, network: str, id: int, data: bytes, at: int | None = None, **flags: bool
     ) -> None:
-        """Queues a frame. Flags are `extended`, `remote` and `fd`."""
+        """Queues a frame. Flags are `extended`, `remote`, `fd`, and with `fd` also `brs` and `esi`."""
         when = None if at is None else str(at)
         self.call("CAN_SEND", network=network, id=id, data=data.hex(), at=when, **flags)
 

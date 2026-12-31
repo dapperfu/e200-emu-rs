@@ -196,7 +196,9 @@
           "enum": [
             "low",
             "high",
-            "high-z"
+            "high-z",
+            "lit",
+            "dark"
           ]
         },
         {
@@ -299,6 +301,20 @@
         "watchdog": {
           "type": "boolean",
           "description": "Whether SWT_0 runs after a reset. Default true. False stands for a chip with a DCF record that turns it off."
+        },
+        "crystals": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Frequency"
+          },
+          "description": "Crystals in place of those on the board, by clock source, such as XOSC. Whole Hz."
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Volts"
+          },
+          "description": "Voltages in place of those of the board: adc_reference, and on the MPC5748G adc_supply."
         },
         "firmware": {
           "$ref": "#/$defs/Firmware"
@@ -786,6 +802,14 @@
         "fd": {
           "type": "boolean"
         },
+        "brs": {
+          "type": "boolean",
+          "description": "Bit rate switch. Only with fd."
+        },
+        "esi": {
+          "type": "boolean",
+          "description": "Error state indicator: the sender is error-passive. Only with fd."
+        },
         "remote": {
           "type": "boolean"
         },
@@ -1268,7 +1292,9 @@
           "enum": [
             "low",
             "high",
-            "high-z"
+            "high-z",
+            "lit",
+            "dark"
           ]
         },
         "edge": {
@@ -1377,6 +1403,18 @@
         },
         "extended": {
           "type": "boolean"
+        },
+        "fd": {
+          "type": "boolean",
+          "description": "Not compared unless given. The same holds for brs and esi."
+        },
+        "brs": {
+          "type": "boolean",
+          "description": "Bit rate switch. Only with fd."
+        },
+        "esi": {
+          "type": "boolean",
+          "description": "Error state indicator: the sender is error-passive. Only with fd."
         },
         "data": {
           "$ref": "#/$defs/HexBytes",

@@ -169,7 +169,8 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("etimer", _) => Block::other(ETimer::new(n == 0, p.dma.len())),
         ("adc", _) => Block::other(Adc::new(match (is_p, n) {
             (true, _) => AdcConfig::mpc5744p(n < 2, vref, supply),
-            (_, 0) => AdcConfig::mpc5748g_adc0(vref, supply),
+            // Its reference is bonded to its supply. MPC5748G Data Sheet Rev. 6, Table 5, note 7.
+            (_, 0) => AdcConfig::mpc5748g_adc0(supply, supply),
             _ => AdcConfig::mpc5748g_adc1(vref, supply),
         })),
         ("ctu", _) if n == 0 => Block::other(Ctu::ctu0()),
@@ -249,7 +250,7 @@ pub fn sscm(device: &Device, start: u32, vle: bool) -> RegisterBlock {
 /// Settings of DCF records in flash that no option gives. The device starts as without them.
 ///
 /// Reference: MPC5744PRM Addendum Rev. 2, Table 2-25; MPC5748GRM Rev. 7.1, Tables 11-5 and 11-6
-/// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: MCU-032, SAFE-010, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn records(device: &Device) -> &'static [(&'static str, &'static str)] {
     if is_p(device) {
         &[
@@ -302,7 +303,7 @@ pub fn records(device: &Device) -> &'static [(&'static str, &'static str)] {
 /// Registers whose reset value no manual gives. A read stops the simulation instead of
 /// returning a guess.
 ///
-/// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+/// Reference: Req: SAFE-003, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn traps(device: &Device, p: &Peripheral) -> Vec<(u32, &'static str)> {
     let dcf = "the value comes from configuration records that are not modeled";
     match (p.model.as_str(), is_p(device)) {

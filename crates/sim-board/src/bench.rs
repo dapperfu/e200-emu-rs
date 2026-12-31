@@ -11,6 +11,7 @@
 //!
 //! Reference: Req: TIME-001, TIME-004, TIME-005, TIME-006, TIME-018, plans/20261230_215228_e200-sim-parallel-build.md
 use crate::assembly::{Place, RESET, STOPPED, Unit, board};
+use crate::definition::Active;
 use crate::hits::{Hits, Probe};
 use crate::network::{Member, Network};
 use crate::snapshot;
@@ -18,7 +19,7 @@ use e200_core::{Core, RunState, Watchpoint};
 use e200_isa::{Decoder, Op};
 use e200_memory::Width;
 use serde::{Deserialize, Serialize};
-use sim_kernel::{Phase, Scheduler, SimTime, TickClock};
+use sim_kernel::{Phase, SchedError, Scheduler, SimTime, TickClock};
 use sim_mcu::control::*;
 use sim_mcu::{Outgoing, PadSetting, Pause, Saved};
 use sim_nets::{
@@ -371,6 +372,27 @@ impl Bench {
         });
     }
 
+    /// An event of the bench found no place in the queue.
+    fn lost(&mut self, e: SchedError) {
+        let SchedError::QueueFull { limit } = e else {
+            return self.internal(e);
+        };
+        let reason = StopReason::limit("queued_events", limit);
+        self.broken.get_or_insert(reason);
+    }
+
+    /// Why a device cannot go on.
+    fn failure(&self, i: usize, what: &str) -> StopReason {
+        if self.units[i].mcu.sys.full {
+            let limit = self.config.limits.queued_events;
+            let value = format!("{limit} ({})", self.explain(i, what));
+            return StopReason::limit("queued_events", value);
+        }
+        StopReason::Unsupported {
+            message: self.explain(i, what),
+        }
+    }
+
     fn note(&mut self, time: SimTime, source: String, text: String) {
         let w = &mut self.world;
         if w.trace.len() >= TRACE_LIMIT {
@@ -458,7 +480,7 @@ impl Bench {
     /// program. A strict run stops. Any other run goes on, but does not qualify as evidence.
     /// Constraints: The function that a pad has from reset, such as the JTAG output TDO, is no
     /// choice of the program. The capability list names it.
-    /// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Reference: Req: SAFE-003, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
     fn selected(&mut self, now: SimTime, i: usize, mscr: u16, pad: PadId, config: PadSetting) {
         let key = (mscr, config.source);
         let on = config.output_enable;
@@ -609,7 +631,7 @@ impl Bench {
             PadEvent::Wake { pad, at } => {
                 let wake = Stimulus::Wake(bank, pad);
                 if let Err(e) = self.world.events.schedule(at, Phase::Net, wake) {
-                    self.internal(format!("{e:?}"));
+                    self.lost(e);
                 }
                 return;
             }
@@ -827,7 +849,7 @@ impl Bench {
             Some(t) if t < now => Err(invalid("the requested time is in the past")),
             Some(t) if t > now => {
                 let r = self.world.events.schedule(t, Phase::Stimulus, stimulus);
-                r.map(|_| ()).map_err(odd)
+                r.map(|_| ()).map_err(invalid)
             }
             _ => {
                 self.apply(now, stimulus);
@@ -931,8 +953,7 @@ impl Bench {
             }
             for i in 0..self.units.len() {
                 if let Some(what) = &self.units[i].mcu.sys.problem {
-                    let message = self.explain(i, what);
-                    return StopReason::Unsupported { message };
+                    return self.failure(i, what);
                 }
             }
             let event = self.next_event();
@@ -951,7 +972,8 @@ impl Bench {
                 break;
             };
             if budget == 0 {
-                return StopReason::InstructionLimit;
+                let limit = self.config.limits.instructions.unwrap_or(0);
+                return StopReason::limit("instructions", limit);
             }
             let limit = end.min(event_time).min(next.before);
             let mine = goal.is_some_and(|g| (g.0, g.1) == (next.device, next.core));
@@ -976,6 +998,9 @@ impl Bench {
         if let Err(e) = self.world.events.advance_to(self.world.now) {
             self.internal(format!("{e:?}"));
         }
+        if end < until {
+            return StopReason::limit("time", end);
+        }
         StopReason::TimeReached
     }
 
@@ -994,9 +1019,7 @@ impl Bench {
                     write: hit.is_some_and(|w| !w.load),
                 }
             }
-            Pause::Problem(what) => StopReason::Unsupported {
-                message: self.explain(next.device, &what),
-            },
+            Pause::Problem(what) => self.failure(next.device, &what),
         })
     }
 
@@ -1071,7 +1094,11 @@ impl Bench {
     fn finish(&mut self, reason: StopReason) -> StopReason {
         self.show_clocks(self.world.now);
         self.drain(self.world.now);
+        // After a lost event the state is not that of the hardware any more.
+        let lost = self.broken.is_some() || self.units.iter().any(|u| u.mcu.sys.full);
         self.world.state = match reason {
+            StopReason::ResourceLimit { .. } if !lost => SimState::Completed,
+            StopReason::ResourceLimit { .. } => SimState::Error,
             StopReason::Unsupported { .. } | StopReason::Internal { .. } => SimState::Error,
             StopReason::Breakpoint { .. } | StopReason::Watchpoint { .. } => SimState::Halted,
             _ => SimState::Paused,
@@ -1545,12 +1572,20 @@ impl SimControl for Bench {
 
     fn observe(&self, endpoint: &str) -> Control<Observation> {
         let (state, pad_drive, logic, microvolts) = self.show(self.target(endpoint)?);
+        let led = endpoint.split_once('.').and_then(|(device, part)| {
+            let unit = self.units.iter().find(|u| u.name == device)?;
+            let mut leds = unit.board.as_ref()?.file.led.iter();
+            let high = leds.find(|l| l.name == part)?.active == Active::High;
+            let analog = microvolts.is_some();
+            Some(LedState::of(logic, analog, state.contention, high))
+        });
         Ok(Observation {
             time: self.world.now,
             logic,
             microvolts,
             pad_drive,
             contention: state.contention,
+            led,
         })
     }
 
@@ -1587,11 +1622,12 @@ impl SimControl for Bench {
 
     fn can_send(&mut self, network: &str, frame: CanFrame) -> Control<()> {
         let n = self.network(network)?;
+        frame.check_flags().map_err(invalid)?;
         let format = if !frame.fd {
             can::CanFormat::Classic
         } else if frame.remote {
             return Err(invalid("CAN FD has no remote frames"));
-        } else if let Some(format) = self.world.networks[n].fd_format() {
+        } else if let Some(format) = self.world.networks[n].fd_format(frame.brs, frame.esi) {
             format
         } else {
             return Err(ControlError::Unsupported {
@@ -1784,5 +1820,102 @@ impl SimControl for Bench {
                 .retain(|w| w.addr != address || (w.load, w.store) != s);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::tests::attach;
+
+    /// Purpose: CAN FD frames from outside keep their flags, and BRS shortens the data phase.
+    /// Rationale: The controller is put on the bus directly, because the subject is the way of a
+    /// frame through the bench.
+    /// Reference: Req: BOARD-011, BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
+    /// Verifies BOARD-011.
+    #[test]
+    fn can_fd_frames_from_outside() {
+        let device = DeviceConfig {
+            name: "dut".into(),
+            device: "MPC5748G".into(),
+            revision: String::new(),
+            package: None,
+            board: Some("DEVKIT-MPC5748G-rev-D".into()),
+            jumpers: vec![],
+            watchdog: false,
+            crystals: vec![],
+            environment: vec![],
+        };
+        let config = SimConfig {
+            devices: vec![device],
+            fidelity: Fidelity::Functional,
+            strict: true,
+            allow_unmodeled: vec![],
+            limits: Limits::default(),
+        };
+        let mut b = Bench::new(config).unwrap();
+        let entry = 0x0100_0000;
+        let segments = vec![Segment {
+            address: entry,
+            // se_b .
+            data: vec![0xE8, 0x00, 0xE8, 0x00],
+            zero_fill: 0,
+        }];
+        let sha256 = [0; 32];
+        let image = Image {
+            entry,
+            segments,
+            sha256,
+        };
+        b.load("dut", &image, BootMode::Entry).unwrap();
+        let us = |n: u64| SimTime(n * 1_000_000);
+        let frame = |at: u64, fd, brs, esi| CanFrame {
+            time: us(at),
+            id: 0x555,
+            extended: false,
+            remote: false,
+            fd,
+            brs,
+            esi,
+            data: vec![0x55; 64],
+            source: "external".into(),
+        };
+        let full = frame(1000, true, false, false);
+        let early = b.can_send("dut.CAN0", full.clone());
+        assert!(matches!(early, Err(ControlError::Unsupported { .. })));
+        for (brs, esi) in [(true, false), (false, true)] {
+            let classic = CanFrame {
+                data: vec![],
+                ..frame(0, false, brs, esi)
+            };
+            let message = "brs and esi exist only in CAN FD frames, so they need fd".into();
+            let refused = Err(ControlError::Invalid { message });
+            assert_eq!(b.can_send("dut.CAN0", classic), refused);
+        }
+        let n = b.network("dut.CAN0").unwrap();
+        b.world.networks[n].request(SimTime::ZERO, 0, attach(Some(true)));
+        let fast = frame(3000, true, true, false);
+        let passive = frame(5000, true, true, true);
+        for f in [&full, &fast, &passive] {
+            b.can_send("dut.CAN0", f.clone()).unwrap();
+        }
+        b.run_until(us(7000)).unwrap();
+        let got = b.can_frames("dut.CAN0", 0, 9).unwrap().frames;
+        // 500 kbit/s and 2 Mbit/s. With the switch the frame takes 327 us, as in the test of the
+        // network. ESI replaces a dominant bit, which moves no stuff bit in this frame.
+        let ends: Vec<_> = got.iter().map(|f| f.time).collect();
+        assert_eq!(ends[1], us(3327));
+        assert!(ends[0] > us(2000), "{ends:?}");
+        for (sent, got) in [full, fast, passive].iter().zip(&got) {
+            let time = got.time;
+            assert_eq!(
+                *got,
+                CanFrame {
+                    time,
+                    ..sent.clone()
+                }
+            );
+        }
+        assert_eq!(got.len(), 3);
     }
 }

@@ -210,6 +210,23 @@ fn drives_have_explicit_states() {
     assert_eq!(state(&mut c)["microvolts"], "-9007199254740993");
 }
 
+/// LED_RED of the stand-in is lit by a low level.
+/// Verifies BOARD-005.
+#[test]
+fn an_led_has_a_light() {
+    let mut sim = FakeSim::new(FakeSim::config(false), &["dut.LED_RED", "dut.PA0"]);
+    sim.load("dut", &image(), BootMode::Entry).unwrap();
+    let mut c = Client::raw(sim, Options::default());
+    c.ok("HELLO", json!({"versions": [1]}));
+    for (state, led) in [("low", "on"), ("high", "off"), ("unknown", "unknown")] {
+        let drive = json!({"source": "a", "endpoint": "dut.LED_RED", "drive": {"state": state}});
+        c.ok("DRIVE", drive);
+        let r = c.ok("OBSERVE", json!({"endpoints": ["dut.LED_RED", "dut.PA0"]}));
+        assert_eq!(r["observations"][0]["led"], led);
+        assert!(r["observations"][1].get("led").is_none());
+    }
+}
+
 #[test]
 fn bad_drives_change_nothing() {
     let mut c = Client::new();
@@ -363,6 +380,25 @@ fn a_run_that_ends_early_does_not_look_complete() {
         (&r["time"], &r["stop"]["reason"]),
         (&json!("5000"), &json!("resource_limit"))
     );
+}
+
+/// Verifies MODE-001, RES-002.
+#[test]
+fn a_configured_limit_is_named_and_completes_the_simulation() {
+    let mut c = Client::new();
+    let stop = StopReason::limit("instructions", 5);
+    c.sim.script_stop(SimTime(5000), stop).unwrap();
+    let r = c.ok("RUN_UNTIL", json!({"until": "9000"}));
+    assert_eq!(
+        (&r["time"], &r["state"]),
+        (&json!("5000"), &json!("completed"))
+    );
+    let message = "the configured limit `instructions` of 5 is reached";
+    let want = json!({"reason": "resource_limit", "message": message});
+    assert_eq!(r["stop"], want);
+    c.fails("RUN_UNTIL", json!({"until": "9000"}), "invalid_state");
+    c.ok("RESET", json!({}));
+    assert_eq!(c.ok("READY", json!({}))["state"], "ready");
 }
 
 /// Verifies SIL-024, TIME-002.
@@ -545,7 +581,7 @@ fn can_frames_go_in_and_out() {
     let fd = "00".repeat(64);
     c.ok(
         "CAN_SEND",
-        json!({"network": "dut.CAN0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "data": fd, "at": (BIG + 1).to_string()}),
+        json!({"network": "dut.CAN0", "id": 0x1FFFFFFF, "extended": true, "fd": true, "brs": true, "data": fd, "at": (BIG + 1).to_string()}),
     );
     c.ok("RUN_UNTIL", json!({"until": (BIG + 2).to_string()}));
     let r = c.ok(
@@ -561,6 +597,9 @@ fn can_frames_go_in_and_out() {
         json!({"network": "dut.CAN0", "cursor": r["next"]}),
     );
     assert_eq!(r["frames"][0]["extended"], true);
+    // A flag that is not set is left out.
+    assert_eq!(r["frames"][0]["brs"], true);
+    assert!(r["frames"][0].get("esi").is_none());
     assert_eq!(r["next"], "2");
     let send = |id: u32, x: Value| {
         let mut p = json!({"network": "dut.CAN0", "id": id, "data": ""});
@@ -577,6 +616,8 @@ fn can_frames_go_in_and_out() {
         send(1, json!({"data": "0"})),
         send(1, json!({"data": "zz"})),
         send(1, json!({"remote": true, "fd": true})),
+        send(1, json!({"brs": true})),
+        send(1, json!({"esi": true})),
         send(1, json!({"remote": true, "data": "01"})),
     ] {
         c.fails("CAN_SEND", bad, "invalid_params");
@@ -645,6 +686,7 @@ fn coverage_and_trace() {
     assert_eq!(r, json!({"events": [], "next": "3", "lost": "0"}));
 }
 
+/// Verifies CFG-002.
 #[test]
 fn configure_builds_a_simulation() {
     let mut target = Configurable {
@@ -687,6 +729,19 @@ fn configure_builds_a_simulation() {
     assert_eq!(c["strict"], true);
     assert_eq!(c["limits"]["time"], "9007199254740993");
     assert_eq!(c["limits"]["queued_events"], "9");
+    // Nothing shows a crystal or a voltage that the client did not set.
+    assert!(c["devices"][0].get("crystals").is_none());
+    assert!(c["devices"][0].get("environment").is_none());
+    let mut changed = config("MPC5744P");
+    let device = &mut changed["config"]["devices"][0];
+    device["crystals"] = json!([{"clock": "XOSC", "hz": 20_000_000}]);
+    device["environment"] = json!([{"name": "adc_reference", "microvolts": "5000000"}]);
+    let want = device.clone();
+    assert_eq!(call("CONFIGURE", changed)["ok"], true);
+    let got = &call("DESCRIBE", json!({}))["result"]["config"]["devices"][0];
+    for field in ["crystals", "environment"] {
+        assert_eq!(got[field], want[field]);
+    }
     // A fixed server refuses.
     let mut fixed = Client::new();
     fixed.fails("CONFIGURE", config("MPC5744P"), "unavailable");
