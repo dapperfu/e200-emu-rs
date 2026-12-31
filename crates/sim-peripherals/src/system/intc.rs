@@ -122,8 +122,8 @@ impl Intc {
         if cfg.monitor {
             regs.push(Reg::new("MMRC0", 0x1000, 0, 3).traps(3));
             regs.push(Reg::new("HIPRIC0", 0x1004, 0, 0x3FF).array(3, 4));
-            regs.push(Reg::unmodeled("LATC0", 0x1014).array(3, 4));
-            regs.push(Reg::unmodeled("TIMERC0", 0x1024).array(3, 4));
+            regs.push(Reg::new("LATC0", 0x1014, 0, 0xFF_FFFF).array(3, 4));
+            regs.push(Reg::new("TIMERC0", 0x1024, 0, 0xFF_FFFF).array(3, 4));
         }
         let map = Map::new(regs, Reserved::Denied);
         let words = cfg.sources.div_ceil(32) as usize;
