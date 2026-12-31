@@ -71,7 +71,7 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
 <p>Then connect from another terminal:</p>
 <pre><code>lldb firmware.elf
 (lldb) gdb-remote 127.0.0.1:3333</code></pre>
-<p>Breakpoints and watchpoints have no limit in number, and they do not change the result of the run. The debugger can also read pins and break bits inside a core with <code>monitor</code> commands. A GDB needs support for PowerPC VLE. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/debugging.md">Debugging</a> says which debuggers were tried.</p>
+<p>Breakpoints and watchpoints have no limit in number, and they do not change the result of the run. The debugger can also read pins and break bits inside a core with <code>monitor</code> commands. A GDB needs support for PowerPC VLE. <a href="https://dapperfu.github.io/e200-emu-rs/debugging.html">Debugging</a> says which debuggers were tried.</p>
 
 <h2 id="can">Join a CAN bus on your computer</h2>
 <p>On Linux, a simulated CAN network can join a SocketCAN interface. Every tool that opens the same interface then talks to the firmware.</p>

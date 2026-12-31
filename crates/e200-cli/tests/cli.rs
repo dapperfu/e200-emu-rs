@@ -559,7 +559,7 @@ fn finish(child: Child) -> (i32, Value) {
     (o.status.code().unwrap(), report)
 }
 
-/// Register 32 is the program counter in the numbering of docs/debugging.md.
+/// Register 32 is the program counter in the numbering of docs/debugging.html.
 #[test]
 fn a_debugger_finds_the_core_at_reset_and_ends_the_run() {
     let base = format!("core ELF --profile {PROFILE} --gdb 127.0.0.1:0 --halt-on-reset --json");

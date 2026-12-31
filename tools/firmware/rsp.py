@@ -1,6 +1,6 @@
 """Purpose: a small GDB remote client, for hosts whose GDB has no PowerPC support.
 
-Reference: Req: ACC-012, docs/debugging.md
+Reference: Req: ACC-012, docs/debugging.html
 
 usage: rsp.py HOST:PORT [COMMAND...], where a COMMAND is
   break=ADDRESS    set a breakpoint

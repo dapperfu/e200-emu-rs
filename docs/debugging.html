@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debugging firmware - e200-rs</title>
+<meta name="description" content="e200-debug implements the GDB remote serial protocol in gdb::GdbStub. The stub has no socket: a front end passes received bytes to receive, calls poll while the cores run, and sends the bytes that both return. Each poll covers at most">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Use the simulator</p>
+<h1>Debugging firmware</h1>
+<p><code>e200-debug</code> implements the GDB remote serial protocol in <code>gdb::GdbStub</code>. The stub has no socket: a front end passes received bytes to <code>receive</code>, calls <code>poll</code> while the cores run, and sends the bytes that both return. Each <code>poll</code> covers at most <code>slice</code> of virtual time (100 µs unless changed), so an interrupt from the debugger takes effect within one slice.</p>
+<p>A stub serves one device, because the cores of one device share an address space. Each core is a thread. Thread 1 is the first core that <code>describe</code> lists for the device.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#connecting">Connecting</a></li>
+<li><a href="#what-was-tried">What was tried</a></li>
+<li><a href="#registers">Registers</a></li>
+<li><a href="#breakpoints">Breakpoints</a></li>
+<li><a href="#stops">Stops</a></li>
+<li><a href="#changing-state">Changing state</a></li>
+<li><a href="#monitor-commands">Monitor commands</a></li>
+<li><a href="#limits">Limits</a></li>
+</ul></nav>
+<h2 id="connecting">Connecting</h2>
+<p>The commands below assume a front end that listens on port 3333. <code>cargo run -p e200-debug --example gdb_server</code> serves a small test program on that port.</p>
+<p>GDB needs PowerPC support, as in <code>gdb-multiarch</code>:</p>
+<pre><code class="language-text">gdb-multiarch firmware.elf
+(gdb) target remote 127.0.0.1:3333
+</code></pre>
+<p>LLDB:</p>
+<pre><code class="language-text">lldb firmware.elf
+(lldb) gdb-remote 127.0.0.1:3333
+</code></pre>
+<p>Periscope attaches through LLDB with <strong>Session &gt; Connect…</strong>, or with <code>periscope BUILD_FOLDER --connect 127.0.0.1:3333</code>. It needs no QEMU for this.</p>
+<h2 id="what-was-tried">What was tried</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Client</th><th scope="col">Result</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">LLDB 14.0.6 (Android NDK r25b)</th><td>Connecting, registers, memory, source breakpoints, inlined frames, stepping, watchpoints, interrupt, monitor commands, detach and kill work with <code>gdb_server</code>. It has no PowerPC disassembler</td></tr>
+<tr><th scope="row">GDB 17.1 for x86</th><td>The handshake completes. GDB rejects the architecture <code>powerpc:vle</code>, which this build does not have. It parses the target description without errors</td></tr>
+<tr><th scope="row"><code>powerpc-eabivle-gdb</code>, <code>gdb-multiarch</code></th><td>Not run. The first needs a 32-bit C library, the second is not installed on the test machine</td></tr>
+<tr><th scope="row">LLDB of the e200 LLVM fork, Periscope</th><td>Not run. The build needs <code>libpython3.12</code>, which is not installed on the test machine. Periscope uses the same LLDB calls as the first row</td></tr>
+</tbody>
+</table></div>
+<h2 id="registers">Registers</h2>
+<p>The debugger reads the numbering from the target description (<code>qXfer:features:read:target.xml</code>).</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Number</th><th scope="col">Registers</th><th scope="col">Feature</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">0 to 31</th><td><code>r0</code> to <code>r31</code>, low 32 bits</td><td><code>org.gnu.gdb.power.core</code></td></tr>
+<tr><th scope="row">32 to 37</th><td><code>pc</code>, <code>msr</code>, <code>cr</code>, <code>lr</code>, <code>ctr</code>, <code>xer</code></td><td><code>org.gnu.gdb.power.core</code></td></tr>
+<tr><th scope="row">38 to 69</th><td><code>ev0h</code> to <code>ev31h</code>, high 32 bits of the GPRs</td><td><code>org.gnu.gdb.power.spe</code>, only with SPE</td></tr>
+<tr><th scope="row">70, 71</th><td><code>acc</code> (64 bits), <code>spefscr</code></td><td><code>org.gnu.gdb.power.spe</code>, only with SPE</td></tr>
+<tr><th scope="row">the rest</th><td>SPRs of the core profile in order of their number, in lower case</td><td><code>org.e200-rs.spr</code></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>The SPR numbers in the protocol start at 38 without SPE and at 72 with it. They are not the architectural SPR numbers. Use the names.</li>
+<li>The list is the union over all cores of the device. A register that a core does not have, or whose value no manual states, is unavailable.</li>
+<li><code>g</code> and <code>G</code> carry the registers before the SPRs. SPRs are read one by one.</li>
+<li>For LLDB, <code>lr</code> has DWARF number 65. The compilers of the example firmware use it in <code>.debug_frame</code>. The Power Architecture 32-bit ABI supplement gives 108 (100 plus the SPR number).</li>
+</ul>
+<h2 id="breakpoints">Breakpoints</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Packet</th><th scope="col">GDB command</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>Z0</code></th><td><code>break</code></td><td>Stop before the instruction at the address. Memory is not changed</td></tr>
+<tr><th scope="row"><code>Z1</code></th><td><code>hbreak</code></td><td>The same mechanism. There is no limit on their number</td></tr>
+<tr><th scope="row"><code>Z2</code></th><td><code>watch</code></td><td>Stop after a write</td></tr>
+<tr><th scope="row"><code>Z3</code></th><td><code>rwatch</code></td><td>Stop after a read</td></tr>
+<tr><th scope="row"><code>Z4</code></th><td><code>awatch</code></td><td>Stop after a read or a write</td></tr>
+</tbody>
+</table></div>
+<p>They use no debug register of the guest and are set on every core of the device. Detaching, killing and <code>release</code> remove them. Conditions are evaluated by the debugger.</p>
+<h2 id="stops">Stops</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Signal</th><th scope="col">Cause</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>SIGTRAP</code></th><td>Breakpoint, watchpoint or finished step</td></tr>
+<tr><th scope="row"><code>SIGINT</code></th><td>Interrupt from the debugger</td></tr>
+<tr><th scope="row"><code>SIGXCPU</code></th><td>A configured time, instruction or resource limit</td></tr>
+<tr><th scope="row"><code>SIGABRT</code></th><td>Behavior that is not modeled, or a fault in the simulator. The console shows the reason</td></tr>
+</tbody>
+</table></div>
+<h2 id="changing-state">Changing state</h2>
+<p>Writes to registers and memory go through <code>SimControl</code>, which marks the run as no evidence. In strict mode it refuses them, and the debugger shows an error. GDB versions that announce <code>error-message</code>, such as 17.1, also show the reason. Reading, breakpoints and stepping are allowed in strict mode.</p>
+<h2 id="monitor-commands">Monitor commands</h2>
+<p><code>monitor help</code> in GDB, or <code>process plugin packet monitor help</code> in LLDB, lists them: <code>time</code>, <code>state</code>, <code>reset</code>, <code>reset all</code> and <code>pads [text]</code>. After a reset, GDB still shows old registers until <code>maintenance flush register-cache</code>.</p>
+<h3 id="faults-inside-a-core">Faults inside a core</h3>
+<p><code>monitor inject CORE TARGET MASK [MODE]</code> makes bits wrong in core 0 (<code>main</code>) or its <code>checker</code>, as a hardware fault does. <code>target</code> is <code>r0</code> to <code>r31</code>, <code>pc</code>, <code>lr</code>, <code>ctr</code>, <code>cr</code>, <code>xer</code>, <code>msr</code>, <code>spefscr</code> or <code>sprN</code>, or <code>address</code>, <code>write_data</code> or <code>read_data</code> of the next access that has the bits. <code>MODE</code> is <code>flip</code>, <code>stuck_high</code> or <code>stuck_low</code>. <code>monitor inject clear</code> ends the faults that stick. <code>monitor lockstep</code> shows whether the cores are still equal and what became of each fault.</p>
+<pre><code>monitor inject main r3 0x10
+monitor inject checker write_data 1 stuck_high
+</code></pre>
+<p>This needs a simulation with <a href="cli.html"><code>--lockstep on</code></a> for the checker and for a comparison. It is allowed in strict mode, unlike <code>set $r3 = 5</code>. A register that the debugger writes goes to both cores, so it causes no mismatch. The comparison goes on while a debugger is attached. On the chip it does not in debug mode.</p>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>All cores stop together, and all cores run together. While one core steps, the others run on in virtual time. The stub says so once when the debugger asks to hold them.</li>
+<li>A step on a core that waits for an interrupt ends when the core retires an instruction. It can be interrupted.</li>
+<li>Signals cannot be passed to the program. Conditions in the stub, tracepoints, reverse execution, non-stop mode, <code>load</code> into flash and <code>run</code> are not supported.</li>
+<li>A packet body has at most 16384 bytes.</li>
+<li>After connecting while the simulation is in the state Error or Completed, only reading and a reset are possible.</li>
+<li>Source lines were checked with DWARF 4 and 5, which the example firmware uses. Compressed debug sections and split DWARF are not read by <code>e200-debug</code>. The debuggers read the ELF file themselves.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
