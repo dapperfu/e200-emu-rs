@@ -9,7 +9,9 @@ use sim_mcu::control::{Fidelity, Image, SimConfig, SimControl};
 use sim_native::files;
 use sim_scenario::{Factory, Report, Scenario, Verdict, to_junit};
 use std::fmt::Write;
+use std::num::NonZero;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A scenario is written by hand, so this is generous.
 const MAX_SCENARIO: u64 = 16 << 20;
@@ -42,6 +44,11 @@ pub const TEST: Command = Command {
             "Write the verdicts of all scenarios as JUnit XML.",
         ),
         opt("json", "", "Print the JSON report. For one scenario."),
+        opt(
+            "jobs",
+            "N",
+            "Scenarios that run at the same time. Default: one for each processor.",
+        ),
         NO_SKIP,
     ]],
 };
@@ -102,6 +109,51 @@ fn read(path: &str) -> Result<String> {
     files::read_text(Path::new(path), MAX_SCENARIO).map_err(config)
 }
 
+fn run(path: &str, text: &str, build: engine::Build, skip_idle: bool) -> (Report, Exit) {
+    let mut devices = Devices {
+        build,
+        skip_idle,
+        failure: None,
+    };
+    let mut firmware =
+        |path: &str| files::read(Path::new(path), MAX_FILE as u64).map_err(|e| e.to_string());
+    let report = sim_scenario::run(path, text, &mut firmware, &mut devices);
+    let exit = exit(&report, devices.failure.as_ref());
+    (report, exit)
+}
+
+/// Purpose: Run several scenarios at the same time, with the results in the order of the files.
+/// Rationale: A simulation uses one processor, and scenarios share nothing.
+/// Constraints: At most `jobs` simulations are in memory at once.
+/// Reference: Req: CLI-004, TIME-004, plans/20261231_111250_simulation-speed.md
+fn run_all<T: Send>(
+    files: &[(&str, String)],
+    jobs: usize,
+    run: &(dyn Fn(&str, &str) -> T + Sync),
+) -> Vec<T> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = vec![];
+        loop {
+            let n = next.fetch_add(1, Ordering::Relaxed);
+            let Some((path, text)) = files.get(n) else {
+                return done;
+            };
+            done.push((n, run(path, text)));
+        }
+    };
+    let mut all = std::thread::scope(|s| {
+        let others: Vec<_> = (1..jobs.min(files.len())).map(|_| s.spawn(work)).collect();
+        let mut all = work();
+        for t in others {
+            all.extend(t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
+        }
+        all
+    });
+    all.sort_by_key(|(n, _)| *n);
+    all.into_iter().map(|(_, t)| t).collect()
+}
+
 /// Reference: Req: CLI-004, SCN-001, SCN-006, SCN-017, SCN-018, SCN-020, plans/20261230_215228_e200-sim-parallel-build.md
 pub fn test(args: &Args) -> Result<Outcome> {
     test_with(args, engine::build)
@@ -118,19 +170,23 @@ fn test_with(args: &Args, build: engine::Build) -> Result<Outcome> {
     {
         return Err(config(format!("--{o} works with one scenario")));
     }
+    let jobs = match args.number("jobs")? {
+        Some(0) => return Err(config("--jobs: at least 1".to_owned())),
+        Some(n) => usize::try_from(n).unwrap_or(usize::MAX),
+        None => std::thread::available_parallelism().map_or(1, NonZero::get),
+    };
+    let mut files = vec![];
+    for path in &args.operands {
+        files.push((path.as_str(), read(path)?));
+    }
+    let skip_idle = !args.flag("no-idle-skip");
     let mut text = String::new();
     let mut exits = vec![];
     let mut reports = vec![];
-    for path in &args.operands {
-        let mut devices = Devices {
-            build,
-            skip_idle: !args.flag("no-idle-skip"),
-            failure: None,
-        };
-        let mut firmware =
-            |path: &str| files::read(Path::new(path), MAX_FILE as u64).map_err(|e| e.to_string());
-        let report = sim_scenario::run(path, &read(path)?, &mut firmware, &mut devices);
-        exits.push(exit(&report, devices.failure.as_ref()));
+    for (report, exit) in run_all(&files, jobs, &|path, text| {
+        run(path, text, build, skip_idle)
+    }) {
+        exits.push(exit);
         summary(&mut text, &report);
         reports.push(report);
     }
@@ -303,6 +359,33 @@ mod tests {
             assert!(read("s.xml").contains("<testsuite "));
             std::fs::remove_dir_all(&folder).unwrap();
         }
+    }
+
+    #[test]
+    fn results_keep_the_order_of_the_files() {
+        let names: Vec<String> = (0..40).map(|n| n.to_string()).collect();
+        let files: Vec<_> = names
+            .iter()
+            .map(|n| (n.as_str(), format!("<{n}>")))
+            .collect();
+        let expected: Vec<String> = names.iter().map(|n| format!("{n}<{n}>")).collect();
+        for jobs in [1, 3, 100] {
+            let slow_start = |path: &str, text: &str| {
+                if path == "0" {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                format!("{path}{text}")
+            };
+            assert_eq!(run_all(&files, jobs, &slow_start), expected);
+        }
+        assert!(run_all(&[], 4, &|_, _| ()).is_empty());
+    }
+
+    #[test]
+    fn no_jobs_are_an_error() {
+        let words = ["a.yaml", "--jobs", "0"].map(String::from);
+        let e = test(&TEST.parse(words).unwrap()).err().unwrap();
+        assert_eq!(e.exit, Exit::Configuration);
     }
 
     #[test]
