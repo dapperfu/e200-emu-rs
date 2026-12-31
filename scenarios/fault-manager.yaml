@@ -17,8 +17,9 @@
 # - FAULT_IO (0x150): bits 2, 3 and 4 are the red, green and blue LED, then the potentiometer.
 # - Half of the travel of RV1 reads 2047 or 2048. 45 % is used instead, which is 1842 or 1843 (0x732).
 #   The four lowest bits are not compared.
-# - The start-up text of 72 characters needs 38 ms, so everything runs before 150 ms.
-# The text on the UART pin PD9 is checked by tools/firmware/uart_text.py from the VCD file.
+# - The start-up text of 72 characters needs 38 ms. The ADC calibration before it takes about 30 ms, which
+#   is known only from our own model (see ecm1.yaml). The checks need it to end before 100 ms.
+# - The text on the UART pin PD9 comes from the printf calls of src/main.c, 19200 baud 8N1.
 schema: 1
 name: fault_manager
 description: Sensor faults are confirmed, substituted, healed, stored and cleared.
@@ -33,6 +34,10 @@ devices:
       path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Fault_Manager_MPC5744P/Fault_Manager_MPC5744P.elf
       sha256: 1f5c036cf0bb1c5dcb7ed4d2d84732611d89048189c2a1a1dbac6b830cab42b0
 
+# The transmit pin is High-Z until the firmware configures it. The pull-up stands for that of a receiver.
+components:
+  receiver: {pull: {signal: dut.PD9, to: high}}
+
 duration: 4100ms
 timing: functional
 strict: true
@@ -43,8 +48,6 @@ stimuli:
   - {id: line good, at: 1000ms, press: {part: dut.SW2, for: 100ms}}
   - {id: clear, at: 3200ms, press: {part: dut.SW1, for: 100ms}}
   - {id: sensor low, at: 3400ms, turn: {part: dut.RV1, to: 0%}}
-
-capture: [dut.PD9]
 
 assertions:
   - {id: ok-red, requirements: [ACC-008], level_throughout: {signal: dut.LED_RED, between: [150ms, 300ms], equals: high}}
@@ -84,3 +87,19 @@ assertions:
   - {id: io-idle, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x150, data: 08 07 30, mask: ff ff f0, between: [150ms, 300ms], count: {min: 1, max: 2}}}
   - {id: io-limp, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x150, data: 04 07 30, mask: ff ff f0, between: [830ms, 1000ms], count: {min: 1, max: 2}}}
   - {id: status-period, requirements: [ACC-008], can_frames: {network: dut.CAN0, id: 0x151, between: [150ms, 4100ms], period: 100ms, tolerance: 2ms}}
+  - id: uart-text
+    requirements: [ACC-008]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 4100ms]
+      baud: 19200
+      lines:
+        - 'Fault_Manager_MPC5744P: CAN 0x150 and 0x151, XCP on CAN 0x7E0/0x7E1'
+        - 'sw1=0 sw2=0 pot=184[23] red=0 green=1 blue=0 state=ok inject=0 raw=184[23] value=184[23] low=0 high=0 count=0'
+        - 'sw1=0 sw2=? pot=184[23] red=0 green=0 blue=1 state=pending inject=1 raw=4095 value=184[23] low=0 high=3 count=0'
+        - 'sw1=0 sw2=0 pot=184[23] red=1 green=0 blue=0 state=limp inject=1 raw=4095 value=1000 low=0 high=13 count=1'
+        - 'sw1=0 sw2=0 pot=184[23] red=1 green=0 blue=1 state=healing inject=0 raw=184[23] value=1000 low=0 high=12 count=1'
+        - 'sw1=0 sw2=0 pot=184[23] red=1 green=1 blue=0 state=ok inject=0 raw=184[23] value=184[23] low=0 high=4 count=1'
+        - 'sw1=? sw2=0 pot=184[23] red=0 green=1 blue=0 state=ok inject=0 raw=184[23] value=184[23] low=0 high=0 count=0'
+        - 'sw1=0 sw2=0 pot=0 red=0 green=0 blue=1 state=pending inject=0 raw=0 value=184[23] low=3 high=0 count=0'
+        - 'sw1=0 sw2=0 pot=0 red=1 green=0 blue=0 state=limp inject=0 raw=0 value=1000 low=13 high=0 count=1'
