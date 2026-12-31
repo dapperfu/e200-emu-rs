@@ -2,10 +2,10 @@
 //!
 //! Sources: MPC5744P Reference Manual Rev. 6, 7.9.2 and chapter 43; MPC5748G Reference Manual,
 //! chapter 52. The devices differ in reset values, in the service modes that execute code
-//! (MPC5748G, not modeled) and in what a reset request does.
+//! (MPC5748G, not modeled).
 //!
 //! `IrqLine(0)` is the initial time-out. Triggers: `TRIGGER_RESET` pulses with each reset
-//! request (NCF[14] on the MPC5744P); `TRIGGER_TIMEOUT` follows IR[TIF] (NCF[72]).
+//! request, for the FCCU (NCF[14] on the MPC5744P) or the MC_RGM (MPC5748G); `TRIGGER_TIMEOUT` follows IR[TIF] (NCF[72]).
 //! `trigger(SINK_STOP_MODE, level)` tells the model that the device is in stop mode.
 use super::regs::*;
 use crate::{
@@ -20,8 +20,6 @@ pub struct SwtConfig {
     pub to_reset: u32,
     /// CR[SMD] values 2 and 3 service the watchdog by executing an address.
     pub address_service: bool,
-    /// Reset that a request causes directly. `None` when the request only goes to the FCCU.
-    pub reset: Option<ResetKind>,
 }
 
 impl SwtConfig {
@@ -29,14 +27,12 @@ impl SwtConfig {
         cr_reset: 0xFF00_011B,
         to_reset: 0x0003_FDE0,
         address_service: false,
-        reset: None,
     };
     /// SWT_0. The DCF record that can clear WEN is an instance matter: use `with_enable`.
     pub const MPC5748G_0: Self = SwtConfig {
         cr_reset: 0xFF00_011B,
         to_reset: 0x0A00,
         address_service: true,
-        reset: Some(ResetKind::Destructive),
     };
     /// SWT_1 and SWT_2.
     pub const MPC5748G_1: Self = SwtConfig {
@@ -103,7 +99,7 @@ impl Swt {
         let trap = if cfg.address_service { 0x400 } else { 0 };
         let map = Map::new(
             vec![
-                Reg::new("CR", 0, cfg.cr_reset, 0xFF00_07F7).traps(trap),
+                Reg::new("CR", 0, cfg.cr_reset, 0xFF00_07FF).traps(trap),
                 Reg::w1c("IR", 4, 0, 1),
                 Reg::new("TO", 8, cfg.to_reset, u32::MAX),
                 Reg::new("WN", 0xC, 0, u32::MAX),
@@ -173,21 +169,6 @@ impl Swt {
             });
         }
     }
-    fn request_reset(&mut self, reason: &str, ctx: &mut Ctx) {
-        for level in [true, false] {
-            ctx.push(Effect::Trigger {
-                source: TRIGGER_RESET,
-                level,
-            });
-        }
-        if let Some(kind) = self.cfg.reset {
-            ctx.push(Effect::RequestReset {
-                kind,
-                reason: format!("SWT {reason}"),
-            });
-        }
-    }
-
     fn service_code(&mut self, code: u32, ctx: &mut Ctx) -> Result<(), Fault> {
         match code {
             0xC520 => {
@@ -239,7 +220,7 @@ impl Block for Swt {
     fn absorb_denied(&mut self, ctx: &mut Ctx) -> bool {
         let reset = self.val(CR) & (RIA | WEN) == RIA | WEN;
         if reset {
-            self.request_reset("invalid access", ctx);
+            pulse(TRIGGER_RESET, ctx);
         }
         reset
     }
@@ -302,7 +283,7 @@ impl Peripheral for Swt {
             self.st.late = true;
             self.set_flag(true, ctx);
         } else {
-            self.request_reset("time-out", ctx);
+            pulse(TRIGGER_RESET, ctx);
         }
         self.run(self.period(), ctx);
     }

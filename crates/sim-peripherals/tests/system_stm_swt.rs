@@ -5,7 +5,7 @@ use sim_kernel::SimTime;
 use sim_peripherals::system::{
     CLOCK_FXOSC, CLOCK_SYSTEM, SINK_STOP_MODE, Stm, StmConfig, Swt, SwtConfig,
 };
-use sim_peripherals::{ClockInput, Effect, Peripheral, ResetKind};
+use sim_peripherals::{ClockInput, Effect, Peripheral};
 use system_support::Bench;
 
 fn stm(hz: u64) -> Bench<Stm> {
@@ -141,14 +141,7 @@ fn swt_runs_out_of_reset_and_requests_a_reset() {
     assert_eq!(resets(&b), 1);
     let mut g = swt(SwtConfig::MPC5748G_0, 128_000);
     g.run_ns(20_000_000);
-    assert!(g.log.iter().any(|(t, e)| *t == SimTime(20_000_000_000)
-        && matches!(
-            e,
-            Effect::RequestReset {
-                kind: ResetKind::Destructive,
-                ..
-            }
-        )));
+    assert_eq!((g.events, resets(&g)), (1, 1));
 }
 
 #[test]
