@@ -341,6 +341,16 @@ impl Core {
             ..*self
         }
     }
+    /// Purpose: Take the state of another core of the same kind, and keep the decoded instructions.
+    /// Rationale: A copy starts with an empty decoder, which takes longer to fill than all the rest.
+    /// Reference: Req: TIME-024, plans/20261231_155226_lockstep-and-fault-injection.md
+    pub fn assume(&mut self, other: &Core) {
+        let decoded = std::mem::take(&mut self.decoded);
+        *self = Core {
+            decoded,
+            ..other.copy()
+        };
+    }
     /// Whether both would behave in the same way from now on.
     pub fn same_state(&self, other: &Core) -> bool {
         self.cpu == other.cpu
