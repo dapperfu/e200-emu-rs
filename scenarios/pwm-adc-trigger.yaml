@@ -8,9 +8,9 @@
 #   reaches T0CR = 400 (RM 41.6.2), 25 us after the rising edge. The RM does not say whether the reload
 #   or the first count is counted, nor how many clocks the CTU needs, so 399 to 404 counts pass.
 # - Conversion: trigger processing 2, sampling 20, comparison (13 + 1) * 4 and data processing 2 clocks (RM
-#   36.5.11), 80 clocks or 5 us. The CPU then needs at most 99 clocks, 6.2 us: a round of the loop that waits for the
+#   36.5.11), 80 clocks or 5 us. The CPU then needs at most 106 clocks, 6.63 us: a round of the loop that waits for the
 #   FIFO, if it has just been read as empty, and the code from there to the store to PA5. That is 29 clocks of
-#   instructions (15.4) and 10 doublewords of code at 7 wait states, because PFCR1 stays at its reset value and
+#   instructions (15.4) and 11 doublewords of code at 7 wait states, because PFCR1 stays at its reset value and
 #   nothing is buffered with PFLIM = 0 (31.4.1, docs/timing.md). If BFEN alone were enough to buffer, it would be 29
 #   clocks, so the limit holds for both readings. The wait states of the peripherals are not given.
 # - Result: code = V * 4096 / 3.3 V, rounded down. The reference is 3.3 V (jumper J19 as delivered).
@@ -54,7 +54,7 @@ assertions:
   - {id: carrier, requirements: [MCU-017], period: {signal: pwm, between: [50ms, 85ms], equals: 100us, tolerance: 1ns}}
   - {id: trigger-time, requirements: [MCU-021], response: {after: {edge: {signal: pwm, edge: rising, between: [50ms, 80ms]}}, not_before: 24937ns, within: 25250ns, signal: trigger, edge: any}}
   - {id: one-trigger-per-cycle, requirements: [MCU-021], edge_count: {signal: trigger, between: [50ms, 80ms], edge: any, count: 300}}
-  - {id: conversion-time, requirements: [MCU-021], response: {after: {edge: {signal: trigger, edge: any, between: [50ms, 80ms]}}, not_before: 5us, within: 11200ns, signal: updated, edge: any}}
+  - {id: conversion-time, requirements: [MCU-021], response: {after: {edge: {signal: trigger, edge: any, between: [50ms, 80ms]}}, not_before: 5us, within: 11700ns, signal: updated, edge: any}}
   - {id: one-result-per-cycle, requirements: [MCU-021], edge_count: {signal: updated, between: [50ms, 80ms], edge: any, count: 300}}
   - {id: half-scale, requirements: [MCU-021], pulse_width: {signal: pwm, between: [50ms, 60ms], level: high, equals: 50us, tolerance: 63ns}}
   - {id: above-setpoint, requirements: [MCU-021], pulse_width: {signal: pwm, between: [60300us, 65ms], level: high, equals: 22875ns, tolerance: 63ns}}
