@@ -59,7 +59,10 @@ fn limit<T>(r: Result<T, sim_kernel::SchedError>) -> Control<T> {
 }
 
 impl FakeSim {
+    /// The endpoints are those of the list. The only network is `<first device>.CAN0`.
     pub fn new(config: SimConfig, endpoints: &[&str]) -> Self {
+        let device = config.devices.first().map_or("dut", |d| d.name.as_str());
+        let network = format!("{device}.CAN0");
         FakeSim {
             sched: Scheduler::new(config.limits.queued_events, 1 << 20),
             config,
@@ -72,7 +75,7 @@ impl FakeSim {
             faults: BTreeMap::new(),
             channels: vec![],
             edges: vec![],
-            frames: BTreeMap::from([("can0".into(), vec![])]),
+            frames: BTreeMap::from([(network, vec![])]),
             core: Core {
                 regs: BTreeMap::new(),
                 retired: 0,
@@ -463,16 +466,20 @@ impl SimControl for FakeSim {
         )
         .map(|_| ())
     }
-    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<(Vec<CanFrame>, u64)> {
+    fn can_frames(&self, network: &str, cursor: u64, max: usize) -> Control<CanBatch> {
         let Some(all) = self.frames.get(network) else {
             return Err(ControlError::UnknownName {
                 name: network.into(),
             });
         };
         let start = usize::try_from(cursor).unwrap_or(usize::MAX).min(all.len());
-        let out: Vec<_> = all.iter().skip(start).take(max).cloned().collect();
-        let next = (start + out.len()) as u64;
-        Ok((out, next))
+        let frames: Vec<_> = all.iter().skip(start).take(max).cloned().collect();
+        let next = (start + frames.len()) as u64;
+        Ok(CanBatch {
+            frames,
+            next,
+            lost: 0,
+        })
     }
     fn snapshot(&self) -> Control<Vec<u8>> {
         postcard::to_stdvec(self).map_err(|e| ControlError::Snapshot {
@@ -498,8 +505,11 @@ impl SimControl for FakeSim {
         }
     }
     fn set_trace(&mut self, _select: TraceSelect) {}
-    fn trace(&self, cursor: u64, _max: usize) -> (Vec<TraceEvent>, u64) {
-        (vec![], cursor)
+    fn trace(&self, cursor: u64, _max: usize) -> TraceBatch {
+        TraceBatch {
+            next: cursor,
+            ..TraceBatch::default()
+        }
     }
     fn read_register(&self, core: &CoreRef, reg: Register) -> Control<u64> {
         self.core0(core)?;

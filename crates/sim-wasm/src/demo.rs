@@ -155,7 +155,7 @@ pub fn create(strict: bool) -> Control<(FakeSim, Program, BoardView)> {
             data: n.to_be_bytes().to_vec(),
             source: format!("{DEVICE}.scripted"),
         };
-        sim.can_send("can0", frame)?;
+        sim.can_send("dut.CAN0", frame)?;
     }
     let message = "scripted example: a read of an unmodeled register would stop here".into();
     sim.script_stop(us(END_US), StopReason::Unsupported { message })?;

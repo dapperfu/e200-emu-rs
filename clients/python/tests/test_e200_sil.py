@@ -91,13 +91,13 @@ class ClientTest(unittest.TestCase):
 
     def test_can(self) -> None:
         c = self.client
-        c.can_send("can0", 0x123, b"\x01\xff", at=MS)
-        c.can_send("can0", 0x18FF0001, bytes(12), at=MS + 1, extended=True, fd=True)
+        c.can_send("dut.CAN0", 0x123, b"\x01\xff", at=MS)
+        c.can_send("dut.CAN0", 0x18FF0001, bytes(12), at=MS + 1, extended=True, fd=True)
         c.run_for(2 * MS)
-        frames, cursor = c.can_receive("can0")
+        frames, cursor = c.can_receive("dut.CAN0")
         self.assertEqual(frames[0], CanFrame(MS, 0x123, b"\x01\xff", "external"))
         self.assertEqual((frames[1].extended, frames[1].fd, cursor), (True, True, 2))
-        self.assertEqual(c.can_receive("can0", cursor), ([], 2))
+        self.assertEqual(c.can_receive("dut.CAN0", cursor), ([], 2))
 
     def test_errors(self) -> None:
         c = self.client

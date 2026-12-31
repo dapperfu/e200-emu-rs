@@ -225,12 +225,12 @@ fn a_snapshot_continues_the_same_run() {
 #[test]
 fn can_frames_are_checked_and_listed_once() {
     let mut lab = demo();
-    assert!(lab.can_send("can0", 0x800, false, false, &[]).is_err());
-    assert!(lab.can_send("can0", 0x800, true, false, &[0; 9]).is_err());
-    assert!(lab.can_send("can0", 1, false, true, &[1]).is_err());
-    lab.can_send("can0", 0x7FF, false, false, &[1, 2]).unwrap();
+    assert!(lab.can_send("dut.CAN0", 0x800, false, false, &[]).is_err());
+    assert!(lab.can_send("dut.CAN0", 0x800, true, false, &[0; 9]).is_err());
+    assert!(lab.can_send("dut.CAN0", 1, false, true, &[1]).is_err());
+    lab.can_send("dut.CAN0", 0x7FF, false, false, &[1, 2]).unwrap();
     run(&mut lab, 10 * MS);
-    let v = lab.can_frames("can0", "0").unwrap();
+    let v = lab.can_frames("dut.CAN0", "0").unwrap();
     assert_eq!(v["next"], "2");
     assert_eq!(
         (&v["frames"][0]["id"], &v["frames"][0]["source"]),
@@ -241,7 +241,7 @@ fn can_frames_are_checked_and_listed_once() {
         (&0x123.into(), &"10000000000".into())
     );
     assert_eq!(
-        lab.can_frames("can0", "2").unwrap()["frames"]
+        lab.can_frames("dut.CAN0", "2").unwrap()["frames"]
             .as_array()
             .unwrap()
             .len(),

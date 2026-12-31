@@ -107,7 +107,7 @@ fn send(sim: &mut FakeSim, us: u64, id: u32, data: &[u8]) {
         data: data.to_vec(),
         source: "dut.CAN_0".into(),
     };
-    sim.can_send("can0", frame).unwrap();
+    sim.can_send("dut.CAN0", frame).unwrap();
 }
 
 #[test]
