@@ -47,26 +47,27 @@ button:disabled { opacity: .5; cursor: default; }
 .file { position: relative; }
 input[size], textarea, pre, code, .code, .registers, td, #status dd { font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
-#status { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+#status { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; background: var(--panel); border-bottom: 1px solid var(--line); }
 #status div { padding: 5px 12px; border-right: 1px solid var(--line); min-width: 0; }
 #status .wide { grid-column: span 2; }
 #status dt { color: var(--muted); font-size: 11px; }
 #status dd { margin: 0; overflow-wrap: anywhere; }
-#s-time { font-size: 14px !important; }
+#s-time { white-space: nowrap; }
 
 .banner { margin: 0; padding: 6px 12px; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--line); }
 .error { margin: 8px 12px 0; padding: 8px 12px; background: var(--bad-bg); border: 1px solid var(--bad); border-radius: 4px; }
 .error h2 { color: var(--bad); }
 .error #error-text { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-main { display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 9fr); gap: 8px; padding: 8px 12px; align-items: start; }
+main { display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 9fr); grid-template-rows: auto 1fr; gap: 8px; padding: 8px 12px; align-items: start; }
 main > section { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; min-width: 0; }
 #cpu { grid-row: span 2; }
-@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } #status .wide { grid-column: auto; } }
+@media (max-width: 900px) { main { grid-template: none / minmax(0, 1fr); } #status .wide { grid-column: auto; } }
 .head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .head h3 { margin: 6px 0; }
 
 .registers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 10px; }
+#registers { max-height: 330px; overflow: auto; }
 .registers button { display: flex; justify-content: space-between; border: 0; border-radius: 0; background: none; padding: 1px 2px; min-height: 0; font: inherit; }
 .registers button:hover { background: var(--mark); }
 .registers .name { color: var(--muted); }
@@ -90,6 +91,7 @@ main > section { background: var(--panel); border: 1px solid var(--line); border
 .lamp { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--muted); background: transparent; }
 .lamp.on.red { background: #e5342b; } .lamp.on.green { background: #21a94a; } .lamp.on.blue { background: #2f6df0; } .lamp.on.orange { background: #f08a1c; }
 .detail { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; min-height: 62px; }
+#connectors { max-height: 330px; overflow: auto; margin-top: 6px; }
 #connectors details { border-top: 1px solid var(--line); padding: 4px 0; }
 #connectors summary { cursor: pointer; }
 .pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 2px; margin: 4px 0; }
