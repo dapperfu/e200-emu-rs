@@ -374,27 +374,25 @@ impl Core {
         };
         let debug = s.get(num::DBCR0) & dbcr0::IDM != 0 && s.get(num::DBSR) & !dbsr::STATUS != 0;
         let timer = |enable: u32, status: u32| t.tcr & enable != 0 && t.tsr & status != 0;
-        [
-            (s.nmi, Interrupt::NonMaskable),
-            (on(msr::ME) && checks != 0, Interrupt::MachineCheck),
-            (on(msr::DE) && debug, Interrupt::Debug),
-            (on(msr::CE) && s.critical, Interrupt::Critical),
-            (
-                on(msr::CE) && timer(tcr::WIE, tsr::WIS),
-                Interrupt::Watchdog,
-            ),
-            (on(msr::EE) && s.external, Interrupt::External),
-            (
-                on(msr::EE) && timer(tcr::FIE, tsr::FIS),
-                Interrupt::FixedInterval,
-            ),
-            (
-                on(msr::EE) && timer(tcr::DIE, tsr::DIS),
-                Interrupt::Decrementer,
-            ),
-        ]
-        .into_iter()
-        .find_map(|(active, kind)| active.then_some(kind))
+        if s.nmi {
+            Some(Interrupt::NonMaskable)
+        } else if checks != 0 && on(msr::ME) {
+            Some(Interrupt::MachineCheck)
+        } else if debug && on(msr::DE) {
+            Some(Interrupt::Debug)
+        } else if s.critical && on(msr::CE) {
+            Some(Interrupt::Critical)
+        } else if timer(tcr::WIE, tsr::WIS) && on(msr::CE) {
+            Some(Interrupt::Watchdog)
+        } else if s.external && on(msr::EE) {
+            Some(Interrupt::External)
+        } else if timer(tcr::FIE, tsr::FIS) && on(msr::EE) {
+            Some(Interrupt::FixedInterval)
+        } else if timer(tcr::DIE, tsr::DIS) && on(msr::EE) {
+            Some(Interrupt::Decrementer)
+        } else {
+            None
+        }
     }
 
     fn result(&self) -> StepResult {
@@ -407,6 +405,7 @@ impl Core {
             stop: None,
         }
     }
+    #[cold]
     fn stopped(&self, reason: StopReason, word: Option<u32>) -> StepResult {
         StepResult {
             stop: Some(Box::new(Stop {
@@ -632,8 +631,10 @@ impl Core {
         let mut env = Env::new(&mut self.sys, bus, &self.debugger);
         env.work = fetch;
         env.pairs = op.def.timing == "multiple" && !matches!(env.sys.model, Model::Z0 | Model::Z1);
-        let outcome = op.execute(&mut self.cpu, &mut env);
-        let outcome = env.flush(&self.cpu).and(outcome);
+        let mut outcome = op.execute(&mut self.cpu, &mut env);
+        if let Err(e) = env.flush(&self.cpu) {
+            outcome = Err(e);
+        }
         let (detail, work, dac, watch) = (env.detail, env.work, env.dac, env.watch);
         if forced {
             self.cpu.msr &= !msr::SPE;
@@ -713,6 +714,7 @@ impl Core {
     /// Reference: e200z0CORERM Rev. 0, 5.7; e200z3CORERM Rev. 2, 4.6; e200z4RM Rev. 0, 5.7;
     /// MPC5744PRM Rev. 6, 15.8
     /// Reference: Req: CPU-008, CPU-022, CPU-023, CPU-025, plans/20261230_215228_e200-sim-parallel-build.md
+    #[cold]
     fn raise(
         &mut self,
         e: Exception,

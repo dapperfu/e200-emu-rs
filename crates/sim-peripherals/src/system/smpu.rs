@@ -176,9 +176,13 @@ impl Smpu {
         };
         field & need != 0
     }
+    /// Without protection every access is allowed.
+    pub fn enabled(&self) -> bool {
+        self.val(0) & 1 != 0
+    }
     /// Evaluates an access and captures a violation in the error registers.
     pub fn check(&mut self, a: SmpuAccess) -> SmpuDecision {
-        if self.val(0) & 1 == 0 {
+        if !self.enabled() {
             return SmpuDecision {
                 allowed: true,
                 cache_inhibited: false,
