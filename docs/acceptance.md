@@ -16,7 +16,7 @@ cargo build --release -p e200-cli
 target/release/e200-sim test scenarios/fault-manager.yaml --capture fault.vcd
 ```
 
-`tools/firmware/build-mpc5748g.sh` builds examples of `firmware/DEVKIT-MPC5748G-Examples` and joins the programs of the three cores into one ELF under `target/firmware/mpc5748g`. `crates/sim-board/tests/mpc5748g.rs` runs them and derives the expected pins.
+`tools/firmware/build-mpc5748g.sh` builds examples of `firmware/DEVKIT-MPC5748G-Examples` and joins the programs of the three cores into one ELF under `target/firmware/mpc5748g`. `crates/sim-board/tests/mpc5748g.rs` runs some of them and derives the expected pins. The other programs have a scenario.
 
 The builds of `build.sh` go to `target/firmware/elf`, which git ignores. Each ELF has a JSON record beside it with the source commit, compiler, flags and SHA-256. The ELF contains the build path in its debug information. `image_sha256` covers the binary image only and is the same in every checkout.
 
@@ -57,8 +57,41 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | hello (MPC5748G) | `mpc5748g-hello` | 7 of 7 | One LED for each core, clock output, two watchdog resets |
 | hello_pll (MPC5748G) | `mpc5748g-hello-pll` | 5 of 5 | The same LEDs, 160 MHz from the PLL, no reset |
 | sema4 (MPC5748G) | `mpc5748g-sema4` | 8 of 8 | Two cores that share a gate, no reset |
+| flexcan_transmit (MPC5748G) | `mpc5748g-flexcan-transmit` | 4 of 4 | Frame 0x555 "Hello" at 500 kbit/s, back to back, and DS4 |
+| flexcan_receive (MPC5748G) | `mpc5748g-flexcan-receive` | 3 of 3 | Refuses 0x554, takes 0x555 and lights DS5 |
+| adc (MPC5748G) | `mpc5748g-adc` | 17 of 17 | Potentiometer in two positions on eight LEDs |
+| bctu_pit_adc (MPC5748G) | `mpc5748g-bctu-pit-adc` | 14 of 14 | The same LEDs, one conversion each second from PIT and BCTU |
+| hello_pll_interrupt (MPC5748G) | `mpc5748g-hello-pll-interrupt` | 5 of 5 | No LED blinks: see Findings |
+| emios (MPC5748G) | `mpc5748g-emios` | 5 of 5 | Two PWM signals. Rust test: the measured period and pulse |
+| linflexd_uart (MPC5748G) | `mpc5748g-linflexd-uart` | 3 of 3 | Greeting and echo at 57 600 baud |
+| spi (MPC5748G) | `mpc5748g-spi` | 5 of 5 | 1 MHz clock and chip select. Rust test: both received words |
+| edma (MPC5748G) | `mpc5748g-edma` | 4 of 4 | DS4 written by the eDMA. Rust test: the copied text |
+| smpu (MPC5748G) | Rust test | passes | A refused write: see Findings |
+| reg_protection (MPC5748G) | Rust test | passes | Value and lock of SIUL2_IFER0 at the end |
+| i2c (MPC5748G) | `mpc5748g-i2c` | **1 of 4** | Fails on the pull-ups of the bus: see below |
 
 `hello` is reset every 20 ms. It neither services nor disables SWT_0, which runs after reset with that time-out (MPC5748G RM Rev. 7.1, 52.1.1). The programs were built from DEVKIT-MPC5748G-Examples 31437b2e.
+
+SWT_0 resets none of the other programs with a row above. They switch to 160 MHz with ME_DRUN_MC = 0x00130072, which stops the SIRC, the clock of SWT_0. `lp_stop` starts the SIRC again and is reset (see below).
+
+The Rust tests are in `crates/sim-board/tests/mpc5748g.rs`. They read results that have no effect on a pin. The expectations of all of these were committed before the first run. Those of `hello_pll_interrupt`, `edma` and `smpu` were corrected after it, for the reasons in the files.
+
+`mpc5748g-i2c` fails because of the simulator. The program turns on the weak pull-downs of the pads (PUS = 0), and its README asks for external pull-ups of 10 kOhm, which win on a board. The nets know only one weak strength, so the level is unknown. In an experiment in which the external pull wins, all four checks passed.
+
+### Other examples of the MPC5748G
+
+Not modeled among the blocks that the examples use: the RTC, and the MDIO pins of the ENET with the PHY behind them.
+
+| Program | Blocks | State |
+|---|---|---|
+| flexcan_dma_receive | FlexCAN Rx FIFO, DMAMUX, eDMA, INTC | Not run. All blocks are modeled |
+| linflexd_lin | LINFlexD_0 | Not run. Modeled. Its divider assumes 80 MHz, but the baud clock is F40 (RM Rev. 7.1, table 9-6), so the source gives 5208 baud, half of what it wants |
+| spi_dma | DSPI_3, SPI_0, DMAMUX, eDMA | Not run. All blocks are modeled |
+| flash_rw | C55FMC | Not run. Modeled |
+| lp_stop | MC_ME, WKPU, RTC | Core 0 stops when the program enters RUN3, and SWT_0 resets the chip about 21 ms after each start. ME_CCTL1 is 0x0018 after reset (RM Rev. 7.1, 38.3.90), so core 0 runs only in DRUN and RUN0, and the program does not change that. The text of 38.3.90 also speaks of a value from the device configuration, so only hardware can tell. After that it would need the RTC |
+| enet_rmii_udp | ENET_0, PHY of the board | Stops at the pad PF14: the MDIO output has no model |
+
+The repository names `freertos_*` and `devkit_*` in `make/cores.txt` but does not contain them.
 
 Without the fault stimulus, `pwm-fault-shutdown` fails its two shutdown checks, as it should. `pwm-fault-clearing` fails when the program leaves out automatic clearing, the filter or the full-cycle restart.
 
@@ -101,6 +134,23 @@ Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with
 | pwm-fault-clearing | e8a20a00d00c0c8e1c40930ab2a4d26b3fdf0e02a10bfd04ad331ff708d83993 |
 | pwm-adc-loop | ef8ed6ecf880c8570124a0afb12738547a80402bfe62cea39ed652dbf62b06b8 |
 
+The programs of the MPC5748G come from DEVKIT-MPC5748G-Examples 31437b2e775b and the same compiler. This is the SHA-256 that `build-mpc5748g.sh` prints for the joined ELF.
+
+| Program | SHA-256 |
+| --- | --- |
+| flexcan_transmit | 126cd27ce8b49bb031e386bb4d5d6a611d58fca8e8a13967071f2d8ad0f10022 |
+| flexcan_receive | 3ed31ae80e2bff395692e97c3bf0a34358267fdccbd79cb68401c4ce3541f4e6 |
+| adc | 4b27da7f07c23003f93976a0ab12023512f65497fe42d75fcdb1bf28c78a863c |
+| bctu_pit_adc | 95b3024a358bdcd9d9a77acfdb0ff341c9719a13a892e973b2509919244bd2c1 |
+| hello_pll_interrupt | 2cdff27965d50b1bf202a41730807d43f0d119b59bc083781251a88b65c122fc |
+| emios | cd9ed1b917cd7f9b36b598a721ba829a578c317b19dbf0ef019a11467258ff6c |
+| linflexd_uart | 6b4cddc5c99a3d7e780c1c7deb3f3b0885516f0bdd66f38a9ef51da73f5653be |
+| spi | 678aee99cdf33ac0c7619afaec62b324f9cd961138db1fb26237a1e5e9031491 |
+| edma | 4e052c07cc552433ce2ceca844bc698fe8a88b4499d54bde75f8beaa1b8e504d |
+| smpu | 5d897fa833e9004b57472656dc944f0641b6bf67111ef814f57035e6dc178633 |
+| reg_protection | 2ac14adfc10f3ec372c5b3b297bdbe4ca28dddd08ff167f1bd5b05cb189bc2cb |
+| i2c | 55f14e5d60604dd3607145f5081e47a74d15dbe3b0a9ea2fd083f84441b28181 |
+
 The tracked ELFs are used unchanged. Their scenarios pin the SHA-256 of the file.
 
 ## Repeatability
@@ -125,6 +175,20 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 **A late alarm interrupt (FCCU, firmware).** SW2 interrupts `Alarm_ISR()`. When that function goes on, the chip is no longer in SAFE mode, so it turns the red LED on once more, for 88 ns, until `main()` turns it off.
 
 **XBIC_DMA stops.** The crossbar integrity checker has no model. The program sends its first texts and stops as unsupported at the first read of XBIC_0, so it has no scenario.
+
+**Interrupts for the wrong cores (hello_pll_interrupt, MPC5748G).** `MPC5748G.h` declares PRC_SELN0 to PRC_SELN2 as fields of one bit, as in the manual (INTC_PSRn). `pit.c` assigns 0x8, 0x4 and 0x2 to them, so the bit becomes 0. PIT0 selects no core, and PIT1 and PIT2 stay with core 0, which has only an endless loop for them. No LED blinks. Cores 1 and 2 also set up the PIT without waiting for its clock. Only the time that they need to clear their RAM saves them, so functional timing cannot run the program and the scenario uses `instruction-timed`.
+
+**A write into the RAM of another core (smpu, MPC5748G).** The example writes 0x400BF000, protects it and writes again. The address belongs to core 2, whose start-up clears it. At the first write that has not happened, so the ECC is not valid and the write ends in a machine check. Later core 2 clears the word, and the program never reads the 0xAAAAAAAA that it expects.
+
+**Machine check handler (smpu and reg_protection, MPC5748G).** `IVOR1_Handler` adds the length of the instruction to MCSRR0. For a failed store the machine check is asynchronous (e200z4 core manual, 5.7.2), and MCSRR0 is already at the next instruction, so the handler skips one instruction too many. It also makes its stack frame upward (`e_stwu r1, 0x10 (r1)`) and never removes it, so it writes over the frame of the caller, and r1 is 16 higher after every machine check.
+
+**A race in the loop (edma, MPC5748G).** The program starts transfers until CITER reads 1, and reads it without waiting for the last start. With functional timing channel 0 copies 12 bytes of 13, with instruction timing all 13. The missing byte is a 0 on a 0.
+
+**Transmit buffer written while active (flexcan_transmit, MPC5748G).** The loop never waits for the end of a frame, against RM Rev. 7.1, 43.5.1. The content is always the same, so nothing shows.
+
+**No acknowledge (i2c, MPC5748G).** The line that turns on the output of PE8 (SDA of the slave) is commented out, so the slave cannot acknowledge. The program checks RXAK before the address is sent and does not notice.
+
+**Comments (adc, bctu_pit_adc, emios, spi; MPC5748G).** The LEDs light for a 1, not for a 0. A = 19 is the low part of the PWM signal, not the duty cycle. The names of the two receive variables in `spi.c` are swapped.
 
 **No boot header (RGB_LED_Blink).** The example has no `flashrchw.c`, so the boot ROM would not start it. Its scenario starts at the ELF entry point.
 
