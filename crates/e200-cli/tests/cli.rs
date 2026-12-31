@@ -199,6 +199,7 @@ const BLINK5: &str = env!("BLINK5");
 const BLINK5: &str = "missing";
 
 /// Verifies CLI-002, FW-001. No code of the firmware changes.
+/// Verifies ISA-020.
 #[test]
 #[cfg_attr(not(firmware), ignore = "not run: the Blink5 firmware is missing")]
 fn unmodified_firmware_runs_on_the_board() {
