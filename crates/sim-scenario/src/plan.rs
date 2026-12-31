@@ -929,11 +929,13 @@ impl<'a> Planner<'a> {
     fn check(&mut self, check: &mut Check, path: &str, starts: &BTreeMap<String, Time>) {
         match check {
             Check::LevelAt(c) => {
+                self.lamp(&c.signal, &mut c.equals);
                 self.observed(&mut c.signal);
                 self.inside(c.at);
                 self.voltage_tolerance(c.equals, c.tolerance.is_some());
             }
             Check::LevelThroughout(c) => {
+                self.lamp(&c.signal, &mut c.equals);
                 self.observed(&mut c.signal);
                 self.interval(&c.between);
                 self.voltage_tolerance(c.equals, c.tolerance.is_some());
@@ -1025,13 +1027,39 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Finds the level that lights the LED behind `lit` and `dark`.
+    ///
+    /// Reference: Req: BOARD-005, plans/20261230_215228_e200-sim-parallel-build.md
+    fn lamp(&mut self, signal: &str, expect: &mut Expect) {
+        let Expect::Led { by, .. } = expect else {
+            return;
+        };
+        let part = signal.split_once('.');
+        let led = part.and_then(|(device, part)| {
+            let mut leds = self.boards.get(device)?.file.led.iter();
+            leds.find(|l| l.name == part)
+        });
+        *by = led.map(|l| match l.active {
+            boards::Active::Low => Digital::Low,
+            boards::Active::High => Digital::High,
+        });
+        if by.is_none() {
+            self.fail(format!(
+                "`{signal}` is no LED of a board, so it is neither lit nor dark"
+            ));
+        }
+    }
+
     fn response(&mut self, c: &mut Response, starts: &BTreeMap<String, Time>) {
+        if let Some(becomes) = &mut c.becomes {
+            self.lamp(&c.signal, becomes);
+        }
         self.observed(&mut c.signal);
         if c.becomes.is_some() == c.edge.is_some() {
             self.fail("give either becomes or edge");
         }
         if matches!(c.becomes, Some(Expect::Voltage(_))) {
-            self.fail("becomes takes low, high or high-z");
+            self.fail("becomes takes low, high, high-z, lit or dark");
         }
         if c.not_before.is_some_and(|t| t > c.within) {
             self.fail("not_before is above within");

@@ -10,7 +10,8 @@ use crate::report::{EvidenceItem, Verdict};
 use crate::uart::{Pattern, receive};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
-use sim_mcu::control::{CanFrame, ResetCount};
+use sim_mcu::control::{CanFrame, LedState, ResetCount};
+use sim_nets::Logic;
 use sim_trace::{EdgeKind, Level, Run, Span, State, Trace, Wave, hex};
 use std::collections::BTreeMap;
 
@@ -109,6 +110,23 @@ fn compare(
         };
     }
     let seen = Level::of(state);
+    if let Expect::Led { lit, by } = want {
+        let logic = match seen {
+            Level::Known(true) => Logic::High,
+            Level::Known(false) => Logic::Low,
+            Level::HighZ => Logic::HighZ,
+            _ => Logic::Unknown,
+        };
+        let analog = s.microvolts.is_some();
+        let light = by.map(|by| LedState::of(logic, analog, s.contention, high(by)));
+        return match light {
+            Some(LedState::On) if lit => Match::Yes,
+            Some(LedState::Off) if !lit => Match::Yes,
+            Some(LedState::On) => Match::No("lit".into()),
+            Some(LedState::Off) => Match::No("dark".into()),
+            _ => Match::Open("the level does not tell whether the LED is lit".into()),
+        };
+    }
     let same = match (seen, want) {
         (Level::Known(l), Expect::Digital(d)) => l == high(d),
         (Level::HighZ, Expect::HighZ) => true,
@@ -136,6 +154,8 @@ fn describe(e: Expect) -> String {
         Expect::Digital(Digital::High) => "high".into(),
         Expect::HighZ => "high-z".into(),
         Expect::Voltage(v) => v.to_string(),
+        Expect::Led { lit: true, .. } => "lit".into(),
+        Expect::Led { lit: false, .. } => "dark".into(),
     }
 }
 fn with_tolerance(e: Expect, t: Option<Tolerance<crate::Volts>>) -> String {

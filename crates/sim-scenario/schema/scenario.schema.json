@@ -196,7 +196,9 @@
           "enum": [
             "low",
             "high",
-            "high-z"
+            "high-z",
+            "lit",
+            "dark"
           ]
         },
         {
@@ -1282,7 +1284,9 @@
           "enum": [
             "low",
             "high",
-            "high-z"
+            "high-z",
+            "lit",
+            "dark"
           ]
         },
         "edge": {

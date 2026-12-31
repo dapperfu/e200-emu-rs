@@ -93,7 +93,7 @@ fn the_parser_names_the_place() {
     bad(
         "assertions:\n  - {id: a, level_at: {signal: dut.PA0, at: 1ms, equals: unknown}}\n",
         11,
-        "Other values are low, high and high-z",
+        "Other values are low, high, high-z, lit and dark",
     );
     bad(
         "assertions:\n  - {id: a, no_edge: {signal: dut.PA0, between: [1ms]}}\n",
@@ -442,6 +442,29 @@ fn signals_of_assertions_are_captured_once() {
          - {id: b, no_edge: {signal: \"net:n\", between: [1ms, 2ms]}}\n",
     );
     assert_eq!(p.capture, ["net:n", "dut.LED_RED"]);
+}
+
+/// Verifies BOARD-005.
+#[test]
+fn lit_takes_the_polarity_of_the_board() {
+    let p = plan(
+        "assertions:\n  - {id: a, level_at: {signal: dut.LED_RED, at: 1ms, equals: lit}}\n  \
+         - {id: b, response: {after: {time: 0ms}, within: 1ms, signal: dut.LED_RED, \
+         becomes: dark}}\n",
+    );
+    let by = Some(Digital::Low);
+    let Check::LevelAt(c) = &p.assertions[0].kind else {
+        panic!("{:?}", p.assertions[0]);
+    };
+    assert_eq!(c.equals, Expect::Led { lit: true, by });
+    let Check::Response(c) = &p.assertions[1].kind else {
+        panic!("{:?}", p.assertions[1]);
+    };
+    assert_eq!(c.becomes, Some(Expect::Led { lit: false, by }));
+    refused(
+        "assertions: [{id: a, level_at: {signal: dut.PC11, at: 1ms, equals: lit}}]\n",
+        "`dut.PC11` is no LED",
+    );
 }
 
 /// Verifies CFG-002, CFG-007, CFG-008.

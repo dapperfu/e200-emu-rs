@@ -155,6 +155,44 @@ fn level_at() {
     );
 }
 
+/// Verifies BOARD-005.
+#[test]
+fn an_led_is_lit_or_dark_by_its_polarity() {
+    let r = record(&[("a", "L 10H 20X 30Z 40! 50? 60@1650mV")]);
+    let see = |us: u32, want: &str, by: Digital| {
+        let text = format!("{{id: a, level_at: {{signal: a, at: {us}us, equals: {want}}}}}");
+        let mut a: Assertion = serde_saphyr::from_str(&text).unwrap();
+        let Check::LevelAt(c) = &mut a.kind else {
+            panic!("{text}");
+        };
+        let Expect::Led { by: level, .. } = &mut c.equals else {
+            panic!("{text}");
+        };
+        *level = Some(by);
+        let o = evaluate(&a.kind, &r);
+        (o.verdict, o.observed)
+    };
+    let (low, high) = (Digital::Low, Digital::High);
+    for (us, by, lit) in [
+        (5, low, true),
+        (5, high, false),
+        (10, low, false),
+        (10, high, true),
+        (30, low, false),
+        (30, high, false),
+    ] {
+        let seen = if lit { "lit" } else { "dark" };
+        let verdict = |good: bool| (if good { Pass } else { Fail }, seen.to_owned());
+        assert_eq!(see(us, "lit", by), verdict(lit), "{us} us");
+        assert_eq!(see(us, "dark", by), verdict(!lit), "{us} us");
+    }
+    for us in [20, 40, 50, 60] {
+        for want in ["lit", "dark"] {
+            assert_eq!(see(us, want, low).0, Inconclusive, "{us} us");
+        }
+    }
+}
+
 /// Verifies SCN-008.
 #[test]
 fn voltage_at_its_tolerance() {

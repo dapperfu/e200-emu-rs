@@ -284,6 +284,11 @@ pub enum Expect {
     Digital(Digital),
     HighZ,
     Voltage(Volts),
+    /// An LED of a board is lit or dark. The planner fills in the level that lights it.
+    Led {
+        lit: bool,
+        by: Option<Digital>,
+    },
 }
 
 impl std::str::FromStr for Value {
@@ -309,10 +314,15 @@ impl std::str::FromStr for Expect {
             "low" => Expect::Digital(Digital::Low),
             "high" => Expect::Digital(Digital::High),
             "high-z" => Expect::HighZ,
-            _ => Expect::Voltage(
-                text.parse()
-                    .map_err(|e| format!("{e}. Other values are low, high and high-z"))?,
-            ),
+            "lit" | "dark" => Expect::Led {
+                lit: text == "lit",
+                by: None,
+            },
+            _ => {
+                Expect::Voltage(text.parse().map_err(|e| {
+                    format!("{e}. Other values are low, high, high-z, lit and dark")
+                })?)
+            }
         })
     }
 }
