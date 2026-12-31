@@ -164,7 +164,7 @@ export function scenario(ctx) {
     e.target.value = "";
     check();
   };
-  $("scn-save").onclick = () => save("scenario.toml", $("scn-text").value, "text/plain");
+  $("scn-save").onclick = () => save("scenario.yaml", $("scn-text").value, "text/plain");
 }
 
 export function exports(ctx) {

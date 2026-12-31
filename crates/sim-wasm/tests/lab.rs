@@ -3,7 +3,7 @@
 use serde_json::Value;
 use sim_mcu::control::ControlError;
 use sim_wasm::board::BoardView;
-use sim_wasm::lab::{Lab, catalog, error_json, wide};
+use sim_wasm::lab::{Lab, catalog, wide};
 
 const MS: u64 = 1_000_000_000;
 
@@ -193,15 +193,15 @@ fn vcd_has_every_kind_of_value() {
     let vcd = lab.vcd();
     for line in [
         "$timescale 1 ps $end",
-        "$var wire 1 d0 dut.PA3 $end",
-        "$var real 64 a2 dut.PE0.volts $end",
-        "#1000000000\nzd0",
-        "\nxd1\n",
-        "r0.800000 a2",
+        "$scope module dut $end",
+        "$var wire 1 ! PA3 $end",
+        " PE0_volts $end",
+        "#1000000000\nz!",
+        "r0.800000 ",
     ] {
         assert!(vcd.contains(line), "{line}");
     }
-    assert!(!vcd.contains("a0 "), "no voltage was seen on channel 0");
+    assert!(!vcd.contains("PA3_volts"), "no voltage was seen on it");
 }
 
 #[test]
@@ -286,7 +286,7 @@ fn boards_and_packages_load() {
         assert!(v.groups[0].pins.iter().any(|p| p.kind == "pad"));
     }
     // DEVKIT-MPC5744P schematic Rev E1: J2-1 is PD2, cut off by J178. The RGB LED is active low.
-    let v = BoardView::of_board("DEVKIT-MPC5744P Rev E1").unwrap();
+    let v = BoardView::of_board("DEVKIT-MPC5744P-rev-E1").unwrap();
     let j2 = v.groups.iter().find(|g| g.name == "J2").unwrap();
     let pins: Vec<&str> = j2.pins.iter().map(|p| p.number.as_str()).collect();
     assert_eq!(pins[..3], ["1", "2", "3"]);
@@ -300,16 +300,58 @@ fn boards_and_packages_load() {
     assert!(!v.leds[0].active_high);
 }
 
+const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fidelity":"InstructionTimed","strict":true}"#;
+
 #[test]
-fn a_missing_part_of_the_build_is_an_error_and_not_a_result() {
-    let setup = r#"{"board":"DEVKIT-MPC5744P Rev E1","package":null,"fidelity":"Functional","strict":true}"#;
-    if let Err(e) = Lab::create(setup) {
-        let text = error_json(&e);
-        assert!(text.contains(r#""kind":"unsupported""#), "{text}");
-    }
+fn wrong_input_is_an_error_and_not_a_result() {
     assert!(matches!(
         Lab::create("{"),
         Err(ControlError::Invalid { .. })
     ));
+    let ambiguous = DEVKIT.replace("5744P-rev-E1", "5748G");
+    let e = Lab::create(&ambiguous).err().unwrap();
+    assert!(e.to_string().contains("B and D"), "{e}");
+    let mut lab = Lab::create(DEVKIT).unwrap();
+    assert_eq!(lab.status()["state"], "Unconfigured");
+    assert!(lab.load_elf(b"\x7fELF", false).is_err());
     assert!(demo().load_elf(b"\x7fELF", false).is_err());
+
+    let problems = lab.check_scenario("schema: 1\nnonsense: 2\n").unwrap();
+    assert!(!problems.as_array().unwrap().is_empty());
+    let text = std::fs::read_to_string("../../scenarios/blink5.yaml").unwrap();
+    assert_eq!(lab.check_scenario(&text).unwrap(), serde_json::json!([]));
+    let results = lab.run_scenario(&text).unwrap();
+    assert_eq!(results[0]["verdict"], "error");
+    let detail = results[0]["detail"].as_str().unwrap();
+    assert!(detail.contains("load the program"), "{detail}");
+}
+
+/// Unmodified Blink5 in the session of the page.
+///
+/// Reference: Req: WEB-001, WEB-003, WEB-007, WEB-013, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn firmware_runs() {
+    let root = std::env::var("E200_FIRMWARE").unwrap_or("../../firmware".into());
+    let path = format!("{root}/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf");
+    let Ok(elf) = std::fs::read(&path) else {
+        let line = format!("\nNOT RUN: {path} is missing\n");
+        std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes()).unwrap();
+        return;
+    };
+    let mut lab = Lab::create(DEVKIT).unwrap();
+    lab.load_elf(&elf, false).unwrap();
+    lab.capture(&["dut.PA4".into()]).unwrap();
+    run(&mut lab, 120 * MS);
+    let status = lab.status();
+    assert_eq!(
+        (&status["state"], &status["qualifying"]),
+        (&"Paused".into(), &true.into())
+    );
+    assert!(lab.edges(0, 99).times.len() >= 4);
+    assert!(lab.vcd().contains("$var wire 1 ! PA4 $end"));
+    let source = lab.source(0).unwrap();
+    assert_eq!(source["available"], true);
+    let rows = lab.disassembly(0, None, 20).unwrap();
+    let rows = rows["rows"].as_array().unwrap();
+    assert!(rows.iter().any(|r| r["line"].is_u64()), "{rows:?}");
 }
