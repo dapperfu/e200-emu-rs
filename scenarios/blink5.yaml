@@ -1,0 +1,64 @@
+# Blink5: five LEDs on J1 at 2 to 32 Hz, a heartbeat on red and a dimmed blue LED.
+#
+# STATUS: checked by the parser only. It has not run on a device model yet.
+#
+# Expected values come from examples/basics/Blink5/src/main.c:
+# - The FreeRTOS tick is 1600 Hz, so 0.625 ms. blink_task() runs on every tick and adds the
+#   frequency to a phase, so each LED keeps its exact period. An edge can be late by the time
+#   the task waits for others, which is taken as less than one tick.
+# - An LED is lit (pin high) for the last 50 % of each period.
+# - PB6 is the common return and stays low.
+# - Red is on (pin low) at 0 to 70 ms and 250 to 320 ms of every second.
+# - Blue is on for round(ADC * 10 / 4095) ms of every 10 ms. Half of the travel of RV1 reads
+#   about 2048, which gives 5 ms.
+# Start-up takes an unknown time, so every check begins at 200 ms.
+schema: 1
+name: blink5_leds
+description: The LEDs of Blink5 blink at their default frequencies and duty cycles.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/basics/Blink5/Blink5.elf
+      sha256: e6117f91ec1b0a447d536428a2cc1203d15bc6a4b76b513ff0c58c2e2833e870
+
+duration: 2300ms
+timing: instruction-timed
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 50%}}
+
+capture: [dut.PA4, dut.PA5, dut.PA6, dut.PA7, dut.PA8, dut.PB6, dut.LED_RED, dut.LED_BLUE]
+
+assertions:
+  - {id: J1-04-period, requirements: [ACC-002], period: {signal: dut.PA4, between: [200ms, 2200ms], equals: 31.25ms, tolerance: 625us}}
+  - {id: J1-06-period, requirements: [ACC-002], period: {signal: dut.PA5, between: [200ms, 2200ms], equals: 62.5ms, tolerance: 625us}}
+  - {id: J1-08-period, requirements: [ACC-002], period: {signal: dut.PA6, between: [200ms, 2200ms], equals: 125ms, tolerance: 625us}}
+  - {id: J1-10-period, requirements: [ACC-002], period: {signal: dut.PA7, between: [200ms, 2200ms], equals: 250ms, tolerance: 625us}}
+  - {id: J1-12-period, requirements: [ACC-002], period: {signal: dut.PA8, between: [200ms, 2200ms], equals: 500ms, tolerance: 625us}}
+
+  - {id: J1-04-duty, requirements: [ACC-002], duty: {signal: dut.PA4, between: [200ms, 2200ms], equals: 50%, tolerance: 2%}}
+  - {id: J1-12-duty, requirements: [ACC-002], duty: {signal: dut.PA8, between: [200ms, 2200ms], equals: 50%, tolerance: 1%}}
+
+  # The LEDs count in binary: when the highest bit is set, the bits below it are cleared.
+  - id: J1-binary-count
+    requirements: [ACC-002]
+    response:
+      after: {edge: {signal: dut.PA8, edge: rising, between: [200ms, 2200ms]}}
+      within: 625us
+      signal: dut.PA7
+      becomes: low
+
+  - {id: J1-return-low, level_throughout: {signal: dut.PB6, between: [200ms, 2300ms], equals: low}}
+
+  # Two seconds hold two heartbeats of two pulses.
+  - {id: heartbeat-count, edge_count: {signal: dut.LED_RED, between: [200ms, 2200ms], edge: falling, count: 4}}
+  - {id: heartbeat-pulse, pulse_width: {signal: dut.LED_RED, between: [200ms, 2200ms], level: low, equals: 70ms, tolerance: 1ms}}
+
+  - {id: blue-frequency, frequency: {signal: dut.LED_BLUE, between: [200ms, 2200ms], equals: 100Hz, tolerance: 1%}}
+  - {id: blue-duty, duty: {signal: dut.LED_BLUE, between: [200ms, 2200ms], equals: 50%, tolerance: 6.25%}}
