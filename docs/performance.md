@@ -2,6 +2,8 @@
 
 Measured on 2026-12-31. These are results of one host, not a promise. Reference: Req: RES-003, RES-004, HW-003.
 
+[qemu-benchmark.md](../qemu-benchmark.md) compares the speed with `qemu-system-e200`, at full speed and in steps.
+
 ## Host and method
 
 - **Host.** Intel Core Ultra 7 355 with 8 processors, of which 4 are fast, and 54 GiB of memory. Linux 7.0, Rust 1.98.1, Node.js 24.24.
