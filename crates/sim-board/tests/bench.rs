@@ -711,3 +711,23 @@ fn capabilities_name_silent_faults_and_ethernet_pins() {
         [1, 14, 24, 25, 26, 27, 28, 29, 30, 31, 46, 55, 72]
     );
 }
+
+/// A time-out of the watchdog is only a fault for the FCCU of the MPC5744P. The program must
+/// configure a reset as its reaction (MPC5744PRM Rev. 6, 7.9.2), so an idle program that ignores
+/// the watchdog is not reset. The MPC5748G is: see `hello` in mpc5748g.rs.
+/// Reference: Req: MCU-007, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn an_ignored_watchdog_of_the_mpc5744p_sets_a_fault_and_does_not_reset() {
+    for watchdog in [true, false] {
+        let mut config = devkit();
+        config.devices[0].watchdog = watchdog;
+        // se_b .; se_nop
+        let mut b = start(config, &image(0, vec![code(0, &[0xE800_4400])]));
+        run(&mut b, SimTime(500_000 * US));
+        assert_eq!(b.resets(), []);
+        // FCCU_NCF_S0
+        let status = b.read_memory(&core(), 0xFBF5_8080, 4).unwrap();
+        let fault = u32::from_be_bytes(status.try_into().unwrap()) >> 14 & 1;
+        assert_eq!(fault == 1, watchdog);
+    }
+}
