@@ -11,11 +11,12 @@
 #   1e-5 of the polynomial: 0x3f80 or 0x3f7fff in its upper bits.
 # - sineAmplitude = 0 and sineOffset = 2.5 (0x40200000) make every value exactly 2.5. The sine is then
 #   not above its offset, so green is off.
-# - Start of the scheduler: main() first waits for the ADC calibration. The manual gives its time only
-#   as about 12 ms at 40 MHz (MPC5744P RM Rev. 6, 36.5.10.1), so about 30 ms at the 16 MHz used here. It
-#   does not give the number of steps, and crates/sim-peripherals/src/motor/adc.rs is fitted to the same
-#   sentence. The windows allow a start from 30 to 50 ms after reset.
-# - Based on our own model, so no independent check of absolute time: green-starts, daq-peak and
+# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
+#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
+#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
+#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
+#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
+# - Checks that depend on this start: green-starts, daq-peak and
 #   daq-calibrated.
 #   The commands from 70 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
