@@ -192,7 +192,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "e200-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-core",
  "e200-debug",
@@ -210,7 +210,7 @@ dependencies = [
 
 [[package]]
 name = "e200-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-isa",
  "e200-memory",
@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "e200-debug"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "addr2line",
  "e200-core",
@@ -237,7 +237,7 @@ dependencies = [
 
 [[package]]
 name = "e200-isa"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-memory",
  "serde",
@@ -246,14 +246,14 @@ dependencies = [
 
 [[package]]
 name = "e200-memory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "e200-verify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-core",
  "e200-debug",
@@ -757,7 +757,7 @@ dependencies = [
 
 [[package]]
 name = "sim-board"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-core",
  "e200-debug",
@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "sim-clock"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "postcard",
  "proptest",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "sim-kernel"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "postcard",
  "proptest",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "sim-mcu"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-core",
  "e200-isa",
@@ -812,7 +812,7 @@ dependencies = [
 
 [[package]]
 name = "sim-native"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-debug",
  "serde_json",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "sim-nets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "postcard",
  "proptest",
@@ -836,7 +836,7 @@ dependencies = [
 
 [[package]]
 name = "sim-pads"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "postcard",
  "proptest",
@@ -847,7 +847,7 @@ dependencies = [
 
 [[package]]
 name = "sim-peripherals"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-memory",
  "postcard",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "sim-protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "schemars",
@@ -871,7 +871,7 @@ dependencies = [
 
 [[package]]
 name = "sim-scenario"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde-saphyr",
@@ -885,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "sim-spice"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-debug",
  "sim-board",
@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "sim-trace"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -909,7 +909,7 @@ dependencies = [
 
 [[package]]
 name = "sim-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "e200-debug",
  "e200-isa",
