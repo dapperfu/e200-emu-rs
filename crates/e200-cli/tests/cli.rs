@@ -542,14 +542,19 @@ fn a_run_goes_on_after_the_debugger_and_remembers_its_writes() {
     assert_eq!((code, &r["outcome"]), (3, &"stopped".into()));
 }
 
-/// Without --halt-on-reset the program already runs when the debugger comes.
+/// Without --halt-on-reset the program does not wait for a debugger. One that comes finds a
+/// stopped core, perhaps before its first instruction.
 #[test]
-fn a_debugger_attaches_to_a_running_core() {
-    let line = format!("core ELF --profile {PROFILE} --gdb 127.0.0.1:0 --time 1000s --json");
-    let (child, mut s) = debugged(&line);
+fn a_debugger_is_optional_without_halt_on_reset() {
+    let base = format!("core ELF --profile {PROFILE} --gdb 127.0.0.1:0 --json");
+    let (code, out, _) = run(&format!("{base} --instructions 50"));
+    let r: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, &r["cores"][0]["retired"]), (0, &"50".into()));
+    assert_eq!(r["debugger"], false);
+
+    let (child, mut s) = debugged(&format!("{base} --time 1000s"));
     assert!(ask(&mut s, "?").starts_with(['T', 'S']));
     s.write_all(b"$k#6b").unwrap();
     let (code, r) = finish(child);
-    assert_eq!(code, 3);
-    assert_ne!(r["cores"][0]["retired"], "0");
+    assert_eq!((code, &r["debugger"]), (3, &true.into()));
 }
