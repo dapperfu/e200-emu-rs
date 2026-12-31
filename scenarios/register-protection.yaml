@@ -1,0 +1,58 @@
+# SIUL_RegisterProtection: a write to a locked register ends in a machine check.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values, written before the first run ("RM" is the MPC5744P Reference Manual Rev. 6):
+# - After a key the program writes 0x11111111 to SIUL2_IFER0 through the mirror, which locks it. The
+#   next write to the register is blocked and ends with a transfer error (RM 71.7.3, item 5). MSR[ME] is
+#   1 since the start-up code, so the core takes a machine check. src/main.c says the same in a comment:
+#   "will cause a Machine Check on cut 2 or later".
+# - src/Vector.c has an endless loop at IVOR1. So the program ends there. The second attempt, the
+#   unlocking and the hard lock that src/main.c describes are never reached on such a chip.
+# - Text from src/main.c on PD9 in 19200 baud 8N1. Up to the question it has about 440 characters, 230 ms,
+#   and the two messages after the key have about 220, 115 ms.
+schema: 1
+name: register_protection
+description: A write to a soft-locked SIUL2 register is refused with a machine check.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/SIUL_RegisterProtection_MPC5744P.elf
+
+# The pull-ups stand for the idle lines of a terminal: PD9 sends, PD12 receives.
+components:
+  terminal_rx: {pull: {signal: dut.PD9, to: high}}
+  terminal_tx: {pull: {signal: dut.PD12, to: high}}
+
+duration: 1000ms
+timing: functional
+strict: true
+
+stimuli:
+  # Character '1' (0x31) in 19200 baud 8N1, least significant bit first. Any character does.
+  - id: key
+    at: 350ms
+    waveform:
+      signal: dut.PD12
+      points: [{after: 0ns, value: low}, {after: 52083ns, value: high}, {after: 104167ns, value: low}, {after: 260417ns, value: high}, {after: 364583ns, value: low}, {after: 468750ns, value: high}]
+
+assertions:
+  - id: text
+    requirements: [MEM-006, FW-001]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 1000ms]
+      baud: 19200
+      lines:
+        - "\rWelcome to the XDEVKIT-MPC5744P SIUL register protection code example!"
+        - "\rPress any key to continue."
+        - "\rThe register SIUL2_IFER0 is softlocked with the value 0x11111111 by writing to the register SIUL2_REGLOCK_IFER0. This register mirrors SIUL2_IFER0."
+        - "\rAttempt is made to write 0x22222222 to SIUL2_IFER0."
+  - {id: waits-for-key, requirements: [FW-001], no_edge: {signal: dut.PD9, between: [300ms, 350ms]}}
+  - {id: ends-in-machine-check, requirements: [MEM-006], no_edge: {signal: dut.PD9, between: [500ms, 1000ms]}}
+  - {id: no-reset, requirements: [MEM-006], resets: {device: dut, count: 0}}
