@@ -1,17 +1,35 @@
 //! Frame-level CAN bus.
 
-use super::frame::{CanError, CanFrame, INTERMISSION_BITS, TAIL_BITS};
+use super::clock::{FdTiming, FrameClock};
+use super::frame::{CanError, CanFormat, CanFrame, INTERMISSION_BITS, TAIL_BITS};
 use crate::StateError;
 use crate::comms::regs;
 use serde::{Deserialize, Serialize};
 use sim_kernel::{Rate, SimTime, TickClock};
 
+/// How a node takes part in CAN FD traffic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FdLink {
+    pub timing: FdTiming,
+    /// The node uses the ISO 11898-1 format, not the original CAN FD format.
+    pub iso: bool,
+}
+
+/// How a node takes part in bus traffic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanLink {
+    pub bit_rate: Rate,
+    /// False for listen-only and bus-off nodes.
+    pub acknowledge: bool,
+    /// `None` for a node that knows only classic frames.
+    pub fd: Option<FdLink>,
+}
+
 /// Controller to bus. This is the content of `Effect::Frame`, postcard-encoded.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CanRequest {
-    /// The controller takes part in bus traffic. `acknowledge` is false for listen-only and
-    /// bus-off nodes. Sent again when a parameter changes.
-    Attach { bit_rate: Rate, acknowledge: bool },
+    /// The controller takes part in bus traffic. Sent again when a parameter changes.
+    Attach(CanLink),
     /// The controller leaves the bus. A transmission in progress is destroyed.
     Detach,
     /// Offer a frame for the next arbitration. Replaces an earlier offer that has not started.
@@ -34,6 +52,8 @@ pub enum CanIndication {
         frame: CanFrame,
         transmitter: bool,
         error: Option<CanError>,
+        /// The error was in a data phase with the data bit rate.
+        fast: bool,
     },
 }
 
@@ -54,7 +74,7 @@ codec!(CanIndication);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Node {
-    attached: Option<(Rate, bool)>,
+    attached: Option<CanLink>,
     offer: Option<(CanFrame, bool)>,
     /// End of the 8 recessive bits this node must wait after its last transmission if it is
     /// error-passive.
@@ -80,7 +100,11 @@ struct Active {
     /// Usually one node. Two nodes that send the same frame at once both transmit it.
     senders: Vec<usize>,
     error: Option<CanError>,
-    clock: TickClock,
+    /// The error is in a data phase with the data bit rate.
+    fast: bool,
+    /// Silent nodes that cannot read this CAN FD frame, and whether they fail in its data phase.
+    lost: Vec<(usize, bool)>,
+    clock: FrameClock,
     end: SimTime,
 }
 
@@ -107,8 +131,10 @@ pub struct CanFault {
 /// so application-level timing holds without simulating bits.
 /// Constraints: This mode has no pin waveform. It cannot show pin timing, sample points,
 /// resynchronization, transceiver delay or any physical-layer behavior.
-/// Constraints: A receiver whose bit rate differs by more than 0.5 % destroys the frame. The
-/// position of that error is fixed, not computed.
+/// Constraints: A receiver destroys a frame that it cannot read: its nominal or data bit rate
+/// differs by more than 0.5 %, it has the other CAN FD format, or it knows only classic frames.
+/// The position of that error is fixed, not computed. An error-passive receiver destroys the
+/// frame too, although its error flag is recessive.
 /// Reference: Req: BOARD-011, BOARD-014, BOARD-015, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CanBus {
@@ -123,8 +149,8 @@ pub struct CanBus {
 /// Message for a node, produced by `CanBus::advance`.
 pub type Delivery = (usize, CanIndication);
 
+/// Assumed distance from the first bit that a receiver misreads to its error.
 const MISMATCH_BIT: u32 = 6;
-const ERROR_FLAG_AND_DELIMITER: u64 = 14;
 const SUSPEND_BITS: u64 = 8;
 
 impl CanBus {
@@ -176,10 +202,7 @@ impl CanBus {
             .as_ref()
             .is_some_and(|a| a.senders.contains(&node));
         match request {
-            CanRequest::Attach {
-                bit_rate,
-                acknowledge,
-            } => n.attached = Some((bit_rate, acknowledge)),
+            CanRequest::Attach(link) => n.attached = Some(link),
             CanRequest::Detach => {
                 *n = Node::default();
                 if running {
@@ -197,12 +220,13 @@ impl CanBus {
 
     /// A transmitter vanished: the others see six equal bits, then send an error frame.
     fn truncate(&mut self, now: SimTime) {
-        if let Some(a) = &mut self.active {
-            let at = a.clock.ticks_at(now) + 6 + ERROR_FLAG_AND_DELIMITER;
-            if a.error.is_none() {
-                a.error = Some(CanError::Stuff);
-                a.end = a.clock.edge(at).unwrap_or(SimTime::MAX);
-            }
+        if let Some(a) = &mut self.active
+            && a.error.is_none()
+        {
+            let bit = a.clock.bit_at(now).saturating_add(5);
+            a.error = Some(CanError::Stuff);
+            a.fast = a.clock.in_data_phase(bit);
+            a.end = a.clock.after_error(bit);
         }
     }
 
@@ -231,7 +255,7 @@ impl CanBus {
     fn finish(&mut self, out: &mut Vec<Delivery>) {
         let Some(a) = self.active.take() else { return };
         let after = |bits: u64| {
-            let t = TickClock::new(a.end, a.clock.rate());
+            let t = TickClock::new(a.end, a.clock.bit_rate());
             t.edge(bits).unwrap_or(SimTime::MAX)
         };
         self.idle_at = after(INTERMISSION_BITS);
@@ -242,19 +266,25 @@ impl CanBus {
             let transmitter = a.senders.contains(&i);
             if transmitter {
                 self.log.push(CanObservation {
-                    start: a.clock.epoch(),
+                    start: a.clock.start(),
                     end: a.end,
                     node: i,
                     frame: a.frame,
                     error: a.error,
                 });
             }
+            let lost = a.lost.iter().find(|l| l.0 == i);
+            let (error, fast) = match (a.error, lost) {
+                (None, Some(&(_, fast))) => (Some(CanError::Stuff), fast),
+                (error, _) => (error, a.fast),
+            };
             out.push((
                 i,
                 CanIndication::End {
                     frame: a.frame,
                     transmitter,
-                    error: a.error,
+                    error,
+                    fast,
                 },
             ));
         }
@@ -269,12 +299,12 @@ impl CanBus {
     fn start(&mut self, now: SimTime, out: &mut Vec<Delivery>) {
         let offer = |(i, n): (usize, &Node)| {
             n.ready(self.idle_at).filter(|&t| t <= now)?;
-            Some((i, n.offer?.0, n.attached?.0))
+            Some((i, n.offer?.0, n.attached?))
         };
-        let offers: Vec<(usize, CanFrame, Rate)> =
+        let offers: Vec<(usize, CanFrame, CanLink)> =
             self.nodes.iter().enumerate().filter_map(offer).collect();
         // Wired-AND arbitration: at the first difference the dominant bit stays on the bus.
-        let mut winners: Vec<&(usize, CanFrame, Rate)> = Vec::new();
+        let mut winners: Vec<&(usize, CanFrame, CanLink)> = Vec::new();
         let mut error = None;
         let mut error_bit = 0;
         for offer in &offers {
@@ -300,11 +330,12 @@ impl CanBus {
                 error = None;
             }
         }
-        let Some(&&(first, frame, rate)) = winners.first() else {
+        let Some(&&(first, frame, link)) = winners.first() else {
             return;
         };
-        let clock = TickClock::new(now, rate);
-        let stuffed = frame.stuffed_bits().len() as u32;
+        let timing = link.fd.map(|fd| fd.timing);
+        let clock = FrameClock::new(now, link.bit_rate, timing, &frame);
+        let stuffed = frame.stuffed_len();
         let peers = || {
             self.nodes
                 .iter()
@@ -317,20 +348,30 @@ impl CanBus {
             error = Some(fault.error);
             error_bit = fault.bit.min(stuffed + TAIL_BITS - 1);
         }
-        if error.is_none() && peers().any(|(r, ack)| ack && differs(r, rate)) {
-            error = Some(CanError::Stuff);
-            error_bit = MISMATCH_BIT;
+        if error.is_none() {
+            let readers = peers().filter(|p| p.acknowledge);
+            let found = readers.filter_map(|p| misread(&p, &link, &frame));
+            if let Some((bit, seen)) = found.min_by_key(|m| m.0) {
+                error = Some(seen);
+                error_bit = bit;
+            }
         }
-        if error.is_none() && !peers().any(|(_, ack)| ack) {
+        if error.is_none() && !peers().any(|p| p.acknowledge) {
             error = Some(CanError::Ack);
             error_bit = stuffed + 1;
         }
-        let bits = match error {
-            None => u64::from(stuffed + TAIL_BITS),
-            Some(_) => u64::from(error_bit) + 1 + ERROR_FLAG_AND_DELIMITER,
+        let end = match error {
+            None => clock.after(stuffed + TAIL_BITS),
+            Some(_) => clock.after_error(error_bit),
         };
-        let end = clock.edge(bits).unwrap_or(SimTime::MAX);
+        let fast = error.is_some() && clock.in_data_phase(error_bit);
         let senders: Vec<usize> = winners.iter().map(|w| w.0).collect();
+        let lost = |(i, n): (usize, &Node)| {
+            let node = n.attached.filter(|n| !n.acknowledge && frame.is_fd())?;
+            let (bit, _) = misread(&node, &link, &frame)?;
+            Some((i, clock.in_data_phase(bit)))
+        };
+        let lost = self.nodes.iter().enumerate().filter_map(lost).collect();
         for (i, n) in self.nodes.iter_mut().enumerate() {
             let transmitter = senders.contains(&i);
             if transmitter {
@@ -344,6 +385,8 @@ impl CanBus {
             frame,
             senders,
             error,
+            fast,
+            lost,
             clock,
             end,
         });
@@ -370,6 +413,35 @@ fn unstuffed_index(frame: &CanFrame, at: usize) -> Option<usize> {
         }
     }
     None
+}
+
+/// The wire bit in which a node destroys a frame that it cannot read, and the error that the
+/// transmitter sees. `None` when the node can read the frame.
+///
+/// Rationale: A node without CAN FD reads the EDL bit as a reserved bit and the rest as a classic
+/// frame, which ends in an error frame. The manuals of the FlexCAN do not describe this. The one
+/// of another CAN controller does.
+/// Reference: MPC5777C Reference Manual Rev. 8, 41.5.1.3
+fn misread(node: &CanLink, sender: &CanLink, frame: &CanFrame) -> Option<(u32, CanError)> {
+    if differs(node.bit_rate, sender.bit_rate) {
+        return Some((MISMATCH_BIT, CanError::Stuff));
+    }
+    let CanFormat::Fd { iso, brs, .. } = frame.format else {
+        return None;
+    };
+    let Some(fd) = node.fd else {
+        return Some((frame.edl_position() + MISMATCH_BIT, CanError::Bit1));
+    };
+    let rate = |t: FdTiming| t.clock.divided_by(t.data.bit.into());
+    let other_rate = || match (rate(fd.timing), sender.fd.and_then(|s| rate(s.timing))) {
+        (Some(a), Some(b)) => differs(a, b),
+        _ => true,
+    };
+    if brs && other_rate() {
+        return Some((frame.brs_position() + MISMATCH_BIT, CanError::Bit1));
+    }
+    // The CRC fields of the two formats differ.
+    (fd.iso != iso).then(|| (frame.stuffed_len() - 1, CanError::Bit1))
 }
 
 /// Whether two rates differ by more than 0.5 %.
