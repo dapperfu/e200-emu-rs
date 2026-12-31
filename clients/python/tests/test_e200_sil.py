@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 sys.path[:0] = [str(HERE.parents[1]), str(HERE.parents[1] / "examples")]
 
-from e200_sil import HIGH, LOW, MS, RELEASED, CanFrame, Client, SilError, analog  # noqa: E402
+from e200_sil import HIGH, LOW, MS, PULL_DOWN, PULL_UP, RELEASED, CanFrame, Client, SilError, analog  # noqa: E402
 from lockstep import lockstep  # noqa: E402
 
 SERVER = Path(
@@ -74,6 +74,13 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(c.observe("dut.PA0", "dut.PA1")[0].state, "high")
         c.run_for(MS)
         self.assertEqual(c.observe("dut.PA0")[0].state, "high_z")
+        c.drive("dut.PA0", {"state": "low", "strength": "weak"}, source="pad")
+        c.drive("dut.PA0", PULL_UP, source="board")
+        self.assertEqual(c.observe("dut.PA0")[0].state, "high")
+        c.drive("dut.PA0", PULL_DOWN, source="other")
+        self.assertTrue(c.observe("dut.PA0")[0].contention)
+        c.drive("dut.PA0", HIGH)
+        self.assertEqual(c.observe("dut.PA0")[0].state, "high")
         c.connect("wire", ["dut.PA0", "dut.PA1"])
         c.disconnect("dut.PA0")
         c.fault("f", {"kind": "stuck_high", "endpoint": "dut.PA0"})
