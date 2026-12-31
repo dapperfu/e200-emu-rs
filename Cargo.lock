@@ -702,11 +702,17 @@ dependencies = [
 name = "sim-board"
 version = "0.1.0"
 dependencies = [
+ "e200-core",
+ "e200-debug",
+ "e200-isa",
+ "e200-memory",
+ "postcard",
  "serde",
  "sim-kernel",
  "sim-mcu",
  "sim-nets",
  "sim-pads",
+ "sim-peripherals",
  "toml",
 ]
 
