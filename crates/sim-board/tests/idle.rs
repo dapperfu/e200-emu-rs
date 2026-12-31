@@ -195,11 +195,29 @@ fn small_loops() {
         0xD041_4804, // se_stw r4,0(r1); se_li r4,0
         0xE8FC_4400, // se_b loop; se_nop
     ];
+    // Waits for a timer flag, clears it and counts. The flag changes only through an event.
+    let poll = [
+        0x707F_E406, // e_lis r3,0xFC06
+        0x7070_C000, // e_or2i r3,0x8000         STM_0
+        0x70A0_0001, // e_li r5,1
+        0x54A3_0010, // e_stw r5,0x10(r3)        CCR0: CEN
+        0x70C0_07FF, // e_li r6,0x7FF
+        0x54C3_0018, // e_stw r6,0x18(r3)        CMP0
+        0x54A3_0000, // e_stw r5,0(r3)           CR: TEN
+        0x5083_0014, // loop: e_lwz r4,0x14(r3)  CIR0
+        0x1884_C801, // e_andi. r4,r4,1
+        0xE6FC_200E, // se_beq loop; se_addi r30,1
+        0x54A3_0014, // e_stw r5,0x14(r3)
+        0x1CC6_07FF, // e_add16i r6,r6,0x7FF
+        0x54C3_0018, // e_stw r6,0x18(r3)
+        0xE8F4_4400, // se_b loop; se_nop
+    ];
     let (idle, delay) = (memory(0xE806), memory(0xE80E));
-    let programs: [(&str, &[u32]); 5] = [
+    let programs: [(&str, &[u32]); 6] = [
         ("idle", &idle),
         ("delay", &delay),
         ("timer", &timer),
+        ("poll", &poll),
         ("pin", &pin),
         ("count", &count),
     ];
@@ -243,7 +261,7 @@ fn small_loops() {
                 "{name}: an exception"
             );
             let counted = b.read_register(&core, Register::Gpr(30)).unwrap();
-            assert_eq!(counted > 0, name == "timer", "{name}");
+            assert_eq!(counted > 0, ["timer", "poll"].contains(&name), "{name}");
             assert_eq!(b.edges(0, 100).edges.len() > 5, name == "pin", "{name}");
         }
     }
@@ -344,7 +362,14 @@ fn on_the_devkit(path: &Path) {
 #[test]
 fn programs_with_three_cores() {
     let config = config(vec![device("dut", "DEVKIT-MPC5748G-rev-D")]);
-    for name in ["hello", "hello_pll", "sema4"] {
+    for name in [
+        "hello",
+        "hello_pll",
+        "sema4",
+        "bctu_pit_adc",
+        "emios",
+        "adc",
+    ] {
         if let Some(path) = built(&format!("mpc5748g/{name}.elf")) {
             let pins = ["DS4", "DS6", "DS8", "DS11"];
             // Beyond the first watchdog reset of hello.
