@@ -1,0 +1,53 @@
+# Buttons_Pot_CAN: what buttons-pot-can.yaml leaves unchecked, the XCP server.
+#
+# Expected values come from examples/applications/Buttons_Pot_CAN_MPC5744P/src/main.c:
+# - Full travel of RV1 reads 4095, and the duty is the reading / 16, 255. The four lowest bits of the
+#   reading are not compared.
+# - The main loop ends with the event "10ms", so a DAQ list on event 0 gives one packet per loop,
+#   every 10.002 ms (see buttons-pot-can.yaml). The packet is 00 and button1, button2 and led_blue,
+#   which are neighbours. A press counts at the second sample, below 21 ms, and toggles blue.
+# - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
+#   MAX_DTO 0008, versions 01 01. SET_MTA and DOWNLOAD answer ff, SHORT_UPLOAD ff and the data.
+# - The addresses are those of the symbol table of the ELF.
+schema: 1
+name: buttons_pot_can_xcp
+description: XCP reads the potentiometer, and a DAQ list follows a button.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf
+      sha256: 3cfd86034398ba8040c37f2025dc3f9de634f221f76e327faf64dfbeb64717f9
+
+duration: 700ms
+timing: instruction-timed
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 100%}}
+  - {at: 200ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
+  - {at: 205ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 02 00 00 40 00 02 bc}}
+  - {at: 210ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 02 be}}
+  - {at: 215ms, can: {network: dut.CAN0, id: 0x7E0, data: d6}}
+  - {at: 220ms, can: {network: dut.CAN0, id: 0x7E0, data: d5 00 00 01}}
+  - {at: 225ms, can: {network: dut.CAN0, id: 0x7E0, data: d4 00 00 00 01}}
+  - {at: 230ms, can: {network: dut.CAN0, id: 0x7E0, data: d3 00 00 00 00 01}}
+  - {at: 235ms, can: {network: dut.CAN0, id: 0x7E0, data: e2 00 00 00 00 00}}
+  - {at: 240ms, can: {network: dut.CAN0, id: 0x7E0, data: e1 ff 03 00 40 00 02 b8}}
+  - {at: 245ms, can: {network: dut.CAN0, id: 0x7E0, data: e0 00 00 00 00 00 01 00}}
+  - {at: 250ms, can: {network: dut.CAN0, id: 0x7E0, data: de 01 00 00}}
+  - {at: 400ms, press: {part: dut.SW1, for: 100ms}}
+
+assertions:
+  - {id: xcp-connect, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 05 01 08 00 08 01 01, between: [200ms, 205ms], count: 1}}
+  - {id: xcp-read-pot, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 0f f0, mask: ff ff f0, between: [205ms, 210ms], count: 1}}
+  - {id: xcp-read-duty, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff ff, between: [210ms, 215ms], count: 1}}
+  - {id: xcp-daq-start, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 00, between: [250ms, 255ms], count: 1}}
+  - {id: daq-released, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: 00 00 00 00, between: [260ms, 400ms], count: {min: 13, max: 14}}}
+  - {id: daq-pressed, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: 00 01 00 01, between: [421ms, 500ms], count: {min: 7, max: 8}}}
+  - {id: daq-blue-stays, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: 00 00 00 01, between: [521ms, 700ms], count: {min: 17, max: 18}}}
+  - {id: daq-period, requirements: [FW-001], can_frames: {network: dut.CAN0, id: 0x7E1, data: 00 00 00 00, mask: ff 00 00 00, between: [260ms, 700ms], period: 10.002ms, tolerance: 500us}}
