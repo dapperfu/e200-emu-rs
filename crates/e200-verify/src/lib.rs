@@ -13,6 +13,8 @@ pub mod fuzz;
 pub mod gdb;
 pub mod generate;
 pub mod manifest;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod programs;
 pub mod random;
 pub mod record;
 pub mod repo;

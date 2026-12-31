@@ -3,6 +3,7 @@
 use crate::{Result, repo};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
@@ -12,6 +13,8 @@ pub enum Outcome {
     Failed,
     /// Ignored, or the test itself reported that its inputs are missing.
     NotRun,
+    /// It ran, but the observations do not decide it.
+    Inconclusive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,6 +24,35 @@ pub struct TestResult {
     /// The test path inside the binary.
     pub name: String,
     pub outcome: Outcome,
+}
+
+/// One question that a program answered.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Check {
+    pub name: String,
+    pub outcome: Outcome,
+    /// What was seen, or why there is no answer.
+    pub detail: String,
+}
+
+impl Check {
+    pub fn new(name: &str, outcome: Outcome, detail: impl Into<String>) -> Check {
+        Check {
+            name: name.into(),
+            outcome,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// One execution of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProgramRun {
+    /// Path of a scenario or script, or the command of this tool.
+    pub source: String,
+    /// SHA-256 of the files that decide the result: source, firmware and tool.
+    pub inputs: BTreeMap<String, String>,
+    pub checks: Vec<Check>,
 }
 
 /// One execution of the test suite.
@@ -33,6 +65,9 @@ pub struct Run {
     /// Path of the firmware images the tests used, if any.
     pub firmware: Option<String>,
     pub tests: Vec<TestResult>,
+    /// Programs outside `cargo test`. Empty unless they were asked for.
+    #[serde(default)]
+    pub programs: Vec<ProgramRun>,
 }
 
 impl Run {
@@ -97,6 +132,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<Run> {
         toolchain: repo::output(root, "rustc", &["--version"])?.trim().into(),
         firmware: std::env::var("E200_FIRMWARE").ok(),
         tests: vec![],
+        programs: vec![],
     };
     for line in String::from_utf8_lossy(&built.stdout).lines() {
         let message: Value = serde_json::from_str(line)?;

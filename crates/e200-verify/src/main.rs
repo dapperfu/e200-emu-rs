@@ -1,16 +1,22 @@
 //! Command line of the verification tools. `e200-verify` without arguments prints the usage.
 #![forbid(unsafe_code)]
 
+use e200_verify::record::{Check, Outcome, ProgramRun};
 use e200_verify::{
-    Result, audit, differential, equivalence, fuzz, gdb, manifest, record, repo, trace, workload,
+    Result, audit, differential, equivalence, fuzz, gdb, manifest, programs, record, repo, trace,
+    workload,
 };
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage: e200-verify <command>
 
-  record [cargo test arguments]   run the tests and save the outcomes
+  record [--acceptance] [--comparisons] [cargo test arguments]
+                                  run the tests and save the outcomes. The options add the
+                                  scenarios with real firmware, and the comparisons with
+                                  WebAssembly and QEMU
   trace                           check requirement links and write the matrix
   differential [--cases N] [--seed N] [--profile NAME] [--form ID-PREFIX]
                                   compare single instructions with the QEMU binary
@@ -46,28 +52,54 @@ fn verdict(what: &str, errors: &[String]) -> Result<()> {
     }
 }
 
+/// Fails when a check of the program failed.
+fn conclude(run: &ProgramRun) -> Result<()> {
+    let bad = run.checks.iter().filter(|c| c.outcome == Outcome::Failed);
+    let text: Vec<String> = bad.map(|c| format!("{}: {}", c.name, c.detail)).collect();
+    verdict(&run.source, &text)
+}
+
 fn record(root: &Path, args: &[String]) -> Result<()> {
-    let run = record::run(root, args)?;
+    let (extra, args): (Vec<String>, Vec<String>) = args
+        .iter()
+        .cloned()
+        .partition(|a| a == "--acceptance" || a == "--comparisons");
+    let mut run = record::run(root, &args)?;
+    if extra.iter().any(|a| a == "--acceptance") {
+        run.programs.extend(programs::acceptance(root)?);
+    }
+    if extra.iter().any(|a| a == "--comparisons") {
+        run.programs.push(equivalence(root, &[])?);
+        run.programs.push(differential(root, &[])?);
+    }
+    if repo::revision(root)? != run.revision {
+        return Err("the working tree changed revision during the run".into());
+    }
     save(
         &out_dir(root)?.join("run.json"),
         &serde_json::to_string_pretty(&run)?,
     )?;
-    let failed: Vec<String> = run
-        .tests
+    let tests = run.tests.iter().map(|t| (&t.source, &t.name, t.outcome));
+    let checks = run
+        .programs
         .iter()
-        .filter(|t| t.outcome == record::Outcome::Failed)
-        .map(|t| format!("failed: {} {}", t.source, t.name))
-        .collect();
-    let not_run = run
-        .tests
-        .iter()
-        .filter(|t| t.outcome == record::Outcome::NotRun);
-    println!(
-        "{} tests, {} failed, {} not run",
-        run.tests.len(),
-        failed.len(),
-        not_run.count()
-    );
+        .flat_map(|p| p.checks.iter().map(|c| (&p.source, &c.name, c.outcome)));
+    let mut failed = vec![];
+    for (what, all) in [
+        ("tests", tests.collect::<Vec<_>>()),
+        ("checks of programs", checks.collect()),
+    ] {
+        let count = |o: Outcome| all.iter().filter(|t| t.2 == o).count();
+        println!(
+            "{} {what}, {} failed, {} not run, {} undecided",
+            all.len(),
+            count(Outcome::Failed),
+            count(Outcome::NotRun),
+            count(Outcome::Inconclusive)
+        );
+        let bad = all.iter().filter(|t| t.2 == Outcome::Failed);
+        failed.extend(bad.map(|(source, name, _)| format!("failed: {source} {name}")));
+    }
     verdict("record", &failed)
 }
 
@@ -78,7 +110,7 @@ fn trace(root: &Path) -> Result<()> {
         .exists()
         .then(|| record::Run::load(&path))
         .transpose()?;
-    let (matrix, errors) = trace::build(root, run.as_ref())?;
+    let (matrix, errors) = trace::build(root, run.as_ref(), &programs::claims(root)?)?;
     save(
         &dir.join("trace.json"),
         &serde_json::to_string_pretty(&matrix)?,
@@ -105,18 +137,33 @@ fn number(args: &[String], name: &str, default: u64) -> Result<u64> {
 }
 
 /// Reference: Req: QUAL-013, plans/20261230_215228_e200-sim-parallel-build.md
-fn differential(root: &Path, args: &[String]) -> Result<()> {
-    if gdb::binary().is_none() {
+fn differential(root: &Path, args: &[String]) -> Result<ProgramRun> {
+    let mut run = ProgramRun {
+        source: programs::DIFFERENTIAL.into(),
+        ..ProgramRun::default()
+    };
+    let Some(qemu) = gdb::binary() else {
         println!(
             "differential: not run, no QEMU binary at {} or in E200_QEMU",
             gdb::QEMU
         );
-        return Ok(());
-    }
+        let missing = Check::new("(run)", Outcome::NotRun, "no QEMU binary");
+        run.checks.push(missing);
+        return Ok(run);
+    };
+    run.inputs = BTreeMap::from([
+        (
+            "qemu-system-e200".into(),
+            programs::digest(Path::new(&qemu))?,
+        ),
+        (
+            differential::KNOWN.into(),
+            programs::digest(&root.join(differential::KNOWN))?,
+        ),
+    ]);
     let known = differential::known(&std::fs::read_to_string(root.join(differential::KNOWN))?)?;
     let (cases, seed) = (number(args, "--cases", 20)?, number(args, "--seed", 1)?);
     let profile = option(args, "--profile");
-    let mut open = vec![];
     let mut report = String::new();
     for t in differential::TARGETS {
         if profile.is_some_and(|p| p != t.profile) {
@@ -124,13 +171,17 @@ fn differential(root: &Path, args: &[String]) -> Result<()> {
         }
         let s = differential::campaign(*t, seed, cases as usize, &known, option(args, "--form"))?;
         let (text, unknown) = differential::report(&s, &known);
-        print!("{}", text.lines().next().unwrap_or(""));
-        println!(" {} unclassified groups", unknown.len());
+        let first = text.lines().next().unwrap_or("");
+        println!("{first} {} unclassified groups", unknown.len());
         report += &text;
-        open.extend(unknown);
+        let (outcome, detail) = match unknown.len() {
+            0 => (Outcome::Passed, first.to_string()),
+            _ => (Outcome::Failed, unknown.join("\n")),
+        };
+        run.checks.push(Check::new(t.profile, outcome, detail));
     }
     save(&out_dir(root)?.join("differential.md"), &report)?;
-    verdict("differential", &open)
+    Ok(run)
 }
 
 fn audit(root: &Path, write: bool) -> Result<()> {
@@ -155,33 +206,45 @@ fn audit(root: &Path, write: bool) -> Result<()> {
 }
 
 /// Reference: Req: QPV-002, VFY-009, plans/20261230_215228_e200-sim-parallel-build.md
-fn equivalence(root: &Path, args: &[String]) -> Result<()> {
+fn equivalence(root: &Path, args: &[String]) -> Result<ProgramRun> {
     let (steps, seed) = (number(args, "--steps", 5000)?, number(args, "--seed", 1)?);
-    let module = std::fs::read(equivalence::build(root)?)?;
+    let path = equivalence::build(root)?;
+    let module = std::fs::read(&path)?;
+    let mut run = ProgramRun {
+        source: programs::EQUIVALENCE.into(),
+        inputs: BTreeMap::from([("wasm_guest.wasm".into(), programs::digest(&path)?)]),
+        checks: vec![],
+    };
+    let mut add = |name: &str, seen: String, wrong: &[String]| {
+        println!("{name}: {seen}, {} different", wrong.len());
+        run.checks.push(match wrong {
+            [] => Check::new(name, Outcome::Passed, seen),
+            _ => Check::new(name, Outcome::Failed, wrong.join("\n")),
+        });
+    };
     let mut guest = equivalence::Guest::new(&module)?;
-    let (bytes, mut wrong) = equivalence::compare(&mut guest, seed as u32, steps as u32)?;
-    println!(
-        "{} cases of {steps} steps, {bytes} bytes of records compared, {} different",
-        workload::cases(),
-        wrong.len()
-    );
+    let (bytes, wrong) = equivalence::compare(&mut guest, seed as u32, steps as u32)?;
+    let cases = workload::cases();
+    let seen = format!("{cases} cases of {steps} steps, {bytes} bytes of records compared");
+    add("programs", seen, &wrong);
     match equivalence::blink5(root) {
-        None => println!("Blink5: not run, the file is missing"),
+        None => {
+            println!("Blink5: not run, the file is missing");
+            let missing = Check::new("Blink5", Outcome::NotRun, "the file is missing");
+            run.checks.push(missing);
+        }
         Some(elf) => {
             // Blink5 sets up its pins at 16.2 ms and changes the first at 62.0 ms.
             let micros = number(args, "--micros", 65_000)? as u32;
             let (record, found) = equivalence::compare_bench(&mut guest, &elf, micros)?;
-            println!(
-                "Blink5 for {micros} us, {} bytes, {} edges, {} different",
-                record.len(),
-                record.matches("Edge {").count(),
-                usize::from(found.is_some())
-            );
+            let edges = record.matches("Edge {").count();
+            let seen = format!("{micros} us, {} bytes, {edges} edges", record.len());
+            add("Blink5", seen, found.as_slice());
             save(&out_dir(root)?.join("blink5.txt"), &record)?;
-            wrong.extend(found.map(|f| format!("Blink5: {f}")));
+            run.inputs.insert("Blink5.elf".into(), programs::hash(&elf));
         }
     }
-    verdict("equivalence", &wrong)
+    Ok(run)
 }
 
 /// Reference: Req: QUAL-012, plans/20261230_215228_e200-sim-parallel-build.md
@@ -219,8 +282,8 @@ fn main() -> ExitCode {
     let done = match args.first().map(String::as_str) {
         Some("record") => record(&root, &args[1..]),
         Some("trace") => trace(&root),
-        Some("differential") => differential(&root, &args[1..]),
-        Some("equivalence") => equivalence(&root, &args[1..]),
+        Some("differential") => differential(&root, &args[1..]).and_then(|r| conclude(&r)),
+        Some("equivalence") => equivalence(&root, &args[1..]).and_then(|r| conclude(&r)),
         Some("fuzz") => fuzz(&root, &args[1..]),
         Some("manifest") => capability_manifest(&root),
         Some("audit") => audit(&root, args.iter().any(|a| a == "--write")),

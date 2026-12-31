@@ -2,7 +2,7 @@
 //!
 //! Reference: Req: VFY-001, VFY-003, LOG-004, plans/20261230_215228_e200-sim-parallel-build.md
 
-use crate::record::{Outcome, Run};
+use crate::record::{Outcome, ProgramRun, Run};
 use crate::{Result, repo};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -93,6 +93,30 @@ pub fn requirements(srs: &str) -> (BTreeMap<String, Requirement>, Vec<String>) {
         }
     }
     (all, errors)
+}
+
+/// Requirements that a program verifies when it passes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Claim {
+    pub source: String,
+    /// SHA-256 of the source, if it is a file. A result of another content does not count.
+    pub sha256: Option<String>,
+    /// The check that carries the claim. `None` stands for all of them.
+    pub check: Option<String>,
+    pub requirements: Vec<String>,
+}
+
+impl Claim {
+    /// The recorded outcomes that belong to this claim.
+    pub fn outcomes(&self, runs: &[ProgramRun]) -> Vec<Outcome> {
+        runs.iter()
+            .filter(|r| r.source == self.source)
+            .filter(|r| self.sha256.is_none() || r.inputs.get(&self.source) == self.sha256.as_ref())
+            .flat_map(|r| &r.checks)
+            .filter(|c| self.check.as_ref().is_none_or(|n| *n == c.name))
+            .map(|c| c.outcome)
+            .collect()
+    }
 }
 
 /// A place in the source that names requirements.
@@ -316,13 +340,17 @@ pub fn judge(
     }
     let evidence = |m: &String| review.is_some_and(|r| r.evidence.contains_key(m));
     let tested = requirement.methods.contains("T");
-    if count(Outcome::Passed) == 0 && !requirement.methods.iter().any(evidence) {
+    let ran = count(Outcome::Passed) + count(Outcome::Inconclusive) > 0;
+    if !ran && !requirement.methods.iter().any(evidence) {
         let why = if outcomes.is_empty() {
             "no recorded test".to_string()
         } else {
             format!("{} tests lacked their inputs", outcomes.len())
         };
         return (Status::NotRun, [reason, why].join(" ").trim().into());
+    }
+    if count(Outcome::Passed) == 0 && count(Outcome::Inconclusive) > 0 {
+        return (Status::Inconclusive, "no run decided it".into());
     }
     if coverage.is_none() {
         return (Status::Inconclusive, "coverage not reviewed".into());
@@ -335,6 +363,10 @@ pub fn judge(
     }
     if count(Outcome::NotRun) > 0 {
         let why = format!("{} tests not run", count(Outcome::NotRun));
+        return (Status::Inconclusive, why);
+    }
+    if count(Outcome::Inconclusive) > 0 {
+        let why = format!("{} checks undecided", count(Outcome::Inconclusive));
         return (Status::Inconclusive, why);
     }
     let mut open = requirement
@@ -355,6 +387,22 @@ pub struct TestLink {
     pub passed: usize,
     pub failed: usize,
     pub not_run: usize,
+    pub inconclusive: usize,
+}
+
+impl TestLink {
+    fn new(file: &str, line: usize, test: Option<String>, results: &[Outcome]) -> TestLink {
+        let count = |o: Outcome| results.iter().filter(|r| **r == o).count();
+        TestLink {
+            file: file.into(),
+            line,
+            test,
+            passed: count(Outcome::Passed),
+            failed: count(Outcome::Failed),
+            not_run: count(Outcome::NotRun),
+            inconclusive: count(Outcome::Inconclusive),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -396,8 +444,8 @@ fn lost_ids(root: &Path, now: &BTreeMap<String, Requirement>) -> Result<Vec<Stri
     Ok(errors.into_iter().collect())
 }
 
-/// Builds the matrix from the working tree, and lists every inconsistency found on the way.
-pub fn build(root: &Path, run: Option<&Run>) -> Result<(Matrix, Vec<String>)> {
+/// Builds the matrix from the working tree and the claims of programs, and lists every inconsistency found on the way.
+pub fn build(root: &Path, run: Option<&Run>, claims: &[Claim]) -> Result<(Matrix, Vec<String>)> {
     let read = |p: &str| {
         std::fs::read_to_string(root.join(p)).map_err(|e| format!("cannot read {p}: {e}"))
     };
@@ -435,19 +483,26 @@ pub fn build(root: &Path, run: Option<&Run>) -> Result<(Matrix, Vec<String>)> {
                 .filter(|t| in_file(&t.source, &t.name, &path) && covered(&t.name))
                 .map(|t| t.outcome)
                 .collect();
-            let count = |o: Outcome| results.iter().filter(|r| **r == o).count();
             for id in m.ids {
                 outcomes.entry(id.clone()).or_default().extend(&results);
-                links.entry(id).or_default().push(TestLink {
-                    file: path.clone(),
-                    line: m.line,
-                    test: m.test.clone(),
-                    passed: count(Outcome::Passed),
-                    failed: count(Outcome::Failed),
-                    not_run: count(Outcome::NotRun),
-                });
+                let link = TestLink::new(&path, m.line, m.test.clone(), &results);
+                links.entry(id).or_default().push(link);
             }
         }
+    }
+    let programs = run.map(|r| r.programs.as_slice()).unwrap_or_default();
+    let mut shown: BTreeMap<(String, String), Vec<Outcome>> = BTreeMap::new();
+    for c in claims {
+        check(&c.requirements, c.source.clone());
+        for id in &c.requirements {
+            let all = shown.entry((id.clone(), c.source.clone())).or_default();
+            all.extend(c.outcomes(programs));
+        }
+    }
+    for ((id, source), results) in shown {
+        outcomes.entry(id.clone()).or_default().extend(&results);
+        let link = TestLink::new(&source, 0, None, &results);
+        links.entry(id).or_default().push(link);
     }
 
     let log = repo::output(
@@ -547,7 +602,7 @@ pub fn report(m: &Matrix) -> String {
             .iter()
             .map(|t| {
                 let test = t.test.as_ref().map(|n| format!(" {n}")).unwrap_or_default();
-                let total = t.passed + t.failed + t.not_run;
+                let total = t.passed + t.failed + t.not_run + t.inconclusive;
                 format!("{}{test} ({}/{total})", t.file, t.passed)
             })
             .collect();
