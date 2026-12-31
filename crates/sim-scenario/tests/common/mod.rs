@@ -2,7 +2,7 @@
 use sim_kernel::SimTime;
 use sim_mcu::control::{Fidelity, Image, SimConfig, SimControl};
 use sim_mcu::fake::FakeSim;
-use sim_scenario::{Factory, Report, Time, run};
+use sim_scenario::{Factory, Time};
 
 pub const FIRMWARE: &[u8] = b"abc";
 
@@ -31,22 +31,4 @@ impl<F: FnMut(&mut FakeSim)> Factory for Fake<F> {
         (self.script)(&mut sim);
         Ok(Box::new(sim))
     }
-}
-
-pub fn play(
-    text: &str,
-    endpoints: &'static [&'static str],
-    script: impl FnMut(&mut FakeSim),
-) -> Report {
-    let mut files = |path: &str| match path {
-        "fw.elf" => Ok(FIRMWARE.to_vec()),
-        "bad.elf" => Ok(b"bad".to_vec()),
-        _ => Err("no such file".to_owned()),
-    };
-    run(
-        "file.yaml",
-        text,
-        &mut files,
-        &mut Fake { endpoints, script },
-    )
 }

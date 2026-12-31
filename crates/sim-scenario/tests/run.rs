@@ -1,13 +1,31 @@
 //! Whole runs against the scripted simulator.
 mod common;
 
-use common::{at, play};
+use common::{FIRMWARE, Fake, at};
 use sim_mcu::control::{SimControl, StopReason};
 use sim_mcu::fake::FakeSim;
 use sim_nets::Drive;
-use sim_scenario::{Report, Verdict, to_junit};
+use sim_scenario::{Report, Verdict, run, to_junit};
 
 const PINS: &[&str] = &["dut.PA11", "dut.PA9", "dut.PA0", "net:pwm", "net:fault"];
+
+fn play(
+    text: &str,
+    endpoints: &'static [&'static str],
+    script: impl FnMut(&mut FakeSim),
+) -> Report {
+    let mut files = |path: &str| match path {
+        "fw.elf" => Ok(FIRMWARE.to_vec()),
+        "bad.elf" => Ok(b"bad".to_vec()),
+        _ => Err("no such file".to_owned()),
+    };
+    run(
+        "file.yaml",
+        text,
+        &mut files,
+        &mut Fake { endpoints, script },
+    )
+}
 
 fn header(duration: &str) -> String {
     format!(
