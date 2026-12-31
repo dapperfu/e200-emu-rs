@@ -85,6 +85,7 @@ fn setup(d: &mut Bench<Emios>, n: u32, count: u32, regs: [u32; 2], control: u32)
     d.w32(c(n), control);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_holes() {
     let mut d = bench();
@@ -136,6 +137,7 @@ fn opwfmb_of_the_example() {
     assert_eq!(d.r32(s(23)), 1 << 31 | 1, "FLAG was never cleared: overrun");
 }
 
+/// Verifies MCU-009.
 #[test]
 fn opwfmb_duty_limits_and_buffered_update() {
     // B = 8, EDPOL = 0: low from the A match to the end of the period.
@@ -450,6 +452,7 @@ fn forced_matches() {
     assert_eq!(flags(&d, 0), [1101]);
 }
 
+/// Verifies MCU-010.
 #[test]
 fn interrupt_dma_and_bctu_clear() {
     let mut d = bench();
@@ -509,6 +512,7 @@ fn disable_and_freeze_hold_the_counter() {
     assert_eq!(d.r32(cnt(0)), 310);
 }
 
+/// Verifies MCU-033.
 #[test]
 fn refused_settings() {
     let mut d = bench();
