@@ -5,6 +5,7 @@
 //! returns, all effects of that instant are done. What leaves the device waits in the outbox.
 use crate::definition::{Device, MemoryKind};
 use crate::factory::{self, Surroundings};
+use crate::flash_port::{self, Buffers};
 use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
 use crate::repeat::Outside;
 use crate::unit::{Block, FlashStore, Unit};
@@ -130,9 +131,7 @@ pub struct State {
     /// Reads and writes of each register.
     pub coverage: BTreeMap<(usize, u32), (u64, u64)>,
     pub reset: Option<(ResetKind, String)>,
-    /// Last flash line read by instruction fetches and by data accesses, then the last SRAM
-    /// word that each of the first two cores fetched while its reads had a wait state.
-    lines: [u32; 4],
+    buffers: Buffers,
 }
 
 /// Device time of the access in progress. It costs a division, so it is worked out only for a
@@ -185,9 +184,13 @@ pub struct System {
     smpu: Option<Slot>,
     fccu: Option<Slot>,
     pflash: Option<Slot>,
-    flash_waits: u32,
+    /// Accesses to memory have wait states.
+    pub timed: bool,
+    flash_timing: flash_port::Settings,
     /// Wait states of a read by a Z4 core, for each RAM.
     ram_waits: Vec<u32>,
+    /// The flash controller has one port.
+    one_port: bool,
     /// Numbers of the Z4 cores.
     fast_cores: Vec<u8>,
     /// Controller of each RAM.
@@ -197,10 +200,6 @@ pub struct System {
     /// A checker injects errors, so each access must be shown to it.
     injecting: bool,
 }
-
-/// Assumption: the flash port holds one 256-bit line for instructions and one for data. The
-/// buffers of the real port have more entries and prefetch.
-const LINE: u32 = !31;
 
 impl System {
     pub fn new(
@@ -283,7 +282,7 @@ impl System {
             guessed: false,
             coverage: BTreeMap::new(),
             reset: None,
-            lines: [1; 4],
+            buffers: Buffers::default(),
         };
         let mut s = System {
             siul2: find("siul2"),
@@ -309,10 +308,12 @@ impl System {
             flash,
             me,
             intc,
-            flash_waits: 0,
+            timed: false,
+            flash_timing: flash_port::Settings::default(),
             ram_waits: vec![0; ram_controllers.len()],
             ram_controllers,
             fast_cores,
+            one_port: crate::layout::is_p(&device),
             checkers: ["XBIC_0", "XBIC_1"].map(|name| slot(&device, name)),
             injecting: false,
             device,
@@ -390,6 +391,7 @@ impl System {
             }
             self.settle();
         }
+        self.st.buffers = Buffers::default();
         self.refresh_waits();
         self.refresh_injection();
         self.touched = true;
@@ -941,12 +943,16 @@ impl System {
     }
 
     fn refresh_waits(&mut self) {
-        // PFCR1[RWSC], bits 19 to 23.
-        let waits = self.pflash.and_then(|s| {
-            let v = self.units[s].model()?.peek(0, Width::Word)?;
-            Some(v >> 8 & 0x1F)
-        });
-        self.flash_waits = waits.unwrap_or(0);
+        let of = |offset| {
+            let model = self.units[self.pflash?].model()?;
+            model.peek(offset, Width::Word)
+        };
+        // PFCR1, PFCR2 and PFCR4, then PFCR3. The MPC5744P has one port.
+        let control = [0, 4, 0x18].map(|offset| of(offset).unwrap_or(0));
+        self.flash_timing = flash_port::Settings::new(control, of(8).unwrap_or(0));
+        if self.timed {
+            self.flash_timing.apply(&mut self.st.buffers);
+        }
         // PRCR1[FT_DIS], bit 31.
         for (waits, controller) in self.ram_waits.iter_mut().zip(&self.ram_controllers) {
             let v = controller.and_then(|s| self.units[s].model()?.peek(0, Width::Word));
@@ -1078,10 +1084,7 @@ impl System {
                 return None;
             }
             let data = f.array().read_clean(target, width)?;
-            let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
-            let hit = *line == target & LINE;
-            *line = target & LINE;
-            let wait_states = if hit { 0 } else { self.flash_waits };
+            let wait_states = self.flash_wait(target, access, master);
             return Some(BusResponse { data, wait_states });
         }
         let len = width.bytes();
@@ -1096,9 +1099,6 @@ impl System {
     }
 
     /// Purpose: Give the wait states of a RAM access: one for a read while PRCR1[FT_DIS] is 1.
-    /// Rationale: A fetch brings 64 bits, so the second word of a doubleword costs nothing.
-    /// Assumptions: A fetch at a lower address is a branch, which reads the doubleword again. An
-    /// instruction that branches to itself is not told apart from two in one word.
     /// Constraints: Only the Z4 cores have the clock of the RAM controller. The manuals do not
     /// say how a wait state appears to a master with a slower clock, and a store buffer hides
     /// that of a small write from a Z4 core. docs/timing.md lists what is left out.
@@ -1106,18 +1106,16 @@ impl System {
     /// Reference: Req: MEM-016, MODE-008, plans/20261230_215228_e200-sim-parallel-build.md
     #[inline]
     fn ram_wait(&mut self, ram: usize, addr: u32, access: Access, master: MasterId) -> u32 {
-        let waits = self.ram_waits[ram];
-        if waits == 0 || access == Access::Write || !self.fast_cores.contains(&master.0) {
+        if !self.timed || access == Access::Write {
             return 0;
         }
-        if access == Access::Fetch
-            && let Some(last) = self.st.lines.get_mut(2 + usize::from(master.0))
-        {
-            let buffered = *last & !7 == addr & !7 && *last <= addr;
-            *last = addr;
-            return if buffered { 0 } else { waits };
+        if access == Access::Fetch && !self.st.buffers.needs_bus(master.0, addr) {
+            return 0;
         }
-        waits
+        match self.fast_cores.contains(&master.0) {
+            true => self.ram_waits[ram],
+            false => 0,
+        }
     }
 
     fn flash_access(
@@ -1134,9 +1132,12 @@ impl System {
             return Err(BusErrorKind::Unmapped);
         };
         if access == Access::Write {
-            self.st.lines[..2].fill(1);
             return match f.interlock_write(addr, width, data) {
-                InterlockResult::Accepted | InterlockResult::Ignored => Ok(BusResponse::default()),
+                InterlockResult::Accepted => {
+                    self.st.buffers.clear(self.flash_port(access, master));
+                    Ok(BusResponse::default())
+                }
+                InterlockResult::Ignored => Ok(BusResponse::default()),
                 InterlockResult::Error => Err(BusErrorKind::Denied),
             };
         }
@@ -1148,13 +1149,43 @@ impl System {
         } else {
             f.array().read(addr, width)?
         };
-        let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
-        let hit = *line == addr & LINE;
-        *line = addr & LINE;
-        Ok(BusResponse {
-            data,
-            wait_states: if hit { 0 } else { self.flash_waits },
-        })
+        let wait_states = self.flash_wait(addr, access, master);
+        Ok(BusResponse { data, wait_states })
+    }
+
+    /// Port of the flash controller that serves a master.
+    /// Reference: MPC5744PRM Rev. 6, 31.2 (one port); MPC5748GRM Rev. 7.1, Table 16-1
+    fn flash_port(&self, access: Access, master: MasterId) -> usize {
+        match (self.one_port, master.0, access) {
+            (true, _, _) | (_, 0, Access::Fetch) => 0,
+            (_, 1, Access::Read | Access::Write) => 0,
+            (_, 0, _) | (_, 1, _) => 1,
+            _ => 2,
+        }
+    }
+
+    /// Wait states of a read from flash that succeeds.
+    /// Constraints: During a program or erase operation no line is fetched ahead.
+    #[inline]
+    fn flash_wait(&mut self, addr: u32, access: Access, master: MasterId) -> u32 {
+        let fetch = access == Access::Fetch;
+        if !self.timed || fetch && !self.st.buffers.needs_bus(master.0, addr) {
+            return 0;
+        }
+        let read = flash_port::Read {
+            port: self.flash_port(access, master),
+            master: master.0,
+            fetch,
+            addr,
+        };
+        let block = self.units[self.flash].block();
+        let exists = |line: u32| {
+            let Some(Block::Flash(f)) = block else {
+                return false;
+            };
+            f.idle() && (0..4).all(|n| f.array().read(line + 8 * n, Width::Double).is_ok())
+        };
+        self.flash_timing.read(&mut self.st.buffers, read, exists)
     }
 
     /// Purpose: Run one register access, or stop with a diagnostic when no model covers it.
@@ -1348,10 +1379,10 @@ impl System {
     }
 
     /// What a core can see around it, for the search for idle loops.
-    pub fn outside(&self, tick: u64) -> Outside {
+    pub fn outside(&self, tick: u64) -> Outside<'_> {
         Outside {
             changes: self.changes,
-            lines: self.st.lines,
+            buffers: &self.st.buffers,
             tick,
         }
     }

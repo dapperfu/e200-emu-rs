@@ -399,7 +399,9 @@ fn firmware_runs() {
     let mut lab = Lab::create(DEVKIT).unwrap();
     lab.load_elf(&elf, false).unwrap();
     lab.capture(&["dut.PA4".into()]).unwrap();
-    run(&mut lab, 120 * MS);
+    // PA4 blinks at 32 Hz, so it has an edge every 15.625 ms: four in 62.5 ms. The start-up time
+    // is not known, so the run is as long as the start of the checks in scenarios/blink5.yaml.
+    run(&mut lab, 200 * MS);
     let status = lab.status();
     assert_eq!(
         (&status["state"], &status["qualifying"]),

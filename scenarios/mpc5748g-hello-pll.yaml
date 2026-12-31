@@ -7,6 +7,15 @@
 # - The system clock is PLL_PHI0 = 160 MHz, and PG7 carries a tenth of it: a period of 62.5 ns.
 # - ME_DRUN_MC = 0x00130072 stops the SIRC. SWT_0 counts its cycles, so it stops too and there is no
 #   reset, although the program does not service it.
+# - Start of the windows, 15 ms. The start-up is that of mpc5748g-hello: each core fills its SRAM in 2048
+#   rounds, and core 0 then resets the others, which fill theirs again. Core 0 lights its LED
+#   after the PLL runs. The FXOSC needs EOCV x 512 = 48 x 512 cycles of 40 MHz, 0.61 ms (the manual, 29.3.1),
+#   and the PLL at least 64 cycles more (25.7.2).
+#   Functional timing: 0.38 ms + 0.61 ms for core 0, and at most 0.38 ms + 0.77 ms for the others.
+#   Instruction-timed: this program leaves PFLIM at 0, so a round takes 36 clocks on a Z4 and
+#   18 + 1 + 2 + 14 = 35 on the Z2. Core 0 needs 4.61 ms + 0.61 ms. If the clock never rose, core 1 would need
+#   4.61 ms + 4.61 ms and core 2 at 8 MHz 4.61 ms + 8.96 ms = 13.6 ms. The PLL only shortens this.
+#   The code that runs once, less than 300 instructions of at most 18 clocks for each core, adds less than 1.1 ms.
 schema: 1
 name: mpc5748g_hello_pll
 description: Three cores light one LED each at 160 MHz.
@@ -24,8 +33,8 @@ timing: functional
 strict: true
 
 assertions:
-  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [3ms, 50ms], equals: low}}
-  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [3ms, 50ms], equals: low}}
-  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [3ms, 50ms], equals: low}}
-  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [3ms, 3010us], equals: 62500ps, tolerance: 1ns}}
+  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [15ms, 50ms], equals: low}}
+  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [15ms, 50ms], equals: low}}
+  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [15ms, 50ms], equals: low}}
+  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [15ms, 15010us], equals: 62500ps, tolerance: 1ns}}
   - {id: no-reset, requirements: [MCU-007], resets: {device: dut, count: 0}}

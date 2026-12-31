@@ -76,12 +76,14 @@ crates/sim-mcu/src/control.rs TraceSelect 30666d9818ef620a
 crates/sim-mcu/src/fake.rs Core d00340fb12a61913
 crates/sim-mcu/src/fake.rs Event 656f46a3d340b88c
 crates/sim-mcu/src/fake.rs FakeSim 714ade8b2e71d3f3
+crates/sim-mcu/src/flash_port.rs Buffers b6fe2523d90fb806
+crates/sim-mcu/src/flash_port.rs Port 59f02b7deebfb5e5
 crates/sim-mcu/src/mcu.rs Lane 538ebadc016ff686
 crates/sim-mcu/src/mcu.rs Saved 10bd4d94efc43095
 crates/sim-mcu/src/system.rs CoreOp f5d0a68aa19c9205
 crates/sim-mcu/src/system.rs Outgoing dbd412b96675ea48
 crates/sim-mcu/src/system.rs PadSetting 107b30963ee108e1
-crates/sim-mcu/src/system.rs State df32f18308a31b57
+crates/sim-mcu/src/system.rs State 3461707a175c19f5
 crates/sim-mcu/src/unit.rs FlashStore 2b69c782ffffa0ab
 crates/sim-nets/src/graph.rs $ df46323d5c5df4c5
 crates/sim-nets/src/graph.rs Change 097265c11c19ed20

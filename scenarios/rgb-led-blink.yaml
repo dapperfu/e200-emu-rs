@@ -9,6 +9,14 @@
 # - The pins start at 0, so all LEDs are on (low) until the first flag.
 # - main() polls the three flags in turn. A round is well under 100 instructions, so an edge comes
 #   less than 1 us after its flag. The tolerance is 1 us.
+# - The LEDs come on 10.1 ms after reset, so the checks begin at 12 ms. The start-up code fills 384 KB of SRAM and
+#   64 KB of local memory in 3584 rounds of e_stmw, e_addi and e_bdnz, 18 + 1 + 3 clocks (15.4) at 16 MHz. PFCR1
+#   stays at its reset value. With PFLIM = 0 nothing is buffered (31.4.1, docs/timing.md), so each
+#   doubleword of code costs 7 more clocks and a round 43 or 36: 9.44 ms with the code around it. The XOSC then
+#   counts 48 x 512 clocks of 40 MHz, 0.61 ms (chapters 13 and 29, EOCV = 0x30), and the other code of main() takes less
+#   than 1000 clocks, 0.06 ms. The rest up to 12 ms is for the lock time of the PLL and the wait states of the
+#   peripherals, which the manual does not give. If BFEN alone were enough to buffer, the LEDs would come on
+#   after 5.6 ms, so the windows hold for both readings.
 # - The three channels start within a few register writes of each other and of the first low level.
 # The ELF has no boot header: src/ has no flashrchw.c, the file that holds it in the other examples.
 # The boot ROM would not start it, so this scenario starts at the ELF entry point.
@@ -31,14 +39,14 @@ timing: instruction-timed
 strict: true
 
 assertions:
-  - {id: all-start-on-red, requirements: [ACC-001], level_throughout: {signal: dut.LED_RED, between: [10ms, 1000ms], equals: low}}
-  - {id: all-start-on-green, requirements: [ACC-001], level_throughout: {signal: dut.LED_GREEN, between: [10ms, 500ms], equals: low}}
-  - {id: all-start-on-blue, requirements: [ACC-001], level_throughout: {signal: dut.LED_BLUE, between: [10ms, 250ms], equals: low}}
-  - {id: red-pulse, requirements: [ACC-001], pulse_width: {signal: dut.LED_RED, between: [10ms, 2100ms], level: high, equals: 1000ms, tolerance: 1us}}
-  - {id: red-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_RED, between: [10ms, 2100ms], edge: any, count: 2}}
-  - {id: green-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_GREEN, between: [10ms, 2100ms], level: high, equals: 500ms, tolerance: 1us}}
-  - {id: green-period, requirements: [ACC-001], period: {signal: dut.LED_GREEN, between: [10ms, 2100ms], equals: 1000ms, tolerance: 1us}}
-  - {id: green-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_GREEN, between: [10ms, 2100ms], edge: any, count: 4}}
-  - {id: blue-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_BLUE, between: [10ms, 2100ms], level: high, equals: 250ms, tolerance: 1us}}
-  - {id: blue-period, requirements: [ACC-001], period: {signal: dut.LED_BLUE, between: [10ms, 2100ms], equals: 500ms, tolerance: 1us}}
-  - {id: blue-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_BLUE, between: [10ms, 2100ms], edge: any, count: 8}}
+  - {id: all-start-on-red, requirements: [ACC-001], level_throughout: {signal: dut.LED_RED, between: [12ms, 1000ms], equals: low}}
+  - {id: all-start-on-green, requirements: [ACC-001], level_throughout: {signal: dut.LED_GREEN, between: [12ms, 500ms], equals: low}}
+  - {id: all-start-on-blue, requirements: [ACC-001], level_throughout: {signal: dut.LED_BLUE, between: [12ms, 250ms], equals: low}}
+  - {id: red-pulse, requirements: [ACC-001], pulse_width: {signal: dut.LED_RED, between: [12ms, 2100ms], level: high, equals: 1000ms, tolerance: 1us}}
+  - {id: red-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_RED, between: [12ms, 2100ms], edge: any, count: 2}}
+  - {id: green-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_GREEN, between: [12ms, 2100ms], level: high, equals: 500ms, tolerance: 1us}}
+  - {id: green-period, requirements: [ACC-001], period: {signal: dut.LED_GREEN, between: [12ms, 2100ms], equals: 1000ms, tolerance: 1us}}
+  - {id: green-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_GREEN, between: [12ms, 2100ms], edge: any, count: 4}}
+  - {id: blue-high, requirements: [ACC-001], pulse_width: {signal: dut.LED_BLUE, between: [12ms, 2100ms], level: high, equals: 250ms, tolerance: 1us}}
+  - {id: blue-period, requirements: [ACC-001], period: {signal: dut.LED_BLUE, between: [12ms, 2100ms], equals: 500ms, tolerance: 1us}}
+  - {id: blue-edges, requirements: [ACC-001], edge_count: {signal: dut.LED_BLUE, between: [12ms, 2100ms], edge: any, count: 8}}

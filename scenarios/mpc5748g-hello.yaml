@@ -9,6 +9,19 @@
 # - The program neither services nor disables SWT_0. It runs after reset and ends after 0xA00 cycles
 #   of 128 kHz, which is 20 ms (the manual, 52.1.1). So the device is reset at about 20 ms and 40 ms,
 #   and the LEDs go out and on again.
+# - Start of the windows, 12 ms after a reset. Before main(), each core fills its 256 KB of SRAM in
+#   2048 rounds of e_stmw (128 bytes), e_addi and e_bdnz (startup.S). hw_init() of core 0 then resets
+#   cores 1 and 2 (ME_CADDRx[RMC], the manual, chapter 38), so they fill theirs again. The clock is the FIRC, 16 MHz,
+#   and half of it for the Z2 (31.3.24: DIV is 1 after reset).
+#   Functional timing, a clock for each instruction: 6144 clocks are 0.38 ms, then 0.38 ms more for
+#   core 1 or 0.77 ms for core 2, so 1.2 ms.
+#   Instruction-timed: a round takes 18 + 1 + 3 clocks on a Z4 (Table 62-3 and 62-5) and 18 + 1 + 2 on the
+#   Z2 (Table 59-4). Its two doublewords of code cost 7 wait states each while PFLIM is 0
+#   (docs/timing.md). So core 0 needs 2048 x 36 clocks, 4.61 ms. Its main() then turns the buffers on, and
+#   the loops of the others lose their wait states: 2048 x 22 clocks are 2.82 ms for core 1, and
+#   2048 x 21 at 8 MHz are 5.38 ms for core 2, so 10.0 ms.
+#   All other code runs once, less than 300 instructions for each core. With 18 clocks each on core 0
+#   and 8 on core 2 this is below 0.7 ms.
 schema: 1
 name: mpc5748g_hello
 description: Three cores light one LED each. The watchdog resets the device every 20 ms.
@@ -26,10 +39,10 @@ timing: functional
 strict: true
 
 assertions:
-  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [2ms, 19ms], equals: low}}
-  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [2ms, 19ms], equals: low}}
-  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [2ms, 19ms], equals: low}}
-  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [2ms, 2100us], equals: 625ns, tolerance: 1ns}}
-  - {id: lit-again, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [22ms, 39ms], equals: low}}
+  - {id: core-0, requirements: [MCU-006], level_throughout: {signal: dut.DS4, between: [12ms, 19ms], equals: low}}
+  - {id: core-1, requirements: [MCU-006], level_throughout: {signal: dut.DS6, between: [12ms, 19ms], equals: low}}
+  - {id: core-2, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [12ms, 19ms], equals: low}}
+  - {id: clkout, requirements: [TIME-014, MCU-013], period: {signal: dut.PG7, between: [12ms, 12100us], equals: 625ns, tolerance: 1ns}}
+  - {id: lit-again, requirements: [MCU-006], level_throughout: {signal: dut.DS8, between: [32ms, 39ms], equals: low}}
   - {id: watchdog, requirements: [MCU-007, MCU-015], resets: {device: dut, cause: time-out of SWT_0, count: 2}}
   - {id: no-other-reset, requirements: [MCU-007], resets: {device: dut, count: 2}}

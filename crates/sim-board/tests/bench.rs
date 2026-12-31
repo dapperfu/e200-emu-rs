@@ -200,9 +200,15 @@ fn switch_to_led_and_contention() {
     let levels: Vec<Logic> = led.iter().map(|e| e.logic).collect();
     use Logic::{High, Low, Unknown};
     assert_eq!(levels, [Low, High, Unknown, High, Low]);
+    // RWSC is 6 after a reset and nothing is buffered, so a read of the array has 7 wait states.
+    // On the Z4 the load, at 0x14, takes 2 + 7 clocks, the store 2 + 7 and the taken branch 3 (MPC5744P RM
+    // Rev. 6, 15.4), because the store fetched the doubleword of the branch. The switch can
+    // change just after a load. The next load begins a round of 21 clocks later, and its store 9
+    // clocks after that. The core runs at 16 MHz.
+    let clock = US / 16;
     let delay = led[1].time.0 - 100 * US;
     assert!(
-        delay > 0 && delay < US,
+        delay > 0 && delay <= (21 + 9) * clock,
         "the program copies the level: {delay} ps"
     );
 }
