@@ -62,6 +62,7 @@ fn cut(text: &mut String, from: &str, to: &str) {
 /// follows the potentiometer.
 ///
 /// Reference: Req: ACC-002, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SW-006.
 #[test]
 fn blink5() {
     passes("blink5.yaml");
@@ -71,6 +72,7 @@ fn buttons_pot_can() {
     passes("buttons-pot-can.yaml");
 }
 /// The lane change to the left with the limits of the whole scenario, up to its end at 3.5 s.
+/// Verifies ACC-005.
 #[test]
 fn turn_signal_left() {
     let count = check("turn-signal.yaml", |mut text| {
@@ -83,6 +85,7 @@ fn turn_signal_left() {
     });
     assert!(count == 8 || elf_files().is_empty(), "{count} assertions");
 }
+/// Verifies ACC-005.
 #[test]
 #[ignore = "12 s of virtual time: run it in release mode with --ignored"]
 fn turn_signal() {
