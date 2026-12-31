@@ -318,7 +318,7 @@ const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fideli
 fn a_board_starts_with_its_knob_in_the_middle() {
     let setup = DEVKIT.replace('}', r#","watchdog":false}"#);
     for setup in [DEVKIT, &setup] {
-        let mut lab = Lab::create(setup).unwrap();
+        let lab = Lab::create(setup).unwrap();
         let seen = lab.observe(&["dut.RV1".into()]).unwrap();
         assert_eq!(seen[0]["microvolts"], "1650000");
         assert_eq!(lab.status()["resets"], json!([]));
