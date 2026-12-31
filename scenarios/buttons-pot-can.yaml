@@ -1,0 +1,57 @@
+# Buttons_Pot_CAN: buttons toggle LEDs, the potentiometer dims green, everything goes out on CAN.
+#
+# STATUS: checked by the parser only. It has not run on a device model yet.
+#
+# Expected values come from examples/applications/Buttons_Pot_CAN_MPC5744P/src:
+# - led.c: PIT_0 counts 1569 cycles of 40 MHz per step and 255 steps per period, so the green PWM
+#   and the main loop run at 99.976 Hz, every 10.002 ms. Green is on (low) for `duty` of the 255
+#   steps, and duty is the ADC reading divided by 16.
+# - buttons.c: a press counts when two samples in a row show it, so 10 to 20 ms after the button.
+# - main.c: SW1 toggles blue and SW2 toggles red, once per press. Both start off (high).
+# - board.h: DEVKIT_IO (0x120) goes out every loop. Byte 0 has SW1, SW2, blue and red in bits 0 to
+#   3, bytes 1 and 2 the reading and byte 3 the duty.
+# Half of the travel reads 2047 or 2048, so duty 127 or 128 and green high for about 50 %.
+schema: 1
+name: buttons_pot_can
+description: Buttons, potentiometer, LEDs and the DEVKIT_IO message agree.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf
+      sha256: 3cfd86034398ba8040c37f2025dc3f9de634f221f76e327faf64dfbeb64717f9
+
+duration: 1400ms
+timing: instruction-timed
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 50%}}
+  - {id: blue on, at: 300ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: blue off, at: 600ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: red on, at: 800ms, press: {part: dut.SW2, for: 100ms}}
+  - {at: 1000ms, turn: {part: dut.RV1, to: 100%}}
+  - {at: 1200ms, turn: {part: dut.RV1, to: 0%}}
+
+assertions:
+  - {id: blue-on, response: {after: {stimulus: blue on}, not_before: 10ms, within: 21ms, signal: dut.LED_BLUE, edge: falling}}
+  - {id: blue-stays, no_edge: {signal: dut.LED_BLUE, between: [330ms, 600ms]}}
+  - {id: blue-off, response: {after: {stimulus: blue off}, not_before: 10ms, within: 21ms, signal: dut.LED_BLUE, edge: rising}}
+  - {id: red-on, response: {after: {stimulus: red on}, not_before: 10ms, within: 21ms, signal: dut.LED_RED, edge: falling}}
+  - {id: red-once, edge_count: {signal: dut.LED_RED, between: [200ms, 1400ms], edge: any, count: 1}}
+
+  - {id: green-frequency, frequency: {signal: dut.LED_GREEN, between: [200ms, 1000ms], equals: 99.976Hz, tolerance: 0.1%}}
+  - {id: green-half, duty: {signal: dut.LED_GREEN, between: [200ms, 1000ms], equals: 50%, tolerance: 1%}}
+  - {id: green-full, level_throughout: {signal: dut.LED_GREEN, between: [1050ms, 1200ms], equals: low}}
+  - {id: green-dark, level_throughout: {signal: dut.LED_GREEN, between: [1250ms, 1400ms], equals: high}}
+
+  - {id: can-period, can_frames: {network: can0, id: 0x120, between: [200ms, 1400ms], count: {min: 119, max: 121}, period: 10.002ms, tolerance: 500us}}
+  - {id: can-sw1-blue, can_frames: {network: can0, id: 0x120, data: 05 00 00 00, mask: ff 00 00 00, between: [330ms, 400ms], count: {min: 6, max: 8}}}
+  - {id: can-blue, can_frames: {network: can0, id: 0x120, data: 04 00 00 00, mask: ff 00 00 00, between: [430ms, 600ms], count: {min: 16, max: 18}}}
+  - {id: can-sw2-red, can_frames: {network: can0, id: 0x120, data: 0a 00 00 00, mask: ff 00 00 00, between: [830ms, 900ms], count: {min: 6, max: 8}}}
+  - {id: can-pot-full, can_frames: {network: can0, id: 0x120, data: 00 0f f0 ff, mask: 00 ff f0 ff, between: [1050ms, 1200ms], count: {min: 14, max: 16}}}
+  - {id: can-pot-zero, can_frames: {network: can0, id: 0x120, data: 00 00 00 00, mask: 00 ff f0 ff, between: [1250ms, 1400ms], count: {min: 14, max: 16}}}
