@@ -9,7 +9,6 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 | Requirement | What is missing |
 |---|---|
 | CFG-002 | The crystal frequency comes from the board file. A run cannot change it, and no environment value can be set |
-| BOARD-010 | No plant model inside the simulator. A plant runs as an external client, such as `tools/firmware/pwm_adc_loop.py` |
 | BOARD-005 | Only the browser data combines net level and LED polarity. Scenarios and the protocol see the net |
 | MODE-010 | No pipelines, issue width, caches or bus contention. The mode is refused, as the SRS allows before it is qualified |
 | RES-003, RES-004, HW-003 | No measured speed or memory use is reported, and no reference host is named. `crates/sim-board/examples/speed.rs` is a start |
@@ -24,15 +23,11 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 
 | Requirement | What a test should show |
 |---|---|
-| ACC-001, ACC-003, ACC-004, ACC-006, ACC-007, ACC-008, ACC-010 | [Scenarios](acceptance.md) passed when run by hand. No recorded test runs them, because they need ELFs that are built outside Cargo |
 | MODE-002 | A device without firmware refuses to run. So far only the state is checked |
-| TIME-004, TIME-016 | Order of core, stimulus, clock and interrupt at one time. A timer that goes on while its core waits |
-| MEM-009 | Order and side effects of byte, halfword and word accesses |
 | ISA-012 | Instructions of the e200z2 core of the MPC5748G. Only short programs run on it |
-| ISA-018, ISA-002, ISA-004 | Contents of the profiles. The build refuses duplicate identifiers and forms without a source |
-| TIME-020, API-003, ENV-002 | `e200-verify equivalence` compares native and WebAssembly runs, outside the recorded tests |
+| ISA-002, ISA-004 | The build refuses duplicate identifiers and forms without a source |
+| API-003 | Equal behavior of the native and the WebAssembly bindings. `equivalence` compares the core and the device below them |
 | RES-005 | Tracing that is off or limited to some channels |
-| DATA-005 | Overflow of virtual time |
 | WEB-005, WEB-009, WEB-015, USER-002, USER-003 | The page in a browser. Only the model behind it is tested |
 | SEC-007, WEB-002 | Tests exist and pass, but count as Not Run until `web/pkg` is built, because they have to see the generated files too |
 | API-002, API-004, VFY-005, SEC-009, COMM-001 | Bindings, session lifetime, contents of the evidence record, texts of refusals, a run without a network |
