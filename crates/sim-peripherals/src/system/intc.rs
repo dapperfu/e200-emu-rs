@@ -278,6 +278,9 @@ fn set_bit(words: &mut [u32], v: u32, on: bool) {
 impl Block for Intc {
     block_store!("INTC");
 
+    fn steady(&self, h: Hit) -> bool {
+        h.reg.name != "IACKR"
+    }
     fn get(&mut self, h: Hit, ctx: &mut Ctx) -> Result<u32, Fault> {
         if h.reg.name == "IACKR" {
             let core = h.i as usize;
