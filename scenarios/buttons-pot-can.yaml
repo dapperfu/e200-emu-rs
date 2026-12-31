@@ -49,9 +49,9 @@ assertions:
   - {id: green-full, level_throughout: {signal: dut.LED_GREEN, between: [1050ms, 1200ms], equals: low}}
   - {id: green-dark, level_throughout: {signal: dut.LED_GREEN, between: [1250ms, 1400ms], equals: high}}
 
-  - {id: can-period, can_frames: {network: can0, id: 0x120, between: [200ms, 1400ms], count: {min: 119, max: 121}, period: 10.002ms, tolerance: 500us}}
-  - {id: can-sw1-blue, can_frames: {network: can0, id: 0x120, data: 05 00 00 00, mask: ff 00 00 00, between: [330ms, 400ms], count: {min: 6, max: 8}}}
-  - {id: can-blue, can_frames: {network: can0, id: 0x120, data: 04 00 00 00, mask: ff 00 00 00, between: [430ms, 600ms], count: {min: 16, max: 18}}}
-  - {id: can-sw2-red, can_frames: {network: can0, id: 0x120, data: 0a 00 00 00, mask: ff 00 00 00, between: [830ms, 900ms], count: {min: 6, max: 8}}}
-  - {id: can-pot-full, can_frames: {network: can0, id: 0x120, data: 00 0f f0 ff, mask: 00 ff f0 ff, between: [1050ms, 1200ms], count: {min: 14, max: 16}}}
-  - {id: can-pot-zero, can_frames: {network: can0, id: 0x120, data: 00 00 00 00, mask: 00 ff f0 ff, between: [1250ms, 1400ms], count: {min: 14, max: 16}}}
+  - {id: can-period, can_frames: {network: dut.CAN0, id: 0x120, between: [200ms, 1400ms], count: {min: 119, max: 121}, period: 10.002ms, tolerance: 500us}}
+  - {id: can-sw1-blue, can_frames: {network: dut.CAN0, id: 0x120, data: 05 00 00 00, mask: ff 00 00 00, between: [330ms, 400ms], count: {min: 6, max: 8}}}
+  - {id: can-blue, can_frames: {network: dut.CAN0, id: 0x120, data: 04 00 00 00, mask: ff 00 00 00, between: [430ms, 600ms], count: {min: 16, max: 18}}}
+  - {id: can-sw2-red, can_frames: {network: dut.CAN0, id: 0x120, data: 0a 00 00 00, mask: ff 00 00 00, between: [830ms, 900ms], count: {min: 6, max: 8}}}
+  - {id: can-pot-full, can_frames: {network: dut.CAN0, id: 0x120, data: 00 0f f0 ff, mask: 00 ff f0 ff, between: [1050ms, 1200ms], count: {min: 14, max: 16}}}
+  - {id: can-pot-zero, can_frames: {network: dut.CAN0, id: 0x120, data: 00 00 00 00, mask: 00 ff f0 ff, between: [1250ms, 1400ms], count: {min: 14, max: 16}}}
