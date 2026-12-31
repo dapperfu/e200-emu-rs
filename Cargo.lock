@@ -196,11 +196,14 @@ version = "0.1.0"
 dependencies = [
  "e200-core",
  "e200-debug",
- "serde",
+ "e200-isa",
+ "e200-memory",
+ "serde_json",
  "sim-board",
  "sim-kernel",
  "sim-mcu",
  "sim-native",
+ "sim-nets",
  "sim-protocol",
  "sim-scenario",
 ]

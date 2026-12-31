@@ -12,15 +12,18 @@ description = "The e200-sim command-line executable"
 workspace = true
 
 [dependencies]
-serde.workspace = true
+serde_json = "1"
+e200-core.workspace = true
+e200-debug.workspace = true
+e200-isa.workspace = true
+e200-memory.workspace = true
+sim-board.workspace = true
 sim-kernel.workspace = true
 sim-mcu.workspace = true
-sim-board.workspace = true
-sim-scenario.workspace = true
-sim-protocol.workspace = true
 sim-native.workspace = true
-e200-debug.workspace = true
-e200-core.workspace = true
+sim-nets.workspace = true
+sim-protocol.workspace = true
+sim-scenario.workspace = true
 
 [[bin]]
 name = "e200-sim"
