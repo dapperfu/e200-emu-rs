@@ -18,6 +18,10 @@ What the manuals state about the time of a memory or register access, and what t
 | Peripheral bridges | PBRIDGEx_CLK, up to 50 MHz | FS80 |
 | DMA | HALFSYS_CLK | FS80 |
 
+## Lockstep checker
+
+The checker core of the MPC5744P runs a fixed number of SYS_CLK cycles behind core 0. The manuals say that it is delayed and give no number. The simulator takes 2, and `--lockstep-delay` changes it. Its accesses take the time that those of core 0 took, because it gets their recorded answers. So it never changes the timing of core 0.
+
 ## Stated with a number
 
 | Access | Time | Source | Instruction-timed mode |
