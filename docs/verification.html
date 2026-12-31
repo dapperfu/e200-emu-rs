@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verification tools - e200-rs</title>
+<meta name="description" content="e200-verify checks the simulator and writes its evidence to target/verify/. Build it in release mode, because the comparisons are slow otherwise.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Extend and maintain</p>
+<h1>Verification tools</h1>
+<p><code>e200-verify</code> checks the simulator and writes its evidence to <code>target/verify/</code>. Build it in release mode, because the comparisons are slow otherwise.</p>
+<pre><code class="language-text">cargo run --release -p e200-verify -- COMMAND
+</code></pre>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Command</th><th scope="col">Purpose</th><th scope="col">Output</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>record --workspace</code></th><td>Run the tests and store every outcome</td><td><code>run.json</code></td></tr>
+<tr><th scope="row"><code>trace</code></th><td>Link requirements, code, tests and commits</td><td><code>trace.md</code>, <code>trace.json</code></td></tr>
+<tr><th scope="row"><code>manifest</code></th><td>List what is modeled, partial, missing or open</td><td><code>capabilities.md</code>, <code>capabilities.json</code></td></tr>
+<tr><th scope="row"><code>audit</code></th><td>Check the dependencies against <a href="dependencies.html">Reviewed dependencies</a></td><td></td></tr>
+<tr><th scope="row"><code>equivalence</code></th><td>Compare the native and the WebAssembly build</td><td><code>blink5.txt</code></td></tr>
+<tr><th scope="row"><code>differential</code></th><td>Compare single instructions with QEMU</td><td><code>differential.md</code></td></tr>
+<tr><th scope="row"><code>layout</code></th><td>Compare the types in a snapshot with <code>reqs/snapshot-layout.txt</code></td><td></td></tr>
+<tr><th scope="row"><code>fuzz</code></th><td>Run changed inputs against decoder, core and parsers</td><td><code>fuzz/</code></td></tr>
+</tbody>
+</table></div>
+<p>A command ends with status 1 when it finds a problem. Set <code>E200_FIRMWARE</code> to a checkout of the firmware examples if the submodule is not there.</p>
+<p>None of these results comes from hardware.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#test-outcomes">Test outcomes</a></li>
+<li><a href="#requirement-links">Requirement links</a></li>
+<li><a href="#capability-manifest">Capability manifest</a></li>
+<li><a href="#comparison-with-webassembly">Comparison with WebAssembly</a></li>
+<li><a href="#comparison-with-qemu">Comparison with QEMU</a></li>
+<li><a href="#snapshot-layout">Snapshot layout</a></li>
+<li><a href="#random-inputs">Random inputs</a></li>
+<li><a href="#continuous-integration">Continuous integration</a></li>
+</ul></nav>
+<h2 id="test-outcomes">Test outcomes</h2>
+<p><code>record</code> runs every test binary and stores Passed, Failed or Not Run for each test. Two options add programs outside <code>cargo test</code>:</p>
+<ul>
+<li><code>--acceptance</code> runs every file in <code>scenarios/</code> and <code>tools/firmware/pwm_adc_loop.py</code> with a release build of <code>e200-sim</code>. A missing ELF is Not Run, and a scenario without a decision is Inconclusive. <a href="acceptance.html">Acceptance of real firmware</a> tells how to build the ELFs.</li>
+<li><code>--comparisons</code> runs <code>equivalence</code> and <code>differential</code>.</li>
+</ul>
+<p>Each result is stored with the SHA-256 of its inputs: scenario or script, ELF files and tool. <code>trace</code> ignores a result when the scenario or script has changed since.</p>
+<p>A test is Not Run in two cases:</p>
+<ul>
+<li><code>cargo test</code> lists it as ignored, as for the firmware tests of <code>e200-cli</code>.</li>
+<li>Its output contains &quot;not run&quot;, or a line on standard error starts with <code>NOT RUN</code>. Tests print this when a firmware file, a <code>vcan</code> interface or the QEMU binary is missing. <code>cargo test</code> itself counts them as passed.</li>
+</ul>
+<p>A new test with an optional input has to do one of the two.</p>
+<h2 id="requirement-links">Requirement links</h2>
+<p><code>trace</code> reads five sources:</p>
+<ul>
+<li>the identifiers in <code>reqs/e200-sim-SRS.md</code></li>
+<li>comments with <code>Reference: Req:</code> in the code</li>
+<li>comments with <code>Verifies</code> in the tests</li>
+<li>the <code>Requirements:</code> lines of the commits</li>
+<li>the <code>requirements</code> lists in the scenario files, for the programs that <code>record</code> ran</li>
+</ul>
+<p>It fails on an unknown identifier and on one that is defined twice. <code>reqs/trace-corrections.toml</code> replaces the <code>Requirements:</code> line of a commit that names the wrong ones, because history is not rewritten.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Status</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Passed</th><td>All linked tests passed, a review calls the coverage full, and every other verification method has evidence</td></tr>
+<tr><th scope="row">Failed</th><td>A linked test failed</td></tr>
+<tr><th scope="row">Inconclusive</th><td>Tests passed, but the coverage is partial or not reviewed, or a program gave no decision</td></tr>
+<tr><th scope="row">Not Run</th><td>No linked test ran</td></tr>
+<tr><th scope="row">Not Applicable</th><td>A review says so</td></tr>
+</tbody>
+</table></div>
+<p>So a test alone never makes a requirement Passed. The judgments are in <code>reqs/verification-status.toml</code>:</p>
+<pre><code class="language-toml">[requirement.QUAL-012]
+coverage = &quot;partial&quot;    # full, partial or not-applicable
+reason = &quot;Short runs only.&quot;
+evidence = { A = [&quot;docs/analysis.md&quot;] }   # for methods other than test
+</code></pre>
+<p>Somebody other than the author of the code has to judge <code>full</code>. No requirement has this judgment yet, so none is Passed.</p>
+<h2 id="capability-manifest">Capability manifest</h2>
+<p>The states come from <code>e200-sim capabilities --json</code>. The manifest adds the open questions of <code>reqs/open-questions.toml</code> and the coverage of a Blink5 run. Coverage shows what the firmware used, not that the results are correct.</p>
+<h2 id="comparison-with-webassembly">Comparison with WebAssembly</h2>
+<p><code>equivalence</code> builds <code>tools/wasm-guest</code> for <code>wasm32-unknown-unknown</code> and runs it in the interpreter <code>wasmi</code>. Both builds run the same inputs, and their records must be equal byte for byte:</p>
+<ul>
+<li>Random valid programs on every core profile. The record has every step, access and register, and the final memory. <code>--steps</code> sets the length.</li>
+<li>Blink5 on the DEVKIT-MPC5744P. The record has the register accesses of the first 20 ms, interrupts, pin edges, coverage and the final snapshot. The default of 65 ms ends after the first LED change. <code>--micros</code> sets the length.</li>
+</ul>
+<p>This shows that the builds agree, not that either is right. A browser engine was not used.</p>
+<h2 id="comparison-with-qemu">Comparison with QEMU</h2>
+<p><code>differential</code> starts <code>/opt/e200-toolchain/bin/qemu-system-e200</code>, or the program in <code>E200_QEMU</code>, with the machine <code>e200-cpu</code>. It controls it only through the GDB protocol. Nobody may read the source of QEMU for this work.</p>
+<p>Each case sets random registers and memory, executes one valid instruction in both and compares registers, memory and interrupts. Four profiles run: e200z0, e200z4251n3, e200z7260n3 and e200z760n3. <code>--cases</code> sets the number for each instruction form, <code>--seed</code> the random values. Cases whose address is outside the RAM are left out.</p>
+<p><code>tests/differential/known.toml</code> explains the differences. A difference that no entry explains fails the check.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Verdict</th><th scope="col">Meaning</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>ours-wrong</code></th><td>The manual contradicts <code>e200-core</code></td></tr>
+<tr><th scope="row"><code>qemu-wrong</code></th><td>The manual contradicts QEMU</td></tr>
+<tr><th scope="row"><code>qemu-missing</code></th><td>QEMU lacks the instruction or the feature. This is no evidence for our result</td></tr>
+<tr><th scope="row"><code>undefined</code></th><td>The manual leaves the bits undefined</td></tr>
+<tr><th scope="row"><code>unresolved</code></th><td>The manuals do not decide the case</td></tr>
+</tbody>
+</table></div>
+<p>Rules for an entry:</p>
+<ul>
+<li><code>passage</code> says in other words what the cited text states. A rule of a neighboring instruction does not count.</li>
+<li><code>items</code> and <code>when</code> cover only what the passage decides. The conditions are in <code>conditions</code> in <code>differential.rs</code>.</li>
+<li><code>&quot;*&quot;</code> stands for every register and is for cases in which one side does not complete the instruction.</li>
+</ul>
+<p>The report gives the number of cases for each verdict, and for each form of an entry how many cases agreed without any entry.</p>
+<p>Limits:</p>
+<ul>
+<li>The verdicts were reviewed only in part, and none was checked on hardware.</li>
+<li>This QEMU runs no LSP instruction, so LSP was never compared.</li>
+<li>Agreement is weak evidence where both follow the same reading of a manual.</li>
+<li>Timing, caches, address translation and more than one instruction in a row are not compared.</li>
+</ul>
+<h2 id="snapshot-layout">Snapshot layout</h2>
+<p>A snapshot has no field names, so a changed type would read old bytes as wrong values. <code>reqs/snapshot-layout.txt</code> holds the snapshot version and a hash of the declaration of each type that serde can both write and read. A test fails when a declaration changes and <code>VERSION</code> in <code>crates/sim-board/src/snapshot.rs</code> does not.</p>
+<ol>
+<li>Raise <code>VERSION</code>.</li>
+<li>Run <code>e200-verify layout --write</code> and commit the file with the change.</li>
+</ol>
+<p>The hash covers fields, variants, their order and types, serde attributes, and the constants and aliases that a type names. Comments, visibility and other values have no effect. Some of the types are in no snapshot. If only those changed, or a type moved to another file, step 2 is enough.</p>
+<p>A list whose length the program sets at run time can change without notice, and so can the meaning of a field.</p>
+<h2 id="random-inputs">Random inputs</h2>
+<p><code>fuzz --seconds N</code> changes valid inputs for N seconds per target and stores every input that panics or takes longer than 5 seconds. <code>--target NAME --input FILE</code> runs a stored input again.</p>
+<p>Coverage finds more. <code>fuzz/</code> builds the same targets with libFuzzer and needs nightly Rust:</p>
+<pre><code class="language-text">E200_FUZZ_TARGET=elf cargo +nightly fuzz run any
+</code></pre>
+<p>The variable takes the names that <code>fuzz</code> prints.</p>
+<h2 id="continuous-integration">Continuous integration</h2>
+<p><code>.github/workflows/ci.yml</code> runs these checks on pull requests and when started by hand, but not on a push. It leaves out <code>differential</code>, which needs the QEMU binary. The firmware submodules are not fetched, so the firmware tests are Not Run there. It does not use <code>--acceptance</code> or <code>--comparisons</code>.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

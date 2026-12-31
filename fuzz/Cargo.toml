@@ -1,5 +1,5 @@
 # Coverage-guided fuzzing. It is its own workspace, because it needs a nightly toolchain.
-# See docs/verification.md.
+# See docs/verification.html.
 [package]
 name = "e200-fuzz"
 version = "0.0.0"

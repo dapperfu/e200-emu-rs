@@ -1,4 +1,4 @@
-# Reviewed coverage judgments for the trace report. See docs/verification.md for the rules.
+# Reviewed coverage judgments for the trace report. See docs/verification.html for the rules.
 # The entries below come from the author of the tools, not from an independent review. So they
 # only state limits, and none calls the coverage full.
 reviewer = "none"

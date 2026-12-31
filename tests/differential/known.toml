@@ -1,6 +1,6 @@
 # Differences between e200-core and QEMU 11.2.50 (git20261228.917dceb0f7), judged against the
 # manuals. `items` gives the bits an entry may explain. A case with a bit that no matching entry
-# explains fails the check. See docs/verification.md.
+# explains fails the check. See docs/verification.html.
 #
 # The verdicts were reviewed only in part, and none was checked on hardware. `passage` says in
 # other words what the cited text states. `qemu-missing` is not evidence for our result.
