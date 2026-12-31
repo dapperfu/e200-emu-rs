@@ -535,5 +535,8 @@ pub struct Saved {
     lanes: Vec<Lane>,
     mode: BootMode,
     entry: u32,
-    start: Option<(u32, bool, Vec<(u8, u32)>)>,
+    start: Option<Start>,
 }
+
+/// Boot header, VLE flag, and the cores to start with their addresses.
+type Start = (u32, bool, Vec<(u8, u32)>);

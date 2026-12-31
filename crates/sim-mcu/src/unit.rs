@@ -141,6 +141,7 @@ impl Peripheral for Block {
 }
 
 /// A model, or the reason why the block has none.
+#[allow(clippy::large_enum_variant)] // Most units are plain, and every access goes through them.
 pub enum Unit {
     Plain(Block),
     Protected(Box<Protected<Block>>),
