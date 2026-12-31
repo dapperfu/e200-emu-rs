@@ -17,14 +17,14 @@ Seconds of user time. The first column stopped at a limit of 55 s.
 
 | Scenario | a041322 | Now | With PGO |
 |---|---|---|---|
-| turn-signal | over 55 | 5.3 | 4.4 |
-| mpc5748g-bctu-pit-adc | over 55 | 5.2 | 3.7 |
-| flash-ecc-double | over 55 | 0.06 | 0.06 |
+| turn-signal | over 55 | 5.3 | 4.9 |
+| mpc5748g-bctu-pit-adc | over 55 | 5.2 | 3.9 |
+| flash-ecc-double | over 55 | 0.06 | 0.05 |
 | hello-world-pll-interrupt | 39.9 | 0.06 | 0.06 |
-| fault-manager | 35.4 | 2.3 | 1.3 |
-| xbic-dma | 24.3 | 0.12 | 0.10 |
-| fccu-fault-reaction | 13.8 | 8.0 | 6.4 |
-| mpc5748g-emios | 6.3 | 4.3 | 3.1 |
+| fault-manager | 35.4 | 2.3 | 1.8 |
+| xbic-dma | 24.3 | 0.12 | 0.11 |
+| fccu-fault-reaction | 13.8 | 8.0 | 6.7 |
+| mpc5748g-emios | 6.3 | 4.3 | 3.4 |
 | blink5 | 5.8 | 1.9 | 1.4 |
 
 `e200-sim test scenarios/*.yaml` runs all 39 in 10 s on 8 processors.
@@ -35,7 +35,7 @@ Millions of guest instructions per second, summed over all cores.
 
 | Program | a041322, every round | Now, every round | PGO, every round | Now, loops skipped |
 |---|---|---|---|---|
-| Blink5, one core, 1 s | 19 | 25 | 35 | 312 |
+| Blink5, one core, 1 s | 19 | 25 | 34 | 312 |
 | hello_pll, three cores, 0.2 s | 7 | 10 | 12 | 16 |
 
 "Every round" is `--no-idle-skip`. With it, Blink5 needs 6.4 s for one simulated second, and without it 0.5 s.
@@ -58,7 +58,7 @@ Millions of guest instructions per second, summed over all cores.
 - **Loops that count in memory** never repeat a state. The effect of many rounds is computed from their instructions.
 - **Flash words** are cached. A step took 1270 host instructions and now takes 900.
 - **Scenarios** run on all processors. `--jobs` limits them.
-- **Profile-guided optimization** saves a fifth to a third of the time where instructions are executed. `tools/build-pgo.sh nightly` makes that build. It needs the rustup component `llvm-tools` of the same toolchain.
+- **Profile-guided optimization** saves 8 to 25 % of the time in the scenarios that take more than a second. `tools/build-pgo.sh` makes that build with the stable toolchain, which the tables show. It needs `rustup component add llvm-tools`. The nightly toolchain of that day was up to 24 % faster in the scenarios and equal in instructions per second.
 
 ## What gained nothing
 
