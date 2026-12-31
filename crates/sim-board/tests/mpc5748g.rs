@@ -348,7 +348,7 @@ fn clock_out(b: &Bench) -> u64 {
     e[e.len() - 1].time.0 - e[e.len() - 2].time.0
 }
 
-/// Verifies ACC-012, CPU-001. From the source: each core makes the pad of its LED an output,
+/// Verifies MCU-013. From the source: each core makes the pad of its LED an output,
 /// which is low, and core 0 puts FIRC/10 on PG7. Nothing services SWT_0, which ends after
 /// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device every
 /// 20 ms, so twice in 50 ms.
@@ -378,7 +378,7 @@ fn hello() {
     assert!(b.qualifying());
 }
 
-/// Verifies MCU-032. A chip with UTEST_MISC[SWT_0_DIS] = 0 in a DCF record has no such reset.
+/// Verifies MCU-007. A chip with UTEST_MISC[SWT_0_DIS] = 0 in a DCF record has no such reset.
 #[test]
 fn hello_without_a_watchdog() {
     let Some(mut b) = example_with("hello", false) else {
@@ -389,7 +389,7 @@ fn hello_without_a_watchdog() {
     assert_eq!(lit(&b), ["DS4", "DS6", "DS8"]);
 }
 
-/// Verifies ACC-012, TIME-014. From the source: the same LEDs, with PLL_PHI0 = 160 MHz as system
+/// Verifies TIME-014. From the source: the same LEDs, with PLL_PHI0 = 160 MHz as system
 /// clock and a tenth of it on PG7. The new mode (ME_DRUN_MC = 0x00130072) stops the SIRC, and with
 /// it the watchdog, so there is no reset.
 #[test]
@@ -410,7 +410,7 @@ fn hello_pll() {
     assert_eq!(b.resets(), []);
 }
 
-/// Verifies ACC-012, MCU-014. From the source: core 0 lights DS4 while SW2 is pressed and it
+/// Verifies MCU-014. From the source: core 0 lights DS4 while SW2 is pressed and it
 /// holds gate 0, and core 1 lights DS11 in the same way for SW4. The watchdog stops with the SIRC
 /// as in hello_pll, so there is no reset.
 #[test]
