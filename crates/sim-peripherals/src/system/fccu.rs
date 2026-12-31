@@ -47,6 +47,11 @@ pub struct FccuConfig {
     pub ncf_e: [u32; 3],
     pub ncf_toe: [u32; 3],
     pub delta_t: (u32, u32),
+    /// What an address without a register does. On the MPC5744P it gives no exception,
+    /// whatever SSCM_ERROR says. That it then reads as zero is an assumption.
+    ///
+    /// Reference: MPC5744PRM Rev. 6, 7.11.1.4
+    pub silent_gaps: bool,
 }
 
 impl FccuConfig {
@@ -61,6 +66,7 @@ impl FccuConfig {
             ncf_e: [0xFFFF_FFFF, 0x0778_003F, 0x720],
             ncf_toe: [0xFFFF_FFFF, 0xFF7F_FFFF, 0x7FF],
             delta_t: (0, 0x3FFF),
+            silent_gaps: true,
         }
     }
     pub const MPC5748G: Self = FccuConfig {
@@ -72,6 +78,7 @@ impl FccuConfig {
         ncf_e: [0x240, 2, 0],
         ncf_toe: [0; 3],
         delta_t: (0x270F_0000, 0x3FFF_3FFF),
+        silent_gaps: false,
     };
 }
 
@@ -225,7 +232,7 @@ impl Fccu {
             Reg::new("NMI_EN", 0x10C, 0, all).array(3, 4),
             Reg::new("EOUT_SIG_EN", 0x11C, 0, all).array(3, 4),
         ]);
-        let map = Map::new(regs, Reserved::Denied);
+        let map = Map::new(regs, Reserved::silent(cfg.silent_gaps));
         Fccu {
             st: St {
                 regs: map.reset_values(),

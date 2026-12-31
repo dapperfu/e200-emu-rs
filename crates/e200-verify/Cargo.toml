@@ -27,6 +27,7 @@ sim-mcu.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 sim-protocol.workspace = true
 sim-scenario.workspace = true
+sim-trace.workspace = true
 wasmi = "1"
 
 [dev-dependencies]

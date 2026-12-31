@@ -95,6 +95,16 @@ pub(crate) enum Reserved {
     Denied,
 }
 
+impl Reserved {
+    pub(crate) const fn silent(yes: bool) -> Self {
+        if yes {
+            Reserved::Zero
+        } else {
+            Reserved::Denied
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Map {
     regs: Vec<Reg>,

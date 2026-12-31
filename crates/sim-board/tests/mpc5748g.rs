@@ -290,7 +290,7 @@ fn sharing() -> Vec<Segment> {
     ]
 }
 
-/// Verifies MCU-014, CPU-024 and SNAP-001 for several cores.
+/// Verifies MCU-012, CPU-024 and SNAP-001 for several cores.
 /// Verifies ARCH-004, MEM-015.
 #[test]
 fn cores_share_memory_and_interrupt_each_other() {
@@ -348,7 +348,7 @@ fn clock_out(b: &Bench) -> u64 {
     e[e.len() - 1].time.0 - e[e.len() - 2].time.0
 }
 
-/// Verifies MCU-013. From the source: each core makes the pad of its LED an output,
+/// Verifies MCU-006. From the source: each core makes the pad of its LED an output,
 /// which is low, and core 0 puts FIRC/10 on PG7. Nothing services SWT_0, which ends after
 /// 0xA00 cycles of the 128 kHz SIRC (MPC5748GRM Rev. 7.1, 52.1.1) and resets the device every
 /// 20 ms, so twice in 50 ms.
@@ -410,7 +410,7 @@ fn hello_pll() {
     assert_eq!(b.resets(), []);
 }
 
-/// Verifies MCU-014. From the source: core 0 lights DS4 while SW2 is pressed and it
+/// Verifies MEM-015. From the source: core 0 lights DS4 while SW2 is pressed and it
 /// holds gate 0, and core 1 lights DS11 in the same way for SW4. The watchdog stops with the SIRC
 /// as in hello_pll, so there is no reset.
 #[test]

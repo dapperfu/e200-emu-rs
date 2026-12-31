@@ -1,5 +1,6 @@
 //! Verifies VFY-001, VFY-003, LOG-004, QUAL-017: link parsing and the status rules.
-use e200_verify::record::{self, Outcome};
+use e200_verify::programs;
+use e200_verify::record::{self, Check, Outcome, ProgramRun};
 use e200_verify::trace::*;
 use std::collections::BTreeSet;
 
@@ -104,7 +105,7 @@ fn requirement(methods: &str) -> Requirement {
 /// Verifies QPV-007: missing or incomplete evidence never becomes Passed.
 #[test]
 fn status_never_exceeds_the_evidence() {
-    use Outcome::{Failed, NotRun, Passed};
+    use Outcome::{Failed, Inconclusive, NotRun, Passed};
     let review = |text: &str| {
         let file = format!("reviewer = \"x\"\n[requirement.CPU-001]\nreason = \"r\"\n{text}");
         reviews(&file).unwrap().remove("CPU-001").unwrap()
@@ -121,6 +122,14 @@ fn status_never_exceeds_the_evidence() {
         ("T", vec![Passed], Some(&partial), Status::Inconclusive),
         ("T", vec![Passed, NotRun], Some(&full), Status::Inconclusive),
         ("T", vec![Passed], Some(&full), Status::Passed),
+        ("T", vec![Inconclusive], None, Status::Inconclusive),
+        ("T", vec![Inconclusive], Some(&full), Status::Inconclusive),
+        (
+            "T",
+            vec![Passed, Inconclusive],
+            Some(&full),
+            Status::Inconclusive,
+        ),
         ("T", vec![Passed, Failed], Some(&full), Status::Failed),
         ("T", vec![Failed], Some(&absent), Status::Failed),
         ("T", vec![], Some(&absent), Status::NotApplicable),
@@ -154,10 +163,61 @@ fn recorded_output_keeps_every_outcome() {
     assert_eq!(got, want.map(|(n, o)| (n.to_string(), o)));
 }
 
+/// A line on standard error has no test name, so each test runs alone.
+/// Verifies VFY-004.
+#[test]
+fn a_missing_input_on_standard_error_finds_its_test() {
+    let test = |name: &str, outcome| record::TestResult {
+        source: "s.rs".into(),
+        name: name.into(),
+        outcome,
+    };
+    let mut tests = ["real", "missing", "broken"].map(|n| test(n, Outcome::Passed));
+    tests[2].outcome = Outcome::Failed;
+    record::attribute(&mut tests, |name| {
+        assert_ne!(name, "broken", "a failure needs no second run");
+        Ok(match name {
+            "missing" => b"\nNOT RUN: no ELF file\n".to_vec(),
+            _ => b"why it is not run is another matter\n".to_vec(),
+        })
+    })
+    .unwrap();
+    let outcomes = tests.map(|t| t.outcome);
+    assert_eq!(
+        outcomes,
+        [Outcome::Passed, Outcome::NotRun, Outcome::Failed]
+    );
+}
+
+/// A result counts only for the content of the scenario that gave it.
+#[test]
+fn a_changed_scenario_has_no_result() {
+    let run = ProgramRun {
+        source: "s.yaml".into(),
+        inputs: [("s.yaml".to_string(), "aa".to_string())].into(),
+        checks: vec![
+            Check::new("one", Outcome::Passed, ""),
+            Check::new("two", Outcome::Failed, ""),
+        ],
+    };
+    let claim = |hash: &str, check: Option<&str>| Claim {
+        source: "s.yaml".into(),
+        sha256: Some(hash.into()),
+        check: check.map(String::from),
+        requirements: vec![],
+    };
+    let runs = [run];
+    let all = [Outcome::Passed, Outcome::Failed];
+    assert_eq!(claim("aa", None).outcomes(&runs), all);
+    assert_eq!(claim("aa", Some("one")).outcomes(&runs), all[..1]);
+    assert_eq!(claim("bb", None).outcomes(&runs), []);
+}
+
 /// The links of this repository are consistent.
 #[test]
 fn repository_links_are_consistent() {
-    let (matrix, errors) = build(&e200_verify::repo::root(), None).unwrap();
+    let root = e200_verify::repo::root();
+    let (matrix, errors) = build(&root, None, &programs::claims(&root).unwrap()).unwrap();
     assert!(errors.is_empty(), "{}", errors.join("\n"));
     assert!(matrix.requirements.len() > 300);
     assert!(

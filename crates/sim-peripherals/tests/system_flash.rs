@@ -16,8 +16,11 @@ impl FlashArray for Array {
     fn read(&self, addr: u32) -> u64 {
         self.0.get(&addr).copied().flatten().unwrap_or(u64::MAX)
     }
-    fn store(&mut self, addr: u32, data: u64) {
-        self.0.insert(addr, Some(data));
+    /// Without check bits, which belong to the array of the device.
+    fn program(&mut self, addr: u32, data: u64) -> bool {
+        let new = self.read(addr) & data;
+        self.0.insert(addr, Some(new));
+        new == data
     }
     fn erase(&mut self, addr: u32, len: u32) {
         self.0.retain(|a, _| *a < addr || *a - addr >= len);

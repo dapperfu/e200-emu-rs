@@ -1,4 +1,4 @@
-use crate::{BusErrorKind, Width};
+use crate::{BusErrorKind, Width, flash_check, flash_decode};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -57,6 +57,13 @@ struct Page {
     valid: Vec<u64>,
 }
 
+/// The cells of a flash doubleword that was programmed twice and is no valid code word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Cells {
+    data: u64,
+    check: u8,
+}
+
 /// One flash or SRAM array. Pages exist only once written, so a snapshot stays small.
 ///
 /// Purpose: Hold guest memory with overflow-safe ranges and per-reset retention.
@@ -72,6 +79,9 @@ pub struct Memory {
     pages: Pages,
     /// Doublewords with faulty cells, by offset, and whether two bits are wrong.
     upsets: BTreeMap<u32, bool>,
+    /// Flash doublewords whose check bits do not fit, by offset. The pages hold what the code
+    /// makes of them.
+    misfits: BTreeMap<u32, Cells>,
 }
 
 /// The pages of a region by number, with `None` for pages never written.
@@ -129,6 +139,7 @@ impl Memory {
             size,
             pages: Pages::default(),
             upsets: BTreeMap::new(),
+            misfits: BTreeMap::new(),
         })
     }
     pub fn base(&self) -> u32 {
@@ -228,22 +239,30 @@ impl Memory {
         self.upsets.insert(off / GRANULE * GRANULE, double);
         Ok(())
     }
-    /// Whether an access meets an injected fault. This costs nothing without one.
+    fn has_faults(&self) -> bool {
+        !self.upsets.is_empty() || !self.misfits.is_empty()
+    }
+    /// Whether an access meets wrong cells. This costs nothing without any.
     #[inline]
     pub fn is_upset(&self, addr: u32, width: Width) -> bool {
-        !self.upsets.is_empty() && self.upset_state(addr, width) != Ecc::Clean
+        self.has_faults() && self.upset_state(addr, width) != Ecc::Clean
     }
     fn upset_state(&self, addr: u32, width: Width) -> Ecc {
         let len = width.bytes();
         let Some(off) = self.offset(addr, u64::from(len)) else {
             return Ecc::Clean;
         };
-        let found = Self::granules(off, len).filter_map(|g| self.upsets.get(&g));
-        let worst = found.map(|double| match double {
-            true => Ecc::Uncorrectable,
-            false => Ecc::Corrected,
-        });
-        worst.max().unwrap_or(Ecc::Clean)
+        let state = |g| {
+            let injected = match self.upsets.get(&g) {
+                None => Ecc::Clean,
+                Some(false) => Ecc::Corrected,
+                Some(true) => Ecc::Uncorrectable,
+            };
+            let cells = self.misfits.get(&g);
+            injected.max(cells.map_or(Ecc::Clean, |c| flash_decode(c.data, c.check).1))
+        };
+        let worst = Self::granules(off, len).map(state).max();
+        worst.unwrap_or(Ecc::Clean)
     }
     /// The ECC state that a read, or a write below 64 bits, finds.
     pub fn ecc(&self, addr: u32, width: Width) -> Ecc {
@@ -254,12 +273,15 @@ impl Memory {
     }
     /// Removes the faults of the doublewords in a range. Returns whether there was one.
     fn heal(&mut self, off: u32, len: u32) -> bool {
-        let before = self.upsets.len();
+        let count = |m: &Self| m.upsets.len() + m.misfits.len();
+        let before = count(self);
         if before > 0 && len > 0 {
             let last = off + (len - 1);
-            self.upsets.retain(|g, _| g + 7 < off || *g > last);
+            let outside = |g: u32| g + 7 < off || g > last;
+            self.upsets.retain(|g, _| outside(*g));
+            self.misfits.retain(|g, _| outside(*g));
         }
-        self.upsets.len() != before
+        count(self) != before
     }
 
     pub fn read(&self, addr: u32, width: Width) -> Result<u64, BusErrorKind> {
@@ -268,7 +290,7 @@ impl Memory {
             .offset(addr, u64::from(len))
             .ok_or(BusErrorKind::Unmapped)?;
         if self.tracks_ecc() && !self.valid(off, len)
-            || !self.upsets.is_empty() && self.upset_state(addr, width) == Ecc::Uncorrectable
+            || self.has_faults() && self.upset_state(addr, width) == Ecc::Uncorrectable
         {
             return Err(BusErrorKind::DataError);
         }
@@ -345,6 +367,7 @@ impl Memory {
         for (o, b) in (off..).zip(bytes) {
             self.put(o, *b);
             self.mark_valid(o);
+            self.misfits.remove(&(o / GRANULE * GRANULE));
         }
         if self.kind != MemoryKind::Flash {
             self.heal(off, bytes.len() as u32);
@@ -352,18 +375,42 @@ impl Memory {
         Ok(())
     }
 
-    /// Clears flash bits: programming can only turn ones into zeros.
-    pub fn program(&mut self, addr: u32, bytes: &[u8]) -> Result<(), MemoryError> {
+    /// Purpose: Program the aligned doubleword at `addr` and its check bits.
+    /// Rationale: Programming only turns ones into zeros. A second program therefore leaves the
+    /// AND of both code words, and the code then decides what a read makes of it.
+    /// Constraints: Returns false if a data or check bit should have changed from zero to one.
+    /// Assumptions: The verify step looks at the check bits as well. The manual says that a
+    /// second program in a segment probably fails, which data bits alone would not explain.
+    /// Reference: MPC5744PRM Rev. 6, 32.4.1.2 and 31.5.9.1.1; MPC5748GRM Rev. 7.1, 74.6.1.2.4
+    /// Reference: Req: MEM-011, MEM-012, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn program(&mut self, addr: u32, data: u64) -> Result<bool, MemoryError> {
         if self.kind != MemoryKind::Flash {
             return Err(MemoryError::WrongKind);
         }
         let off = self
-            .offset(addr, bytes.len() as u64)
+            .offset(addr, 8)
+            .filter(|off| off.is_multiple_of(GRANULE))
             .ok_or(MemoryError::OutOfRange)?;
-        for (o, b) in (off..).zip(bytes) {
-            self.put(o, self.byte(o) & b);
+        let stored = self.assemble(off, GRANULE);
+        let old = self.misfits.get(&off).copied().unwrap_or(Cells {
+            data: stored,
+            check: flash_check(stored),
+        });
+        let check = flash_check(data);
+        let new = Cells {
+            data: old.data & data,
+            check: old.check & check,
+        };
+        let (value, ecc) = flash_decode(new.data, new.check);
+        if ecc == Ecc::Clean {
+            self.misfits.remove(&off);
+        } else {
+            self.misfits.insert(off, new);
         }
-        Ok(())
+        for (o, b) in (off..).zip(value.to_be_bytes()) {
+            self.put(o, b);
+        }
+        Ok(new.data == data && new.check == check)
     }
 
     /// Erases a flash range to ones.
@@ -404,6 +451,7 @@ impl Memory {
         if !keep {
             self.pages.0.clear();
             self.upsets.clear();
+            self.misfits.clear();
         }
     }
 }

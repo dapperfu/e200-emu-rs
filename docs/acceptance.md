@@ -45,6 +45,10 @@ python3 tools/firmware/pwm_adc_loop.py target/release/e200-sim target/firmware/e
 | LED_Blink_XCP | `led-blink-xcp` | 29 of 29 | Rates, calibration, write protection, DAQ list |
 | ECM1 | `ecm1` | 23 of 23 | Sine on LED and DAQ, calibration |
 | ECM2 | `ecm2` | 26 of 26 | Square wave on LED and DAQ, calibration |
+| FLASH_ECC_Error_Injection, key 2 | `flash-ecc-single` | 4 of 4 | UART text, one wrong flash bit through MEMU, FCCU and alarm interrupt |
+| FLASH_ECC_Error_Injection, key 1 | `flash-ecc-double` | 4 of 4 | UART text, uncorrectable flash error, machine check. See [Findings](#findings) |
+| FCCU | `fccu-fault-reaction` | 5 of 5 | Fake fault, alarm, FAULT after the time-out, software SAFE mode, clearing |
+| SIUL_RegisterProtection | `register-protection` | 4 of 4 | UART text up to the write that is refused, machine check. See [Findings](#findings) |
 | pwm-fault (our own) | `pwm-fault-shutdown` | 5 of 5 | 1 kHz, 40 %, off within 100 us |
 | pwm-fault (our own) | `pwm-fault-during-pulse` | 3 of 3 | A pulse is cut within 1 us, and the output stays off |
 | pwm-fault-clearing (our own) | `pwm-fault-clearing` | 29 of 29 | Fault filter, automatic clearing, manual clearing in safe mode, restart at a full cycle |
@@ -90,6 +94,9 @@ Built from DEVKIT-MPC5744P-Examples 725f8251e4e4 and e200_ewl2 0a553b3082f6 with
 | Hello_World_FreeRTOS | 7ec4a184ea45c0990a578fc9c50fb74b7b6e8331f511b3ab4bb387673958a743 |
 | HeartBeatCAN | b32c54d702dec84ef6271c6be7e72e78667d9bca0a8ad06fb1a2e4b1fa3e4fb6 |
 | RGB_LED_Blink | 184d865063ff2ce0f88d0709a60398c4c6c48cab8b7c634564fc0ced379d5a7f |
+| FLASH_ECC_Error_Injection_MPC5744P | ba4f96da4368169e56d6056b861c9236f0d1aa46016a201dfd4ab2f78473e193 |
+| FCCU_MPC5744P | aaca2335a2a734fa308007dca67885827fe501657e85ac06b06754e28cca5e58 |
+| SIUL_RegisterProtection_MPC5744P | 6d745f8be16545f08c61e539b375ff99edccd6612f31886b57a7fc16ffb4e205 |
 | pwm-fault | 89f7b5158bee0a9f44bffeb2a0a839b2ad2d981cb1ab95b91911ea60c3b02356 |
 | pwm-fault-clearing | e8a20a00d00c0c8e1c40930ab2a4d26b3fdf0e02a10bfd04ad331ff708d83993 |
 | pwm-adc-loop | ef8ed6ecf880c8570124a0afb12738547a80402bfe62cea39ed652dbf62b06b8 |
@@ -111,13 +118,21 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 
 **DAQ entries (firmware).** The XCP server of the ECMs refuses a DAQ entry of 4 bytes, because the time stamp leaves 3. The scenarios check the refusal and read each float as 3 bytes and 1.
 
+**Machine check without a prologue (FLASH_ECC_Error_Injection, firmware).** `Vector.c` branches from IVOR1 to the C function `Machine_check_handler()`. A comment in `custom_handlers.S` says that it has to be `IVOR1_Handler`, which saves the registers and returns with `se_rfmci`. Seen in the debugger, the function returns with `se_blr` to `main()` with a stack pointer that is 32 bytes too low. The last message is read from the wrong address, and the UART sends `8X`. External interrupts stay off, so the FCCU interrupt never runs. What the program does after the handler depends on the compiler.
+
+**A locked register stops the program (SIUL_RegisterProtection, firmware).** The write to the locked SIUL2_IFER0 ends with a transfer error (71.7.3), and IVOR1 of the program is an endless loop. The messages about the hard lock never come. The comments in `src/main.c` expect the machine check from cut 2 of the chip on.
+
+**A late alarm interrupt (FCCU, firmware).** SW2 interrupts `Alarm_ISR()`. When that function goes on, the chip is no longer in SAFE mode, so it turns the red LED on once more, for 88 ns, until `main()` turns it off.
+
+**XBIC_DMA stops.** The crossbar integrity checker has no model. The program sends its first texts and stops as unsupported at the first read of XBIC_0, so it has no scenario.
+
 **No boot header (RGB_LED_Blink).** The example has no `flashrchw.c`, so the boot ROM would not start it. Its scenario starts at the ELF entry point.
 
 ## Requirements
 
 | ID | State |
 | --- | --- |
-| ACC-001 | Evidence from Hello_World_PLL_Interrupt, from Hello_World, and from RGB_LED_Blink with direct entry |
+| ACC-001 | Evidence from Hello_World_PLL_Interrupt, and from RGB_LED_Blink with direct entry |
 | ACC-002 | Evidence from Blink5 |
 | ACC-003 | Evidence from Hello_World_FreeRTOS |
 | ACC-004 | Evidence from HeartBeatCAN on the simulated network |
@@ -134,6 +149,7 @@ All scenarios except `turn-signal`, which takes minutes, were run twice, and so 
 
 ## Not checked
 
+- FLASH_ECC_Error_Injection: that check bits count for MCR[PEG] is an assumption, and the program does not read PEG. The erase time is a typical value of the MPC5748G.
 - All programs: times on real hardware, electrical levels, CAN errors and arbitration with other nodes, and behavior after the end of the scenario.
 - HeartBeatCAN: the LED with the potentiometer away from 0.
 - Buttons_Pot_CAN: calibration over XCP.
