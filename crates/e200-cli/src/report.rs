@@ -71,6 +71,14 @@ impl Run<'_> {
 
     fn lines(&self, sim: &dyn SimControl, outcome: &str, reason: &str) -> String {
         let mut out = format!("{outcome}: {reason}\ntime {} ps\n", sim.now().0);
+        for r in sim.resets() {
+            let (n, first) = (r.count, r.first.0);
+            let _ = writeln!(
+                out,
+                "{} {} resets: {n}, first at {first} ps, by {}",
+                r.device, r.kind, r.cause
+            );
+        }
         for (core, profile) in sim.describe().cores {
             let _ = write!(out, "{}.{} {profile}", core.device, core.core);
             if let Ok(n) = sim.retired(&core) {
@@ -106,6 +114,8 @@ impl Run<'_> {
         let mut out = vec![
             "This is a simulation. It does not show equivalence to hardware or tool qualification.",
             timing,
+            "A pad function that is present from reset does not count as used, also when it has \
+             no model.",
         ];
         out.extend(self.limitation);
         if sim.describe().capabilities.iter().any(|c| c.1 != "modeled") {
@@ -115,7 +125,10 @@ impl Run<'_> {
             out.push("The run was not strict.");
         }
         if !sim.qualifying() {
-            out.push("A debugger changed the state, so the run is no evidence.");
+            out.push(
+                "A debugger changed the state or the program used an unmodeled part, so the run \
+                 is no evidence.",
+            );
         }
         if !self.live.is_empty() {
             out.push("A live interface took part, so the run cannot be repeated.");
@@ -182,6 +195,7 @@ impl Run<'_> {
             "defaults": self.defaults.iter().map(default).collect::<Vec<_>>(),
             "debugger": self.debugger,
             "qualifying": sim.qualifying(),
+            "resets": sim.resets().iter().map(wire::ResetCount::from).collect::<Vec<_>>(),
             "live_interfaces": self.live,
             "reproducible": self.live.is_empty() && sim.qualifying(),
             "limitations": self.limits(sim),

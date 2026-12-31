@@ -1859,6 +1859,18 @@ impl Peripheral for FlexCan {
                 "Arbitration, matching and move-in take no time",
             ),
         ];
+        if self.cfg.fidelity == CanFidelity::Frame {
+            list.push((
+                "CAN bit rate mismatch",
+                Partial,
+                "Assumed: a receiver destroys a frame when its bit rate differs by more than 0.5 %",
+            ));
+            list.push((
+                "CAN FD bit rate switch in recorded frames",
+                Unsupported,
+                "A record says that a frame is CAN FD, but not whether it switched the bit rate",
+            ));
+        }
         list.push(match self.cfg.fidelity {
             CanFidelity::Frame => ("CAN bus", Partial, super::can::CanBus::FIDELITY_NOTE),
             CanFidelity::Bit => ("CAN bus", Modeled, "bit level through the TX and RX ports"),

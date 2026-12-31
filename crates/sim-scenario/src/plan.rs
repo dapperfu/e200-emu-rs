@@ -342,6 +342,7 @@ impl<'a> Planner<'a> {
         for (jumper, pins) in &d.jumpers {
             self.set(&format!("{path}.jumpers.{jumper}"), pins.join(" "));
         }
+        let watchdog = self.choose(&format!("{path}.watchdog"), d.watchdog, true);
         let found = d.board.as_deref().map(sim_board::board);
         // The record names the revision, whatever form the scenario used.
         let full = match &found {
@@ -375,6 +376,7 @@ impl<'a> Planner<'a> {
             package: d.package.clone(),
             board: full,
             jumpers: d.jumpers.clone().into_iter().collect(),
+            watchdog,
         }
     }
 
@@ -898,6 +900,12 @@ impl<'a> Planner<'a> {
                 self.observed(&mut c.signal);
                 self.count(c.count);
                 self.interval(&c.between);
+            }
+            Check::Resets(c) => {
+                self.count(c.count);
+                if !self.scenario.devices.contains_key(&c.device) {
+                    self.fail(format!("no device `{}`", c.device));
+                }
             }
             Check::EdgeOrder(c) => {
                 self.interval(&c.between);

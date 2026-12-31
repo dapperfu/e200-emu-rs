@@ -49,6 +49,11 @@ pub enum Outgoing {
         invert: bool,
     },
     SafeMode(bool),
+    /// The device was reset by one of its own sources.
+    Reset {
+        kind: ResetKind,
+        cause: String,
+    },
     /// A message to the CAN bus of a controller.
     Can {
         slot: usize,
@@ -1148,12 +1153,59 @@ impl System {
                 note: (*why).to_owned(),
             });
         }
-        out.extend(self.layout.unconnected.iter().map(|what| Capability {
-            feature: what.clone(),
+        let records = factory::records(&self.device).iter();
+        out.extend(records.map(|(name, what)| Capability {
+            feature: format!("DCF record {name}: {what}"),
             status: CapabilityStatus::Unsupported,
-            note: "no model drives or receives this connection".into(),
+            note: "the device starts as without this record".into(),
         }));
+        // The faults have their own list.
+        let other = |what: &&String| !what.contains(" to FCCU.NCF");
+        out.extend(
+            self.layout
+                .unconnected
+                .iter()
+                .filter(other)
+                .map(|what| Capability {
+                    feature: what.clone(),
+                    status: CapabilityStatus::Unsupported,
+                    note: "no model drives or receives this connection".into(),
+                }),
+        );
+        out.extend(self.silent_faults());
         out
+    }
+
+    /// Purpose: Name every fault input of the FCCU that never reports.
+    /// Rationale: Firmware that relies on such a fault sees none, which looks like a healthy
+    /// device.
+    /// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+    fn silent_faults(&self) -> Vec<Capability> {
+        let silicon = &self.device.silicon;
+        let source = |(slot, to): (Slot, &Dest)| match to {
+            Dest::Sink(s, n) if Some(*s) == self.fccu => {
+                // The memories do not report ECC errors to the MEMU.
+                (silicon.peripheral[slot].model != "memu").then_some(*n)
+            }
+            _ => None,
+        };
+        let live = self.layout.triggers.iter();
+        let live = live.flat_map(|((slot, _), to)| to.iter().map(|t| (*slot, t)));
+        let live: BTreeSet<u16> = live.filter_map(source).collect();
+        let mut faults: Vec<(u16, &String)> = silicon
+            .fault
+            .iter()
+            .filter_map(|(name, text)| Some((name.strip_prefix("NCF")?.parse().ok()?, text)))
+            .collect();
+        faults.sort();
+        let silent = faults.into_iter().filter(|(n, _)| !live.contains(n));
+        silent
+            .map(|(n, text)| Capability {
+                feature: format!("FCCU fault NCF{n}: {text}"),
+                status: CapabilityStatus::Unsupported,
+                note: "never reported. Firmware that relies on this fault sees none".into(),
+            })
+            .collect()
     }
 
     /// Reads without side effects.

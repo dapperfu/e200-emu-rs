@@ -1,0 +1,31 @@
+# hello_pll: the three LEDs of hello, with the PLL as system clock.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+#
+# Expected values:
+# - The LEDs are those of mpc5748g-hello.
+# - The system clock is PLL_PHI0 = 160 MHz, and PG7 carries a tenth of it: a period of 62.5 ns.
+# - ME_DRUN_MC = 0x00130072 stops the SIRC. SWT_0 counts its cycles, so it stops too and there is no
+#   reset, although the program does not service it.
+schema: 1
+name: mpc5748g_hello_pll
+description: Three cores light one LED each at 160 MHz.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/hello_pll.elf
+
+duration: 50ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: core-0, requirements: [ACC-012], level_throughout: {signal: dut.DS4, between: [3ms, 50ms], equals: low}}
+  - {id: core-1, requirements: [ACC-012], level_throughout: {signal: dut.DS6, between: [3ms, 50ms], equals: low}}
+  - {id: core-2, requirements: [ACC-012], level_throughout: {signal: dut.DS8, between: [3ms, 50ms], equals: low}}
+  - {id: clkout, requirements: [ACC-012], period: {signal: dut.PG7, between: [3ms, 3010us], equals: 62500ps, tolerance: 1ns}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}

@@ -609,7 +609,13 @@ fn an_output_function_without_a_model_is_noticed() {
     let Ok(StopReason::Unsupported { message }) = b.run_until(us(10)) else {
         panic!("a strict run goes on");
     };
-    for part in ["dut.PC4", "SSCM.DEBUG4", "SSS 3", "PC 0x010000"] {
+    for part in [
+        "dut.PC4",
+        "SSCM.DEBUG4",
+        "SSS 3",
+        "PC 0x010000",
+        "--no-strict",
+    ] {
         assert!(message.contains(part), "{message}");
     }
     let listed = b.describe().capabilities;
@@ -617,5 +623,80 @@ fn an_output_function_without_a_model_is_noticed() {
         listed
             .iter()
             .any(|c| c.0.contains("output SSCM.DEBUG4 at PC4 SSS 3"))
+    );
+}
+
+/// The crystal starts without a clock monitor event. Once the monitor heard that the crystal
+/// runs before it knew the rate, and took it for a failure.
+/// Reference: Req: MCU-007, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn a_starting_crystal_is_no_failure() {
+    let program = image(
+        0,
+        vec![code(
+            0x0,
+            &[
+                0x707F_E7FB, // e_lis r3,65531
+                0x7070_C000, // e_or2i r3,32768
+                0x5083_002C, // e_lwz r4,44(r3)
+                0x7080_C020, // e_or2i r4,32
+                0x5483_002C, // e_stw r4,44(r3)
+                0x70E6_E000, // e_lis r7,12288
+                0x70EB_C2F0, // e_or2i r7,23280
+                0x54E3_0004, // e_stw r7,4(r3)
+                0x70E6_E000, // e_lis r7,12288
+                0x70F4_C50F, // e_or2i r7,42255
+                0x54E3_0004, // e_stw r7,4(r3)
+                0x50E3_0000, // wait: e_lwz r7,0(r3)
+                0x70E1_E800, // e_and2is. r7,2048
+                0x7A02_FFF8, // e_bne 2c
+                0x53E3_0000, // e_lwz r31,0(r3)
+                0x70DF_E3FB, // e_lis r6,64507
+                0x70C0_C200, // e_or2i r6,512
+                0x53C6_0010, // e_lwz r30,16(r6)
+                0x200D_E800, // se_addi r29,1; se_b 4a
+            ],
+        )],
+    );
+    let mut b = start(devkit(), &program);
+    run(&mut b, SimTime(20_000_000_000));
+    let gpr = |n| b.read_register(&core(), Register::Gpr(n)).unwrap();
+    // MC_ME GS: DRUN, and S_XOSC set. CMU_0 ISR: no flag. The program ran once.
+    assert_eq!((gpr(31) >> 28, gpr(31) >> 5 & 1), (3, 1));
+    assert_eq!((gpr(30), gpr(29)), (0, 1));
+}
+
+/// Reference: Req: SAFE-001, ACC-012, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn capabilities_name_silent_faults_and_ethernet_pins() {
+    let words = [
+        0x707F_E7FC, // e_lis r3,0xFFFC
+        0x7080_E200, // e_lis r4,0x0200          OBE
+        0x7080_C003, // e_or2i r4,3              SSS = 3
+        0x5483_03D4, // e_stw r4,0x3D4(r3)       MSCR101 = PG5
+        0xE800_0000, // se_b .
+    ];
+    let mut config = devkit();
+    config.strict = true;
+    let mut b = start(config, &image(0, vec![code(0, &words)]));
+    let Ok(StopReason::Unsupported { message }) = b.run_until(us(10)) else {
+        panic!("a strict run goes on");
+    };
+    for part in ["dut.PG5", "ENET_0.TX_EN", "whole frames", "--no-strict"] {
+        assert!(message.contains(part), "{message}");
+    }
+
+    let listed = b.describe().capabilities;
+    let silent = |n: u32| {
+        let start = format!("dut.FCCU fault NCF{n}: ");
+        listed
+            .iter()
+            .any(|c| c.0.starts_with(&start) && c.1 == "unsupported")
+    };
+    // Table 7-33 reserves 1 and 55. The rest that is missing here has a source that reports.
+    let reported: Vec<u32> = (0..=74).filter(|n| !silent(*n)).collect();
+    assert_eq!(
+        reported,
+        [1, 14, 24, 25, 26, 27, 28, 29, 30, 31, 46, 55, 72]
     );
 }

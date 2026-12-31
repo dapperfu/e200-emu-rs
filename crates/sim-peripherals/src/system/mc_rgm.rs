@@ -69,6 +69,8 @@ pub struct McRgmConfig {
     pub fbre: (u32, u32),
     pub fess: (u32, u32),
     pub dret_reset: u32,
+    /// Reset sources by trigger sink, for diagnostics.
+    pub names: &'static [(u16, &'static str)],
 }
 
 impl McRgmConfig {
@@ -82,6 +84,23 @@ impl McRgmConfig {
         fbre: (0x0180_0468, 0x0180_0468),
         fess: (0x40, 0x0180_0409),
         dret_reset: 0,
+        names: &[
+            (mpc5744p::SOFT_DEST, "software, destructive"),
+            (mpc5744p::FCCU_FAILURE, "the FCCU failed to react"),
+            (mpc5744p::STCU_FAULT, "self-test fault"),
+            (8, "escalation of functional resets"),
+            (mpc5744p::FLASH_INIT, "flash initialization failed"),
+            (mpc5744p::TEMPERATURE_DEST, "temperature sensor"),
+            (mpc5744p::VOLTAGE_DEST, "voltage detector"),
+            (mpc5744p::EXTERNAL, "reset pin"),
+            (mpc5744p::SELF_TEST_DONE, "self-test done"),
+            (mpc5744p::SOFT_FUNC, "software, functional"),
+            (mpc5744p::FCCU_HARD, "FCCU, long reaction"),
+            (mpc5744p::FCCU_SOFT, "FCCU, short reaction"),
+            (mpc5744p::JTAG, "JTAG"),
+            (mpc5744p::TEMPERATURE_FUNC, "temperature sensor"),
+            (mpc5744p::VOLTAGE_FUNC, "voltage detector"),
+        ],
     };
     pub const MPC5748G: Self = McRgmConfig {
         destructive: 0x3FD,
@@ -93,6 +112,25 @@ impl McRgmConfig {
         fbre: (0x0003_7FBC, 0x0003_1FBC),
         fess: (0x204, 0x0002_7CB9),
         dret_reset: 0xF,
+        names: &[
+            (mpc5748g::HSM_DEST, "HSM, destructive"),
+            (mpc5748g::SOFT_DEST, "software, destructive"),
+            (mpc5748g::SSCM_SECURITY, "SSCM security error"),
+            (5, "escalation of functional resets"),
+            (mpc5748g::STCU_FAULT, "self-test fault"),
+            (mpc5748g::SWT0, "time-out of SWT_0"),
+            (mpc5748g::SWT1, "time-out of SWT_1"),
+            (mpc5748g::SWT2, "time-out of SWT_2"),
+            (mpc5748g::EXTERNAL, "reset pin"),
+            (mpc5748g::HSM_FUNC, "HSM, functional"),
+            (mpc5748g::SOFT_FUNC, "software, functional"),
+            (mpc5748g::NMI_WKPU, "NMI of the WKPU"),
+            (mpc5748g::JTAG, "JTAG"),
+            (mpc5748g::SELF_TEST_DONE, "self-test done"),
+            (mpc5748g::CMU_OLR, "crystal frequency too low"),
+            (mpc5748g::FCCU_LONG, "FCCU, long reaction"),
+            (mpc5748g::FCCU_SHORT, "FCCU, short reaction"),
+        ],
     };
 }
 
@@ -168,6 +206,14 @@ impl McRgm {
         self.st.held
     }
 
+    fn cause(&self, group: u16, flag: u32) -> String {
+        let sink = group + flag.trailing_zeros() as u16;
+        let name = self.cfg.names.iter().find(|n| n.0 == sink);
+        let register = if group == DESTRUCTIVE { "DES" } else { "FES" };
+        let name = name.map_or("unknown source", |n| n.1);
+        format!("{name} (MC_RGM {register} flag 0x{flag:X})")
+    }
+
     fn destructive(&mut self, flag: u32, ctx: &mut Ctx) {
         self.put(DES, self.val(DES) | flag);
         self.st.destructive_count = self.st.destructive_count.saturating_add(1);
@@ -180,7 +226,7 @@ impl McRgm {
         };
         ctx.push(Effect::RequestReset {
             kind: ResetKind::Destructive,
-            reason: format!("MC_RGM DES flag 0x{flag:X}{held}"),
+            reason: self.cause(DESTRUCTIVE, flag) + held,
         });
     }
 
@@ -196,7 +242,7 @@ impl McRgm {
         } else {
             ctx.push(Effect::RequestReset {
                 kind: ResetKind::Functional,
-                reason: format!("MC_RGM FES flag 0x{flag:X}"),
+                reason: self.cause(FUNCTIONAL, flag),
             });
         }
     }

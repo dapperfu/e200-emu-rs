@@ -56,6 +56,8 @@ pub struct Device {
     pub board: Option<String>,
     #[serde(default)]
     pub jumpers: BTreeMap<String, Vec<String>>,
+    /// Whether SWT_0 runs after a reset. Default true.
+    pub watchdog: Option<bool>,
     pub firmware: Firmware,
     pub boot: Option<Boot>,
 }
@@ -256,6 +258,7 @@ tagged! {
         "never_together" => NeverTogether(NeverTogether),
         "can_frames" => CanFrames(CanFrames),
         "uart_text" => UartText(UartText),
+        "resets" => Resets(Resets),
     }
 }
 
@@ -504,6 +507,15 @@ pub struct LevelThroughout {
     pub between: Interval,
     pub equals: Expect,
     pub tolerance: Option<Tolerance<Volts>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resets {
+    pub device: String,
+    /// A part of the cause. Without it all resets count.
+    pub cause: Option<String>,
+    pub count: Count,
 }
 
 #[derive(Clone, Debug, Deserialize)]

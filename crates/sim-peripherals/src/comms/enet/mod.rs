@@ -1285,6 +1285,11 @@ impl Peripheral for Enet {
         use CapabilityStatus::*;
         [
             ("ENET frames, descriptors, filters and pause frames", Modeled, "MPC5744P RM 53.5"),
+            (
+                "ENET address hash",
+                Partial,
+                "The bit order of the CRC in the hash is assumed; compare it with hardware",
+            ),
             ("ENET checksum functions", Modeled, "MPC5744P RM 53.5.8"),
             (
                 "ENET line interface",

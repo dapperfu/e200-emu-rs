@@ -87,6 +87,12 @@ pub(super) fn device(d: &Device, file: &str, pad_file: &str) -> Vec<DefinitionEr
                 format!("unknown peripheral `{m}`")
             });
         }
+        let known = x.to.module != "FCCU"
+            || !x.to.signal.starts_with("NCF")
+            || s.fault.contains_key(&x.to.signal);
+        r.check(known, &entry, || {
+            format!("`[fault]` does not describe `{}`", x.to.signal)
+        });
     }
     let mut errors = std::mem::take(&mut r.errors);
     errors.extend(pads(d, pad_file, &modules));

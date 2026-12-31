@@ -24,6 +24,8 @@ pub struct Surroundings {
     pub adc_supply_uv: i64,
     /// Frequency at the crystal pins by clock source name.
     pub crystals: Vec<(String, u32)>,
+    /// SWT_0 runs after a reset, as without a DCF record.
+    pub watchdog: bool,
 }
 
 impl Default for Surroundings {
@@ -31,6 +33,7 @@ impl Default for Surroundings {
     fn default() -> Self {
         Surroundings {
             bga: false,
+            watchdog: true,
             adc_reference_uv: 3_300_000,
             adc_supply_uv: 3_300_000,
             crystals: vec![],
@@ -121,8 +124,8 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("stm", true) => Block::other(Stm::new(StmConfig::MPC5744P)),
         ("stm", false) => Block::other(Stm::new(StmConfig::MPC5748G)),
         ("swt", _) => Block::other(Swt::new(match (is_p, n) {
-            (true, _) => SwtConfig::MPC5744P,
-            (_, 0) => SwtConfig::MPC5748G_0,
+            (true, _) => SwtConfig::MPC5744P.with_enable(env.watchdog),
+            (_, 0) => SwtConfig::MPC5748G_0.with_enable(env.watchdog),
             _ => SwtConfig::MPC5748G_1,
         })),
         ("sema4", _) => Block::Sema42(Sema42::new()),
@@ -240,6 +243,59 @@ pub fn sscm(device: &Device, start: u32, vle: bool) -> RegisterBlock {
             start_address: device.silicon.boot.entry.unwrap_or(0),
             ..SscmStatus::default()
         })
+    }
+}
+
+/// Settings of DCF records in flash that no option gives. The device starts as without them.
+///
+/// Reference: MPC5744PRM Addendum Rev. 2, Table 2-25; MPC5748GRM Rev. 7.1, Tables 11-5 and 11-6
+/// Reference: Req: SAFE-001, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn records(device: &Device) -> &'static [(&'static str, &'static str)] {
+    if is_p(device) {
+        &[
+            ("fccu", "first value of FCCU_CFG"),
+            ("soc_conf[CCE]", "disables the checker core"),
+            ("PMC_REE", "reset reaction of the voltage detectors"),
+            (
+                "PMC_LVD_MISC",
+                "reset reaction of the temperature sensors, trimming",
+            ),
+            (
+                "serial_and_sec, pwd_low, pwd_hi",
+                "serial boot and censorship",
+            ),
+            (
+                "otp_mid_low, otp_high, otp_256_l",
+                "one-time programmable blocks",
+            ),
+            ("STCU clients", "self-test at start"),
+        ]
+    } else {
+        &[
+            ("UTEST_MISC[XOSC_EN]", "starts the crystal during reset"),
+            ("UTEST_MISC[BAF_DIS]", "boot code after STANDBY"),
+            ("UTEST_MISC[HSM_SWT_DIS]", "watchdog of the HSM"),
+            ("UTEST_MISC[SUF_DIS]", "reaction to a self-test fault"),
+            (
+                "UTEST_MISC[HVD_EN, REG_TYPE, 5V_3P3V]",
+                "supply and its detectors",
+            ),
+            (
+                "UTEST_MISC[REGISTER_WALL_BYP]",
+                "latency between the crossbars",
+            ),
+            (
+                "UTEST_MISC[EXT_REG_CTRL, EXT_REG_POL, PORST_MASK]",
+                "external regulator",
+            ),
+            ("EXT_REG_EXIT_TRIM_WAIT", "delay of the external regulator"),
+            ("STCU clients", "self-test at start"),
+            (
+                "PASS and TDM clients",
+                "censorship, flash locks and tamper detection",
+            ),
+            ("HSM clients", "security module"),
+        ]
     }
 }
 

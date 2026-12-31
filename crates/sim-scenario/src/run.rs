@@ -3,7 +3,7 @@
 use crate::check::{Record, evaluate};
 use crate::format::{Check, Scenario};
 use crate::plan::{Action, Plan};
-use crate::report::{Completion, Contention, Report, Verdict, result};
+use crate::report::{Completion, Contention, Report, Resets, Verdict, result};
 use sim_kernel::SimTime;
 use sim_mcu::control::{
     Control, ControlError, EdgeBatch, Fidelity, Image, SimConfig, SimControl, StopReason,
@@ -123,7 +123,8 @@ fn finish(
     let mut recorder = Recorder::default();
     let stop = recorder.execute(plan, sim.as_mut());
     let lost = recorder.lost;
-    let record = recorder.record(plan, sim.now(), matches!(stop, Ok(StopReason::TimeReached)));
+    let complete = matches!(stop, Ok(StopReason::TimeReached));
+    let record = recorder.record(plan, sim.as_ref(), complete);
     let assertions: Vec<_> = plan
         .assertions
         .iter()
@@ -173,6 +174,7 @@ fn finish(
         assertions,
         contention: contention(&record.trace),
         lost_edges: lost.to_string(),
+        resets: record.resets.iter().map(Resets::from).collect(),
         evidence: Some(evidence(plan, text, firmware, sim.qualifying())),
         trace: record.trace,
     }
@@ -205,6 +207,10 @@ fn evidence(plan: &Plan, text: &str, firmware: Vec<FirmwareRecord>, qualifying: 
             .into(),
         format!("{fidelity:?} timing is not measured against hardware."),
     ];
+    limitations.push(
+        "A pad function that is present from reset does not count as used, also when it has no model."
+            .into(),
+    );
     if !plan.config.strict {
         limitations.push("The run was not strict, so some registers may be unmodeled.".into());
     }
@@ -361,8 +367,8 @@ impl Recorder {
 
     /// Closes the recording. After an early stop, events at the stop time may be missing, so
     /// that time does not count as observed.
-    fn record(self, plan: &Plan, now: SimTime, complete: bool) -> Record {
-        let end = SimTime(now.0.saturating_add(u64::from(complete)));
+    fn record(self, plan: &Plan, sim: &dyn SimControl, complete: bool) -> Record {
+        let end = SimTime(sim.now().0.saturating_add(u64::from(complete)));
         let states = self.initial.into_iter().zip(self.points);
         let channel = |(name, (initial, points)): (&String, (State, Vec<Point>))| Channel {
             name: name.clone(),
@@ -379,6 +385,8 @@ impl Recorder {
             },
             frames: self.frames.into_iter().map(|(n, f)| (n, f.1)).collect(),
             end,
+            resets: sim.resets().to_vec(),
+            complete,
         }
     }
 }

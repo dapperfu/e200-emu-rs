@@ -275,6 +275,7 @@ fn device_rows(d: &Device) -> Result<Vec<Row>> {
             package: None,
             board: None,
             jumpers: vec![],
+            watchdog: true,
         }],
         fidelity: Fidelity::Functional,
         strict: true,

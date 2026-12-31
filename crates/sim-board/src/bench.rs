@@ -29,8 +29,8 @@ use sim_pads::{
     BankId, DriveReason, DriverMode, Fabric, FabricUpdate, InputSelect, PadConfig, PadEvent, PadId,
     PadKind, Pull, Selector, SignalId,
 };
-use sim_peripherals::CapabilityStatus;
 use sim_peripherals::comms::can::{self, CanRequest};
+use sim_peripherals::{CapabilityStatus, ResetKind};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::{Debug, Display};
 
@@ -84,6 +84,7 @@ pub(crate) struct World {
     next_trace: u64,
     /// SHA-256 of the program of each device.
     loaded: Vec<Option<[u8; 32]>>,
+    resets: Vec<ResetCount>,
     /// Whether each reset pin is low.
     held: Vec<bool>,
     /// A debugger changed the guest.
@@ -194,6 +195,7 @@ impl Bench {
                 trace: VecDeque::new(),
                 next_trace: 0,
                 loaded: vec![],
+                resets: vec![],
                 held: vec![],
                 dirty: false,
                 hits: vec![],
@@ -414,6 +416,7 @@ impl Bench {
                 }
                 None => return,
             },
+            Outgoing::Reset { kind, cause } => return self.count_reset(now, i, kind, cause),
             Outgoing::SafeMode(on) => fabric.set_safe_mode(now, bank, on),
             Outgoing::Can { slot, bytes } => {
                 let mut nets = self.world.networks.iter_mut();
@@ -467,15 +470,44 @@ impl Bench {
         };
         let name = self.pad_name(i, pad);
         let sss = config.source;
-        let text = format!("the output function {function} (SSS {sss}) has no model");
+        let mut text = format!("the output function {function} (SSS {sss}) has no model");
+        if function.starts_with("ENET") {
+            text += ". Ethernet is modeled as whole frames, without signals at the pins";
+        }
         if self.config.strict {
-            let message = self.explain(i, &format!("{name}: {text}"));
+            let hint = "Without strict mode (--no-strict) the run goes on but does not qualify";
+            let message = self.explain(i, &format!("{name}: {text}. {hint}"));
             self.broken
                 .get_or_insert(StopReason::Unsupported { message });
         } else {
             self.world.dirty = true;
             self.note(now, name, text);
         }
+    }
+
+    fn count_reset(&mut self, now: SimTime, i: usize, kind: ResetKind, cause: String) {
+        let kind = match kind {
+            ResetKind::Functional => "functional",
+            ResetKind::Destructive => "destructive",
+            ResetKind::PowerOn => "power-on",
+        };
+        let device = self.units[i].name.clone();
+        self.note(now, device.clone(), format!("{kind} reset: {cause}"));
+        let resets = &mut self.world.resets;
+        let same = |r: &&mut ResetCount| r.device == device && r.kind == kind && r.cause == cause;
+        if let Some(r) = resets.iter_mut().find(same) {
+            r.count += 1;
+            r.last = now;
+            return;
+        }
+        resets.push(ResetCount {
+            device,
+            kind: kind.into(),
+            cause,
+            count: 1,
+            first: now,
+            last: now,
+        });
     }
 
     /// Finds the clocks whose edges something can notice.
@@ -1200,6 +1232,20 @@ impl SimControl for Bench {
                         .into(),
                 ));
             }
+            let mut assumed = |feature: &str, note: &str| {
+                let feature = format!("{}.{feature}", u.name);
+                d.capabilities
+                    .push((feature, "partial".into(), note.into()));
+            };
+            assumed(
+                "pad levels",
+                "assumed for the MPC5744P: the input thresholds of the MPC5748G at 3.3 V (Data \
+                 Sheet Rev. 6, Table 15), because the references hold no MPC5744P data sheet",
+            );
+            assumed(
+                "pad functions from reset",
+                "a function without a model that a pad has from reset does not stop a strict run",
+            );
             for c in u.mcu.sys.capabilities() {
                 let status = match c.status {
                     CapabilityStatus::Modeled => "modeled",
@@ -1234,12 +1280,17 @@ impl SimControl for Bench {
         !self.world.dirty && !self.units.iter().any(|u| u.mcu.sys.st.guessed)
     }
 
+    fn resets(&self) -> &[ResetCount] {
+        &self.world.resets
+    }
+
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()> {
         let i = self.device(device)?;
         let now = self.world.now;
         self.units[i].mcu.load(now, image, boot).map_err(invalid)?;
         self.leave_networks(i);
         self.world.loaded[i] = Some(image.sha256);
+        self.world.resets.retain(|r| r.device != device);
         self.started();
         self.present(i);
         Ok(())
@@ -1259,6 +1310,8 @@ impl SimControl for Bench {
         self.started();
         for i in list {
             self.units[i].mcu.reset(self.world.now).map_err(invalid)?;
+            let cause = "request from outside".into();
+            self.count_reset(self.world.now, i, ResetKind::PowerOn, cause);
             self.leave_networks(i);
             self.present(i);
         }

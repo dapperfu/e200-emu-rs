@@ -60,6 +60,13 @@ pub struct Setup {
     pub strict: bool,
     #[serde(default)]
     pub jumpers: Vec<(String, Vec<String>)>,
+    /// Off for a chip whose DCF record turns SWT_0 off.
+    #[serde(default = "yes")]
+    pub watchdog: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Captured edges as columns, which cross to JavaScript as typed arrays.
@@ -233,6 +240,7 @@ impl Lab {
                 package: Some(board.package.clone()),
                 board: setup.board,
                 jumpers: setup.jumpers,
+                watchdog: setup.watchdog,
             }],
             fidelity: setup.fidelity,
             strict: setup.strict,
@@ -297,6 +305,10 @@ impl Lab {
             })
             .collect();
         let config = self.sim.config();
+        let resets = self.sim.resets().iter();
+        let resets: Vec<Value> = resets
+            .map(|r| json!({"device": r.device, "kind": r.kind, "cause": r.cause, "count": r.count.to_string()}))
+            .collect();
         json!({
             "time": self.sim.now().0.to_string(),
             "state": format!("{:?}", self.sim.state()),
@@ -309,6 +321,7 @@ impl Lab {
             "strict": config.strict,
             "qualifying": self.sim.qualifying() && !self.demo,
             "changed": !self.sim.qualifying(),
+            "resets": resets,
             "pending": self.sim.pending_events(),
             "demo": self.demo,
             "cores": cores,

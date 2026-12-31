@@ -28,6 +28,7 @@ The files in `definitions/` describe silicon, packages and boards as TOML. The c
 | `clock.source`, `.pll`, `.selector`, `.divider` | Nodes of the clock tree. A selector without `control` follows the mode in MC_ME. A divider divides by its field plus one, or by `fixed`. |
 | `peripheral` | One instance. See below. |
 | `route` | A connection inside the device, for example a PWM trigger to a CTU input or a fault to `FCCU` `NCFn`. |
+| `fault` | What each FCCU input `NCFn` stands for. An input that a `route` uses must be here. |
 | `dedicated` | Signals with a pin and no MSCR. `drivable = false` refuses an external driver. |
 
 A peripheral has `base` (register offsets count from here), `window` (first decoded offset, for blocks that share a slot) and `size` (bytes from `base + window`). `pctl` is the MC_ME peripheral control number. `irq` maps a line to an INTC vector. `dma` maps a request to a DMAMUX slot. `clock` maps a clock input to a clock node. `param` holds instance facts such as `channels`. A block without a model has `model = "unmodeled"`, so an access to it is reported by name.

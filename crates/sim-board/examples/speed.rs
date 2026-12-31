@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 package: None,
                 board: Some("DEVKIT-MPC5744P-rev-E1".into()),
                 jumpers: vec![],
+                watchdog: true,
             }],
             fidelity: Fidelity::InstructionTimed,
             strict: true,
