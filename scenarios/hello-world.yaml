@@ -1,0 +1,31 @@
+# Hello_World: the bare-metal start-up program. Red LED on, IRCOSC / 10 on the CLKOUT pin.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values:
+# - src/HelloWorld.c enables the output of PC11 and never writes GPDO, which is 0 after reset, so the
+#   red LED (on while low) comes on and stays on. The program does not touch the pads of the others.
+# - src/gpio.c clock_out_FIRC() selects IRCOSC and divides by DIV + 1 = 10. IRCOSC has 16 MHz
+#   (MPC5744P RM Rev. 6, 27.3.30 for the divider), so PB6 gives 1.6 MHz with a period of 625 ns.
+# The window begins at 10 ms: the start-up code clears 448 KiB of RAM at 16 MHz before main().
+schema: 1
+name: hello_world
+description: The red LED lights and CLKOUT0 gives 1.6 MHz on PB6.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/Hello_World.elf
+
+duration: 13ms
+timing: instruction-timed
+strict: true
+
+assertions:
+  - {id: red-on, requirements: [ACC-001], level_throughout: {signal: dut.LED_RED, between: [10ms, 13ms], equals: low}}
+  - {id: clkout-period, requirements: [ACC-001], period: {signal: dut.PB6, between: [10ms, 10100us], equals: 625ns, tolerance: 1ns}}
+  - {id: clkout-count, requirements: [ACC-001], edge_count: {signal: dut.PB6, between: [10ms, 11ms], edge: rising, count: {min: 1599, max: 1601}}}
