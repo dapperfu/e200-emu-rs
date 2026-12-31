@@ -30,7 +30,7 @@ A requirement that has a test can still have gaps. Those are in [verification-st
 | RES-005 | Tracing that is off or limited to some channels |
 | WEB-005, WEB-009, WEB-015, USER-002, USER-003 | The page in a browser. Only the model behind it is tested |
 | SEC-007, WEB-002 | Tests exist and pass, but count as Not Run until `web/pkg` is built, because they have to see the generated files too |
-| API-002, API-004, VFY-005, SEC-009, COMM-001 | Bindings, session lifetime, contents of the evidence record, texts of refusals, a run without a network |
+| API-002, API-004, SEC-009, COMM-001 | Bindings, session lifetime, texts of refusals, a run without a network |
 | QUAL-016 | Coverage for each instruction form, profile and peripheral |
 
 ## Needs hardware or the user
