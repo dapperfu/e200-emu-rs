@@ -107,6 +107,7 @@ The report of `run`, `gdb` and `core` has the format `e200-sim-run`:
 | `state` | State of the simulation at the end |
 | `time_ps`, `cores` | Virtual time, and for each core its retired instructions, program counter and symbol |
 | `firmware` | Path, SHA-256, entry point and boot mode |
+| `memory_cell_faults` | Memory cells that a test made faulty. Absent without such a fault. `run` has no option for one, a [scenario](scenarios.md) has |
 | `configuration`, `defaults` | The effective configuration, and the settings that were not given |
 | `machine` | Memory and clock of a bare core, otherwise null |
 | `qualifying` | False when a debugger changed the state, or the program used something without a model |
