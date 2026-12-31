@@ -12,6 +12,7 @@ pub mod fuzz;
 #[cfg(unix)]
 pub mod gdb;
 pub mod generate;
+pub mod manifest;
 pub mod random;
 pub mod record;
 pub mod repo;
