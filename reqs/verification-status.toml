@@ -390,3 +390,7 @@ reason = "The hash of the firmware in each scenario is checked. That the record 
 [requirement.SNAP-005]
 coverage = "partial"
 reason = "Damaged snapshots are refused. No test notices that the stored types changed while the format version stayed the same."
+
+[requirement.SAFE-001]
+coverage = "partial"
+reason = "Strict mode refuses a write to a register and to memory of a running device. That no other stimulus operation can change the guest is not tested."
