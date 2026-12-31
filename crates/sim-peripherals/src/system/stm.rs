@@ -142,6 +142,9 @@ impl Stm {
 impl Block for Stm {
     block_store!("STM");
 
+    fn steady(&self, h: Hit) -> bool {
+        h.reg.name != "CNT"
+    }
     fn get(&mut self, h: Hit, ctx: &mut Ctx) -> Result<u32, Fault> {
         Ok(match h.reg.name {
             "CNT" => self.count(ctx),
