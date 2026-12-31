@@ -1,0 +1,11 @@
+name = "e200z6_vle_8k"
+family = "e200z6"
+gpr_bits = 64
+features = ["vle", "booke", "isel", "debug_apu", "cache_line_lock", "icache", "dcache", "mmu", "reservation", "spe", "spe_vle_extra", "efpu_scalar", "efpu_vector"]
+pvr = 0x81120000
+tlb_entries = 32
+icache_bytes = 8192
+dcache_bytes = 8192
+issue_width = 1
+reference = "e200z6RM Rev. 0; MPC5565RM Rev. 1; EB689"
+notes = "MPC5565. The 8 KB cache is unified, so both cache sizes describe the same array."
