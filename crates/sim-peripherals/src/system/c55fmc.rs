@@ -17,8 +17,9 @@ use sim_kernel::SimTime;
 pub trait FlashArray: Send {
     /// Reads the aligned doubleword at `addr`.
     fn read(&self, addr: u32) -> u64;
-    /// Replaces the aligned doubleword at `addr`.
-    fn store(&mut self, addr: u32, data: u64);
+    /// Programs the aligned doubleword at `addr`, which only clears bits. Returns false if a
+    /// data or check bit is zero that should be one.
+    fn program(&mut self, addr: u32, data: u64) -> bool;
     /// Sets `len` bytes to ones.
     fn erase(&mut self, addr: u32, len: u32);
     /// An abort or a reset left `len` bytes with unknown contents.
@@ -589,11 +590,9 @@ impl<A: FlashArray> C55fmc<A> {
         let mut failed = refused.then_some(p.base);
         if !refused {
             for (addr, data) in targets {
-                let old = self.array.read(addr);
-                if data & !old != 0 {
+                if !self.array.program(addr, data) {
                     failed = failed.or(Some(addr));
                 }
-                self.array.store(addr, old & data);
             }
         }
         if let Some(addr) = failed
@@ -769,7 +768,7 @@ impl<A: FlashArray> Peripheral for C55fmc<A> {
             cap(
                 "over-programming",
                 Partial,
-                "Checked on the data bits; the ECC bits of a segment are not modeled",
+                "The check bits merge as the data does; that they count for PEG is an assumption",
             ),
             cap(
                 "interrupt request",
