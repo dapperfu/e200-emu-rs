@@ -10,10 +10,8 @@
 # - DS4 changes with every H that the slave received. The program starts the next byte within 4 us.
 # - The wires for that are part of the instructions in the source: PE1-PE8 and PE0-PE9. The pads have only
 #   pull-downs on (PUE = 1, PUS = 0), so the bus needs external pull-ups.
-#   The README asks for 10 kOhm. Against the 15 to 50 uA of the pull-downs (Data Sheet Rev. 6, weak
-#   pull current) that is at least 2.8 V, a high level.
-#   THIS SCENARIO FAILS for now. The nets of the simulator know one weak strength, so the two pulls
-#   conflict and the level is unknown. With a rule that the external pull wins, all checks pass.
+#   The README asks for 10 kOhm. Against the 15 to 50 uA of the pull-downs (Data Sheet Rev. 6, table
+#   15, page 24) that is at least 2.65 V at 3.15 V, a high level.
 # - The line that turns on the output of PE8, SDA of the slave, is commented out. So no acknowledge
 #   reaches the bus. The program looks at RXAK only right after it wrote the address, when the bit still
 #   has its reset value 0, and does not notice.
