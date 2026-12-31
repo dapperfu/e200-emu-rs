@@ -87,8 +87,11 @@ impl SimControl for Cores {
     fn pending_events(&self) -> usize {
         0
     }
-    fn qualifying(&self) -> bool {
-        self.registers.is_empty()
+    fn flaws(&self) -> Vec<Flaw> {
+        (!self.registers.is_empty())
+            .then_some(Flaw::GuestChanged)
+            .into_iter()
+            .collect()
     }
     fn load(&mut self, _: &str, _: &Image, _: BootMode) -> Control<()> {
         none()

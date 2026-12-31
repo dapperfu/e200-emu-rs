@@ -152,9 +152,9 @@ fn finish(
         Err(message) => (Verdict::Error, message),
     };
     let mut reasons: Vec<String> = vec![reason];
-    if !sim.qualifying() {
+    for flaw in sim.flaws() {
         verdict = verdict.max(Verdict::Inconclusive);
-        reasons.push("the run does not qualify: a debugger changed guest state, or the program used something without a model".into());
+        reasons.push(format!("the run does not qualify: {flaw}"));
     }
     let mut overall = assertions
         .iter()

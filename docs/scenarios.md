@@ -61,7 +61,7 @@ A signal is the name of a net in this file, or `<device>.<pin>`. A pin is a pad 
 
 A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}`, `watchdog`, `crystals: {XOSC: 20MHz}`, `environment: {adc_reference: 5V}` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
 
-`watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. A program that neither services nor disables it is then reset over and over.
+`watchdog: false` stands for a chip whose DCF record turns SWT_0 off. By default SWT_0 runs after every reset, as the manuals say for a chip without such a record. What happens to a program that neither services nor disables it depends on the device. The MPC5748G is reset at every time-out. On the MPC5744P a time-out only sets the fault NCF14 of the FCCU, which resets the device only if the program has configured that reaction (Reference Manual Rev. 6, 7.9.2).
 
 `crystals` and `environment` replace what the board gives. A value outside its range is an error, and so is a name that is not in this table. The temperature and the I/O supply cannot be set, because no model depends on them.
 
@@ -85,7 +85,7 @@ On the DEVKIT-MPC5744P the potentiometer hangs on the reference, so `turn` is re
 | `pull` | `signal`, `to` | Weak level from time 0 |
 | `source` | `signal`, `voltage` | Voltage from time 0 |
 
-Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
+Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. A board potentiometer stands in the middle until its first `turn`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
 
 ## Stimuli
 

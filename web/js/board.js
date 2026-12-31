@@ -5,7 +5,7 @@ import { $, el } from "./dom.js";
 import { lampText, stateText } from "./format.js";
 
 export function board(ctx) {
-  let view = null, picked = null, pins = [], lamps = [];
+  let view = null, picked = null, pins = [], lamps = [], pots = [];
   const full = (name) => `dut.${name}`;
 
   function build(v) {
@@ -24,15 +24,12 @@ export function board(ctx) {
       };
       return el("label", { className: "check part" }, box, text);
     });
-    const pots = v.potentiometers.map((p) => {
-      const range = el("input", { type: "range", min: p.low_mv, max: p.high_mv, step: 1, value: p.low_mv }), text = el("span", { textContent: "not driven" });
-      range.oninput = () => {
-        text.textContent = `${(range.value / 1000).toFixed(3)} V`;
-        drive(p.name, `uv:${range.value * 1000}`);
-      };
-      return el("label", { className: "part" }, `${p.name} (${p.pad})`, range, text);
+    pots = v.potentiometers.map((p) => {
+      const range = el("input", { type: "range", min: p.low_mv, max: p.high_mv, step: 1 }), text = el("span");
+      range.oninput = () => drive(p.name, `uv:${range.value * 1000}`);
+      return { p, range, text, node: el("label", { className: "part" }, `${p.name} (${p.pad})`, range, text) };
     });
-    $("parts").replaceChildren(...lamps.map((l) => l.node), ...switches, ...pots);
+    $("parts").replaceChildren(...lamps.map((l) => l.node), ...switches, ...pots.map((p) => p.node));
 
     pins = [];
     $("connectors").replaceChildren(...v.groups.map((group, i) => {
@@ -101,9 +98,10 @@ export function board(ctx) {
   async function refresh() {
     if (!view || $("p-board").hidden) return;
     const live = pins.filter((p) => p.signal && !p.node.hidden && p.details.open);
-    const names = [...live.map((p) => full(p.pin.endpoint)), ...lamps.map((l) => full(l.led.name)), ...(picked ? [full(picked.endpoint)] : [])];
-    const seen = await ctx.call("observe", names);
-    if (!seen) return;
+    const names = [...live.map((p) => full(p.pin.endpoint)), ...lamps.map((l) => full(l.led.name)), ...pots.map((p) => full(p.p.name)), ...(picked ? [full(picked.endpoint)] : [])];
+    const asked = view, seen = await ctx.call("observe", names);
+    // Another board may have come in the meantime.
+    if (!seen || view !== asked) return;
     live.forEach((p, i) => {
       const text = stateText(seen[i]);
       if (p.state.textContent === text) return;
@@ -114,6 +112,12 @@ export function board(ctx) {
       const text = lampText(seen[live.length + i], l.led.active_high);
       l.lamp.classList.toggle("on", text === "on");
       l.text.textContent = `${l.led.name} (${l.led.pad}) ${text}`;
+    });
+    // The engine knows where a knob stands: in the middle at the start, or as a snapshot had it.
+    pots.forEach((p, i) => {
+      const o = seen[live.length + lamps.length + i];
+      p.text.textContent = stateText(o);
+      if (o.microvolts != null && !p.range.matches(":active")) p.range.value = Math.round(o.microvolts / 1000);
     });
     if (picked && names.at(-1) === full(picked.endpoint)) {
       const signal = picked.kind === "pad" || picked.kind === "dedicated";

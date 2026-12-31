@@ -1,6 +1,6 @@
 //! The browser session on the scripted double.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use sim_mcu::control::ControlError;
 use sim_wasm::board::BoardView;
 use sim_wasm::lab::{Lab, catalog, wide};
@@ -143,9 +143,9 @@ fn debugger_writes_need_confirmation() {
     let mut lab = demo();
     assert!(lab.write_memory(0, 0x4000_0000, &[1], false).is_err());
     assert!(lab.write_register(0, "r3", "5", false).is_err());
-    assert_eq!(lab.status()["changed"], false);
+    assert_eq!(lab.status()["flaws"], json!([]));
     lab.write_memory(0, 0x4000_0000, &[0xAA], true).unwrap();
-    assert_eq!(lab.status()["changed"], true);
+    assert_eq!(lab.status()["flaws"].as_array().map(Vec::len), Some(1));
     assert_eq!(lab.memory(0, 0x4000_0000, 16).unwrap()[0]["bytes"][0], 0xAA);
     lab.write_register(0, "r3", "0xFFFFFFFFFFFFFFFF", true)
         .unwrap();
@@ -154,7 +154,7 @@ fn debugger_writes_need_confirmation() {
     let mut strict = Lab::demo(true).unwrap();
     let refused = strict.write_memory(0, 0x4000_0000, &[1], true);
     assert!(matches!(refused, Err(ControlError::Strict { .. })));
-    assert_eq!(strict.status()["changed"], false);
+    assert_eq!(strict.status()["flaws"], json!([]));
 }
 
 /// Verifies WEB-008, WEB-011.
@@ -333,6 +333,19 @@ fn the_setup_takes_a_crystal_and_a_voltage() {
 
 const DEVKIT: &str = r#"{"board":"DEVKIT-MPC5744P-rev-E1","package":null,"fidelity":"InstructionTimed","strict":true}"#;
 
+/// What the page shows of a board before any program: the knob in the middle and no reset.
+#[test]
+fn a_board_starts_with_its_knob_in_the_middle() {
+    let setup = DEVKIT.replace('}', r#","watchdog":false}"#);
+    for setup in [DEVKIT, &setup] {
+        let lab = Lab::create(setup).unwrap();
+        let seen = lab.observe(&["dut.RV1".into()]).unwrap();
+        assert_eq!(seen[0]["microvolts"], "1650000");
+        assert_eq!(lab.status()["resets"], json!([]));
+        assert_eq!(lab.status()["strict"], true);
+    }
+}
+
 #[test]
 fn wrong_input_is_an_error_and_not_a_result() {
     assert!(matches!(
@@ -350,7 +363,7 @@ fn wrong_input_is_an_error_and_not_a_result() {
     let problems = lab.check_scenario("schema: 1\nnonsense: 2\n").unwrap();
     assert!(!problems.as_array().unwrap().is_empty());
     let text = std::fs::read_to_string("../../scenarios/blink5.yaml").unwrap();
-    assert_eq!(lab.check_scenario(&text).unwrap(), serde_json::json!([]));
+    assert_eq!(lab.check_scenario(&text).unwrap(), json!([]));
     let results = lab.run_scenario(&text).unwrap();
     assert_eq!(results[0]["verdict"], "error");
     let detail = results[0]["detail"].as_str().unwrap();

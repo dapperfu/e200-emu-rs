@@ -28,6 +28,8 @@ fn blink5_toggles_board_pins() {
     assert_eq!(b.run_until(ms(1000)).unwrap(), StopReason::TimeReached);
     assert_eq!(b.state(), SimState::Paused);
     assert!(b.qualifying());
+    let forms = b.coverage().instructions;
+    assert!(forms.iter().all(|(id, _)| id != "unknown"), "{forms:?}");
     let edges = b.edges(0, usize::MAX).edges;
     for (i, (pin, half)) in half_us.into_iter().enumerate() {
         let mine = edges.iter().filter(|e| e.channel == i as u32);
