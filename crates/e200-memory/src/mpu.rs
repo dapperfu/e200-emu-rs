@@ -185,9 +185,14 @@ impl Mpu {
         (e.lower..=e.upper).contains(&ea)
     }
 
+    /// Without protection every access is allowed, with no attributes.
+    pub fn enabled(&self) -> bool {
+        self.csr0 & MPUEN != 0
+    }
+
     /// Checks one access. The range is tested at its first and last byte.
     pub fn check(&self, a: MpuAccess) -> Result<MpuResult, &'static str> {
-        if self.csr0 & MPUEN == 0 {
+        if !self.enabled() {
             return Ok(MpuResult {
                 allowed: true,
                 ..Default::default()
