@@ -71,6 +71,6 @@ assertions:
   - {id: hazard-green-off, requirements: [ACC-005], level_throughout: {signal: dut.LED_GREEN, between: [9600ms, 11900ms], equals: high}}
 
   # Byte 0 bit 3 is the green LED. The four lowest bits of the reading are not compared.
-  - {id: can-idle, can_frames: {network: can0, id: 0x140, data: 08 00 00, mask: ff ff f0, between: [200ms, 500ms], count: {min: 2, max: 4}}}
+  - {id: can-idle, can_frames: {network: dut.CAN0, id: 0x140, data: 08 00 00, mask: ff ff f0, between: [200ms, 500ms], count: {min: 2, max: 4}}}
   # Mode 3, no lane change, a period of 500 or 501 ms. The flash count is not compared.
-  - {id: can-hazard, can_frames: {network: can0, id: 0x141, data: 03 00 01 f4 00, mask: ff ff ff f0 00, between: [9700ms, 11900ms], count: {min: 21, max: 23}, period: 100ms, tolerance: 2ms}}
+  - {id: can-hazard, can_frames: {network: dut.CAN0, id: 0x141, data: 03 00 01 f4 00, mask: ff ff ff f0 00, between: [9700ms, 11900ms], count: {min: 21, max: 23}, period: 100ms, tolerance: 2ms}}
