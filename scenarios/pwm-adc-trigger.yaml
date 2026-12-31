@@ -16,8 +16,7 @@
 #     2.4 V   2978  -130 -> 80  5 us
 #   The RM does not say how the ADC rounds. The tolerance is one code, one count.
 # - A new voltage is sampled in the next cycle and acts in the one after it. 300 us leave a cycle more.
-# - The PWM starts after the calibration of the ADC, about 30 ms. That time is known only from our own model
-#   (see ecm1.yaml). The checks need it to be below 45 ms.
+# - The PWM starts after the calibration of the ADC, about 30 ms (see ecm1.yaml). The checks need it to be below 45 ms.
 schema: 1
 name: pwm_adc_trigger
 description: The CTU triggers the ADC inside each PWM cycle, and the result sets the duty cycle.
