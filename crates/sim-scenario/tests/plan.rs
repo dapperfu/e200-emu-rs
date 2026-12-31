@@ -113,6 +113,7 @@ fn the_parser_names_the_place() {
 }
 
 /// Reference: Req: SCN-006, CFG-007, CFG-009, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-002.
 #[test]
 fn references_and_ranges_are_checked() {
     let stimulus = |text: &str, want: &str| refused(&format!("stimuli:\n  - {{{text}}}\n"), want);
