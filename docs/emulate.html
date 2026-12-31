@@ -48,7 +48,7 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
 <tr><th scope="row">needs another crystal</th><td><code>--crystal XOSC=20MHz</code></td></tr>
 <tr><th scope="row">relies on a watchdog that is off</th><td><code>--watchdog off</code>, as on a chip whose DCF record turns it off</td></tr>
 </tbody></table></div>
-<p><code>--json</code> prints a full report with every reset and its cause. <a href="https://dapperfu.github.io/e200-emu-rs/cli.html">Command line</a> describes all options.</p>
+<p><code>--json</code> prints a full report with every reset and its cause. <a href="cli.html">Command line</a> describes all options.</p>
 
 <h3 id="stops">When the run stops early</h3>
 <p>The simulator does not guess. If the firmware uses a register that has no model, the run ends with exit status 3 and a message like this one:</p>
@@ -72,7 +72,7 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
 <p>Then connect from another terminal:</p>
 <pre><code>lldb firmware.elf
 (lldb) gdb-remote 127.0.0.1:3333</code></pre>
-<p>Breakpoints and watchpoints have no limit in number, and they do not change the result of the run. The debugger can also read pins and break bits inside a core with <code>monitor</code> commands. A GDB needs support for PowerPC VLE. <a href="https://dapperfu.github.io/e200-emu-rs/debugging.html">Debugging</a> says which debuggers were tried.</p>
+<p>Breakpoints and watchpoints have no limit in number, and they do not change the result of the run. The debugger can also read pins and break bits inside a core with <code>monitor</code> commands. A GDB needs support for PowerPC VLE. <a href="debugging.html">Debugging</a> says which debuggers were tried.</p>
 
 <h2 id="can">Join a CAN bus on your computer</h2>
 <p>On Linux, a simulated CAN network can join a SocketCAN interface. Every tool that opens the same interface then talks to the firmware.</p>
@@ -84,7 +84,7 @@ dut.0 e200z4251n3, 15199638 instructions, pc 0x01003fb2 &lt;prvIdleTask+0x1a&gt;
 <thead><tr><th scope="col">Page</th><th scope="col">Shows</th><th scope="col">Start it</th></tr></thead>
 <tbody>
 <tr><th scope="row">DEVKIT-MPC5744P-SIL</th><td>The board with LEDs, buttons, potentiometer and CAN bus</td><td><a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/">Open it</a></td></tr>
-<tr><th scope="row">Browser laboratory</th><td>Pins, registers, disassembly, wiring, faults and a logic analyzer, for every board</td><td><a href="https://dapperfu.github.io/e200-emu-rs/browser-lab.html#build-and-open">Build it</a> from the repository</td></tr>
+<tr><th scope="row">Browser laboratory</th><td>Pins, registers, disassembly, wiring, faults and a logic analyzer, for every board</td><td><a href="browser-lab.html#build-and-open">Build it</a> from the repository</td></tr>
 </tbody></table></div>
 <p>Both run the simulator as WebAssembly inside the page. Your firmware is not sent anywhere.</p>
 
