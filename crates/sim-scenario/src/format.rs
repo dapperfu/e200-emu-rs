@@ -546,11 +546,10 @@ impl<'de> Deserialize<'de> for Count {
                 if r.min.is_none() && r.max.is_none() {
                     return Err(de::Error::custom("give min, max or both"));
                 }
-                let min = r.min.unwrap_or(0);
-                if r.max.is_some_and(|max| max < min) {
-                    return Err(de::Error::custom("max is below min"));
-                }
-                Ok(Count { min, max: r.max })
+                Ok(Count {
+                    min: r.min.unwrap_or(0),
+                    max: r.max,
+                })
             }
         }
         d.deserialize_any(V)

@@ -1,0 +1,70 @@
+# Uses every field of the format once. It is checked and planned, and never run.
+schema: 1
+name: all_fields
+description: Every field of the scenario format.
+devices:
+  dut:
+    device: MPC5744P
+    revision: "1"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P-rev-E1
+    jumpers: {J174: [3-5, 4-6]}
+    firmware:
+      path: dut.elf
+      sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+    boot: boot-header
+  peer:
+    device: MPC5744P
+    revision: "1"
+    firmware: {path: peer.elf}
+    boot: entry
+duration: 100ms
+timing: instruction-timed
+strict: false
+limits: {instructions: 1000000000, queued_events: 4096, captured_edges: 100000, guest_memory: 16777216}
+allow_unmodeled:
+  - {first: 0xFBC40000, last: 0xFBC43FFF, reason: the sine wave generator is not used}
+nets:
+  link: {connect: [dut.J1-5, peer.PA12]}
+  bus: {connect: [dut.PA0]}
+components:
+  door: {switch: {signal: bus, closes_to: low, pull: high}}
+  knob: {potentiometer: {signal: dut.PB10, low: 0V, high: 5V}}
+  pullup: {pull: {signal: link, to: high}}
+  rail: {source: {signal: dut.PB9, voltage: 1.2V}}
+stimuli:
+  - {id: start, at: 1ms, drive: {signal: dut.PA1, value: high, strength: weak, source: bench}}
+  - {at: 2ms, release: {signal: dut.PA1, source: bench}}
+  - {at: 3ms, periodic: {signal: dut.PA2, period: 1ms, high: 400us, count: 5, source: clock}}
+  - at: 10ms
+    waveform:
+      signal: dut.PA3
+      points: [{after: 0ms, value: low}, {after: 1ms, value: 2.5V}, {after: 2ms, value: release}]
+      repeat: {period: 5ms, count: 2}
+      source: wave
+  - {at: 20ms, press: {part: dut.SW1, for: 10ms}}
+  - {at: 21ms, press: {part: door}}
+  - {at: 22ms, open: {part: door}}
+  - {at: 23ms, turn: {part: dut.RV1, to: 50%}}
+  - at: 24ms
+    can: {network: can0, id: 0x18DAF110, extended: true, fd: true, remote: false, data: 01 02, repeat: {period: 10ms, count: 3}}
+  - {id: open wire, at: 30ms, fault: {disconnect: dut.PA5, until: 40ms}}
+  - {at: 31ms, fault: {short: [dut.PA6, dut.PA7]}}
+  - {at: 32ms, fault: {stuck_high: dut.PA8}}
+  - {at: 33ms, fault: {stuck_low: dut.PA9}}
+capture: [link, dut.LED_RED]
+assertions:
+  - {id: A1, requirements: [SYS-1, SYS-2], level_at: {signal: dut.PB9, at: 5ms, equals: 1.2V, tolerance: 1%}}
+  - {id: A2, level_throughout: {signal: dut.PB9, between: [5ms, 6ms], equals: 1.2V, tolerance: 10mV}}
+  - {id: A3, edge_count: {signal: link, between: [5ms, 6ms], edge: rising, count: {min: 1, max: 3}}}
+  - {id: A4, edge_order: {between: [5ms, 6ms], order: [{signal: link, edge: rising}, {signal: bus, edge: any}]}}
+  - {id: A5, no_edge: {signal: link, between: {from: 5ms, to: 6ms, include_end: true}, edge: falling}}
+  - {id: A6, pulse_width: {signal: link, between: [5ms, 6ms], level: high, equals: 10us, tolerance: 1us}}
+  - {id: A7, period: {signal: link, between: [5ms, 6ms], equals: 10us, tolerance: 1%}}
+  - {id: A8, frequency: {signal: link, between: [5ms, 6ms], equals: 100kHz, tolerance: 1kHz}}
+  - {id: A9, duty: {signal: link, between: [5ms, 6ms], equals: 40%, tolerance: 1%}}
+  - {id: A10, response: {after: {stimulus: start}, within: 1ms, not_before: 1us, signal: link, becomes: low, stays_until: 9ms}}
+  - {id: A11, response: {after: {time: 5ms}, within: 1ms, signal: link, edge: any}}
+  - {id: A12, response: {after: {edge: {signal: link, edge: rising, between: [5ms, 6ms]}}, within: 1ms, signal: bus, edge: rising}}
+  - {id: A13, never_together: {signals: [link, bus], level: high, between: [5ms, 6ms]}}
+  - {id: A14, can_frames: {network: can0, id: 0x120, extended: false, data: "0102", mask: "ff00", between: [5ms, 50ms], count: 4, period: 10ms, tolerance: 5%}}

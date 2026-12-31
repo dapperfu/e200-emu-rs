@@ -109,8 +109,12 @@ fn read<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ScenarioError> 
         let position = e.location().map(|l| (l.line(), l.column()));
         let full = e.to_string();
         // The position is reported on its own.
-        let prefix = position.map(|(l, c)| format!("error: line {l} column {c}: "));
-        let message = prefix.and_then(|p| full.strip_prefix(&p).map(str::to_owned));
+        let message = position.map(|(l, c)| {
+            let message = full.strip_prefix(&format!("error: line {l} column {c}: "));
+            let message = message.unwrap_or(&full);
+            let place = format!(" at line {l}, column {c}");
+            message.strip_suffix(&place).unwrap_or(message).to_owned()
+        });
         ScenarioError {
             position,
             path: String::new(),
@@ -913,6 +917,7 @@ impl<'a> Planner<'a> {
             }
             Check::EdgeCount(c) => {
                 self.observed(&mut c.signal);
+                self.count(c.count);
                 self.interval(&c.between);
             }
             Check::EdgeOrder(c) => {
@@ -961,6 +966,12 @@ impl<'a> Planner<'a> {
                 }
             }
             Check::CanFrames(c) => self.can_frames(c, path),
+        }
+    }
+
+    fn count(&mut self, c: Count) {
+        if c.max.is_some_and(|max| max < c.min) {
+            self.fail("max is below min");
         }
     }
 
@@ -1030,6 +1041,8 @@ impl<'a> Planner<'a> {
             self.above_zero(p.0);
         }
         let default = Count { min: 1, max: None };
-        c.count = Some(self.choose(&format!("{path}.count"), c.count, default));
+        let count = self.choose(&format!("{path}.count"), c.count, default);
+        self.count(count);
+        c.count = Some(count);
     }
 }
