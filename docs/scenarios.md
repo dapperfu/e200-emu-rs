@@ -138,7 +138,7 @@ Each entry has `id`, optionally `requirements` (a list of identifiers), and one 
 
 The report lists all resets under `resets`, whether checked or not.
 
-`equals` for a level is `low`, `high`, `high-z` or a voltage. Unknown cannot be expected.
+`equals` for a level is `low`, `high`, `high-z` or a voltage. For an LED of a board, such as `dut.LED_RED`, it can also be `lit` or `dark`, from the level and the polarity in the board definition. An LED without a driver is dark. With an unknown or analog level it is neither, and the assertion is inconclusive. `becomes` takes the same values except a voltage. Unknown cannot be expected.
 
 `tolerance` is a percentage of the expected value or an absolute value with a unit. It is always required, except for a digital level. For `duty` it is in percentage points: `40%` with `1%` allows 39 % to 41 %. Tolerances belong to the test. They say nothing about the timing of the MCU.
 
