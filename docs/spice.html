@@ -25,7 +25,8 @@
 <p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>.</p>
 <p><strong>The results are estimates.</strong> The wiring comes from the schematic and most values from data sheets, but nothing was measured on a board.</p>
 <h2 id="run">Run it</h2>
-<pre><code>cargo run --release -p sim-spice -- firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --time 1s --turn 200ms=25</code></pre>
+<p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> after v0.1.0. In a clone, replace it with <code>cargo run --release -p sim-spice --</code>.</p>
+<pre><code>e200-spice firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --time 1s --turn 200ms=25</code></pre>
 <pre><code>LED          now        average
 LED_RED      0.000 mA   0.000 mA
 LED_GREEN    0.000 mA   0.542 mA
@@ -62,7 +63,6 @@ RV1 at 25 %: 0.8250 V of 3.3 V at PE12</code></pre>
 <li>Only the DEVKIT-MPC5744P has a netlist. The supply is ideal and the temperature is 27 C.</li>
 <li>The LEDs vary from part to part. The data sheet allows up to 4.0 V at 20 mA for green and blue, and such a part is darker on 3.3 V.</li>
 <li>The buttons, the CAN and LIN transceivers and the other pins are not in the circuit.</li>
-<li><code>e200-spice</code> is not in the release packages, because the sparse solver of <code>spice-rs</code> has parts under the LGPL.</li>
 </ul>
 </main>
 <footer>
