@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How fast e200-rs is</title>
+<meta name="description" content="Measured speed of e200-rs: against QEMU at full speed, in steps and on busy code, before and after optimization, and as WebAssembly.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html" aria-current="page">Speed</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<h1>Faster for tests, slower for busy code</h1>
+<p class="lead">A test stops often to look at a pin, and firmware spends most of its time waiting. e200-rs is faster than our QEMU fork at both. When the core is really busy, QEMU is about 28 times faster.</p>
+<p>All programs ran on one laptop on 2026-12-31. The comparison uses the example Hello_World_FreeRTOS, which mostly waits. The QEMU bars use <code>shift=3</code>, its setting closest to the instruction rate of e200-rs. <a href="qemu-benchmark.html">The benchmark report</a> has both settings, the ranges and the method.</p>
+
+<h2 id="steps">Stepping and reading a pin</h2>
+<p>This is what a test script does all the time: advance a little, read a pin, decide.</p>
+<figure class="bars">
+<figcaption>Time for one step and one LED reading, in microseconds. Shorter is better.</figcaption>
+<dl>
+<dt>1 instruction, e200-rs</dt><dd style="--w:9%">19.2</dd>
+<dt>QEMU</dt><dd class="q" style="--w:19.8%">42.2</dd>
+<dt class="gap">100 µs, e200-rs</dt><dd class="gap" style="--w:11.3%">24.0</dd>
+<dt>QEMU</dt><dd class="q" style="--w:28.1%">59.9</dd>
+<dt class="gap">1 ms, e200-rs</dt><dd class="gap" style="--w:16.2%">34.4</dd>
+<dt>QEMU</dt><dd class="q" style="--w:100%">213</dd>
+</dl>
+</figure>
+<p>With steps of 1 ms, e200-rs runs 29 times faster than real time, and QEMU 4.7 times. Over the GDB protocol, e200-rs made 81,000 steps per second with an LED reading, and QEMU 25,400.</p>
+
+<h2 id="full">Running without a stop</h2>
+<figure class="bars">
+<figcaption>Time to run 10 simulated seconds, in seconds. Shorter is better.</figcaption>
+<dl>
+<dt>e200-rs</dt><dd style="--w:10%">0.18</dd>
+<dt>QEMU</dt><dd class="q" style="--w:100%">1.83</dd>
+</dl>
+</figure>
+<p>e200-rs wins here only because it skips idle loops. When a round of a loop changes nothing, the simulator jumps to the next event. Results, instruction counts and times stay the same. With <code>shift=4</code>, where QEMU executes half as many instructions, it needs 0.92 s.</p>
+
+<h2 id="busy">Executing every instruction</h2>
+<figure class="bars">
+<figcaption>Million instructions per second when nothing is skipped. Longer is better.</figcaption>
+<dl>
+<dt>e200-rs</dt><dd style="--w:3.5%">24</dd>
+<dt>QEMU</dt><dd class="q" style="--w:100%">680</dd>
+</dl>
+</figure>
+<p>QEMU translates the program into machine code of the computer. e200-rs interprets each instruction, which keeps it simple, exact in time and able to run in a browser. Firmware that computes all the time therefore runs slower than on the chip. If that is your case, QEMU is the better tool.</p>
+
+<h2 id="before">What optimization has gained so far</h2>
+<p>The first complete version was much slower. These scenarios now finish in a fraction of the time, with reports that are equal to the byte.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Scenario</th><th scope="col" class="n">First version</th><th scope="col" class="n">Now</th><th scope="col" class="n">Faster</th></tr></thead>
+<tbody>
+<tr><th scope="row">hello-world-pll-interrupt</th><td class="n">39.9 s</td><td class="n">0.06 s</td><td class="n">665 times</td></tr>
+<tr><th scope="row">xbic-dma</th><td class="n">24.3 s</td><td class="n">0.12 s</td><td class="n">203 times</td></tr>
+<tr><th scope="row">fault-manager</th><td class="n">35.4 s</td><td class="n">2.3 s</td><td class="n">15 times</td></tr>
+<tr><th scope="row">turn-signal</th><td class="n">over 55 s</td><td class="n">5.3 s</td><td class="n">over 10 times</td></tr>
+<tr><th scope="row">blink5</th><td class="n">5.8 s</td><td class="n">1.9 s</td><td class="n">3.1 times</td></tr>
+<tr><th scope="row">fccu-fault-reaction</th><td class="n">13.8 s</td><td class="n">8.0 s</td><td class="n">1.7 times</td></tr>
+<tr><th scope="row">mpc5748g-emios</th><td class="n">6.3 s</td><td class="n">4.3 s</td><td class="n">1.5 times</td></tr>
+</tbody></table></div>
+<p>The big gains come from loops that wait for a register, a counter or another core. The simulator now works out when such a loop ends and jumps there. Without any skipping, the gain is smaller: Blink5 went from 19 to 25 million instructions per second.</p>
+<p>All 39 scenarios of that day ran in 10 s on 8 processors. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/docs/performance.md">Performance</a> lists every table, also what gained nothing.</p>
+
+<h2 id="wasm">In the browser</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Scenario</th><th scope="col" class="n">Native</th><th scope="col" class="n">WebAssembly</th></tr></thead>
+<tbody>
+<tr><th scope="row">blink5</th><td class="n">1.7 s</td><td class="n">2.8 s</td></tr>
+<tr><th scope="row">mpc5748g-emios</th><td class="n">3.6 s</td><td class="n">7.3 s</td></tr>
+<tr><th scope="row">fccu-fault-reaction</th><td class="n">7.1 s</td><td class="n">11.0 s</td></tr>
+<tr><th scope="row">ecm1</th><td class="n">0.24 s</td><td class="n">0.42 s</td></tr>
+</tbody></table></div>
+<p>WebAssembly was measured in Node.js with the same engine that the web page loads.</p>
+
+<h2 id="limits">How far to trust these numbers</h2>
+<ul>
+<li>They come from one computer, on battery for the comparison with QEMU. Yours will give others.</li>
+<li>The comparison uses one program that mostly waits. A busy program shifts it toward QEMU.</li>
+<li>The commands to repeat it are in <a href="qemu-benchmark.html#repeat-it">the report</a>.</li>
+</ul>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>

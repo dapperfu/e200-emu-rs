@@ -19,7 +19,7 @@ Prompt: on the README and GitHub Pages do a full writeup of why a cleanroom impl
 - [x] Write `docs/why.html`
 - [x] Write `docs/emulate.html`
 - [x] Write `docs/sil.html`
-- [ ] Write `docs/speed.html`
+- [x] Write `docs/speed.html`
 - [ ] Put `docs/qemu-benchmark.html` on the shared stylesheet
 - [ ] Add the reasons and the speed to the README
 - [ ] Check links and layout, also at the width of a phone
