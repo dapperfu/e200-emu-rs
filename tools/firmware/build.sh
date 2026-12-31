@@ -15,7 +15,9 @@ out=$root/target/firmware
 llvm=${LLVM_DIR:-$HOME/.platformio/packages/toolchain-powerpc-e200-vle}
 ewl_repo=${EWL_REPO:-$examples/third_party/e200_ewl2}
 [ $# -gt 0 ] || set -- basics/Hello_World basics/Hello_World_PLL_Interrupt \
-  basics/Hello_World_FreeRTOS basics/HeartBeatCAN llvm-ir/RGB_LED_Blink
+  basics/Hello_World_FreeRTOS basics/HeartBeatCAN llvm-ir/RGB_LED_Blink \
+  safety/FLASH_ECC_Error_Injection_MPC5744P safety/FCCU_MPC5744P \
+  safety/SIUL_RegisterProtection_MPC5744P
 
 [ -e "$examples/.git" ] || { echo "submodule is not checked out: $examples" >&2; exit 2; }
 [ -x "$llvm/bin/clang" ] || { echo "no clang in $llvm, set LLVM_DIR" >&2; exit 2; }
