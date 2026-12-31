@@ -209,6 +209,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **TIME-021** : The CSCI shall expose virtual time, per-core instruction count and pending-event status to the harness.
 - **TIME-022** : The CSCI shall support explicit termination limits on simulated time, instructions and queued events.
 - **TIME-023** : The CSCI shall keep virtual time from getting ahead of the wall clock in the wall-clock run mode, without changing guest results, and shall report the time by which a run fell behind.
+- **TIME-024** : The CSCI shall give the same results with and without skipped idle loops while the lockstep comparison is on.
 
 #### 3.2.6 Pad cells, pin multiplexing and electrical nets
 
@@ -284,6 +285,8 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **MCU-031** : The CSCI shall model FCCU fault collection, status, clearing and documented configured reactions where applicable.
 - **MCU-032** : The CSCI shall identify every unimplemented peripheral, register field and behavior in the capability manifest.
 - **MCU-033** : The CSCI shall do not report successful execution of unsupported peripheral operations in Strict SIL mode.
+- **MCU-034** : The CSCI shall run the MPC5744P checker core a configurable number of core clock cycles behind core 0 on the recorded inputs of core 0, and compare every bus access, acknowledged interrupt and run state that leaves the two cores.
+- **MCU-035** : The CSCI shall report a mismatch between the two cores to the FCCU as NCF[11] or NCF[12] and a disabled checker as NCF[45], and shall show the state of the checker in RCCU_STAT and SSCM_UOPS.
 
 #### 3.2.8 Board and distributed system simulation
 
@@ -351,6 +354,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **SCN-020** : The CSCI shall provide JUnit-compatible scenario results for continuous integration.
 - **SCN-021** : The CSCI shall expose instruction and peripheral coverage independently of trace enablement.
 - **SCN-022** : The CSCI shall ensure optional trace collection does not change simulation outcomes.
+- **SCN-023** : The CSCI shall accept core faults as scenario stimuli and check their outcome and detection latency in assertions.
 
 #### 3.2.11 Snapshot, restoration and deterministic replay
 
@@ -430,6 +434,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **SIL-026** : The CSCI shall ensure invalid requests do not partially mutate simulation state unless the protocol explicitly reports committed actions.
 - **SIL-027** : The CSCI shall serialize concurrent mutating requests in a documented deterministic order.
 - **SIL-028** : The CSCI shall document compatibility and migration behavior for the existing qemu-eabivle-sil lockstep, OBSERVE, EDGE_BATCH and WAVE workflow.
+- **SIL-029** : The CSCI shall support core faults through FAULT, and report the lockstep state and the outcome of each core fault through READY.
 
 #### 3.3.3 IF-API: Rust and WebAssembly bindings
 
@@ -466,6 +471,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **DBG-003** : The CSCI shall report stop reason and selected thread/core identifiers accurately.
 - **DBG-004** : The CSCI shall reject unsupported debugger operations explicitly.
 - **DBG-005** : The CSCI shall restrict state-changing debugger operations according to Strict SIL policy.
+- **DBG-006** : The CSCI shall offer core fault injection and the lockstep state through GDB monitor commands.
 
 #### 3.3.6 IF-NET: Native communications
 
@@ -553,6 +559,7 @@ Section 3 contains normative requirements. Each requirement has a unique identif
 - **SAFE-009** : The CSCI shall prevent a failed, interrupted, resource-limited or incomplete test from being reported as passed.
 - **SAFE-010** : The CSCI shall identify qualified scope and limitations of all safety-related simulation evidence.
 - **SAFE-011** : The CSCI shall do not claim ISO 26262 tool qualification, ASIL compliance or equivalence to HIL without separate supporting evidence.
+- **SAFE-012** : The CSCI shall inject faults into the registers and bus signals of the main or the checker core on request, keep them apart from debugger writes, and list each with its outcome in the evidence of a run.
 
 ### 3.8 Security and privacy requirements
 
@@ -787,16 +794,16 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 |---|---|---|
 | ARCH-001 | P1 | ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, INT-001 to INT-010, DATA-001 to DATA-010, SEC-001 to SEC-009, SW-001 to SW-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, PREC-001 to PREC-005 |
 | ARCH-002 | P2 | WEB-001 to WEB-015, IFID-001 to IFID-003, API-001 to API-006, CLI-001 to CLI-010, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, SEC-001 to SEC-009, ENV-001 to ENV-006, HW-001 to HW-003, RES-001 to RES-006, SW-001 to SW-006, COMM-001 to COMM-005, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, PKG-001 to PKG-008 |
-| ARCH-003 | P3 | MODE-001 to MODE-013, TIME-001 to TIME-023, SIL-001 to SIL-028 |
-| ARCH-004 | P3 | TIME-001 to TIME-023, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, API-001 to API-006, NET-001 to NET-012, DATA-001 to DATA-010, COMM-001 to COMM-005, QUAL-001 to QUAL-019, VFY-001 to VFY-009, PREC-001 to PREC-005 |
-| ARCH-005 | P4 | PAD-001 to PAD-032, BOARD-001 to BOARD-015, SCN-001 to SCN-022, WEB-001 to WEB-015, IFID-001 to IFID-003, SIL-001 to SIL-028, API-001 to API-006, DATA-001 to DATA-010, CFG-001 to CFG-009, USER-001 to USER-004, TRAIN-001 to TRAIN-005 |
-| ARCH-006 | P4 | PAD-001 to PAD-032, MCU-001 to MCU-033, BOARD-001 to BOARD-015, SCN-001 to SCN-022, WEB-001 to WEB-015, SIL-001 to SIL-028, INT-001 to INT-010, SAFE-001 to SAFE-011, IMPL-001 to IMPL-018, ACC-001 to ACC-012 |
-| ARCH-007 | P4 | PAD-001 to PAD-032, FW-001 to FW-015, SCN-001 to SCN-022, IFID-001 to IFID-003, SIL-001 to SIL-028, API-001 to API-006, DBG-001 to DBG-005, SAFE-001 to SAFE-011, ACC-001 to ACC-012, PREC-001 to PREC-005 |
+| ARCH-003 | P3 | MODE-001 to MODE-013, TIME-001 to TIME-024, SIL-001 to SIL-029 |
+| ARCH-004 | P3 | TIME-001 to TIME-024, SCN-001 to SCN-023, SNAP-001 to SNAP-011, SIL-001 to SIL-029, API-001 to API-006, NET-001 to NET-012, DATA-001 to DATA-010, COMM-001 to COMM-005, QUAL-001 to QUAL-019, VFY-001 to VFY-009, PREC-001 to PREC-005 |
+| ARCH-005 | P4 | PAD-001 to PAD-032, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-015, IFID-001 to IFID-003, SIL-001 to SIL-029, API-001 to API-006, DATA-001 to DATA-010, CFG-001 to CFG-009, USER-001 to USER-004, TRAIN-001 to TRAIN-005 |
+| ARCH-006 | P4 | PAD-001 to PAD-032, MCU-001 to MCU-035, BOARD-001 to BOARD-015, SCN-001 to SCN-023, WEB-001 to WEB-015, SIL-001 to SIL-029, INT-001 to INT-010, SAFE-001 to SAFE-012, IMPL-001 to IMPL-018, ACC-001 to ACC-012 |
+| ARCH-007 | P4 | PAD-001 to PAD-032, FW-001 to FW-015, SCN-001 to SCN-023, IFID-001 to IFID-003, SIL-001 to SIL-029, API-001 to API-006, DBG-001 to DBG-006, SAFE-001 to SAFE-012, ACC-001 to ACC-012, PREC-001 to PREC-005 |
 | ARCH-008 | P5 | ISA-001 to ISA-029, CPU-001 to CPU-030, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, LOG-001 to LOG-006, VFY-001 to VFY-009, PKG-001 to PKG-008, PREC-001 to PREC-005 |
-| ARCH-009 | P5 | MODE-001 to MODE-013, ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, PAD-001 to PAD-032, MCU-001 to MCU-033, FW-001 to FW-015, CLI-001 to CLI-010, CFG-001 to CFG-009, SAFE-001 to SAFE-011, SEC-001 to SEC-009, RES-001 to RES-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, USER-001 to USER-004, VFY-001 to VFY-009, PREC-001 to PREC-005 |
-| ARCH-010 | P3 | TIME-001 to TIME-023, SCN-001 to SCN-022, SNAP-001 to SNAP-011, SIL-001 to SIL-028, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, LOG-001 to LOG-006 |
-| ARCH-011 | P6 | TIME-001 to TIME-023, BOARD-001 to BOARD-015, SNAP-001 to SNAP-011, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, COMM-001 to COMM-005 |
-| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-033, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-015, IFID-001 to IFID-003, CLI-001 to CLI-010, DBG-001 to DBG-005, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
+| ARCH-009 | P5 | MODE-001 to MODE-013, ISA-001 to ISA-029, CPU-001 to CPU-030, MEM-001 to MEM-016, PAD-001 to PAD-032, MCU-001 to MCU-035, FW-001 to FW-015, CLI-001 to CLI-010, CFG-001 to CFG-009, SAFE-001 to SAFE-012, SEC-001 to SEC-009, RES-001 to RES-006, QUAL-001 to QUAL-019, IMPL-001 to IMPL-018, USER-001 to USER-004, VFY-001 to VFY-009, PREC-001 to PREC-005 |
+| ARCH-010 | P3 | TIME-001 to TIME-024, SCN-001 to SCN-023, SNAP-001 to SNAP-011, SIL-001 to SIL-029, FILE-001 to FILE-005, DATA-001 to DATA-010, QUAL-001 to QUAL-019, LOG-001 to LOG-006 |
+| ARCH-011 | P6 | TIME-001 to TIME-024, BOARD-001 to BOARD-015, SNAP-001 to SNAP-011, NET-001 to NET-012, INT-001 to INT-010, CFG-001 to CFG-009, COMM-001 to COMM-005 |
+| ARCH-012 | P7 | CPU-001 to CPU-030, MEM-001 to MEM-016, MCU-001 to MCU-035, BOARD-001 to BOARD-015, FW-001 to FW-015, WEB-001 to WEB-015, IFID-001 to IFID-003, CLI-001 to CLI-010, DBG-001 to DBG-006, FILE-001 to FILE-005, SW-001 to SW-006, TRAIN-001 to TRAIN-005, ACC-001 to ACC-012, VFY-001 to VFY-009, PKG-001 to PKG-008 |
 
 ### 5.2 Reverse stakeholder traceability
 
@@ -819,25 +826,25 @@ The requirement group annotations in Section 3 establish child-to-parent traceab
 | ISA-001 to ISA-029 | I,T | All |
 | CPU-001 to CPU-030 | T | Execution |
 | MEM-001 to MEM-016 | T | Execution |
-| TIME-001 to TIME-023 | T,A | Execution |
+| TIME-001 to TIME-024 | T,A | Execution |
 | PAD-001 to PAD-032 | T | Execution |
-| MCU-001 to MCU-033 | I,T | All |
+| MCU-001 to MCU-035 | I,T | All |
 | BOARD-001 to BOARD-015 | T,I | All |
 | FW-001 to FW-015 | T | All |
-| SCN-001 to SCN-022 | T | All |
+| SCN-001 to SCN-023 | T | All |
 | SNAP-001 to SNAP-011 | T | All |
 | WEB-001 to WEB-015 | D,T | All |
 | IFID-001 to IFID-003 | I | All |
-| SIL-001 to SIL-028 | T,I | All |
+| SIL-001 to SIL-029 | T,I | All |
 | API-001 to API-006 | T,I | All |
 | CLI-001 to CLI-010 | D,T | All |
-| DBG-001 to DBG-005 | T | Debug |
+| DBG-001 to DBG-006 | T | Debug |
 | NET-001 to NET-012 | T | All |
 | FILE-001 to FILE-005 | I,T | All |
 | INT-001 to INT-010 | I,T | All |
 | DATA-001 to DATA-010 | I,T | All |
 | CFG-001 to CFG-009 | T,I | All |
-| SAFE-001 to SAFE-011 | T,I | All |
+| SAFE-001 to SAFE-012 | T,I | All |
 | SEC-001 to SEC-009 | T,I | All |
 | ENV-001 to ENV-006 | T,D | All |
 | HW-001 to HW-003 | I,D | All |
@@ -918,6 +925,6 @@ Cycle-accurate mode is separately conditional on a qualified timing model; the i
 | TBD-05 | Approved performance, memory and throughput acceptance limits and reference host | Quantitative resource qualification |
 | TBD-06 | Frozen ELF artifacts, firmware configuration, expected behavior and tolerances | Acceptance workload qualification |
 | TBD-07 | Exact protocol schema and compatibility baseline; supported external standard revisions | External interface qualification |
-| TBD-08 | Approved scope of checker, ECC, analog, low-power and cycle-accurate models | Capability and fidelity claims |
+| TBD-08 | Approved scope of ECC, analog, low-power and cycle-accurate models | Capability and fidelity claims |
 
 This baseline requires complete opcode coverage by reference and inventory, but does not enumerate individual opcode-specific bit fields or invent timing values. Those are unresolved source-controlled inputs. The new derived requirements, staged allocations and verification methods are proposed for review; the original architecture's twelve ARCH identifiers are retained.

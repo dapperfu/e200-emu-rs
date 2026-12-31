@@ -110,7 +110,7 @@ MCU-005 stays. TBD-08, the scope of the checker, is settled by the answers below
 Each edit is its own commit. Requirements come before code.
 
 - [x] Save this plan
-- [ ] Add the requirements above to `reqs/e200-sim-SRS.md`, and settle TBD-08
+- [x] Add the requirements above to `reqs/e200-sim-SRS.md`, and settle TBD-08
 - [ ] Record and replay with a delay in cycles, in `lockstep.rs`, with unit tests for each kind of mismatch
 - [ ] Connect it to the run loop in `mcu.rs`: sleep, clock changes, resets, breakpoints and debugger writes
 - [ ] Store checker and queue in snapshots. Raise the snapshot version from 12 to 13 and update `reqs/snapshot-layout.txt`
