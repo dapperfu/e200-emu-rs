@@ -1,0 +1,297 @@
+# DEVKIT-MPC5744P E1. Format: docs/definitions.md.
+schema = 1
+name = "DEVKIT-MPC5744P"
+revision = "E1"
+device = "MPC5744P"
+package = "MPC5744P-LQFP144"
+missing = [
+  "The board has no Ethernet PHY.",
+  "The system basis chip is listed only by its CAN, LIN and SPI pins. Its supplies, watchdog and fail-safe outputs are not described.",
+  "Direction control of the level translators on J1 is not described.",
+]
+
+[source]
+connector = "DEVKIT-MPC5744P schematic SCH-29333 Rev E1, sheets 5, 9 and 10"
+component = "DEVKIT-MPC5744P schematic SCH-29333 Rev E1, sheets 5 to 11"
+
+[[jumper]]
+name = "J19"
+default = ["1-2"]
+note = "Selects the ADC reference and the top of RV1: 3.3 V as delivered, 5 V as the option."
+
+[[jumper]]
+name = "J174"
+default = ["1-3", "2-4"]
+note = "PB0 and PB1 go to the CAN transceiver, not to J6."
+
+[[jumper]]
+name = "J175"
+default = ["1-3", "2-4"]
+note = "PD9 and PD12 go to the LIN transceiver, not to J3."
+
+[[jumper]]
+name = "J176"
+default = ["5-7", "6-8"]
+note = "PD0 and PD1 go to the FlexRay A transceiver, not to J6 and J2."
+
+[[jumper]]
+name = "J178"
+default = ["5-7", "6-8"]
+note = "PD2 and PD3 go to the FlexRay B transceiver, not to J2."
+
+[[jumper]]
+name = "J180"
+default = ["5-7", "6-8"]
+note = "PC15 and PD4 go to the FlexRay transceivers, not to J2."
+
+[[jumper]]
+name = "J173"
+note = "Would join the interrupt and reset outputs of the system basis chip to the MCU."
+
+[[connector]]
+name = "J1"
+note = "The odd pins pass through level translators."
+[connector.pin]
+1 = { pad = "PA11" }
+2 = { pad = "PA3" }
+3 = { pad = "PA10" }
+4 = { pad = "PA4" }
+5 = { pad = "PD10" }
+6 = { pad = "PA5" }
+7 = { pad = "PD11" }
+8 = { pad = "PA6" }
+9 = { pad = "PF0" }
+10 = { pad = "PA7" }
+11 = { pad = "PD14" }
+12 = { pad = "PA8" }
+13 = { pad = "PG3" }
+14 = { pad = "PE7" }
+15 = { pad = "PG4" }
+16 = { pad = "PB6" }
+
+[[connector]]
+name = "J2"
+note = "R81 is not fitted, so pin 15 does not reach the ADC reference."
+open = { 1 = "J178", 8 = "J178", 10 = "J180", 12 = "J176", 14 = "J180" }
+[connector.pin]
+1 = { pad = "PD2" }
+2 = { pad = "PC10" }
+3 = { pad = "PG7" }
+4 = { pad = "PC14" }
+5 = { pad = "PE15" }
+6 = { pad = "PE11" }
+7 = { pad = "PC6" }
+8 = { pad = "PD3" }
+9 = { pad = "PC7" }
+10 = { pad = "PD4" }
+11 = { pad = "PC5" }
+12 = { pad = "PD1" }
+13 = { ground = "GND" }
+14 = { pad = "PC15" }
+15 = { supply = "VDD_AREF" }
+16 = { unconnected = "N/C" }
+17 = { pad = "PG8" }
+18 = { unconnected = "N/C" }
+19 = { pad = "PA13" }
+20 = { unconnected = "N/C" }
+
+[[connector]]
+name = "J3"
+open = { 2 = "J175", 4 = "J175" }
+[connector.pin]
+1 = { supply = "EXT_HV_PWR" }
+2 = { pad = "PD12" }
+3 = { supply = "EXT_LV_PWR" }
+4 = { pad = "PD9" }
+5 = { dedicated = "RESET_B" }
+6 = { pad = "PJ8" }
+7 = { supply = "3V3_SR2" }
+8 = { pad = "PE13" }
+9 = { supply = "5V0_SR1" }
+10 = { pad = "PE14" }
+11 = { ground = "GND" }
+12 = { pad = "PE10" }
+13 = { ground = "GND" }
+14 = { pad = "PF14" }
+15 = { supply = "EXT_HV_PWR" }
+16 = { pad = "PF15" }
+
+[[connector]]
+name = "J4"
+[connector.pin]
+1 = { pad = "PB8" }
+2 = { pad = "PE0" }
+3 = { pad = "PB12" }
+4 = { pad = "PE6" }
+5 = { pad = "PB9" }
+6 = { pad = "PG2" }
+7 = { pad = "PB10" }
+8 = { pad = "PE2" }
+9 = { pad = "PB11" }
+10 = { pad = "PE9" }
+11 = { pad = "PB7" }
+12 = { pad = "PG5" }
+13 = { pad = "PB13" }
+14 = { pad = "PG6" }
+15 = { pad = "PB15" }
+16 = { pad = "PJ9" }
+
+[[connector]]
+name = "J5"
+[connector.pin]
+1 = { pad = "PA0" }
+2 = { pad = "PD5" }
+3 = { pad = "PA1" }
+4 = { pad = "PD6" }
+5 = { pad = "PA2" }
+6 = { pad = "PD7" }
+7 = { pad = "PC0" }
+8 = { pad = "PD8" }
+9 = { pad = "PF3" }
+10 = { supply = "3V3_SR2" }
+11 = { pad = "PG11" }
+12 = { ground = "GND" }
+13 = { pad = "PA15" }
+14 = { pad = "PC1" }
+15 = { pad = "PA14" }
+16 = { pad = "PE4" }
+17 = { pad = "PE5" }
+18 = { pad = "PC2" }
+19 = { pad = "PG10" }
+20 = { pad = "PB14" }
+
+[[connector]]
+name = "J6"
+open = { 9 = "J176", 13 = "J174", 15 = "J174" }
+[connector.pin]
+1 = { pad = "PF4" }
+2 = { pad = "PF5" }
+3 = { pad = "PF6" }
+4 = { pad = "PF7" }
+5 = { pad = "PF8" }
+6 = { unconnected = "N/C" }
+7 = { pad = "PF9" }
+8 = { unconnected = "N/C" }
+9 = { pad = "PD0" }
+10 = { supply = "3V3_SR2" }
+11 = { pad = "PG9" }
+12 = { ground = "GND" }
+13 = { pad = "PB1" }
+14 = { unconnected = "N/C" }
+15 = { pad = "PB0" }
+16 = { unconnected = "N/C" }
+17 = { pad = "PA9" }
+18 = { pad = "PF10" }
+19 = { pad = "PA12" }
+20 = { pad = "PF11" }
+
+[[connector]]
+name = "P110"
+note = "LIN bus. The bus signals are not MCU signals."
+[connector.pin]
+1 = { ground = "GND" }
+2 = { ground = "GND" }
+3 = { supply = "VSUP3" }
+4 = { unconnected = "LIN" }
+
+[[connector]]
+name = "P111"
+note = "CAN bus. The bus signals are not MCU signals."
+[connector.pin]
+1 = { unconnected = "CANH" }
+2 = { unconnected = "CANL" }
+3 = { unconnected = "N/C" }
+4 = { ground = "GND" }
+
+[[led]]
+name = "LED_RED"
+designator = "D7"
+pad = "PC11"
+color = "red"
+active = "low"
+
+[[led]]
+name = "LED_GREEN"
+designator = "D7"
+pad = "PC12"
+color = "green"
+active = "low"
+
+[[led]]
+name = "LED_BLUE"
+designator = "D7"
+pad = "PC13"
+color = "blue"
+active = "low"
+
+[[switch]]
+name = "SW1"
+pad = "PF12"
+active = "high"
+pull = "down"
+pull_ohms = 10000
+
+[[switch]]
+name = "SW2"
+pad = "PF13"
+active = "high"
+pull = "down"
+pull_ohms = 10000
+
+[[potentiometer]]
+name = "RV1"
+pad = "PE12"
+module = "ADC_1"
+channel = 6
+ohms = 5000
+low_mv = 0
+high_mv = 3300
+
+[[crystal]]
+name = "Y1"
+hz = 40000000
+clock = "XOSC"
+
+[[can]]
+name = "CAN0"
+part = "MC33FS6522LAE"
+module = "CAN_0"
+tx = "PB0"
+rx = "PB1"
+connector = "P111"
+termination_ohms = 121
+note = "Two 60.4 ohm resistors with a centre tap."
+
+[[lin]]
+name = "LIN1"
+part = "MC33FS6522LAE"
+module = "LINFLEXD_1"
+tx = "PD9"
+rx = "PD12"
+connector = "P110"
+
+[[uart]]
+name = "OPENSDA"
+part = "OpenSDA virtual serial port"
+module = "LINFLEXD_0"
+tx = "PB2"
+rx = "PB3"
+
+[[part]]
+name = "SBC"
+part = "MC33FS6522LAE"
+module = "DSPI_0"
+pin = { CS = "PC4", SCLK = "PC5", MOSI = "PC6", MISO = "PC7" }
+note = "System basis chip. Its MUX_OUT drives PB14."
+
+[[part]]
+name = "FLEXRAY_A"
+part = "TJA1081B"
+module = "FLEXRAY_0"
+pin = { TXD = "PD0", TXEN = "PC15", RXD = "PD1" }
+
+[[part]]
+name = "FLEXRAY_B"
+part = "TJA1081B"
+module = "FLEXRAY_0"
+pin = { TXD = "PD3", TXEN = "PD4", RXD = "PD2" }
