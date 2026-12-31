@@ -1293,6 +1293,15 @@
       ],
       "type": "object"
     },
+    "Led": {
+      "description": "Whether an LED of a board shines. `unknown` for an unknown or analog level, and when\ndrivers contend.",
+      "enum": [
+        "on",
+        "off",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "LimitsResult": {
       "additionalProperties": false,
       "properties": {
@@ -1380,6 +1389,17 @@
         },
         "endpoint": {
           "type": "string"
+        },
+        "led": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Led"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present for an endpoint that names an LED of the board."
         },
         "microvolts": {
           "anyOf": [

@@ -210,6 +210,23 @@ fn drives_have_explicit_states() {
     assert_eq!(state(&mut c)["microvolts"], "-9007199254740993");
 }
 
+/// LED_RED of the stand-in is lit by a low level.
+/// Verifies BOARD-005.
+#[test]
+fn an_led_has_a_light() {
+    let mut sim = FakeSim::new(FakeSim::config(false), &["dut.LED_RED", "dut.PA0"]);
+    sim.load("dut", &image(), BootMode::Entry).unwrap();
+    let mut c = Client::raw(sim, Options::default());
+    c.ok("HELLO", json!({"versions": [1]}));
+    for (state, led) in [("low", "on"), ("high", "off"), ("unknown", "unknown")] {
+        let drive = json!({"source": "a", "endpoint": "dut.LED_RED", "drive": {"state": state}});
+        c.ok("DRIVE", drive);
+        let r = c.ok("OBSERVE", json!({"endpoints": ["dut.LED_RED", "dut.PA0"]}));
+        assert_eq!(r["observations"][0]["led"], led);
+        assert!(r["observations"][1].get("led").is_none());
+    }
+}
+
 #[test]
 fn bad_drives_change_nothing() {
     let mut c = Client::new();

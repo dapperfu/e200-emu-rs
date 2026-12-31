@@ -153,6 +153,11 @@ wire! {
     #[derive(Copy)]
     pub enum Signal { Low, High, HighZ, Unknown }
 
+    /// Whether an LED of a board shines. `unknown` for an unknown or analog level, and when
+    /// drivers contend.
+    #[derive(Copy)]
+    pub enum Led { On, Off, Unknown }
+
     pub struct Observed {
         pub endpoint: String,
         pub state: Signal,
@@ -162,6 +167,9 @@ wire! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub pad_drive: Option<Drive>,
         pub contention: bool,
+        /// Present for an endpoint that names an LED of the board.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub led: Option<Led>,
     }
 
     pub struct Edge {
@@ -234,6 +242,11 @@ impl Observed {
             microvolts: o.microvolts.map(SDec),
             pad_drive: o.pad_drive.map(Into::into),
             contention: o.contention,
+            led: o.led.map(|l| match l {
+                c::LedState::On => Led::On,
+                c::LedState::Off => Led::Off,
+                c::LedState::Unknown => Led::Unknown,
+            }),
         }
     }
 }
