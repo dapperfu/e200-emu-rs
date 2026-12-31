@@ -2,7 +2,7 @@
 use crate::definition::{self as defs, Active, Board, Endpoint, Package, Pin, package};
 use sim_mcu::control::{Control, ControlError, DeviceConfig, Fidelity, SimConfig};
 use sim_mcu::definition::{self as silicon, DefinitionError, Device, PadKind as Kind};
-use sim_mcu::{Mcu, McuOptions, SignalKey, Surroundings, constant, port_signal};
+use sim_mcu::{DEAD, Mcu, McuOptions, SignalKey, Surroundings, constant, port_signal};
 use sim_nets::{Drive, Level, Logic, Rails, Strength, Thresholds};
 use sim_pads::{
     DriverMode, InputDef, InputId, InputSelect, InputSource, OutputSource, PadBank, PadConfig,
@@ -27,6 +27,10 @@ pub struct Unit {
     pub disabled: BTreeSet<(InputId, u8)>,
     /// GPIO outputs, which are low after reset, and all other outputs, which are off.
     pub signals: Vec<(SignalKey, Drive)>,
+    /// Output functions without a model, by MSCR and SSS.
+    pub undriven: BTreeMap<(u16, u8), String>,
+    /// Pads that can put out a clock: MSCR, SSS and signal.
+    pub clocks: BTreeMap<(u16, u8), SignalKey>,
     /// Jumpers set as the configuration asks.
     pub jumpers: BTreeSet<String>,
     /// Constant drives of board parts, by pad.
@@ -218,6 +222,8 @@ impl Unit {
             imcrs: BTreeMap::new(),
             disabled: BTreeSet::new(),
             signals: vec![],
+            undriven: BTreeMap::new(),
+            clocks: BTreeMap::new(),
             jumpers,
             parts: vec![],
             can: vec![],
@@ -247,6 +253,12 @@ impl Unit {
             let mut sources = BTreeMap::from([(0, source(gpio))]);
             for o in &p.out {
                 let key = layout.output(device, &o.module, &o.signal);
+                if key == DEAD {
+                    let function = format!("{}.{}", o.module, o.signal);
+                    self.undriven.insert((p.mscr, o.sss), function);
+                } else if layout.pad_clocks.values().any(|k| *k == key) {
+                    self.clocks.insert((p.mscr, o.sss), key);
+                }
                 outputs.insert(key);
                 sources.insert(o.sss, source(key));
             }
@@ -306,8 +318,16 @@ impl Unit {
             self.inputs.insert(i.imcr, id);
             self.imcrs.insert(id, i.imcr);
         }
-        self.signals
-            .extend(outputs.into_iter().map(|k| (k, Drive::Released)));
+        // The manuals give no level for a clock output while its clock is off.
+        let clocks: BTreeSet<SignalKey> = layout.pad_clocks.values().copied().collect();
+        self.signals.extend(outputs.into_iter().map(|k| {
+            let drive = if clocks.contains(&k) {
+                STOPPED
+            } else {
+                Drive::Released
+            };
+            (k, drive)
+        }));
         Ok(bank)
     }
 
@@ -424,6 +444,12 @@ impl Unit {
         names
     }
 }
+
+/// A clock output whose clock is off.
+pub const STOPPED: Drive = Drive::Active {
+    level: Level::Unknown,
+    strength: Strength::Strong,
+};
 
 /// The reset pin, the only dedicated signal with a model.
 pub const RESET: &str = "RESET_B";
