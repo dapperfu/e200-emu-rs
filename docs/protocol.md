@@ -37,7 +37,7 @@ HELLO comes first. The client lists the versions it speaks, and the reply holds 
 | `CONNECT`, `DISCONNECT` | Joins endpoints to a net, or removes one |
 | `DRIVE`, `RELEASE` | Sets or removes the contribution of a named `source` at an endpoint, now or `at` a time |
 | `WAVE` | Schedules many drives on one or more endpoints |
-| `FAULT` | Applies a named fault, or removes it with `{"kind":"clear"}`. `memory_cell` makes one or two bits of an SRAM or flash doubleword wrong. That is a faulty cell and not a write. `clear` does not repair it, and `READY` lists it under `memory_cell_faults` |
+| `FAULT` | Applies a named fault, or removes it with `{"kind":"clear"}`. `memory_cell` makes one or two bits of an SRAM or flash doubleword wrong. That is a faulty cell and not a write. `clear` does not repair it, and `READY` lists it under `memory_cell_faults`. `core` makes bits wrong inside core 0 (`main`) or its `checker`, see below |
 | `STEP` | Retires `count` instructions on one core, one by default. Everything else runs along in virtual time |
 | `RUN_UNTIL` | Advances to the time `until`, or by `for`. Events at exactly that time are included |
 | `PAUSE` | Ends a run, see below |
@@ -55,6 +55,8 @@ The protocol cannot write guest memory or registers. That is left to the debugge
 `resistor` was added within version 1. A client that does not know it still reads every message, because the server only reports the drive of a pad, which is `strong` or `weak`. A server from before that change answers `invalid_params`.
 
 **Unmodeled registers.** `allow_unmodeled` lists address ranges as `start` and `end`. Both addresses are part of the range.
+
+**Lockstep.** A device in `CONFIGURE` can have `lockstep`: `off` (default), `on` or `disabled`, and `lockstep_delay` in core clock cycles. A `core` fault has `device`, `core`, `target`, `mask`, `mode` (`flip`, `stuck_high` or `stuck_low`) and `after_instructions`. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `READY` lists the faults under `core_faults`, each with its `outcome`: `waiting`, `not_compared`, `no_effect`, `hidden` or `detected`. It lists the state of each checker that is not off under `lockstep`. Both fields are absent when empty. They were added within version 1, and an older server answers `invalid_params`.
 
 **CAN frames and trace events.** `lost` in the answers of `CAN_RECEIVE` and `TRACE` counts records that were dropped before they were read, as for edges.
 
