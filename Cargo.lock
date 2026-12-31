@@ -297,6 +297,7 @@ dependencies = [
  "sim-mcu",
  "sim-nets",
  "sim-pads",
+ "toml",
 ]
 
 [[package]]
@@ -330,6 +331,7 @@ dependencies = [
  "sim-nets",
  "sim-pads",
  "sim-peripherals",
+ "toml",
 ]
 
 [[package]]
