@@ -55,13 +55,13 @@ The version is pinned to 0.2.129, because the `wasm-bindgen` program on the buil
 <!-- e200-verify audit: begin -->
 | Crate | Version | License | `unsafe` in `src` | Used by |
 |---|---|---|---|---|
-| `addr2line` | 0.27.1 | Apache-2.0 OR MIT | 8 | e200-cli, e200-debug, e200-verify |
-| `annotate-snippets` | 0.12.18 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario |
-| `anstyle` | 1.0.15 | MIT OR Apache-2.0 | 1 | e200-cli, e200-verify, sim-scenario |
-| `autocfg` | 1.5.2 | Apache-2.0 OR MIT | 0 | tests or build of e200-cli, e200-debug, e200-verify, sim-board, sim-clock, sim-kernel, sim-native, sim-nets, sim-pads, sim-scenario |
+| `addr2line` | 0.27.1 | Apache-2.0 OR MIT | 8 | e200-cli, e200-debug, e200-verify, sim-wasm |
+| `annotate-snippets` | 0.12.18 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `anstyle` | 1.0.15 | MIT OR Apache-2.0 | 1 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `autocfg` | 1.5.2 | Apache-2.0 OR MIT | 0 | tests or build of e200-cli, e200-debug, e200-verify, sim-board, sim-clock, sim-kernel, sim-native, sim-nets, sim-pads, sim-scenario, sim-wasm |
 | `base64` | 0.22.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-native, sim-protocol |
 | `bitflags` | 2.13.4 | MIT OR Apache-2.0 | 2 | e200-cli, e200-verify, sim-native |
-| `block-buffer` | 0.10.4 | MIT OR Apache-2.0 | 4 | e200-cli, e200-debug, e200-verify |
+| `block-buffer` | 0.10.4 | MIT OR Apache-2.0 | 4 | e200-cli, e200-debug, e200-verify, sim-wasm |
 | `block-buffer` | 0.12.3 | MIT OR Apache-2.0 | 25 | e200-cli, sim-native |
 | `bumpalo` | 3.20.4 | MIT OR Apache-2.0 | 186 | e200-verify, sim-wasm |
 | `bytes` | 1.12.2 | MIT | 141 | e200-cli, sim-native |
@@ -70,26 +70,26 @@ The version is pinned to 0.2.129, because the `wasm-bindgen` program on the buil
 | `chacha20` | 0.10.2 | MIT OR Apache-2.0 | 66 | e200-cli, sim-native |
 | `cobs` | 0.3.0 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-peripherals, sim-protocol, sim-scenario, sim-wasm |
 | `const-oid` | 0.10.3 | Apache-2.0 OR MIT | 1 | e200-cli, sim-native |
-| `core_detect` | 1.0.0 | MIT/Apache-2.0 | 7 | e200-cli, e200-verify, sim-scenario |
-| `cpufeatures` | 0.2.17 | MIT OR Apache-2.0 | 9 | e200-cli, e200-debug, e200-verify |
+| `core_detect` | 1.0.0 | MIT/Apache-2.0 | 7 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `cpufeatures` | 0.2.17 | MIT OR Apache-2.0 | 9 | e200-cli, e200-debug, e200-verify, sim-wasm |
 | `cpufeatures` | 0.3.2 | MIT OR Apache-2.0 | 6 | e200-cli, sim-native |
-| `crypto-common` | 0.1.7 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify |
+| `crypto-common` | 0.1.7 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-wasm |
 | `crypto-common` | 0.2.2 | MIT OR Apache-2.0 | 0 | e200-cli, sim-native |
 | `data-encoding` | 2.12.0 | MIT | 6 | e200-cli, sim-native |
-| `digest` | 0.10.7 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify |
+| `digest` | 0.10.7 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-wasm |
 | `digest` | 0.11.3 | MIT OR Apache-2.0 | 0 | e200-cli, sim-native |
 | `dyn-clone` | 1.0.20 | MIT OR Apache-2.0 | 5 | tests or build of sim-protocol |
 | `embedded-can` | 0.4.1 | MIT OR Apache-2.0 | 4 | e200-cli, sim-native |
 | `embedded-io` | 0.4.0 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-peripherals, sim-protocol, sim-scenario, sim-wasm |
 | `embedded-io` | 0.6.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-peripherals, sim-protocol, sim-scenario, sim-wasm |
-| `encoding_rs` | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | 180 | e200-cli, e200-verify, sim-scenario |
-| `encoding_rs_io` | 0.1.8 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario |
+| `encoding_rs` | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | 180 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `encoding_rs_io` | 0.1.8 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `equivalent` | 1.0.3 | Apache-2.0 OR MIT | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `foldhash` | 0.1.5 | Zlib | 3 | e200-verify |
-| `generic-array` | 0.14.7 | MIT | 78 | e200-cli, e200-debug, e200-verify |
+| `generic-array` | 0.14.7 | MIT | 78 | e200-cli, e200-debug, e200-verify, sim-wasm |
 | `getrandom` | 0.4.4 | MIT OR Apache-2.0 | 109 | e200-cli, sim-native |
-| `gimli` | 0.34.1 | MIT OR Apache-2.0 | 17 | e200-cli, e200-debug, e200-verify |
-| `granit-parser` | 3.1.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario |
+| `gimli` | 0.34.1 | MIT OR Apache-2.0 | 17 | e200-cli, e200-debug, e200-verify, sim-wasm |
+| `granit-parser` | 3.1.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `hashbrown` | 0.15.5 | MIT OR Apache-2.0 | 303 | e200-verify |
 | `hashbrown` | 0.17.2 | MIT OR Apache-2.0 | 453 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `hex` | 0.4.3 | MIT OR Apache-2.0 | 0 | e200-cli, sim-native |
@@ -99,15 +99,15 @@ The version is pinned to 0.2.129, because the `wasm-bindgen` program on the buil
 | `indexmap` | 2.15.0 | Apache-2.0 OR MIT | 12 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `itoa` | 1.0.19 | MIT OR Apache-2.0 | 16 | e200-cli, e200-verify, sim-native, sim-protocol, sim-scenario, sim-trace, sim-wasm |
 | `leb128fmt` | 0.1.0 | MIT OR Apache-2.0 | 0 | e200-verify |
-| `libc` | 0.2.192 | MIT OR Apache-2.0 | 801 | e200-cli, e200-debug, e200-verify, sim-native |
+| `libc` | 0.2.192 | MIT OR Apache-2.0 | 801 | e200-cli, e200-debug, e200-verify, sim-native, sim-wasm |
 | `libm` | 0.2.16 | MIT | 56 | e200-verify |
 | `log` | 0.4.35 | MIT OR Apache-2.0 | 6 | e200-cli, sim-native |
 | `memchr` | 2.8.4 | Unlicense OR MIT | 333 | e200-cli, e200-verify, sim-native, sim-protocol, sim-scenario, sim-trace, sim-wasm |
 | `memoffset` | 0.9.1 | MIT | 6 | e200-cli, sim-native |
-| `multiversion_no_op` | 1.0.0 | Apache-2.0 OR MIT | 0 | e200-cli, e200-verify, sim-scenario |
+| `multiversion_no_op` | 1.0.0 | Apache-2.0 OR MIT | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `nb` | 1.1.0 | MIT OR Apache-2.0 | 0 | e200-cli, sim-native |
 | `nix` | 0.31.4 | MIT | 840 | e200-cli, sim-native |
-| `num-traits` | 0.2.19 | MIT OR Apache-2.0 | 1 | e200-cli, e200-verify, sim-scenario |
+| `num-traits` | 0.2.19 | MIT OR Apache-2.0 | 1 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `once_cell` | 1.21.4 | MIT OR Apache-2.0 | 47 | sim-wasm |
 | `postcard` | 1.2.0 | MIT OR Apache-2.0 | 11 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-peripherals, sim-protocol, sim-scenario, sim-wasm |
 | `proc-macro2` | 1.0.113 | MIT OR Apache-2.0 | 6 | e200-cli, e200-core, e200-debug, e200-isa, e200-memory, e200-verify, sim-board, sim-clock, sim-kernel, sim-mcu, sim-native, sim-nets, sim-pads, sim-peripherals, sim-protocol, sim-scenario, sim-trace, sim-wasm |
@@ -123,18 +123,18 @@ The version is pinned to 0.2.129, because the `wasm-bindgen` program on the buil
 | `rustversion` | 1.0.23 | MIT OR Apache-2.0 | 0 | tests or build of e200-cli, e200-verify, sim-board, sim-scenario, sim-wasm |
 | `schemars` | 1.2.3 | MIT | 0 | tests or build of sim-protocol |
 | `schemars_derive` | 1.2.3 | MIT | 0 | tests or build of sim-protocol |
-| `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | 3 | e200-cli, e200-verify, sim-scenario |
+| `scopeguard` | 1.2.0 | MIT OR Apache-2.0 | 3 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `serde` | 1.0.230 | MIT OR Apache-2.0 | 2 | e200-cli, e200-core, e200-debug, e200-isa, e200-memory, e200-verify, sim-board, sim-clock, sim-kernel, sim-mcu, sim-native, sim-nets, sim-pads, sim-peripherals, sim-protocol, sim-scenario, sim-trace, sim-wasm |
-| `serde-saphyr` | 3.2.0 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario |
+| `serde-saphyr` | 3.2.0 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
 | `serde_core` | 1.0.230 | MIT OR Apache-2.0 | 2 | e200-cli, e200-core, e200-debug, e200-isa, e200-memory, e200-verify, sim-board, sim-clock, sim-kernel, sim-mcu, sim-native, sim-nets, sim-pads, sim-peripherals, sim-protocol, sim-scenario, sim-trace, sim-wasm |
 | `serde_derive` | 1.0.230 | MIT OR Apache-2.0 | 0 | e200-cli, e200-core, e200-debug, e200-isa, e200-memory, e200-verify, sim-board, sim-clock, sim-kernel, sim-mcu, sim-native, sim-nets, sim-pads, sim-peripherals, sim-protocol, sim-scenario, sim-trace, sim-wasm |
 | `serde_derive_internals` | 0.30.0 | MIT OR Apache-2.0 | 0 | tests or build of sim-protocol |
 | `serde_json` | 1.0.158 | MIT OR Apache-2.0 | 13 | e200-cli, e200-verify, sim-native, sim-protocol, sim-scenario, sim-trace, sim-wasm |
 | `serde_spanned` | 1.1.3 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `sha1` | 0.11.0 | MIT OR Apache-2.0 | 7 | e200-cli, sim-native |
-| `sha2` | 0.10.9 | MIT OR Apache-2.0 | 29 | e200-cli, e200-debug, e200-verify |
-| `simdutf8` | 0.1.5 | MIT OR Apache-2.0 | 135 | e200-cli, e200-verify, sim-scenario |
-| `smallvec` | 1.16.7 | MIT OR Apache-2.0 | 83 | e200-cli, e200-verify, sim-native, sim-scenario |
+| `sha2` | 0.10.9 | MIT OR Apache-2.0 | 29 | e200-cli, e200-debug, e200-verify, sim-wasm |
+| `simdutf8` | 0.1.5 | MIT OR Apache-2.0 | 135 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `smallvec` | 1.16.7 | MIT OR Apache-2.0 | 83 | e200-cli, e200-verify, sim-native, sim-scenario, sim-wasm |
 | `socket2` | 0.6.7 | MIT OR Apache-2.0 | 239 | e200-cli, sim-native |
 | `socketcan` | 4.0.0 | MIT | 66 | e200-cli, sim-native |
 | `spin` | 0.9.9 | MIT | 117 | e200-verify |
@@ -147,11 +147,11 @@ The version is pinned to 0.2.129, because the `wasm-bindgen` program on the buil
 | `toml_parser` | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | 51 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `toml_writer` | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-board, sim-mcu, sim-native, sim-protocol, sim-scenario, sim-wasm |
 | `tungstenite` | 0.30.0 | MIT OR Apache-2.0 | 5 | e200-cli, sim-native |
-| `typenum` | 1.20.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-native |
+| `typenum` | 1.20.1 | MIT OR Apache-2.0 | 0 | e200-cli, e200-debug, e200-verify, sim-native, sim-wasm |
 | `unarray` | 0.1.4 | MIT OR Apache-2.0 | 9 | tests or build of e200-debug, sim-clock, sim-kernel, sim-nets, sim-pads |
 | `unicode-ident` | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | 2 | e200-cli, e200-core, e200-debug, e200-isa, e200-memory, e200-verify, sim-board, sim-clock, sim-kernel, sim-mcu, sim-native, sim-nets, sim-pads, sim-peripherals, sim-protocol, sim-scenario, sim-trace, sim-wasm |
-| `unicode-width` | 0.2.3 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario |
-| `version_check` | 0.9.5 | MIT/Apache-2.0 | 0 | tests or build of e200-cli, e200-debug, e200-verify, sim-board, sim-native |
+| `unicode-width` | 0.2.3 | MIT OR Apache-2.0 | 0 | e200-cli, e200-verify, sim-scenario, sim-wasm |
+| `version_check` | 0.9.5 | MIT/Apache-2.0 | 0 | tests or build of e200-cli, e200-debug, e200-verify, sim-board, sim-native, sim-wasm |
 | `wasm-bindgen` | 0.2.129 | MIT OR Apache-2.0 | 110 | sim-wasm |
 | `wasm-bindgen-macro` | 0.2.129 | MIT OR Apache-2.0 | 0 | sim-wasm |
 | `wasm-bindgen-macro-support` | 0.2.129 | MIT OR Apache-2.0 | 53 | sim-wasm |
