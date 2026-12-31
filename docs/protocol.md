@@ -37,7 +37,7 @@ HELLO comes first. The client lists the versions it speaks, and the reply holds 
 | `CONNECT`, `DISCONNECT` | Joins endpoints to a net, or removes one |
 | `DRIVE`, `RELEASE` | Sets or removes the contribution of a named `source` at an endpoint, now or `at` a time |
 | `WAVE` | Schedules many drives on one or more endpoints |
-| `FAULT` | Applies a named fault, or removes it with `{"kind":"clear"}` |
+| `FAULT` | Applies a named fault, or removes it with `{"kind":"clear"}`. `memory_cell` makes one or two bits of an SRAM or flash doubleword wrong. That is a faulty cell and not a write. `clear` does not repair it, and `READY` lists it under `memory_cell_faults` |
 | `STEP` | Retires `count` instructions on one core, one by default. Everything else runs along in virtual time |
 | `RUN_UNTIL` | Advances to the time `until`, or by `for`. Events at exactly that time are included |
 | `PAUSE` | Ends a run, see below |
