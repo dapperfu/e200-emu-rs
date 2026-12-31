@@ -3,7 +3,8 @@ name = "sim-wasm"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license-file.workspace = true
+# No license-file here: wasm-pack would copy ../../LICENSE to web/pkg/../../LICENSE, which is the
+# same file, and leave it empty. The license of the workspace applies.
 repository.workspace = true
 publish.workspace = true
 description = "WebAssembly bindings"
