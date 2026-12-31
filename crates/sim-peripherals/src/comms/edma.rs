@@ -872,6 +872,10 @@ impl Edma {
 impl Peripheral for Edma {
     word_registers!();
 
+    fn steady(&self, _: u32, _: Width) -> bool {
+        true
+    }
+
     fn reset(&mut self, _kind: ResetKind, ctx: &mut Ctx) {
         let old = std::mem::replace(&mut self.st, State::new());
         self.st.pace = old.pace;
