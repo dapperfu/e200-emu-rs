@@ -438,7 +438,10 @@ impl Pair {
                 theirs |= u64::from(high) << 32;
                 ours = cpu.gpr64(r);
             }
-            check(&format!("r{r}"), ours, theirs);
+            // Each element is judged alone, because vector forms compute them apart.
+            for mask in [0xFFFF_FFFF, 0xFFFF_FFFF << 32] {
+                check(&format!("r{r}"), ours & mask, theirs & mask);
+            }
         }
         let own = [cpu.pc, cpu.msr, cpu.cr, cpu.lr, cpu.ctr, cpu.xer];
         for ((name, ours), theirs) in ["pc", "msr", "cr", "lr", "ctr", "xer"]
@@ -555,8 +558,10 @@ pub struct Known {
     #[serde(default)]
     pub profiles: Vec<String>,
     pub verdict: Judgment,
-    /// What differs, and why this side is right.
+    /// What differs.
     pub note: String,
+    /// What the cited text says, in other words.
+    pub passage: String,
     /// Manual, revision and section.
     pub reference: String,
 }
@@ -566,8 +571,11 @@ pub struct Known {
 pub enum Judgment {
     OursWrong,
     QemuWrong,
+    /// QEMU does not implement the instruction or the feature. This says nothing about our result.
+    QemuMissing,
     /// The architecture leaves the result undefined, or the form invalid.
     Undefined,
+    /// The manuals do not decide the case.
     Unresolved,
 }
 
@@ -606,43 +614,88 @@ impl Known {
     }
 }
 
-/// The entries that together explain every item of a case, or `None`.
+/// The entries that together explain every item of a case, or `None`. Each item comes with the
+/// conditions that hold for it, and several entries can explain different bits of one item.
 pub fn explain(
     known: &[Known],
     profile: &str,
     form: &str,
-    conditions: &BTreeSet<&str>,
-    found: &[Difference],
+    found: &[(Difference, BTreeSet<&str>)],
 ) -> Option<BTreeSet<usize>> {
-    let applicable: Vec<(usize, &Known)> = known
-        .iter()
-        .enumerate()
-        .filter(|(_, k)| k.applies(profile, form, conditions))
-        .collect();
-    let covers = |k: &Known, (name, a, b): &Difference| {
-        k.items
-            .get(class(name))
-            .or(k.items.get("*").filter(|_| class(name) != "lost"))
-            .is_some_and(|mask| (a ^ b) & !mask == 0)
-    };
-    found
-        .iter()
-        .map(|d| {
-            applicable
-                .iter()
-                .find(|(_, k)| covers(k, d))
-                .map(|(i, _)| *i)
-        })
-        .collect()
+    let mut used = BTreeSet::new();
+    for ((name, ours, theirs), conditions) in found {
+        let kind = class(name);
+        let mut open = ours ^ theirs;
+        // A lost process has no bits.
+        let mut lost = kind == "lost";
+        for (i, k) in known.iter().enumerate() {
+            let any = k.items.get("*").filter(|_| kind != "lost");
+            let Some(mask) = k.items.get(kind).or(any) else {
+                continue;
+            };
+            if (lost || open & mask != 0) && k.applies(profile, form, conditions) {
+                open &= !mask;
+                lost = false;
+                used.insert(i);
+            }
+        }
+        if open != 0 || lost {
+            return None;
+        }
+    }
+    Some(used)
 }
 
-/// Facts about a case that decide which entry explains it.
+/// Whether the embedded floating-point tables give this value instead of a computed result. The
+/// last two are the largest half-precision numbers.
+fn is_default(v: u32) -> bool {
+    [0x7F7F_FFFF, 0x7FFF_FFFF, 0xFFFF_FFFF, 0x7BFF, 0xFBFF].contains(&v)
+        || v << 1 == 0
+        || v == 0xFF7F_FFFF
+}
+
+/// Whether we give the largest number where QEMU gives infinity, or zero where it gives a
+/// denormal or the smallest normal number, with the same sign.
+fn range_result(ours: u32, theirs: u32) -> bool {
+    let single = match (ours & 0x7FFF_FFFF, theirs & 0x7FFF_FFFF) {
+        (0x7F7F_FFFF, 0x7F80_0000) => true,
+        (0, small) => small <= 0x80_0000,
+        _ => false,
+    };
+    let half = match (ours & 0x7FFF, theirs & 0x7FFF) {
+        (0x7BFF, 0x7C00) => true,
+        (0, small) => small <= 0x400,
+        _ => false,
+    };
+    single && ours >> 31 == theirs >> 31
+        || half && ours >> 16 == 0 && theirs >> 16 == 0 && (ours ^ theirs) & 0x8000 == 0
+}
+
+/// Whether a conversion of a fraction differs by a factor of 2, up to the rounding of both sides,
+/// or QEMU saturates for that reason.
+fn factor_two(ours: u32, theirs: u32) -> bool {
+    let (o, q) = (i64::from(ours as i32), i64::from(theirs as i32));
+    let saturated = (q == 0x7FFF_FFFF && 2 * o >= q) || (q == -0x8000_0000 && 2 * o <= q);
+    ours.wrapping_sub(theirs).abs_diff(0x80_0000) <= 1 || (2 * o - q).abs() <= 2 || saturated
+}
+
+/// Whether QEMU puts the OR and the AND of the two element results into the first two bits of a
+/// field, and nothing else.
+fn or_and_first(ours: u32, theirs: u32) -> bool {
+    (0..32).step_by(4).all(|shift| {
+        let (o, q) = (ours >> shift & 15, theirs >> shift & 15);
+        o == q || q == (o & 3) << 2
+    })
+}
+
+/// Facts about one difference of a case that decide which entry explains it.
 fn conditions(
     op: &Op,
     s: &Start,
     core: &Core,
     ours: &StepResult,
     found: &[Difference],
+    item: &Difference,
 ) -> BTreeSet<&'static str> {
     let field = |name: &str| {
         let f = op.def.fields.iter().find(|f| f.name == name)?;
@@ -651,37 +704,25 @@ fn conditions(
     let low = |r: Option<u32>| r.map(|r| s.gpr[(r & 31) as usize] as u32);
     let (ra, rd) = (field("ra"), field("rd"));
     let (a, b) = (low(ra), low(field("rb")));
-    // Both elements count, because vector forms use the upper one too.
-    let operands: Vec<u32> = [ra, field("rb"), rd]
+    // Element 0 is the lower half of a register, element 1 the upper one.
+    let element = |v: u64, i: usize| (v >> (32 * i)) as u32;
+    let sources: Vec<u64> = [ra, field("rb"), rd]
         .into_iter()
         .flatten()
         .map(|r| s.gpr[(r & 31) as usize])
-        .flat_map(|v| [v as u32, (v >> 32) as u32])
         .collect();
-    let special = |v: &u32| {
-        let magnitude = v & 0x7FFF_FFFF;
-        magnitude >= 0x7F80_0000 || (1..0x80_0000).contains(&magnitude)
-    };
-    // What the embedded floating-point tables give instead of a computed result. The last two are
-    // the largest half-precision numbers.
-    const DEFAULTS: [u32; 8] = [
-        0,
-        0x8000_0000,
-        0x7F7F_FFFF,
-        0xFF7F_FFFF,
-        0x7FFF_FFFF,
-        u32::MAX,
-        0x7BFF,
-        0xFBFF,
-    ];
-    let is_default = rd.is_some_and(|r| {
-        let v = core.cpu.gpr64(r);
-        [v as u32, (v >> 32) as u32]
-            .iter()
-            .any(|v| DEFAULTS.contains(v) || operands.iter().any(|o| o << 1 == v << 1))
+    let divisor = field("rb").map(|r| s.gpr[(r & 31) as usize]);
+    // The element that differs: number, our value, value of QEMU.
+    let pair = (class(&item.0) == "gpr").then(|| {
+        let i = usize::from((item.1 | item.2) >> 32 != 0);
+        (i, element(item.1, i), element(item.2, i))
     });
-    // SPEFSCR[FUNFH, FOVFH, FUNF, FOVF].
-    let out_of_range = core.cpu.spefscr & 0x0300_0300 != 0;
+    let holds = |f: &dyn Fn(usize, u32, u32) -> bool| pair.is_some_and(|(i, o, q)| f(i, o, q));
+    // SPEFSCR[FUNF] and SPEFSCR[FUNFH].
+    let underflow = |i: usize| core.cpu.spefscr & (0x200 << (16 * i)) != 0;
+    let denormal = |v: u32| (1..0x80_0000).contains(&(v & 0x7FFF_FFFF));
+    let special = |v: u32| v & 0x7F80_0000 == 0x7F80_0000 || denormal(v);
+    let any_source = |i: usize, f: &dyn Fn(u32) -> bool| sources.iter().any(|v| f(element(*v, i)));
     let taken = |kinds: &[Interrupt]| ours.interrupt.is_some_and(|t| kinds.contains(&t.kind));
     [
         ("ra=0", ra == Some(0)),
@@ -693,8 +734,43 @@ fn conditions(
         ),
         ("ctr-decrement", field("bo").is_some_and(|bo| bo & 4 == 0)),
         ("reserved-bits", op.word & op.def.reserved != 0),
-        ("special-operand", operands.iter().any(special)),
-        ("zero-operand", operands.iter().any(|v| v << 1 == 0)),
+        (
+            "special-operand",
+            match pair {
+                Some((i, ..)) => any_source(i, &special),
+                None => (0..2).any(|i| any_source(i, &special)),
+            },
+        ),
+        (
+            "denormal-operand",
+            holds(&|i, _, _| any_source(i, &denormal)),
+        ),
+        (
+            "zero-divisor",
+            holds(&|i, _, _| divisor.is_some_and(|v| element(v, i) << 1 == 0)),
+        ),
+        (
+            "default-result",
+            holds(&|i, o, _| is_default(o) || any_source(i, &|v| v << 1 == o << 1)),
+        ),
+        ("range-result", holds(&|_, o, q| range_result(o, q))),
+        (
+            "zero-result",
+            holds(&|i, o, q| o << 1 == 0 && q & 0x7FFF_FFFF <= 0x80_0000 && underflow(i)),
+        ),
+        (
+            "exact-zero",
+            holds(&|i, o, q| o == 0x8000_0000 && q == 0 && !underflow(i)),
+        ),
+        (
+            "or-and-first",
+            item.0 == "cr" && or_and_first(item.1 as u32, item.2 as u32),
+        ),
+        (
+            "one-ulp",
+            holds(&|_, o, q| (o.wrapping_sub(q) as i32).unsigned_abs() == 1),
+        ),
+        ("factor-two", holds(&|_, o, q| factor_two(o, q))),
         ("rounding-mode", s.spefscr & 3 != 0),
         ("ours-high-pc", ours.retired && core.cpu.pc & 2 != 0),
         ("ours-interrupts", ours.interrupt.is_some()),
@@ -704,8 +780,6 @@ fn conditions(
                 .iter()
                 .any(|(n, _, theirs)| n == "pc" && theirs & 0xFFF == 0x60),
         ),
-        ("default-result", ours.retired && is_default),
-        ("out-of-range", out_of_range),
         ("ours-aligns", taken(&[Interrupt::Alignment])),
         ("ours-program", taken(&[Interrupt::Program])),
         (
@@ -746,6 +820,8 @@ pub struct Summary {
     pub forms: usize,
     /// Forms for which no case could be compared.
     pub untested: Vec<&'static str>,
+    /// Cases per form that agree in every item, so no entry was needed.
+    pub agreed: BTreeMap<&'static str, usize>,
     /// Cases that entries of the list of judged differences explain.
     pub explained: usize,
     /// Per entry: the cases and the forms it was used for.
@@ -833,6 +909,7 @@ pub fn campaign(
                 }
                 Verdict::Equal => {
                     s.equal += 1;
+                    *s.agreed.entry(def.id).or_default() += 1;
                     vec![]
                 }
                 Verdict::Different(found) => found,
@@ -845,8 +922,11 @@ pub fn campaign(
             addresses |= !pair.bus.touched.is_empty();
             done += 1;
             if !found.is_empty() {
-                let facts = conditions(&op, &start, &pair.core, &pair.last, &found);
-                let explained = explain(known, target.profile, def.id, &facts, &found);
+                let facts = |item: &Difference| {
+                    conditions(&op, &start, &pair.core, &pair.last, &found, item)
+                };
+                let judged: Vec<_> = found.iter().map(|d| (d.clone(), facts(d))).collect();
+                let explained = explain(known, target.profile, def.id, &judged);
                 if let Some(entries) = explained {
                     s.explained += 1;
                     for i in entries {
@@ -861,7 +941,7 @@ pub fn campaign(
                 let g = groups.entry((def.id, items.clone())).or_insert(Group {
                     form: def.id,
                     items,
-                    conditions: facts,
+                    conditions: facts(&found[0]),
                     cases: 0,
                     example: describe(&op, &start, &found),
                 });
@@ -903,14 +983,26 @@ pub fn report(s: &Summary, known: &[Known]) -> (String, Vec<String>) {
         "Groups that this QEMU does not run, so they are not compared: {}\n\n",
         list(absent.map(|t| t.absent.to_vec()).unwrap_or_default())
     );
+    let mut verdicts: BTreeMap<Judgment, usize> = BTreeMap::new();
     for (i, (cases, forms)) in &s.entries {
         let Some(k) = known.get(*i) else { continue };
-        let forms = list(forms.iter().copied().collect());
+        let agreed = |f: &&str| format!("{f} {}", s.agreed.get(*f).unwrap_or(&0));
+        let forms: Vec<String> = forms.iter().map(agreed).collect();
+        *verdicts.entry(k.verdict).or_insert(0) += cases;
         out += &format!(
-            "- {:?}, {cases} cases: {} [{}] ({forms})\n",
-            k.verdict, k.note, k.reference
+            "- {:?}, {cases} cases: {} {} [{}] Cases of each form that agree without an entry: {}\n",
+            k.verdict,
+            k.note,
+            k.passage,
+            k.reference,
+            forms.join(", ")
         );
     }
+    out += "\nCases per verdict (a case with several entries counts in each):";
+    for (v, n) in &verdicts {
+        out += &format!(" {v:?} {n}");
+    }
+    out += "\n\n";
     let mut open = vec![];
     for g in &s.groups {
         let items = list(g.items.iter().map(String::as_str).collect());

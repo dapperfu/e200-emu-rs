@@ -21,6 +21,7 @@ when = ["divisor=0"]
 items = { gpr = 0xFFFF_FFFF, cr = 0xE000_0000 }
 verdict = "undefined"
 note = "n"
+passage = "p"
 reference = "r"
 "#;
 
@@ -29,7 +30,8 @@ fn an_entry_explains_only_its_form_condition_and_bits() {
     let known = differential::known(RULES).expect("rules");
     let zero = BTreeSet::from(["divisor=0"]);
     let explain = |form: &str, when: &BTreeSet<&str>, found: &[Difference]| {
-        differential::explain(&known, "p", form, when, found).is_some()
+        let found: Vec<_> = found.iter().map(|d| (d.clone(), when.clone())).collect();
+        differential::explain(&known, "p", form, &found).is_some()
     };
     let quotient = item("r5", 0, 7);
     assert!(explain("a.divw", &zero, std::slice::from_ref(&quotient)));
@@ -53,7 +55,10 @@ fn every_judgment_cites_a_manual_and_names_known_profiles() {
     let known = entries();
     assert!(!known.is_empty());
     for k in &known {
-        assert!(!k.note.is_empty() && !k.reference.is_empty(), "{k:?}");
+        assert!(
+            !k.note.is_empty() && !k.passage.is_empty() && !k.reference.is_empty(),
+            "{k:?}"
+        );
         for p in &k.profiles {
             assert!(TARGETS.iter().any(|t| t.profile == p), "{p}");
         }
