@@ -1,4 +1,4 @@
-//! Host adapters: sockets for the SIL protocol and the GDB stub, CAN bridges, files.
+//! Host adapters: sockets for the SIL protocol and the GDB stub, CAN bridges, a pace, files.
 //!
 //! Nothing here is used unless the caller asks for it. Listeners bind to loopback addresses
 //! unless `Exposure::AnyAddress` is given. None of them authenticates or encrypts, see
@@ -13,9 +13,11 @@ pub mod can;
 pub mod files;
 mod link;
 mod listen;
+mod pace;
 mod server;
 mod stub;
 
 pub use listen::{Exposure, listen_tcp};
+pub use pace::WallClock;
 pub use server::{Adapter, Event, Serve, Server};
 pub use stub::{ByteStub, serve_stub};
