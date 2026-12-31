@@ -3,7 +3,7 @@
 mod support;
 
 use e200_memory::Width;
-use sim_peripherals::system::{mc_rgm::*, *};
+use sim_peripherals::system::mc_rgm::*;
 use sim_peripherals::*;
 use support::Bench;
 

@@ -3,7 +3,7 @@
 mod support;
 
 use e200_memory::Width;
-use sim_peripherals::system::{c55fmc::*, *};
+use sim_peripherals::system::c55fmc::*;
 use sim_peripherals::*;
 use std::collections::BTreeMap;
 use support::Bench;
