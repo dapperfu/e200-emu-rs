@@ -75,6 +75,7 @@ assertions:
 ";
 
 /// Reference: Req: SCN-015, SCN-010, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-001.
 #[test]
 fn pwm_fault_shutdown_at_its_deadline() {
     let text = header("100ms") + PWM_FAULT;
@@ -94,6 +95,7 @@ fn pwm_fault_shutdown_at_its_deadline() {
 }
 
 /// Reference: Req: SAFE-009, SCN-014, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SAFE-003.
 #[test]
 fn a_run_that_stops_early_never_passes() {
     let text = header("100ms") + PWM_FAULT;
@@ -164,6 +166,7 @@ fn a_change_at_the_end_of_the_run_is_observed() {
 }
 
 /// Reference: Req: MODE-011, SAFE-005, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies CFG-004, SCN-002.
 #[test]
 fn problems_before_the_run_are_errors() {
     let base = header("10ms");
@@ -229,6 +232,7 @@ fn a_scenario_without_assertions_is_inconclusive() {
     );
 }
 
+/// Verifies SAFE-002.
 #[test]
 fn a_debugger_change_is_not_qualifying() {
     let text = header("1ms").replace("name: t", "name: t\nstrict: false")
@@ -278,6 +282,7 @@ fn can_frames_go_out_and_are_seen() {
 }
 
 /// Reference: Req: CFG-008, FILE-005, SAFE-004, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies CFG-004, DATA-009, SCN-002.
 #[test]
 fn evidence_and_contention_are_reported() {
     let text = header("10ms")
@@ -309,6 +314,7 @@ fn evidence_and_contention_are_reported() {
 }
 
 /// Reference: Req: SCN-017, SCN-018, SCN-020, plans/20261230_215228_e200-sim-parallel-build.md
+/// Verifies SCN-002.
 #[test]
 fn outputs_match_the_hand_written_files() {
     let text = "schema: 1\nname: mixed <1>\nduration: 4us\ntiming: functional\nstrict: true\n\
