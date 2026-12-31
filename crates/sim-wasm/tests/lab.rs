@@ -1,0 +1,311 @@
+//! The browser session on the scripted double.
+
+use serde_json::Value;
+use sim_mcu::control::ControlError;
+use sim_wasm::board::BoardView;
+use sim_wasm::lab::{Lab, catalog, error_json, wide};
+
+const MS: u64 = 1_000_000_000;
+
+fn demo() -> Lab {
+    Lab::demo(false).expect("the demo starts")
+}
+
+fn run(lab: &mut Lab, until: u64) {
+    while !lab.run_slice(&until.to_string(), "250000000").unwrap() {}
+}
+
+#[test]
+fn wide_integers_stay_exact() {
+    assert_eq!(wide("18446744073709551615"), Ok(u64::MAX));
+    for bad in ["18446744073709551616", "-1", "+1", "1.0", "", " 1", "1e3"] {
+        assert!(wide(bad).is_err(), "{bad}");
+    }
+    let mut lab = demo();
+    // 2^53 + 1 ps is the first time a JavaScript number cannot hold.
+    lab.run_slice("2000000000001", "9007199254740993").unwrap();
+    assert_eq!(
+        lab.status()["time"],
+        "2000000000000",
+        "the scripted stop comes first"
+    );
+    lab.reset().unwrap();
+    assert!(
+        lab.run_slice("9007199254740993", "9007199254740993")
+            .unwrap()
+    );
+    assert_eq!(lab.status()["time"], "9007199254740993");
+}
+
+#[test]
+fn a_run_does_not_depend_on_its_slices() {
+    let (mut whole, mut parts) = (demo(), demo());
+    let names = ["dut.PA11".to_owned(), "dut.J1-2".to_owned()];
+    whole.capture(&names).unwrap();
+    parts.capture(&names).unwrap();
+    let end = (10 * MS).to_string();
+    assert!(whole.run_slice(&end, &end).unwrap());
+    while !parts.run_slice(&end, "777777777").unwrap() {}
+    assert_eq!(whole.edges(0, 9999), parts.edges(0, 9999));
+    assert_eq!(whole.status(), parts.status());
+}
+
+#[test]
+fn pause_is_reported_as_the_reason() {
+    let mut lab = demo();
+    assert!(!lab.run_slice("5000000000", "1000000").unwrap());
+    lab.pause();
+    assert_eq!(lab.status()["stop"]["kind"], "pause");
+    assert_eq!(lab.status()["state"], "Paused");
+    assert_eq!(lab.status()["time"], "1000000");
+}
+
+#[test]
+fn the_demo_is_never_evidence() {
+    let lab = demo();
+    let s = lab.status();
+    assert_eq!(
+        (&s["demo"], &s["qualifying"]),
+        (&true.into(), &false.into())
+    );
+    let report: Value = serde_json::from_str(&lab.results()).unwrap();
+    assert_eq!(report["scripted_demo"], true);
+}
+
+#[test]
+fn unsupported_behavior_stops_with_its_message() {
+    let mut lab = demo();
+    run(&mut lab, 3000 * MS);
+    let s = lab.status();
+    assert_eq!(
+        (&s["state"], &s["stop"]["kind"]),
+        (&"Error".into(), &"unsupported".into())
+    );
+    assert!(matches!(
+        lab.run_slice("4000000000000", "1"),
+        Err(ControlError::State { .. })
+    ));
+}
+
+#[test]
+fn listing_shows_symbols_source_and_breakpoints() {
+    let mut lab = demo();
+    lab.set_breakpoint(0, "execute", 0x0100_0010, 4).unwrap();
+    for _ in 0..4 {
+        lab.step(0).unwrap();
+    }
+    assert_eq!(lab.status()["stop"]["kind"], "breakpoint");
+    let v = lab.disassembly(0, None, 6).unwrap();
+    assert_eq!(v["pc"], 0x0100_0010);
+    let rows = v["rows"].as_array().unwrap();
+    // GNU objdump of the demo listing. The symbol `loop` gives the start before the PC.
+    assert_eq!(rows[0]["address"], 0x0100_000C);
+    assert_eq!(rows[0]["symbol"], "loop");
+    assert_eq!(rows[0]["bytes"], "1C840001");
+    assert!(rows[0]["text"].as_str().unwrap().starts_with("e_add16i"));
+    assert!(rows[1]["text"].as_str().unwrap().starts_with("e_stw"));
+    assert_eq!(
+        (&rows[1]["breakpoint"], &rows[1]["line"]),
+        (&true.into(), &8.into())
+    );
+    assert!(rows[2]["text"].as_str().unwrap().contains("100000c"));
+    assert_eq!(rows[3]["text"], "(no memory at 0x01000018)");
+    assert_eq!(rows.len(), 4, "the listing ends where memory ends");
+    let s = lab.source(0).unwrap();
+    assert_eq!(
+        (&s["file"], &s["line"], &s["symbol"]),
+        (&"demo.s".into(), &8.into(), &"loop".into())
+    );
+}
+
+#[test]
+fn a_listing_ends_at_the_top_of_memory() {
+    let v = demo().disassembly(0, Some(0xFFFF_FFFC), 100).unwrap();
+    assert_eq!(v["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        demo()
+            .memory(0, 0xFFFF_FFF0, 64)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn debugger_writes_need_confirmation() {
+    let mut lab = demo();
+    assert!(lab.write_memory(0, 0x4000_0000, &[1], false).is_err());
+    assert!(lab.write_register(0, "r3", "5", false).is_err());
+    assert_eq!(lab.status()["changed"], false);
+    lab.write_memory(0, 0x4000_0000, &[0xAA], true).unwrap();
+    assert_eq!(lab.status()["changed"], true);
+    assert_eq!(lab.memory(0, 0x4000_0000, 16).unwrap()[0]["bytes"][0], 0xAA);
+    lab.write_register(0, "r3", "0xFFFFFFFFFFFFFFFF", true)
+        .unwrap();
+    assert!(lab.write_register(0, "r32", "0", true).is_err());
+
+    let mut strict = Lab::demo(true).unwrap();
+    let refused = strict.write_memory(0, 0x4000_0000, &[1], true);
+    assert!(matches!(refused, Err(ControlError::Strict { .. })));
+    assert_eq!(strict.status()["changed"], false);
+}
+
+#[test]
+fn states_keep_high_z_unknown_and_contention_apart() {
+    let mut lab = demo();
+    let ch = lab
+        .capture(&["dut.PA3".into(), "dut.J1-2".into(), "dut.PE0".into()])
+        .unwrap();
+    assert_eq!(ch, [0, 1, 2]);
+    run(&mut lab, 4 * MS);
+    let e = lab.edges(0, 9999);
+    let of = |c: u32| -> Vec<(u64, u8)> {
+        (0..e.times.len())
+            .filter(|i| e.channels[*i] == c)
+            .map(|i| (e.times[i] / 1_000_000, e.states[i]))
+            .collect()
+    };
+    // High at 0, released at 1 ms, unknown at 2 ms, low at 3 ms.
+    assert_eq!(of(0), [(0, 1), (1000, 2), (2000, 3), (3000, 0)]);
+    // The second driver pulls low from 0.5 ms on. An unknown driver may agree with it, so that
+    // is an unknown net and not contention.
+    assert_eq!(
+        of(1),
+        [(0, 1), (500, 0x83), (1000, 0), (2000, 3), (3000, 0)]
+    );
+    assert_eq!(of(2).last(), Some(&(4000, 4)));
+    assert_eq!(e.microvolts.last(), Some(&800_000));
+
+    // A cursor returns each edge once.
+    let head = lab.edges(0, 3);
+    let tail = lab.edges(head.next, 9999);
+    assert_eq!(head.times.len() + tail.times.len(), e.times.len());
+}
+
+#[test]
+fn vcd_has_every_kind_of_value() {
+    let mut lab = demo();
+    lab.capture(&["dut.PA3".into(), "dut.J1-2".into(), "dut.PE0".into()])
+        .unwrap();
+    run(&mut lab, 4 * MS);
+    let vcd = lab.vcd();
+    for line in [
+        "$timescale 1 ps $end",
+        "$var wire 1 d0 dut.PA3 $end",
+        "$var real 64 a2 dut.PE0.volts $end",
+        "#1000000000\nzd0",
+        "\nxd1\n",
+        "r0.800000 a2",
+    ] {
+        assert!(vcd.contains(line), "{line}");
+    }
+    assert!(!vcd.contains("a0 "), "no voltage was seen on channel 0");
+}
+
+#[test]
+fn a_snapshot_continues_the_same_run() {
+    let mut lab = demo();
+    lab.capture(&["dut.PA11".into()]).unwrap();
+    run(&mut lab, 3 * MS);
+    let saved = lab.snapshot().unwrap();
+    run(&mut lab, 9 * MS);
+    let (first, status) = (lab.edges(0, 9999), lab.status());
+    lab.restore(&saved).unwrap();
+    assert_eq!(lab.status()["time"], (3 * MS).to_string());
+    run(&mut lab, 9 * MS);
+    assert_eq!((lab.edges(0, 9999), lab.status()), (first, status));
+    assert!(matches!(
+        lab.restore(&saved[..9]),
+        Err(ControlError::Snapshot { .. })
+    ));
+}
+
+#[test]
+fn can_frames_are_checked_and_listed_once() {
+    let mut lab = demo();
+    assert!(lab.can_send("can0", 0x800, false, false, &[]).is_err());
+    assert!(lab.can_send("can0", 0x800, true, false, &[0; 9]).is_err());
+    assert!(lab.can_send("can0", 1, false, true, &[1]).is_err());
+    lab.can_send("can0", 0x7FF, false, false, &[1, 2]).unwrap();
+    run(&mut lab, 10 * MS);
+    let v = lab.can_frames("can0", "0").unwrap();
+    assert_eq!(v["next"], "2");
+    assert_eq!(
+        (&v["frames"][0]["id"], &v["frames"][0]["source"]),
+        (&0x7FF.into(), &"external".into())
+    );
+    assert_eq!(
+        (&v["frames"][1]["id"], &v["frames"][1]["time"]),
+        (&0x123.into(), &"10000000000".into())
+    );
+    assert_eq!(
+        lab.can_frames("can0", "2").unwrap()["frames"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert!(lab.can_frames("can9", "0").is_err());
+}
+
+#[test]
+fn stimulus_reaches_the_endpoint() {
+    let mut lab = demo();
+    let sw = "dut.SW1".to_owned();
+    lab.run_slice("1", "1").unwrap();
+    lab.drive(&sw, "high").unwrap();
+    assert_eq!(
+        lab.observe(std::slice::from_ref(&sw)).unwrap()[0]["logic"],
+        "high"
+    );
+    lab.drive(&sw, "release").unwrap();
+    assert_eq!(lab.observe(&[sw]).unwrap()[0]["logic"], "high-z");
+    lab.drive("dut.RV1", "uv:1650000").unwrap();
+    let o = lab.observe(&["dut.RV1".into(), "dut.none".into()]).unwrap();
+    assert_eq!(o[0]["microvolts"], "1650000");
+    assert_eq!(o[1]["error"], "unknown name 'dut.none'");
+    assert!(lab.drive("dut.SW1", "uv:x").is_err());
+    assert!(lab.connect("n", &["dut.SW1".into()]).is_err());
+}
+
+#[test]
+fn boards_and_packages_load() {
+    let c = catalog();
+    for b in c["boards"].as_array().unwrap() {
+        let v = BoardView::of_board(b.as_str().unwrap()).unwrap();
+        assert!(!v.leds.is_empty() && !v.switches.is_empty());
+    }
+    for p in c["packages"].as_array().unwrap() {
+        let v = BoardView::of_package(p.as_str().unwrap()).unwrap();
+        assert!(v.groups[0].pins.iter().any(|p| p.kind == "pad"));
+    }
+    // DEVKIT-MPC5744P schematic Rev E1: J2-1 is PD2, cut off by J178. The RGB LED is active low.
+    let v = BoardView::of_board("DEVKIT-MPC5744P Rev E1").unwrap();
+    let j2 = v.groups.iter().find(|g| g.name == "J2").unwrap();
+    let pins: Vec<&str> = j2.pins.iter().map(|p| p.number.as_str()).collect();
+    assert_eq!(pins[..3], ["1", "2", "3"]);
+    assert_eq!(
+        (
+            j2.pins[0].signal.as_str(),
+            j2.pins[0].open_jumper.as_deref()
+        ),
+        ("PD2", Some("J178"))
+    );
+    assert!(!v.leds[0].active_high);
+}
+
+#[test]
+fn a_missing_part_of_the_build_is_an_error_and_not_a_result() {
+    let setup = r#"{"board":"DEVKIT-MPC5744P Rev E1","package":null,"fidelity":"Functional","strict":true}"#;
+    if let Err(e) = Lab::create(setup) {
+        let text = error_json(&e);
+        assert!(text.contains(r#""kind":"unsupported""#), "{text}");
+    }
+    assert!(matches!(
+        Lab::create("{"),
+        Err(ControlError::Invalid { .. })
+    ));
+    assert!(demo().load_elf(b"\x7fELF", false).is_err());
+}

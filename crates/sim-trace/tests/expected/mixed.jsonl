@@ -1,0 +1,9 @@
+{"time_ps":"0","seq":null,"channel":"dut.PA4","logic":"z","microvolts":null,"contention":false}
+{"time_ps":"0","seq":null,"channel":"dut.PE[12]","logic":"x","microvolts":"1650000","contention":false}
+{"time_ps":"0","seq":null,"channel":"net:bus","logic":"missing","microvolts":null,"contention":false}
+{"time_ps":"1000","seq":"0","channel":"dut.PA4","logic":"0","microvolts":null,"contention":false}
+{"time_ps":"2000","seq":"1","channel":"dut.PA4","logic":"1","microvolts":null,"contention":false}
+{"time_ps":"2000","seq":"2","channel":"net:bus","logic":"0","microvolts":null,"contention":false}
+{"time_ps":"2500","seq":"3","channel":"dut.PE[12]","logic":"x","microvolts":"-250","contention":false}
+{"time_ps":"3000","seq":"4","channel":"net:bus","logic":"x","microvolts":null,"contention":true}
+{"time_ps":"4000","seq":"5","channel":"dut.PA4","logic":"missing","microvolts":null,"contention":false}

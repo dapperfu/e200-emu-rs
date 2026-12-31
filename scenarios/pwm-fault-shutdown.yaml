@@ -1,0 +1,41 @@
+# The PWM fault shutdown of SCN-015: an external active-low fault stops a 1 kHz, 40 % PWM.
+#
+# STATUS: checked by the parser only. No firmware for it exists in this repository, so it needs
+# one before it can run. The examples that use FlexPWM do not enable a fault input.
+#
+# The firmware must
+# - put FlexPWM_0 A0 on PA11 (J1-1) at 1 kHz with a duty cycle of 40 %,
+# - select FlexPWM_0 FAULT0 on PA9 (J6-17), active low, and let it switch A0 off to low,
+# - keep A0 off until it is told otherwise.
+# The frequency, the duty cycle and the 100 us deadline come from SCN-015. The tolerances of 1 %
+# and the times are inputs of this test, not properties of the MCU (SCN-016).
+schema: 1
+name: pwm_fault_shutdown
+description: A fault input switches the PWM output off in hardware within 100 us.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware: {path: firmware/pwm-fault.elf}
+
+duration: 100ms
+timing: instruction-timed
+strict: true
+
+nets:
+  pwm: {connect: [dut.J1-1]}
+  fault: {connect: [dut.J6-17]}
+
+stimuli:
+  - {at: 0ms, drive: {signal: fault, value: high}}
+  - {id: trip, at: 50ms, drive: {signal: fault, value: low}}
+
+assertions:
+  - {id: pwm-frequency, requirements: [SCN-015], frequency: {signal: pwm, between: [10ms, 49ms], equals: 1kHz, tolerance: 1%}}
+  - {id: pwm-every-period, requirements: [SCN-015], period: {signal: pwm, between: [10ms, 49ms], equals: 1ms, tolerance: 1%}}
+  - {id: pwm-duty, requirements: [SCN-015], duty: {signal: pwm, between: [10ms, 49ms], equals: 40%, tolerance: 1%}}
+  - {id: shutdown, requirements: [SCN-015], response: {after: {stimulus: trip}, within: 100us, signal: pwm, becomes: low, stays_until: 100ms}}
+  - {id: no-restart, requirements: [SCN-015], no_edge: {signal: pwm, between: {from: 50.1ms, to: 100ms, include_end: true}, edge: rising}}

@@ -1,0 +1,29 @@
+{
+  "format": "e200-sim-result",
+  "schema": 1,
+  "name": "mixed <1>",
+  "verdict": "fail",
+  "completion": {"verdict": "pass", "reason": "the duration was reached", "end_time_ps": "4000000"},
+  "assertions": [
+    {
+      "id": "good", "requirements": ["SYS-1"], "check": "level_at", "verdict": "pass",
+      "expected": "dut.PA0 is high at 1 us", "observed": "high",
+      "evidence": [{"source": "dut.PA0", "time_ps": "1000000", "seq": "0", "value": "high"}],
+      "evidence_omitted": 0
+    },
+    {
+      "id": "bad", "requirements": [], "check": "level_at", "verdict": "fail",
+      "expected": "dut.PA0 is high at 2 us", "observed": "low",
+      "evidence": [{"source": "dut.PA0", "time_ps": "2000000", "seq": "1", "value": "low"}],
+      "evidence_omitted": 0
+    },
+    {
+      "id": "open", "requirements": [], "check": "level_at", "verdict": "inconclusive",
+      "expected": "dut.PA0 is high at 3 us", "observed": "the level is unknown",
+      "evidence": [{"source": "dut.PA0", "time_ps": "3000000", "seq": "2", "value": "unknown"}],
+      "evidence_omitted": 0
+    }
+  ],
+  "contention": [],
+  "lost_edges": "0"
+}
