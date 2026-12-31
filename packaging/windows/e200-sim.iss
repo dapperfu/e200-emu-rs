@@ -3,7 +3,7 @@
 ; Assumptions: The program was built with the C runtime linked in.
 ; Reference: Req: PKG-003, plans/20261231_163812_release-installers.md
 ;
-; ISCC /DVersion=0.1.0 /DProgram=C:\path\e200-sim.exe /DName=e200-sim-setup /O<dir> e200-sim.iss
+; ISCC /DVersion=0.1.0 /DProgram=C:\path\e200-sim.exe /DName=e200-emu~20261208040000.fa4c65502927 /O<dir> e200-sim.iss
 [Setup]
 ; This id finds an earlier installation. It must never change.
 AppId={{6C0B5E0B-6B0F-4E57-9C55-3E1B6E2D9A41}
