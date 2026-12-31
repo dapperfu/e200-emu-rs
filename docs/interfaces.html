@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internal interfaces - e200-rs</title>
+<meta name="description" content="The types below are shared contracts. Changing one affects several subsystems, so a change is agreed first.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Extend and maintain</p>
+<h1>Internal interfaces</h1>
+<p>The types below are shared contracts. Changing one affects several subsystems, so a change is agreed first.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Contract</th><th scope="col">Where</th><th scope="col">Used by</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>SimTime</code>, <code>Rate</code>, <code>TickClock</code>, <code>Scheduler</code>, <code>Phase</code></th><td><code>sim-kernel</code></td><td>everything with time</td></tr>
+<tr><th scope="row"><code>Logic</code>, <code>Drive</code>, <code>Level</code>, <code>Strength</code></th><td><code>sim-nets/src/signal.rs</code></td><td>peripherals, pads, nets, boards, traces</td></tr>
+<tr><th scope="row"><code>Bus</code>, <code>Attrs</code>, <code>BusError</code>, <code>Width</code></th><td><code>e200-memory/src/bus.rs</code></td><td>cores, DMA, peripherals, devices</td></tr>
+<tr><th scope="row"><code>InsnDef</code>, <code>Op</code>, <code>Handler</code>, <code>ExecEnv</code>, <code>CpuState</code>, <code>Exception</code>, <code>Flow</code></th><td><code>e200-isa</code></td><td>instruction semantics, core</td></tr>
+<tr><th scope="row"><code>Peripheral</code>, <code>Ctx</code>, <code>Effect</code></th><td><code>sim-peripherals/src/contract.rs</code></td><td>peripheral models, devices</td></tr>
+<tr><th scope="row"><code>SimControl</code> and its types</th><td><code>sim-mcu/src/control.rs</code></td><td>debugger, scenarios, protocol, browser, CLI</td></tr>
+</tbody>
+</table></div>
+<p><code>sim-mcu/src/fake.rs</code> holds <code>FakeSim</code>, a scripted <code>SimControl</code> that runs no code. The real implementation is in <code>sim-board</code>.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#data-flow">Data flow</a></li>
+<li><a href="#time">Time</a></li>
+<li><a href="#running-and-observing">Running and observing</a></li>
+<li><a href="#states">States</a></li>
+<li><a href="#errors">Errors</a></li>
+<li><a href="#instruction-inventory">Instruction inventory</a></li>
+<li><a href="#device-definitions">Device definitions</a></li>
+</ul></nav>
+<h2 id="data-flow">Data flow</h2>
+<p>A core executes an <code>Op</code> through <code>ExecEnv</code>, which the core implements over <code>Bus</code>. A device implements <code>Bus</code>, decodes the address and calls a <code>Peripheral</code>. The peripheral returns <code>Effect</code>s. The device applies them in order: it schedules events, updates pad outputs, routes interrupts, DMA requests and triggers, and performs bus master transfers.</p>
+<p>Peripheral outputs reach a net only through the pad multiplexer and pad cell. Net changes reach a peripheral only through the pad input buffer and input multiplexer.</p>
+<h2 id="time">Time</h2>
+<ul>
+<li><code>SimTime</code> is a 64-bit count of picoseconds. Overflow is an error.</li>
+<li>Clock edges are computed from an epoch with <code>TickClock</code>, never by adding a rounded period.</li>
+<li>A model computes counter values from elapsed time when it is read, and schedules only the events it needs.</li>
+<li>An advance to time <code>t</code> includes events at exactly <code>t</code>.</li>
+<li><code>Phase</code> orders events that share a timestamp.</li>
+<li><code>Peripheral::clock_changed</code> carries a rate and no epoch. A model takes the call time as its epoch, so its edges can differ from the clock tree by less than one period. The offset is deterministic. The device also calls it when a clock is rephased at the same rate.</li>
+</ul>
+<h2 id="running-and-observing">Running and observing</h2>
+<p>These rules hold for every <code>SimControl</code>.</p>
+<ul>
+<li>One run and the same run cut into parts give the same state, the same snapshot and the same ordered events.</li>
+<li><a href="#states">States</a> says when a run is possible and how it ends.</li>
+<li><code>TimeReached</code> and <code>InstructionLimit</code> mean that the caller got what was asked for. <code>ResourceLimit</code> means that a limit of the configuration came first, and its message names the limit.</li>
+<li><code>observe</code> gives <code>led</code> for an endpoint that names an LED of the board, such as <code>dut.LED_RED</code>: <code>On</code>, <code>Off</code>, or <code>Unknown</code> for an unknown or analog level and in contention. An LED without a driver is off.</li>
+<li><code>run_instructions</code> for a core that waits returns <code>TimeReached</code> at <code>until</code>. <code>step</code> gives such a core one second of virtual time.</li>
+<li>A breakpoint stops before the instruction. The next run starts with that instruction and does not stop there again.</li>
+<li>Breakpoints survive a reset, a <code>load</code> and a <code>restore</code>. They are not part of a snapshot.</li>
+<li><code>capture</code> records changes only. <code>observe</code> gives the state at the start.</li>
+<li><code>edges</code>, <code>can_frames</code> and <code>trace</code> return <code>lost</code>, the number of records dropped after the cursor and before the first one returned.</li>
+<li><code>allow_unmodeled</code> holds first and last addresses, both included.</li>
+<li>A program can select an output function that no model drives. A strict run then stops as unsupported. Any other run goes on and no longer qualifies, and the trace names the pad and the function. The function that a pad has from reset, such as the JTAG output TDO, does not count as a choice, so it neither stops a strict run nor disqualifies one. The run report states this rule under <code>limitations</code>. <code>describe</code> lists every connection without a model.</li>
+<li>ENET exchanges whole frames. Its pins carry no signals, so selecting an ENET output stops a strict run. With <code>strict</code> off the run goes on and does not qualify.</li>
+<li><code>describe</code> names every FCCU fault input that never reports, with the fault it stands for.</li>
+<li><code>resets</code> counts the resets after <code>load</code>, by device, kind and cause, with the first and last time. The trace notes each one. A pin shows a reset as a glitch only.</li>
+<li><code>DeviceConfig::watchdog</code> is true for a chip without a DCF record for SWT_0. <code>describe</code> lists the other DCF records, which have no effect.</li>
+<li><code>DeviceConfig::crystals</code> and <code>environment</code> replace the crystals and voltages of the board. The device definition gives the names and ranges. A value outside its range is <code>Invalid</code>, and nothing is built.</li>
+<li>A clock output changes at its pin only while something can notice it: a capture, an input buffer, another endpoint or a fault. <code>observe</code> after a run gives the right level in every case.</li>
+<li>A CAN frame from outside keeps the <code>source</code> it was sent with. Names of outside sources start with <code>external</code>.</li>
+<li>CAN networks are named <code>&lt;device&gt;.&lt;name&gt;</code>, with the name from the board definition, such as <code>dut.CAN0</code>, or that of the controller when the board does not connect it.</li>
+</ul>
+<h3 id="memory-cell-faults">Memory cell faults</h3>
+<p><code>fault</code> with <code>FaultSpec::MemoryCell { device, address, wrong_bits }</code> injects an ECC error. <code>Bench::fault_cells</code> does the same.</p>
+<ul>
+<li>It makes one or two bits wrong in the doubleword that holds <code>address</code>, at the given time or now. It takes SRAM, core data memory and flash. It refuses any other address or number of bits, and two wrong bits in core data memory.</li>
+<li>The fault is a physical one, like a stuck pin. It changes no memory content or register, and it shows only when a master reads the doubleword. A strict run allows it.</li>
+<li>One wrong bit is corrected and reported. Two wrong bits give the master a bus error. Both reach the MEMU and the FCCU as on the chip.</li>
+<li>A write to the doubleword repairs it, also a write of equal data. An erase of the flash block, a loss of the SRAM contents and a <code>load</code> do so too. A new fault replaces the one in the same doubleword.</li>
+<li>The name given to <code>fault</code> has no effect here, and <code>fault</code> with <code>None</code> does not repair the cell.</li>
+<li><code>cell_faults()</code> returns the faults that took place since the last <code>load</code>, as <code>CellFault { time, device, address, wrong_bits }</code>. They are also in the trace. The reports, <code>READY</code> and the browser status list them in a field of their own.</li>
+</ul>
+<h2 id="states">States</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">From</th><th scope="col">Call or event</th><th scope="col">To</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">any</th><td><code>load</code></td><td><code>Ready</code> when every device has firmware, otherwise <code>Unconfigured</code></td></tr>
+<tr><th scope="row">any</th><td><code>restore</code></td><td>the state in the snapshot</td></tr>
+<tr><th scope="row">any but <code>Unconfigured</code></th><td><code>reset</code></td><td><code>Ready</code></td></tr>
+<tr><th scope="row"><code>Ready</code>, <code>Paused</code>, <code>Halted</code></th><td><code>run_until</code>, <code>run_instructions</code>, <code>step</code></td><td><code>Running</code> during the call</td></tr>
+<tr><th scope="row"><code>Running</code></th><td>the requested time or count is reached, or a pause</td><td><code>Paused</code></td></tr>
+<tr><th scope="row"><code>Running</code></th><td>breakpoint or watchpoint</td><td><code>Halted</code></td></tr>
+<tr><th scope="row"><code>Running</code></th><td><code>limits.time</code> or <code>limits.instructions</code> is used up and the run asked for more</td><td><code>Completed</code></td></tr>
+<tr><th scope="row"><code>Running</code></th><td>unsupported behavior, a fault of the simulator, or an event that finds no place in the queue</td><td><code>Error</code></td></tr>
+</tbody>
+</table></div>
+<p>Any other call to run or reset is <code>ControlError::State</code> and changes nothing. Virtual time and instruction counts go on over a reset and a <code>load</code>, so after <code>Completed</code> the next run completes at once. An earlier snapshot goes back before the limit.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Limit</th><th scope="col">When it is reached</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>time</code>, <code>instructions</code></th><td>The run ends in <code>Completed</code></td></tr>
+<tr><th scope="row"><code>queued_events</code></th><td>An event of the simulation that finds no place ends the run in <code>Error</code>, because it is lost. A stimulus that finds no place is refused</td></tr>
+<tr><th scope="row"><code>captured_edges</code></th><td>The oldest edges or CAN frames go, and <code>lost</code> counts them. The run goes on</td></tr>
+<tr><th scope="row"><code>guest_memory</code></th><td>The configuration is refused</td></tr>
+</tbody>
+</table></div>
+<h2 id="errors">Errors</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Condition</th><th scope="col">Result</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Architecture defines an exception</th><td><code>Exception</code> variant, delivered to the guest</td></tr>
+<tr><th scope="row">Hardware defines a bus error</th><td><code>BusErrorKind::Unmapped</code>, <code>Denied</code> or <code>DataError</code>, delivered to the guest</td></tr>
+<tr><th scope="row">Behavior exists on hardware but is not modeled</th><td><code>Unsupported</code>, which stops the simulation with a diagnostic</td></tr>
+</tbody>
+</table></div>
+<h2 id="instruction-inventory">Instruction inventory</h2>
+<p><code>definitions/isa/*.toml</code> holds one <code>[[insn]]</code> table per form. <code>crates/e200-isa/build.rs</code> generates the decoder from it. A form without a <code>handler</code> is legal but unimplemented. <code>modes</code> names the encodings the form exists in, so a form that Book E and VLE share is written once.</p>
+<h2 id="device-definitions">Device definitions</h2>
+<p><code>definitions/devices</code>, <code>packages</code> and <code>boards</code> are read by <code>sim-mcu/src/definition</code> and <code>sim-board/src/definition</code>, which validate them. Every value carries the manual section it came from.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
