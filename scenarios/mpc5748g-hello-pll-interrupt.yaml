@@ -1,0 +1,43 @@
+# hello_pll_interrupt: Three PIT channels interrupt one core each, and core 0 one more by software.
+#
+# The ELF is not tracked. tools/firmware/build-mpc5748g.sh builds it from the unmodified source.
+# The expectations were written from the source and the MPC5748G Reference Manual, Rev. 7.1 (RM),
+# before the first run.
+#
+# Expected values:
+# - The PIT has 40 MHz: F40, a quarter of the system clock of 160 MHz (RM, table 9-6). A channel
+#   expires every LDVAL + 1 clocks.
+# - PIT0, 40 000 000, core 0: toggles DS4 every second.
+# - PIT1, 20 000 000, core 1: toggles DS5 every 500 ms.
+# - PIT2, 10 000 000, core 2: toggles DS6 every 250 ms.
+# - initGPIO() switches the LEDs off, so the first toggle lights them.
+# - PIT0_isr() raises software interrupt 1 at every fourth call, and core 1 toggles DS7. The fourth call
+#   switches DS4 off after 4 s.
+# - The start-up takes less than 20 ms. 5 us are allowed for the time to an interrupt handler.
+# - SWT_0 runs after reset, but ME_DRUN_MC = 0x00130072 stops the SIRC that clocks it (RM 52.1.1), so
+#   there is no reset although nothing services it.
+schema: 1
+name: mpc5748g_hello_pll_interrupt
+description: Three PIT channels interrupt one core each, and core 0 one more by software.
+
+devices:
+  dut:
+    device: MPC5748G
+    revision: RM Rev. 7.1
+    board: DEVKIT-MPC5748G-rev-D
+    firmware:
+      path: target/firmware/mpc5748g/hello_pll_interrupt.elf
+
+duration: 4300ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: ds4-first, requirements: [ACC-012], edge_count: {signal: dut.DS4, between: [20ms, 1000ms], edge: any, count: 0}}
+  - {id: ds4, requirements: [ACC-012], edge_order: {between: [20ms, 4300ms], order: [{signal: dut.DS4, edge: falling}, {signal: dut.DS4, edge: rising}, {signal: dut.DS4, edge: falling}, {signal: dut.DS4, edge: rising}]}}
+  - {id: ds4-width, requirements: [ACC-012], pulse_width: {signal: dut.DS4, level: low, between: [1100ms, 4300ms], equals: 1s, tolerance: 5us}}
+  - {id: ds5, requirements: [ACC-012], period: {signal: dut.DS5, between: [600ms, 4300ms], equals: 1s, tolerance: 5us}}
+  - {id: ds6, requirements: [ACC-012], period: {signal: dut.DS6, between: [300ms, 4300ms], equals: 500ms, tolerance: 5us}}
+  - {id: ds7-once, requirements: [ACC-012], edge_count: {signal: dut.DS7, between: [20ms, 4300ms], edge: any, count: 1}}
+  - {id: ds7-by-software, requirements: [ACC-012], response: {after: {edge: {signal: dut.DS4, edge: rising, between: [3900ms, 4300ms]}}, within: 5us, signal: dut.DS7, edge: falling}}
+  - {id: no-reset, requirements: [ACC-012, MCU-007], resets: {device: dut, count: 0}}
