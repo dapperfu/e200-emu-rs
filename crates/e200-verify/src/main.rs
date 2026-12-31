@@ -71,8 +71,18 @@ fn record(root: &Path, args: &[String]) -> Result<()> {
         run.programs.extend(programs::acceptance(root)?);
     }
     if extra.iter().any(|a| a == "--comparisons") {
-        run.programs.push(equivalence(root, &[])?);
-        run.programs.push(differential(root, &[])?);
+        // A comparison that cannot start is a failure, but the other results stay.
+        let kept = |source: &str, result: Result<ProgramRun>| {
+            result.unwrap_or_else(|e| ProgramRun {
+                source: source.into(),
+                inputs: BTreeMap::new(),
+                checks: vec![Check::new("(start)", Outcome::Failed, e.to_string())],
+            })
+        };
+        let result = equivalence(root, &[]);
+        run.programs.push(kept(programs::EQUIVALENCE, result));
+        let result = differential(root, &[]);
+        run.programs.push(kept(programs::DIFFERENTIAL, result));
     }
     if repo::revision(root)? != run.revision {
         return Err("the working tree changed revision during the run".into());
@@ -101,6 +111,10 @@ fn record(root: &Path, args: &[String]) -> Result<()> {
         );
         let bad = all.iter().filter(|t| t.2 == Outcome::Failed);
         failed.extend(bad.map(|(source, name, _)| format!("failed: {source} {name}")));
+    }
+    for p in &run.programs {
+        let bad = p.checks.iter().filter(|c| c.outcome == Outcome::Failed);
+        bad.for_each(|c| println!("{} {}: {}", p.source, c.name, c.detail));
     }
     verdict("record", &failed)
 }
