@@ -54,9 +54,9 @@ reference = "e200z4RM, 3.6"
 
 [[difference]]
 forms = ["booke.mtmsr"]
-items = { msr = 0x0604_1906 }
+items = { msr = 0x0604_3906 }
 verdict = "qemu-wrong"
-note = "QEMU keeps MSR[ME] set, and drops UCLE, SPV, WE, FE0, FE1, PMM and RI on some cores. mtmsr writes all of them."
+note = "QEMU keeps MSR[ME] set, and drops UCLE, SPV, WE, FP, FE0, FE1, PMM and RI on some cores. mtmsr writes all of them."
 reference = "MPC5744PRM, table 15-26; EREF, mtmsr"
 
 [[difference]]
@@ -344,7 +344,7 @@ reference = "e200z760RM Rev. 2, evfscfh, evfscth and tables 5-11 and 5-12"
 
 [[difference]]
 forms = ["efpu.efsdiv", "efpu.evfsdiv"]
-when = ["divisor=0", "ours-completes"]
+when = ["zero-operand", "ours-completes"]
 items = { gpr = 0xFFFF_FFFF_FFFF_FFFF }
 verdict = "qemu-wrong"
 note = "Division by zero gives the largest normal number with the sign of the quotient. QEMU gives infinity."
