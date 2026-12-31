@@ -31,7 +31,7 @@ Estimates, marked as such in the netlist: the resistance of a pad driver, from t
 - [x] Couple the circuit to a running simulation
 - [x] Add the program `e200-spice`
 - [x] Test the circuit against hand calculation, ngspice and real firmware
-- [ ] Review the new dependencies
+- [x] Review the new dependencies
 - [ ] Describe it in the documentation
 
 ## Questions

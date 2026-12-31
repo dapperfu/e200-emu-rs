@@ -19,7 +19,7 @@ const NATIVE: &str = "<code>sim-native</code> is not portable";
 /// The start of a table row, up to the name of its crate.
 const ROW: &str = "<tr><th scope=\"row\"><code>";
 /// Workspace crates that use the operating system. All others must stay portable.
-pub const NATIVE_CRATES: &[&str] = &["e200-cli", "e200-verify", "sim-native"];
+pub const NATIVE_CRATES: &[&str] = &["e200-cli", "e200-verify", "sim-native", "sim-spice"];
 
 #[derive(Debug, Deserialize)]
 pub struct Metadata {
