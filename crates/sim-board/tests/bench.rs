@@ -122,6 +122,9 @@ fn board_names_never_choose_a_revision() {
     let e = board("DEVKIT-MPC5748G").unwrap_err().to_string();
     assert!(e.contains("revisions B and D"), "{e}");
     assert!(board("DEVKIT-MPC5744P Rev E1").is_err());
+    let b = Bench::new(config(vec![device("dut", "devkit-mpc5744p")])).unwrap();
+    let resolved = b.config().devices[0].board.as_deref();
+    assert_eq!(resolved, Some("DEVKIT-MPC5744P-rev-E1"));
 }
 
 /// Reference: Req: FW-004, plans/20261230_215228_e200-sim-parallel-build.md

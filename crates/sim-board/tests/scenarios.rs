@@ -43,6 +43,10 @@ fn passes(name: &str) -> usize {
 fn check(name: &str, edit: fn(String) -> String) -> usize {
     play(name, edit).map_or(0, |r| {
         assert_eq!(r.verdict, Verdict::Pass, "{r:#?}");
+        // The scenarios name the board without its revision.
+        let evidence = r.evidence.as_ref().unwrap();
+        let board = evidence.devices[0].board.as_deref();
+        assert_eq!(board, Some("DEVKIT-MPC5744P-rev-E1"));
         r.assertions.len()
     })
 }
