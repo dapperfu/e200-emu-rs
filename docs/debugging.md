@@ -81,7 +81,7 @@ Writes to registers and memory go through `SimControl`, which marks the run as n
 
 ### Faults inside a core
 
-`monitor inject CORE TARGET MASK [MODE]` makes bits wrong in core 0 (`main`) or its `checker`, as a hardware fault does. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `MODE` is `flip`, `stuck_high` or `stuck_low`. `monitor inject clear` ends the faults that stick. `monitor lockstep` shows whether the cores are still equal and what became of each fault.
+`monitor inject CORE TARGET MASK [MODE]` makes bits wrong in core 0 (`main`) or its `checker`, as a hardware fault does. `target` is `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `spefscr` or `sprN`, or `address`, `write_data` or `read_data` of the next access that has the bits. `MODE` is `flip`, `stuck_high` or `stuck_low`. `monitor inject clear` ends the faults that stick. `monitor lockstep` shows whether the cores are still equal and what became of each fault.
 
 ```
 monitor inject main r3 0x10
