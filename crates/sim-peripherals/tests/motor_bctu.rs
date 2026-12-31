@@ -40,6 +40,7 @@ fn commands(b: &Bench<Bctu>, adc: u16) -> Vec<(u64, u8)> {
     frames.map(|(t, d)| (t / CYC, d[0])).collect()
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_holes() {
     let mut b = Bench::clocked(Bctu::new(), 80_000_000);
@@ -55,6 +56,7 @@ fn reset_values_and_holes() {
 }
 
 /// The configuration of the bctu_pit_adc example: PIT_3 on input 23 starts ADC_1 channel 9.
+/// Verifies MCU-021.
 #[test]
 fn hardware_trigger_converts_after_four_clocks() {
     let mut b = bench();
@@ -82,6 +84,7 @@ fn hardware_trigger_converts_after_four_clocks() {
     assert_eq!(commands(&b, 1).len(), 1);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn disabled_triggers_are_ignored() {
     let mut b = bench();
@@ -100,6 +103,7 @@ fn disabled_triggers_are_ignored() {
     assert!(commands(&b, 0).is_empty() && commands(&b, 1).is_empty());
 }
 
+/// Verifies MCU-021.
 #[test]
 fn lowest_trigger_number_wins_and_the_next_follows_in_three_clocks() {
     let mut b = bench();
@@ -119,6 +123,7 @@ fn lowest_trigger_number_wins_and_the_next_follows_in_three_clocks() {
     assert_eq!(commands(&b, 0), [(4, 7), (53, 7), (103, 40)]);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn two_adcs_convert_in_parallel() {
     let mut b = bench();
@@ -131,6 +136,7 @@ fn two_adcs_convert_in_parallel() {
     assert_eq!(commands(&b, 1), [(4, 2)]);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn software_trigger_needs_the_protection_code() {
     let mut b = bench();
@@ -148,6 +154,7 @@ fn software_trigger_needs_the_protection_code() {
     assert_eq!(b.r32(WRPROT), 0b1010);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn software_trigger_waits_for_the_global_enable() {
     let mut b = bench();
@@ -162,6 +169,7 @@ fn software_trigger_waits_for_the_global_enable() {
     assert_eq!(commands(&b, 0), [(104, 5)]);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn list_runs_to_the_last_element_and_wraps() {
     let mut b = bench();
@@ -194,6 +202,7 @@ fn list_runs_to_the_last_element_and_wraps() {
     assert_eq!(commands(&b, 0).len(), 3);
 }
 
+/// Verifies MCU-021.
 #[test]
 fn parallel_list_takes_elements_in_pairs() {
     let mut b = bench();
@@ -219,6 +228,7 @@ fn parallel_list_takes_elements_in_pairs() {
     assert_eq!(commands(&b, 1), [(4, 20), (53, 3), (123, 5)]);
 }
 
+/// Verifies MCU-010.
 #[test]
 fn dma_replaces_the_data_interrupt_but_not_the_overrun() {
     let mut b = bench();
@@ -256,6 +266,7 @@ fn freeze_blocks_only_hardware_triggers() {
     assert_eq!(commands(&b, 0), [(14, 1)]);
 }
 
+/// Verifies MCU-033.
 #[test]
 fn absent_adc_is_reported() {
     let e = bench()
