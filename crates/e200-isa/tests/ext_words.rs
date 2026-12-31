@@ -29,7 +29,10 @@ fn assembler_words_decode_to_their_source() {
         let hits: Vec<_> = INSNS
             .iter()
             .filter(|d| {
-                d.width == 32 && d.requires.iter().all(|f| core.has(*f)) && word & d.mask == d.value
+                d.vle
+                    && d.width == 32
+                    && d.requires.iter().all(|f| core.has(*f))
+                    && word & d.mask == d.value
             })
             .collect();
         assert_eq!(hits.len(), 1, "{line}");
@@ -56,26 +59,30 @@ fn assembler_words_decode_to_their_source() {
     assert_eq!(n, 928);
 }
 
-/// The shipped profiles do not cover SPE, so the test profiles repeat the ambiguity check.
+/// The shipped profiles do not cover SPE, so the test profiles repeat the ambiguity check. Book E
+/// and VLE encodings never share a mode.
 #[test]
 fn no_ambiguous_forms_on_extension_profiles() {
     for core in ALL {
-        let live: Vec<_> = INSNS
-            .iter()
-            .filter(|d| d.requires.iter().all(|f| core.has(*f)))
-            .collect();
-        for (i, a) in live.iter().enumerate() {
-            for b in &live[i + 1..] {
-                let both = a.mask & b.mask;
-                assert!(
-                    a.width != b.width
-                        || a.priority != b.priority
-                        || a.value & both != b.value & both,
-                    "{}: {} / {}",
-                    core.name,
-                    a.id,
-                    b.id
-                );
+        for vle in [false, true] {
+            let live: Vec<_> = INSNS
+                .iter()
+                .filter(|d| if vle { d.vle } else { d.booke })
+                .filter(|d| d.requires.iter().all(|f| core.has(*f)))
+                .collect();
+            for (i, a) in live.iter().enumerate() {
+                for b in &live[i + 1..] {
+                    let both = a.mask & b.mask;
+                    assert!(
+                        a.width != b.width
+                            || a.priority != b.priority
+                            || a.value & both != b.value & both,
+                        "{} vle={vle}: {} / {}",
+                        core.name,
+                        a.id,
+                        b.id
+                    );
+                }
             }
         }
     }
