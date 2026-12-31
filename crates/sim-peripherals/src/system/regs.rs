@@ -208,6 +208,10 @@ pub(crate) trait Block {
     fn view(&self, h: Hit) -> Option<u32> {
         Some(self.val(h.slot))
     }
+    /// See [`crate::Peripheral::steady`].
+    fn steady(&self, _h: Hit) -> bool {
+        false
+    }
     /// Writes the bytes selected by `lanes`.
     fn set(&mut self, h: Hit, data: u32, lanes: u32, _ctx: &mut Ctx) -> Result<(), Fault> {
         self.store(h, data, lanes);
@@ -335,6 +339,11 @@ pub(crate) fn peek<B: Block>(b: &B, off: u32, width: Width) -> Option<u32> {
     Some(out)
 }
 
+pub(crate) fn steady<B: Block>(b: &B, off: u32, width: Width) -> bool {
+    let hit = b.map().find(off);
+    hit.is_some_and(|(h, byte)| byte + width.bytes() <= h.reg.size && b.steady(h))
+}
+
 pub(crate) fn write<B: Block>(
     b: &mut B,
     off: u32,
@@ -410,6 +419,9 @@ macro_rules! block_io {
         }
         fn peek(&self, offset: u32, width: e200_memory::Width) -> Option<u32> {
             $crate::system::regs::peek(self, offset, width)
+        }
+        fn steady(&self, offset: u32, width: e200_memory::Width) -> bool {
+            $crate::system::regs::steady(self, offset, width)
         }
         fn save(&self) -> Vec<u8> {
             $crate::system::regs::save(&self.st)
