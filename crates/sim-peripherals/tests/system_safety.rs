@@ -164,10 +164,14 @@ fn cmu_registers_depend_on_the_instance() {
     let mut b = cmu0();
     let values = [0, 4, 8, 0xC, 0x10, 0x18].map(|off| b.r(off));
     assert_eq!(values, [6, 0, 0xFFF, 0, 0, 0]);
-    assert!(b.denied(0x14, Width::Word));
+    // No exception for a missing register: MPC5744PRM Rev. 6, 7.11.1.4.
+    assert_eq!(b.r(0x14), 0);
     assert!(b.write_unsupported(0, 0x106));
     let mut b = Bench::new(Cmu::new(CmuConfig::MPC5744P_CMU));
-    assert!(b.denied(4, Width::Word) && b.denied(0x18, Width::Word));
+    b.w(0x18, 1);
+    assert_eq!((b.r(4), b.r(0x18)), (0, 0));
+    let mut g = Bench::new(Cmu::new(CmuConfig::MPC5748G));
+    assert!(g.denied(0x14, Width::Word));
     b.w(0, u32::MAX);
     assert_eq!(b.r(0), 7);
 }
@@ -282,7 +286,12 @@ fn fccu_reset_values_and_configuration_lock() {
     ] {
         assert_eq!(b.r(off), v, "{off:X}");
     }
-    assert!(b.write_denied(CFG, Width::Word, 0) && b.denied(0xC, Width::Word));
+    assert!(b.write_denied(CFG, Width::Word, 0));
+    // No exception for a missing register: MPC5744PRM Rev. 6, 7.11.1.4. NXP's
+    // FLASH_ECC_Error_Injection clears a fourth status register that does not exist.
+    b.w(0x90, 0xAB34_98FE);
+    b.w(0x8C, u32::MAX);
+    assert_eq!((b.r(0x8C), b.r(CTRL)), (0, 0xC0));
     // Locked after reset.
     b.w(4, 0x9137_56AF);
     b.w(CTRL, 1);
@@ -299,6 +308,7 @@ fn fccu_reset_values_and_configuration_lock() {
     b.w(CTRL, 1);
     assert_eq!(b.r(CTRL), 0x80, "locked until the next reset");
     let mut g = Bench::new(Fccu::new(FccuConfig::MPC5748G));
+    assert!(g.denied(0x8C, Width::Word));
     let values = [CFG, NCFS_CFG0, 0x54, NCF_E0, 0x98, 0xF8].map(|off| g.r(off));
     assert_eq!(values, [8, 0x0008_2000, 8, 0x240, 2, 0x270F_0000]);
 }

@@ -26,6 +26,6 @@ timing: instruction-timed
 strict: true
 
 assertions:
-  - {id: red-on, requirements: [ACC-001], level_throughout: {signal: dut.LED_RED, between: [10ms, 13ms], equals: low}}
-  - {id: clkout-period, requirements: [ACC-001], period: {signal: dut.PB6, between: [10ms, 10100us], equals: 625ns, tolerance: 1ns}}
-  - {id: clkout-count, requirements: [ACC-001], edge_count: {signal: dut.PB6, between: [10ms, 11ms], edge: rising, count: {min: 1599, max: 1601}}}
+  - {id: red-on, requirements: [FW-001], level_throughout: {signal: dut.LED_RED, between: [10ms, 13ms], equals: low}}
+  - {id: clkout-period, requirements: [FW-001], period: {signal: dut.PB6, between: [10ms, 10100us], equals: 625ns, tolerance: 1ns}}
+  - {id: clkout-count, requirements: [FW-001], edge_count: {signal: dut.PB6, between: [10ms, 11ms], edge: rising, count: {min: 1599, max: 1601}}}

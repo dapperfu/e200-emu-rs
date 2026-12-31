@@ -1,0 +1,67 @@
+# FLASH_ECC_Error_Injection, key '2': one wrong bit in the flash is corrected, reported and cleared.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source. The error to
+# make is chosen by the character that the program receives, so one ELF serves both scenarios.
+#
+# Expected values, written before the first run ("RM" is the MPC5744P Reference Manual Rev. 6):
+# - The program erases block L7, programs 0xFFFFFFFF_00000000 at 0x011C0000 and programs
+#   0xFFFFFFFF_00000001 over it. Programming only clears bits (RM 32.4.1.2), so the data stays and the
+#   check bits become the AND of both codes: 0xFF & 0x3E = 0x3E (Table 30-1 and 31.5.9.1.1). The code
+#   for the data is 0xFF, the syndrome 0xC1 is the column of data bit 0, so one bit is corrected.
+# - The read gives a flash entry of the MEMU, fault NCF[21] and the FCCU alarm interrupt 488. The program
+#   sets UT0[SBCE] first. FCCU_Alarm_Interrupt() prints the address and clears MEMU and FCCU.
+# - The interrupt comes before main() prints its last message, because the fault is raised by the read.
+#   The text of the handler takes 45 ms and the alarm time-out is 65535 clocks of 16 MHz = 4.096 ms, so
+#   the FCCU passes through FAULT. No reset reaction is configured, so nothing is reset.
+# - Text from src/main.c on PD9 in 19200 baud 8N1 (src/uart.c). Some messages end with "\n\r", so the
+#   next line begins with a carriage return. A pattern writes it as "?". The first two messages take 56 ms.
+# - Erasing 256 KB takes 0.884 s in the simulator (typical value). The end of the text must be before
+#   1.2 s, and nothing may follow: a second alarm would print again.
+schema: 1
+name: flash_ecc_single
+description: A corrected flash ECC error goes through MEMU, FCCU and alarm interrupt.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/FLASH_ECC_Error_Injection_MPC5744P.elf
+
+# The pull-ups stand for the idle lines of a terminal: PD9 sends, PD12 receives.
+components:
+  terminal_rx: {pull: {signal: dut.PD9, to: high}}
+  terminal_tx: {pull: {signal: dut.PD12, to: high}}
+
+duration: 1500ms
+timing: functional
+strict: true
+
+stimuli:
+  # Character '2' (0x32) in 19200 baud 8N1, least significant bit first.
+  - id: key
+    at: 150ms
+    waveform:
+      signal: dut.PD12
+      points: [{after: 0ns, value: low}, {after: 104167ns, value: high}, {after: 156250ns, value: low}, {after: 260417ns, value: high}, {after: 364583ns, value: low}, {after: 468750ns, value: high}]
+
+assertions:
+  - id: text
+    requirements: [MEM-012, MCU-031, FW-001]
+    uart_text:
+      signal: dut.PD9
+      between: [0ms, 1500ms]
+      baud: 19200
+      lines:
+        - "ECC error injection example"
+        - "?Press '1' to generate noncorrectable error or '2' to generate 1-bit error."
+        - "?FLASH ECC error found"
+        - "It is correctable error at address 0x011C0000"
+        - "?Single bit errors ignored"
+        - ""
+        - "?End of MPC5744P ECC error test."
+  - {id: silent-while-erasing, requirements: [MEM-012], no_edge: {signal: dut.PD9, between: [160ms, 1034ms]}}
+  - {id: reported-once, requirements: [MEM-012, MCU-031], no_edge: {signal: dut.PD9, between: [1200ms, 1500ms]}}
+  - {id: no-reset, requirements: [MCU-031], resets: {device: dut, count: 0}}

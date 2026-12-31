@@ -14,6 +14,7 @@ cargo run --release -p e200-verify -- COMMAND
 | `audit` | Check the dependencies against [dependencies.md](dependencies.md) | |
 | `equivalence` | Compare the native and the WebAssembly build | `blink5.txt` |
 | `differential` | Compare single instructions with QEMU | `differential.md` |
+| `layout` | Compare the types in a snapshot with `reqs/snapshot-layout.txt` | |
 | `fuzz` | Run changed inputs against decoder, core and parsers | `fuzz/` |
 
 A command ends with status 1 when it finds a problem. Set `E200_FIRMWARE` to a checkout of the firmware examples if the submodule is not there.
@@ -22,21 +23,29 @@ None of these results comes from hardware.
 
 ## Test outcomes
 
-`record` runs every test binary and stores Passed, Failed or Not Run for each test. A test is Not Run in two cases:
+`record` runs every test binary and stores Passed, Failed or Not Run for each test. Two options add programs outside `cargo test`:
+
+- `--acceptance` runs every file in `scenarios/` and `tools/firmware/pwm_adc_loop.py` with a release build of `e200-sim`. A missing ELF is Not Run, and a scenario without a decision is Inconclusive. [acceptance.md](acceptance.md) tells how to build the ELFs.
+- `--comparisons` runs `equivalence` and `differential`.
+
+Each result is stored with the SHA-256 of its inputs: scenario or script, ELF files and tool. `trace` ignores a result when the scenario or script has changed since.
+
+A test is Not Run in two cases:
 
 - `cargo test` lists it as ignored, as for the firmware tests of `e200-cli`.
-- Its output contains "not run". Tests print this when a firmware file, a `vcan` interface or the QEMU binary is missing. `cargo test` itself counts them as passed.
+- Its output contains "not run", or a line on standard error starts with `NOT RUN`. Tests print this when a firmware file, a `vcan` interface or the QEMU binary is missing. `cargo test` itself counts them as passed.
 
 A new test with an optional input has to do one of the two.
 
 ## Requirement links
 
-`trace` reads four sources:
+`trace` reads five sources:
 
 - the identifiers in `reqs/e200-sim-SRS.md`
 - comments with `Reference: Req:` in the code
 - comments with `Verifies` in the tests
 - the `Requirements:` lines of the commits
+- the `requirements` lists in the scenario files, for the programs that `record` ran
 
 It fails on an unknown identifier and on one that is defined twice. `reqs/trace-corrections.toml` replaces the `Requirements:` line of a commit that names the wrong ones, because history is not rewritten.
 
@@ -44,7 +53,7 @@ It fails on an unknown identifier and on one that is defined twice. `reqs/trace-
 |---|---|
 | Passed | All linked tests passed, a review calls the coverage full, and every other verification method has evidence |
 | Failed | A linked test failed |
-| Inconclusive | Tests passed, but the coverage is partial or not reviewed |
+| Inconclusive | Tests passed, but the coverage is partial or not reviewed, or a program gave no decision |
 | Not Run | No linked test ran |
 | Not Applicable | A review says so |
 
@@ -103,6 +112,17 @@ Limits:
 - Agreement is weak evidence where both follow the same reading of a manual.
 - Timing, caches, address translation and more than one instruction in a row are not compared.
 
+## Snapshot layout
+
+A snapshot has no field names, so a changed type would read old bytes as wrong values. `reqs/snapshot-layout.txt` holds the snapshot version and a hash of the declaration of each type that serde can both write and read. A test fails when a declaration changes and `VERSION` in `crates/sim-board/src/snapshot.rs` does not.
+
+1. Raise `VERSION`.
+2. Run `e200-verify layout --write` and commit the file with the change.
+
+The hash covers fields, variants, their order and types, serde attributes, and the constants and aliases that a type names. Comments, visibility and other values have no effect. Some of the types are in no snapshot. If only those changed, or a type moved to another file, step 2 is enough.
+
+A list whose length the program sets at run time can change without notice, and so can the meaning of a field.
+
 ## Random inputs
 
 `fuzz --seconds N` changes valid inputs for N seconds per target and stores every input that panics or takes longer than 5 seconds. `--target NAME --input FILE` runs a stored input again.
@@ -117,4 +137,4 @@ The variable takes the names that `fuzz` prints.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs these checks on pull requests and when started by hand, but not on a push. It leaves out `differential`, which needs the QEMU binary. The firmware submodules are not fetched, so the firmware tests are Not Run there.
+`.github/workflows/ci.yml` runs these checks on pull requests and when started by hand, but not on a push. It leaves out `differential`, which needs the QEMU binary. The firmware submodules are not fetched, so the firmware tests are Not Run there. It does not use `--acceptance` or `--comparisons`.

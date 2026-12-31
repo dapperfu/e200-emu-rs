@@ -1,0 +1,44 @@
+# FCCU: a simulated fault goes from ALARM to FAULT, the program enters SAFE mode, and SW2 clears it.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values, written before the first run, from src/main.c and the MPC5744P Reference Manual
+# Addendum Rev. 2, 3.7 and 3.8:
+# - SW1 (PF12, rising edge) makes the fake fault NCF[7]. It is enabled with time-out and alarm
+#   interrupt, so the FCCU goes to ALARM and Alarm_ISR() turns the red LED on (PC11 low).
+# - The alarm time-out is 65535 clocks of 16 MHz = 4.096 ms. Then the FCCU is in FAULT, and the next
+#   Alarm_ISR() switches to SAFE mode, which runs from the 16 MHz IRCOSC.
+# - The fault stays, so the interrupt repeats. In SAFE mode every 50001st pass toggles the LED. A pass
+#   has more than 60 instructions, 3.75 us at 16 MHz, so the first toggle comes at least 187 ms after SAFE
+#   mode begins. Toggling at all shows that the FAULT state was reached. The upper limit of 700 ms for
+#   one phase (about 220 clocks for one pass) is an estimate.
+# - SW2 (PF13) has the higher priority 13. SIUL_ISR() clears the fault, the FCCU is NORMAL again, the
+#   program goes back to RUN0 and the LED stays off.
+# - NCFS_CFG selects no reset, so nothing is reset. The program sends no text.
+schema: 1
+name: fccu_fault_reaction
+description: A fake FCCU fault passes ALARM and FAULT, and is cleared by software.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/FCCU_MPC5744P.elf
+
+duration: 2600ms
+timing: functional
+strict: true
+
+stimuli:
+  - {id: fault, at: 50ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: clear, at: 2200ms, press: {part: dut.SW2, for: 100ms}}
+
+assertions:
+  - {id: off-before, requirements: [MCU-031, FW-001], level_throughout: {signal: dut.LED_RED, between: [20ms, 50ms], equals: high}}
+  - {id: alarm, requirements: [MCU-031], response: {after: {stimulus: fault}, within: 100us, signal: dut.LED_RED, becomes: low, stays_until: 240ms}}
+  - {id: fault-state-toggles, requirements: [MCU-031], edge_count: {signal: dut.LED_RED, between: [240ms, 2200ms], edge: any, count: {min: 2, max: 11}}}
+  - {id: cleared, requirements: [MCU-031], response: {after: {stimulus: clear}, within: 1ms, signal: dut.LED_RED, becomes: high, stays_until: 2600ms}}
+  - {id: no-reset, requirements: [MCU-031], resets: {device: dut, count: 0}}
