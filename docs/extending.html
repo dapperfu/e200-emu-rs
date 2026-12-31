@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding a core, a board or a device - e200-rs</title>
+<meta name="description" content="Definitions are TOML files that are compiled into the program. After each change, build again. definitions.md describes the format of device, pad, package and board files, and how each value names its source. If your board uses a chip that">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Extend and maintain</p>
+<h1>Adding a core, a board or a device</h1>
+<p>Definitions are TOML files that are compiled into the program. After each change, build again. <a href="definitions.html">Device, package and board definitions</a> describes the format of device, pad, package and board files, and how each value names its source. If your board uses a chip that exists already, you need only the board section.</p>
+<p>The steps for a core and a board were tried on 2026-12-31 with copies of existing files. The steps for a device were not tried. They come from reading the code.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#a-core">A core</a></li>
+<li><a href="#a-board">A board</a></li>
+<li><a href="#a-device">A device</a></li>
+<li><a href="#tests">Tests</a></li>
+</ul></nav>
+<h2 id="a-core">A core</h2>
+<p>One file in <code>definitions/cores</code> describes one core profile. The build reads every file there, so there is nothing to register.</p>
+<ol>
+<li>Copy the profile of the nearest core, for example <code>e200z4251n3.toml</code>, and give the copy a new <code>name</code>.</li>
+<li>Set the values. <code>features</code> takes the names of <code>Feature</code> in <code>crates/e200-isa/src/profile.rs</code>, in lower case with underscores: <code>EfpuScalar</code> is <code>efpu_scalar</code>. An unknown feature or key stops the build.</li>
+<li>Leave out <code>pvr</code> if no manual states it. A read of PVR then stops the run instead of giving an invented value.</li>
+<li>Name the document, revision and section in <code>reference</code>, and doubts in <code>notes</code>. Add a new document to <a href="references.html">Reference documents</a>.</li>
+</ol>
+<pre><code class="language-sh">cargo build --release --locked -p e200-cli
+target/release/e200-sim capabilities --profile my-core
+target/release/e200-sim core crates/e200-debug/tests/data/inline.elf --profile my-core --instructions 1000
+</code></pre>
+<p>The first command after the build lists the instruction groups that the profile has. An instruction that no profile has yet also needs an entry in <code>definitions/isa</code> and a handler in <code>crates/e200-isa/src/exec</code>.</p>
+<h2 id="a-board">A board</h2>
+<ol>
+<li>
+<p>Write <code>definitions/boards/&lt;name&gt;-rev-&lt;revision&gt;.toml</code>. Start with a copy of a board with the same package. Take the pins from the schematic of your revision, and list what you leave out in <code>missing</code>.</p>
+</li>
+<li>
+<p>Add a function for it in <code>crates/sim-board/src/definition/builtin.rs</code>, next to <code>devkit_mpc5744p</code>:</p>
+<pre><code class="language-rust">/// MY-BOARD Rev A.
+pub fn my_board_rev_a() -&gt; Result&lt;Board, Vec&lt;DefinitionError&gt;&gt; {
+    Board::load(text!(&quot;boards/my-board-rev-a.toml&quot;), LQFP144, mpc5744p()?)
+}
+</code></pre>
+</li>
+<li>
+<p>Export it in <code>crates/sim-board/src/definition/mod.rs</code>.</p>
+</li>
+<li>
+<p>Add it to the list in <code>boards()</code> in two files: <code>crates/sim-board/src/assembly.rs</code> and <code>crates/e200-cli/src/select.rs</code>.</p>
+</li>
+</ol>
+<pre><code class="language-sh">cargo build --release --locked -p e200-cli
+target/release/e200-sim boards
+target/release/e200-sim boards MY-BOARD
+</code></pre>
+<p>The board appears as <code>MY-BOARD-rev-A</code>. A mistake in the file is reported with the file and the field.</p>
+<p>You can also test firmware for your own board without a definition. Choose the package with <code>package: MPC5744P-LQFP144</code> instead of a board, and describe the parts under <code>nets</code> and <code>components</code> of the scenario.</p>
+<h2 id="a-device">A device</h2>
+<p>A new device is more than a file, because the models of its blocks need their parameters.</p>
+<ol>
+<li>Write <code>definitions/devices/&lt;name&gt;.toml</code> and <code>&lt;name&gt;-pads.toml</code>, and at least one file in <code>definitions/packages</code>.</li>
+<li>Add a function in <code>crates/sim-mcu/src/definition/builtin.rs</code> and export it in <code>mod.rs</code> beside it.</li>
+<li>Register the package in <code>crates/sim-board/src/definition/builtin.rs</code>, and the device in <code>Unit::new</code> in <code>crates/sim-board/src/assembly.rs</code> and in <code>devices()</code> in <code>crates/e200-cli/src/select.rs</code>.</li>
+<li>Add the name to <code>known</code> in <code>crates/sim-mcu/src/factory.rs</code>. Until then the simulator refuses the device. Give each block its parameters in the same file, and check <code>layout.rs</code> and <code>wiring.rs</code> beside it.</li>
+</ol>
+<p><strong>Take care with step 4.</strong> These files ask only whether the device is the MPC5744P. Once <code>known</code> accepts a name, every block that you missed gets the parameters of the MPC5748G, without a message. Go through each such place before you trust a result.</p>
+<p>Set <code>model = &quot;unmodeled&quot;</code> for a block that you have not checked. The factory builds a block by its <code>model</code>, so it then has none. Add the device to the test <code>definitions_and_models_agree</code> in <code>factory.rs</code>.</p>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">cargo test --release --locked -p e200-isa -p sim-mcu -p sim-board
+</code></pre>
+<p>These check the definition files and the models. Add tests for what is new, with the expected values from a manual. <a href="verification.html">Verification tools</a> describes how a test is linked to a requirement.</p>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
