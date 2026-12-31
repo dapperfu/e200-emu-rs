@@ -916,6 +916,41 @@ impl System {
         }
     }
 
+    /// Purpose: Read memory without the general path, which every instruction would pay for.
+    /// Constraints: `None` leaves the access to `access`, which gives the same result for all
+    /// that is answered here: RAM and flash while the protection unit is off.
+    /// Reference: Req: MCU-010, plans/20261230_215228_e200-sim-parallel-build.md
+    #[inline]
+    fn read_memory(&mut self, addr: u32, width: Width, access: Access) -> Option<BusResponse> {
+        if let Some(s) = self.smpu
+            && let Some(Block::Smpu(p)) = self.units[s].block()
+            && p.enabled()
+        {
+            return None;
+        }
+        if let Some(target) = self.flash_address(addr) {
+            let Some(Block::Flash(f)) = self.units[self.flash].block_mut() else {
+                return None;
+            };
+            if !f.idle() {
+                return None;
+            }
+            let data = f.array().read(target, width).ok()?;
+            let line = &mut self.st.lines[usize::from(access != Access::Fetch)];
+            let hit = *line == target & LINE;
+            *line = target & LINE;
+            let wait_states = if hit { 0 } else { self.flash_waits };
+            return Some(BusResponse { data, wait_states });
+        }
+        let len = width.bytes();
+        let ram = self.st.rams.iter().find(|m| m.contains(addr, len))?;
+        let data = ram.read(addr, width).ok()?;
+        Some(BusResponse {
+            data,
+            wait_states: 0,
+        })
+    }
+
     fn flash_access(
         &mut self,
         addr: u32,
@@ -1108,6 +1143,13 @@ impl Bus for System {
         access: Access,
         attrs: Attrs,
     ) -> Result<BusResponse, BusError> {
+        if !attrs.reservation
+            && self.stack.is_empty()
+            && self.outbox.is_empty()
+            && let Some(r) = self.read_memory(addr, width, access)
+        {
+            return Ok(r);
+        }
         let r = self.access(addr, width, access, 0, attrs);
         if !self.stack.is_empty() || !self.outbox.is_empty() {
             self.settle();

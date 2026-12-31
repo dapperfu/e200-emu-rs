@@ -398,11 +398,14 @@ impl<A: FlashArray> C55fmc<A> {
         InterlockResult::Accepted
     }
 
+    /// No program or erase operation is active, so every read is allowed.
+    pub fn idle(&self) -> bool {
+        self.is(DONE)
+    }
     /// Whether the array can serve a read. A read of a busy partition sets RWE and must end
     /// with a bus error.
     pub fn read_allowed(&mut self, addr: u32) -> bool {
-        // Every instruction fetch comes here, and the flash is nearly always idle.
-        if self.is(DONE) {
+        if self.idle() {
             return true;
         }
         let addr = addr & !self.cfg.mirror;

@@ -33,7 +33,26 @@ impl PartialEq for DecodeCache {
 }
 
 impl DecodeCache {
+    // Without this the result is copied twice, and this runs for every instruction.
+    #[inline(always)]
     pub fn decode(
+        &mut self,
+        profile: &CoreProfile,
+        real: u32,
+        word: u32,
+        vle: bool,
+        pc: u32,
+    ) -> Result<Op, DecodeError> {
+        if let Some(Some(s)) = self.slots.get((real >> 1) as usize % SLOTS)
+            && (s.real, s.word, s.vle) == (real, word, vle)
+        {
+            return Ok(Op { pc, ..s.op });
+        }
+        self.decode_new(profile, real, word, vle, pc)
+    }
+
+    #[cold]
+    fn decode_new(
         &mut self,
         profile: &CoreProfile,
         real: u32,
@@ -45,11 +64,6 @@ impl DecodeCache {
             self.slots.resize(SLOTS, None);
         }
         let slot = &mut self.slots[(real >> 1) as usize % SLOTS];
-        if let Some(s) = slot
-            && (s.real, s.word, s.vle) == (real, word, vle)
-        {
-            return Ok(Op { pc, ..s.op });
-        }
         let op = self.decoders[usize::from(vle)]
             .get_or_insert_with(|| Arc::new(Decoder::new(profile, vle)))
             .decode(word, pc)?;
