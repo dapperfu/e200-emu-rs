@@ -71,6 +71,7 @@ fn program(b: &mut Flash, addr: u32, v: u64) -> u32 {
     mcr & IDLE
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values_and_absent_blocks() {
     let mut b = Bench::new(flash());
@@ -107,6 +108,7 @@ fn reset_values_and_absent_blocks() {
     assert_eq!(locks, [0x0B01_0C51, 0x3C00_FC00, 0xFFFC, 0xFFC0_0000]);
 }
 
+/// Verifies MEM-011.
 #[test]
 fn programming_clears_bits_after_the_program_time() {
     let mut b = unlocked();
@@ -146,6 +148,7 @@ impl Reload for Flash {
     }
 }
 
+/// Verifies MEM-011.
 #[test]
 fn a_quad_page_programs_at_once() {
     let mut b = unlocked();
@@ -176,6 +179,7 @@ fn a_quad_page_programs_at_once() {
     assert_eq!(b.r(MCR) & IDLE, DONE);
 }
 
+/// Verifies MEM-011.
 #[test]
 fn failures_and_locks_show_in_peg() {
     let mut b = unlocked();
@@ -205,6 +209,7 @@ fn failures_and_locks_show_in_peg() {
     assert_eq!(at(&b, 0x0100_0000), 0xF0);
 }
 
+/// Verifies MEM-011.
 #[test]
 fn erase_works_on_selected_unlocked_blocks() {
     let mut b = unlocked();
@@ -234,6 +239,7 @@ fn erase_works_on_selected_unlocked_blocks() {
     assert_eq!(b.r(MCR), IDLE);
 }
 
+/// Verifies MEM-011.
 #[test]
 fn reads_of_a_busy_partition_fail() {
     let mut b = unlocked();
@@ -253,6 +259,7 @@ fn reads_of_a_busy_partition_fail() {
     assert_eq!(b.r(MCR) & 0x4000, 0);
 }
 
+/// Verifies MEM-011.
 #[test]
 fn erase_suspend_allows_a_program() {
     let mut b = unlocked();
@@ -290,6 +297,7 @@ fn erase_suspend_allows_a_program() {
     assert_eq!((b.r(MCR) & IDLE, at(&b, 0x0080_0000)), (IDLE, u64::MAX));
 }
 
+/// Verifies MEM-011.
 #[test]
 fn program_suspend_and_resume() {
     let mut b = unlocked();
@@ -307,6 +315,7 @@ fn program_suspend_and_resume() {
     assert_eq!((b.r(MCR) & IDLE, at(&b, 0x0100_0000)), (IDLE, 7));
 }
 
+/// Verifies MEM-011.
 #[test]
 fn abort_and_reset_leave_unknown_data() {
     let mut b = unlocked();
@@ -327,6 +336,7 @@ fn abort_and_reset_leave_unknown_data() {
     assert!(b.queue.is_empty());
 }
 
+/// Verifies MEM-011.
 #[test]
 fn simultaneous_changes_follow_the_priority() {
     let mut b = unlocked();
@@ -339,6 +349,7 @@ fn simultaneous_changes_follow_the_priority() {
     assert_eq!(b.r(MCR), IDLE | PGM);
 }
 
+/// Verifies MCU-033, MEM-012.
 #[test]
 fn ecc_events_capture_the_first_address() {
     let mut b = unlocked();
