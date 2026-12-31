@@ -377,3 +377,36 @@ fn the_delay_is_in_core_cycles() {
     assert_eq!(found(100) - found(2), 98 * 62_500);
     assert_eq!(found(2) - found(0), 2 * 62_500);
 }
+
+/// Verifies SAFE-012. A register that a program stores shows its fault, and so does a value from the
+/// bus. The loop is: read the register to r6, store r6.
+#[test]
+fn a_fault_in_each_register_can_be_detected() {
+    let mfspr = |n: u32| 0x7CC0_02A6 | (n & 31) << 16 | n >> 5 << 11;
+    for (target, mask, read) in [
+        ("lr", 4, mfspr(8)),
+        ("ctr", 1, mfspr(9)),
+        ("xer", 1 << 31, mfspr(1)),
+        ("spefscr", 1, mfspr(512)),
+        ("spr272", 1, mfspr(272)),
+        ("cr", 1, 0x7CC0_0026),        // mfcr r6
+        ("msr", 0x200, 0x7CC0_00A6),   // mfmsr r6, the bit is DE
+        ("read_data", 1, 0x50C3_0008), // e_lwz r6,8(r3)
+        ("r31", 1, 0x7FE6_FB78),       // mr r6,r31
+    ] {
+        for side in [CoreSide::Main, CoreSide::Checker] {
+            let mut words = counter(0x4000);
+            words[1] = 0x1B03_0900; // e_stmw r24,0(r3)
+            words[4] = read;
+            words[5] = 0x54C3_0000; // e_stw r6,0(r3)
+            let mut b = started(on(), &words);
+            b.run_until(us(50)).unwrap();
+            assert_eq!(mismatch(&b), None, "{target}");
+            inject(&mut b, "f", fault(side, target, mask), None);
+            b.run_until(us(60)).unwrap();
+            let found = outcome(&b, "f");
+            let detected = matches!(found, CoreFaultOutcome::Detected { .. });
+            assert!(detected, "{side:?} {target}: {found:?}");
+        }
+    }
+}
