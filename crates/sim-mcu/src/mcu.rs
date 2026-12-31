@@ -139,6 +139,7 @@ impl InterruptAck for FromIntc<'_> {
 
 impl Mcu {
     pub fn new(device: Arc<Device>, options: McuOptions) -> Result<Self, String> {
+        factory::known(&device)?;
         let timing = match options.fidelity {
             Fidelity::Functional => TimingMode::Functional,
             Fidelity::InstructionTimed => TimingMode::InstructionTimed,

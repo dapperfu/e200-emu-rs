@@ -41,7 +41,18 @@ impl Default for Surroundings {
     }
 }
 
-/// The MPC5744P, with dual PLL and lockstep core. Otherwise the MPC5748G.
+/// Purpose: Refuse a device whose blocks have no parameters here.
+/// Reference: Req: MCU-001, SAFE-001, plans/20261230_215228_e200-sim-parallel-build.md
+pub fn known(device: &Device) -> Result<(), String> {
+    match device.name() {
+        "MPC5744P" | "MPC5748G" => Ok(()),
+        other => Err(format!(
+            "there are no models for the device {other}, only for the MPC5744P and the MPC5748G"
+        )),
+    }
+}
+
+/// The MPC5744P, with dual PLL and lockstep core. Otherwise the MPC5748G. See `known`.
 fn is_p(device: &Device) -> bool {
     device.name() == "MPC5744P"
 }
@@ -344,4 +355,31 @@ pub fn rams(device: &Device) -> Vec<Memory> {
             Memory::new(kind, m.base, m.size).ok()
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::control::Fidelity;
+    use crate::definition::mpc5744p;
+    use crate::{Mcu, McuOptions, Surroundings};
+    use std::sync::Arc;
+
+    /// It must not get the parameters of another device.
+    #[test]
+    fn an_unknown_device_is_refused() {
+        let new = |name: &str| {
+            let mut device = mpc5744p().unwrap();
+            device.silicon.name = name.into();
+            let options = McuOptions {
+                env: Surroundings::default(),
+                fidelity: Fidelity::Functional,
+                allow_unmodeled: vec![],
+                queue_limit: 1000,
+            };
+            Mcu::new(Arc::new(device), options)
+        };
+        assert!(new("MPC5744P").is_ok());
+        let e = new("MPC5746R").err().unwrap_or_default();
+        assert!(e.contains("no models for the device MPC5746R"), "{e}");
+    }
 }
