@@ -8,14 +8,33 @@ use sim_kernel::SimTime;
 use sim_nets::{Drive, Logic};
 use std::fmt;
 
-/// Lifecycle state (MODE-001).
+/// Purpose: Say what a caller may do next.
+/// Constraints: Every [`SimControl`] keeps these guards. A call that its state does not allow is
+/// [`ControlError::State`] and changes nothing.
+///
+/// | From | Call | To |
+/// |---|---|---|
+/// | any | `load` | `Ready` when every device has firmware, otherwise `Unconfigured` |
+/// | any | `restore` | the state in the snapshot |
+/// | any but `Unconfigured` | `reset` | `Ready` |
+/// | `Ready`, `Paused`, `Halted` | a run or a step | `Running`, and at its end one of the next rows |
+/// | `Running` | the requested time, count or pause is reached | `Paused` |
+/// | `Running` | breakpoint or watchpoint | `Halted` |
+/// | `Running` | the limit `time` or `instructions` is used up and the run asked for more | `Completed` |
+/// | `Running` | unsupported behavior, a fault of the simulator, a full event queue | `Error` |
+///
+/// Reference: Req: MODE-001, MODE-002, MODE-003, plans/20261230_215228_e200-sim-parallel-build.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SimState {
+    /// A device has no firmware.
     Unconfigured,
     Ready,
+    /// Only while a call runs, so no caller sees it.
     Running,
     Paused,
     Halted,
+    /// A configured limit ended the run in good order. Time and counts go on over a reset, so
+    /// the next run ends here at once.
     Completed,
     Error,
 }
@@ -25,6 +44,7 @@ pub enum SimState {
 pub enum StopReason {
     /// The requested time was reached.
     TimeReached,
+    /// The requested number of instructions was reached.
     InstructionLimit,
     Breakpoint {
         core: CoreRef,
@@ -43,7 +63,7 @@ pub enum StopReason {
     Unsupported {
         message: String,
     },
-    /// A configured limit other than time or instructions.
+    /// A configured limit ended the run. The message names it as [`Limits`] does.
     ResourceLimit {
         message: String,
     },
@@ -51,6 +71,16 @@ pub enum StopReason {
     Internal {
         message: String,
     },
+}
+
+impl StopReason {
+    /// Purpose: Name the limit that ended a run in the same words everywhere.
+    /// Reference: Req: RES-002, MODE-005, plans/20261230_215228_e200-sim-parallel-build.md
+    pub fn limit(name: &str, value: impl fmt::Display) -> Self {
+        StopReason::ResourceLimit {
+            message: format!("the configured limit `{name}` of {value} is reached"),
+        }
+    }
 }
 
 /// One core of one device. `device` is the instance name given in the configuration.
@@ -122,12 +152,13 @@ pub struct DeviceConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limits {
-    /// A run ends here with `TimeReached`, also when it was asked to go further.
+    /// A run that asks for more ends here as `Completed`.
     pub time: Option<SimTime>,
-    /// Total over all cores. A run ends here with `InstructionLimit`.
+    /// Total over all cores and resets. A run that asks for more ends here as `Completed`.
     pub instructions: Option<u64>,
+    /// Of the bench and of each device. A run ends in `Error` when an event finds no place.
     pub queued_events: usize,
-    /// Edges kept, and CAN frames kept per network.
+    /// Edges kept, and CAN frames kept per network. The oldest go first, and are counted.
     pub captured_edges: usize,
     pub guest_memory: u64,
 }
@@ -379,7 +410,8 @@ pub trait SimControl {
     }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;
-    /// Power-on reset of one device, or of all. Virtual time continues, and breakpoints stay.
+    /// Power-on reset of one device, or of all, to `Ready`. Virtual time continues, and
+    /// breakpoints stay.
     fn reset(&mut self, device: Option<&str>) -> Control<()>;
     /// Runs through every event at or before `until` (TIME-010). A run in several parts gives
     /// the same state and the same events as one run to the last time.
