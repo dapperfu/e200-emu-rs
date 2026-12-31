@@ -97,25 +97,8 @@ pub fn device(name: &str) -> Result<Device> {
         })
 }
 
-/// A board by its full name, or without the revision when there is only one.
 pub fn board(name: &str) -> Result<Board> {
-    let all = boards()?;
-    let known: Vec<_> = all.iter().map(board_name).collect();
-    let mut found: Vec<_> = all
-        .into_iter()
-        .filter(|b| {
-            board_name(b).eq_ignore_ascii_case(name) || b.file.name.eq_ignore_ascii_case(name)
-        })
-        .collect();
-    let what = match found.len() {
-        1 => return Ok(found.remove(0)),
-        0 => "unknown board",
-        _ => "several revisions of board",
-    };
-    Err(config(format!(
-        "{what} '{name}'. Known: {}",
-        known.join(", ")
-    )))
+    sim_board::board(name).map_err(config)
 }
 
 pub fn profile(name: &str) -> Result<&'static CoreProfile> {
