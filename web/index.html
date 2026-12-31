@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>e200-sim laboratory</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header>
+  <h1>e200-sim laboratory</h1>
+  <form id="setup" class="bar">
+    <label>Target <select id="target"></select></label>
+    <label>Fidelity
+      <select id="fidelity">
+        <option value="Functional">Functional</option>
+        <option value="InstructionTimed">Instruction-timed (unqualified)</option>
+      </select>
+    </label>
+    <label>Start
+      <select id="boot">
+        <option value="header">Boot header</option>
+        <option value="entry">ELF entry</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="strict"> Strict</label>
+    <button id="create">Create</button>
+    <label class="file button">Load ELF<input type="file" id="elf"></label>
+    <button type="button" id="demo">Scripted demo</button>
+  </form>
+  <div class="bar" role="toolbar" aria-label="Execution">
+    <button id="run" class="primary">Run</button>
+    <button id="pause">Pause</button>
+    <button id="step">Step</button>
+    <button id="reset">Reset</button>
+    <span class="sep"></span>
+    <label>Run for <input id="duration" value="10 ms" size="8" spellcheck="false"></label>
+    <button id="run-for">Run for duration</button>
+    <label>Pace
+      <select id="pace">
+        <option value="0">As fast as possible</option>
+        <option value="1" selected>Real time</option>
+        <option value="0.1">1/10 of real time</option>
+        <option value="0.001">1/1000 of real time</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<dl id="status" aria-label="Simulation status">
+  <div><dt>Simulated time</dt><dd id="s-time">-</dd></div>
+  <div><dt>State</dt><dd id="s-state">No simulation</dd></div>
+  <div class="wide"><dt>Last stop</dt><dd id="s-stop">-</dd></div>
+  <div><dt>Fidelity</dt><dd id="s-fidelity">-</dd></div>
+  <div><dt>Strict mode</dt><dd id="s-strict">-</dd></div>
+  <div><dt>Evidence</dt><dd id="s-evidence">-</dd></div>
+  <div><dt>Instructions</dt><dd id="s-retired">-</dd></div>
+  <div><dt>Program</dt><dd id="s-program">None</dd></div>
+</dl>
+
+<p id="demo-banner" class="banner" hidden><strong>Scripted demo.</strong> The activity on this page is made-up data, not a simulation. No firmware runs, wiring and faults have no effect, and nothing here is evidence.</p>
+<section id="error" class="error" role="alert" hidden>
+  <h2 id="error-title"></h2>
+  <p id="error-text"></p>
+  <p id="error-hint"></p>
+  <button id="error-close">Dismiss</button>
+</section>
+
+<main>
+  <section id="cpu" aria-labelledby="h-cpu">
+    <div class="head">
+      <h2 id="h-cpu">Core</h2>
+      <select id="core" aria-label="Selected core"></select>
+    </div>
+    <h3>Registers</h3>
+    <div id="registers" class="registers"></div>
+    <div class="head">
+      <h3>Code</h3>
+      <label class="check"><input type="radio" name="code" id="show-asm" checked> Disassembly</label>
+      <label class="check"><input type="radio" name="code" id="show-source"> Source</label>
+    </div>
+    <form id="goto" class="bar">
+      <label>Address <input id="goto-address" size="10" placeholder="follows PC" spellcheck="false"></label>
+      <button>Go</button>
+      <button type="button" id="follow">Follow PC</button>
+      <label class="file button" id="source-label" hidden>Add source files<input type="file" id="source-files" multiple></label>
+    </form>
+    <p id="code-place" class="note"></p>
+    <div id="code" class="code" tabindex="0" role="region" aria-label="Code listing"></div>
+    <h3>Breakpoints and watchpoints</h3>
+    <form id="break" class="bar">
+      <select id="break-kind" aria-label="Kind">
+        <option value="execute">Execute</option>
+        <option value="write">Write</option>
+        <option value="read">Read</option>
+        <option value="access">Read or write</option>
+      </select>
+      <label>Address <input id="break-address" size="10" placeholder="0x" spellcheck="false" required></label>
+      <label>Bytes <input id="break-length" size="2" value="4"></label>
+      <button>Add</button>
+    </form>
+    <ul id="breaks" class="plain"></ul>
+  </section>
+
+  <section id="bench">
+    <div role="tablist" aria-label="Views">
+      <button role="tab" id="t-board" aria-controls="p-board" aria-selected="true">Board</button>
+      <button role="tab" id="t-wiring" aria-controls="p-wiring" aria-selected="false" tabindex="-1">Wiring</button>
+      <button role="tab" id="t-can" aria-controls="p-can" aria-selected="false" tabindex="-1">CAN</button>
+      <button role="tab" id="t-memory" aria-controls="p-memory" aria-selected="false" tabindex="-1">Memory</button>
+      <button role="tab" id="t-scenario" aria-controls="p-scenario" aria-selected="false" tabindex="-1">Scenario</button>
+      <button role="tab" id="t-export" aria-controls="p-export" aria-selected="false" tabindex="-1">Export</button>
+      <button role="tab" id="t-scope" aria-controls="p-scope" aria-selected="false" tabindex="-1">Model scope</button>
+    </div>
+
+    <div role="tabpanel" id="p-board" aria-labelledby="t-board">
+      <div id="parts" class="parts"></div>
+      <div id="pin-detail" class="detail" aria-live="polite"><p class="note">Select a pin to see its endpoint, drive it or record it.</p></div>
+      <label>Find pin <input id="pin-filter" size="14" placeholder="PC11 or J3-17" spellcheck="false"></label>
+      <div id="connectors"></div>
+    </div>
+
+    <div role="tabpanel" id="p-wiring" aria-labelledby="t-wiring" hidden>
+      <form id="wire" class="bar">
+        <label>Net <input id="wire-net" size="8" value="wire1" required spellcheck="false"></label>
+        <label>From <input id="wire-a" list="endpoints" size="14" required spellcheck="false"></label>
+        <label>To <input id="wire-b" list="endpoints" size="14" required spellcheck="false"></label>
+        <button>Connect</button>
+      </form>
+      <ul id="wires" class="plain"></ul>
+      <h3>Faults</h3>
+      <form id="fault" class="bar">
+        <select id="fault-kind" aria-label="Fault">
+          <option value="open">Open connection</option>
+          <option value="short">Short to</option>
+          <option value="stuck-high">Stuck high</option>
+          <option value="stuck-low">Stuck low</option>
+        </select>
+        <label>Endpoint <input id="fault-a" list="endpoints" size="14" required spellcheck="false"></label>
+        <label id="fault-other" hidden>and <input id="fault-b" list="endpoints" size="14" spellcheck="false"></label>
+        <button>Apply fault</button>
+      </form>
+      <ul id="faults" class="plain"></ul>
+      <datalist id="endpoints"></datalist>
+    </div>
+
+    <div role="tabpanel" id="p-can" aria-labelledby="t-can" hidden>
+      <div class="bar">
+        <label>Network <select id="can-network"></select></label>
+        <label>Show ID <input id="can-filter" size="8" placeholder="all" spellcheck="false"></label>
+        <button id="can-clear">Clear list</button>
+        <span id="can-count" class="note"></span>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="CAN frames">
+        <table><thead><tr><th>Time</th><th>ID</th><th>Type</th><th>Bytes</th><th>Data</th><th>Sender</th></tr></thead><tbody id="can-rows"></tbody></table>
+      </div>
+      <form id="can-send" class="bar">
+        <label>ID <input id="can-id" size="9" value="0x100" required spellcheck="false"></label>
+        <label class="check"><input type="checkbox" id="can-extended"> Extended</label>
+        <label class="check"><input type="checkbox" id="can-remote"> Remote</label>
+        <label>Data <input id="can-data" size="23" placeholder="11 22 33" spellcheck="false"></label>
+        <button>Send frame</button>
+      </form>
+    </div>
+
+    <div role="tabpanel" id="p-memory" aria-labelledby="t-memory" hidden>
+      <form id="mem" class="bar">
+        <label>Address <input id="mem-address" size="10" value="0x40000000" required spellcheck="false"></label>
+        <label>Bytes <input id="mem-length" size="6" value="256" required></label>
+        <button>Show</button>
+        <button type="button" id="mem-back">Previous</button>
+        <button type="button" id="mem-next">Next</button>
+      </form>
+      <div class="scroll" tabindex="0" role="region" aria-label="Memory"><pre id="mem-rows"></pre></div>
+      <form id="mem-write" class="bar">
+        <label>Write at <input id="mem-to" size="10" placeholder="0x" required spellcheck="false"></label>
+        <label>Bytes <input id="mem-data" size="23" placeholder="DE AD BE EF" required spellcheck="false"></label>
+        <button>Write…</button>
+      </form>
+    </div>
+
+    <div role="tabpanel" id="p-scenario" aria-labelledby="t-scenario" hidden>
+      <div class="bar">
+        <label class="file button">Open scenario<input type="file" id="scn-file"></label>
+        <button id="scn-check">Check</button>
+        <button id="scn-run">Run scenario</button>
+        <button id="scn-save">Save text</button>
+      </div>
+      <textarea id="scn-text" rows="16" spellcheck="false" aria-label="Scenario text"></textarea>
+      <p id="scn-state" class="note" role="status">Not checked.</p>
+      <ul id="scn-problems" class="plain"></ul>
+      <table id="scn-results" hidden><thead><tr><th>Assertion</th><th>Result</th><th>Detail</th></tr></thead><tbody id="scn-rows"></tbody></table>
+    </div>
+
+    <div role="tabpanel" id="p-export" aria-labelledby="t-export" hidden>
+      <p class="note">Files are written by your browser to this computer. Nothing is sent anywhere.</p>
+      <dl class="actions">
+        <dt><button id="save-vcd">Save waveforms (VCD)</button></dt><dd>All recorded channels with a 1 ps timescale.</dd>
+        <dt><button id="save-results">Save results (JSON)</button></dt><dd>Status, scenario results, capabilities and coverage.</dd>
+        <dt><button id="save-snapshot">Save snapshot</button></dt><dd>The complete simulation state. It loads only into the same configuration.</dd>
+        <dt><label class="file button">Restore snapshot<input type="file" id="load-snapshot"></label></dt><dd>Replaces the current state.</dd>
+      </dl>
+    </div>
+
+    <div role="tabpanel" id="p-scope" aria-labelledby="t-scope" hidden>
+      <div id="scope"></div>
+    </div>
+  </section>
+
+  <section id="analyzer" aria-labelledby="h-analyzer">
+    <div class="head">
+      <h2 id="h-analyzer">Logic analyzer</h2>
+      <form id="channel" class="bar">
+        <label>Endpoint <input id="channel-name" list="endpoints" size="14" required spellcheck="false"></label>
+        <button>Record</button>
+      </form>
+      <button id="w-in">Zoom in</button>
+      <button id="w-out">Zoom out</button>
+      <button id="w-fit">Show all</button>
+      <button id="w-prev">Previous edge</button>
+      <button id="w-next">Next edge</button>
+      <label class="check"><input type="checkbox" id="w-follow" checked> Follow time</label>
+      <span id="w-lost" class="note"></span>
+    </div>
+    <canvas id="wave" tabindex="0" role="img" aria-label="Recorded waveforms. The table below gives the values at the cursors." aria-describedby="wave-keys"></canvas>
+    <p id="wave-keys" class="note">Click sets cursor A, Shift+click sets B. Wheel zooms, drag pans. Keys: arrows, + and -, A and B set a cursor at the center, N and P go to an edge of the selected channel, F shows all.</p>
+    <p id="w-cursors" class="readout" role="status"></p>
+    <table><thead><tr><th>Channel</th><th>At A</th><th>At B</th><th id="w-range">Edges in view</th><th>Frequency</th><th>High time</th></tr></thead><tbody id="w-rows"></tbody></table>
+  </section>
+</main>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title">Change guest state?</h2>
+    <p id="confirm-text"></p>
+    <label id="confirm-input-label" hidden>New value <input id="confirm-input" spellcheck="false"></label>
+    <p><strong>This run will stop counting as strict evidence.</strong> A reset does not bring that back. Create the simulation again for a qualifying run.</p>
+    <div class="bar"><button value="no" id="confirm-no">Cancel</button><button value="yes" class="danger">Change it and give up evidence</button></div>
+  </form>
+</dialog>
+<div id="drop" hidden>Drop the ELF file to load it</div>
+</body>
+</html>
