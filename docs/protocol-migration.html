@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moving from qemu-eabivle-sil - e200-rs</title>
+<meta name="description" content="qemu-eabivle-sil talks to a QEMU fork with &quot;e200 SIL JSON Lines version 2&quot;. This page maps that workflow to the SIL protocol of e200-sim. It is based on the user documentation of qemu-eabivle-sil (README.md and docs/, checked">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
+<main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Move to a new version</p>
+<h1>Moving from qemu-eabivle-sil</h1>
+<p><code>qemu-eabivle-sil</code> talks to a QEMU fork with &quot;e200 SIL JSON Lines version 2&quot;. This page maps that workflow to the <a href="protocol.html">SIL protocol</a> of e200-sim. It is based on the user documentation of <code>qemu-eabivle-sil</code> (<code>README.md</code> and <code>docs/</code>, checked 2026-12-30), not on its source. Details that the documentation leaves open are marked.</p>
+<p><strong>The two protocols are not compatible.</strong> There is no adapter. A version 2 <code>HELLO</code> gets the error <code>invalid_request</code>.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#what-is-different">What is different</a></li>
+<li><a href="#messages">Messages</a></li>
+<li><a href="#lockstep">Lockstep</a></li>
+<li><a href="#edges">Edges</a></li>
+<li><a href="#waveforms">Waveforms</a></li>
+<li><a href="#can">CAN</a></li>
+<li><a href="#python">Python</a></li>
+</ul></nav>
+<h2 id="what-is-different">What is different</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col"></th><th scope="col">Version 2</th><th scope="col">e200-sim</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Transport</th><td>Unix socket given to QEMU</td><td>Unix socket, TCP, WebSocket, or in process</td></tr>
+<tr><th scope="row">Lifecycle</th><td>Separate QMP socket</td><td>Same connection: <code>RESET</code>, <code>RUN_UNTIL</code>, <code>PAUSE</code>, <code>READY</code></td></tr>
+<tr><th scope="row">Envelope</th><td><code>v</code>, <code>type</code>, <code>seq</code>. Replies carry <code>ref</code></td><td><code>v</code>, <code>id</code>, <code>op</code>, <code>params</code>. Replies repeat <code>id</code></td></tr>
+<tr><th scope="row">Direction</th><td>The simulator also sends messages on its own</td><td>The server only replies. Edges are read, not pushed</td></tr>
+<tr><th scope="row">Time</th><td>Nanoseconds in <code>t</code></td><td>Picoseconds, as decimal strings. Multiply by 1000</td></tr>
+<tr><th scope="row">Longest line</th><td>65536 bytes with the line end</td><td>16 MiB by default, see <code>LIMITS</code></td></tr>
+<tr><th scope="row">Free-running mode</th><td>Yes</td><td>No. Time advances only on request</td></tr>
+<tr><th scope="row">Names</th><td><code>conns</code>, <code>nets</code>, <code>parts</code> and <code>pads</code> of <code>READY</code></td><td><code>endpoints</code> and <code>nets</code> of <code>DESCRIBE</code>, such as <code>dut.PA4</code></td></tr>
+<tr><th scope="row">Configuration check</th><td><code>map_hash</code> in <code>HELLO</code></td><td>Compare <code>config</code> of <code>DESCRIBE</code></td></tr>
+<tr><th scope="row">Strict mode</th><td>Waits for <code>HELLO</code>, and stops when the client leaves</td><td><code>strict</code> in the configuration rejects unmodeled behavior. Time never runs without a request</td></tr>
+<tr><th scope="row">Lost client</th><td><code>on_disconnect</code>: halt, release or ignore</td><td>The run stops and drives stay. The next client is told, and can <code>RELEASE</code> or <code>RESET</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="messages">Messages</h2>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Version 2</th><th scope="col">e200-sim</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>HELLO</code>, <code>READY</code></th><td><code>HELLO</code> for the version, <code>DESCRIBE</code> for the inventory, <code>READY</code> for the state</td></tr>
+<tr><th scope="row"><code>RESET</code>, <code>RESET_DONE</code></th><td><code>RESET</code> and its reply</td></tr>
+<tr><th scope="row"><code>CONTINUE</code>, <code>SYNC</code></th><td><code>RUN_UNTIL</code> and its reply</td></tr>
+<tr><th scope="row"><code>DRIVE</code></th><td><code>DRIVE</code>, with a <code>source</code> name. <code>RELEASE</code> ends the contribution</td></tr>
+<tr><th scope="row"><code>SAMPLE</code>, <code>SAMPLE_RESULT</code></th><td><code>OBSERVE</code></td></tr>
+<tr><th scope="row"><code>OBSERVE</code> (pushed)</th><td><code>CAPTURE</code> once, then <code>EDGE_BATCH</code></td></tr>
+<tr><th scope="row"><code>EDGE_BATCH</code> (pushed)</th><td><code>EDGE_BATCH</code> as a request</td></tr>
+<tr><th scope="row"><code>WAVE</code></th><td><code>WAVE</code></td></tr>
+<tr><th scope="row"><code>FAULT</code></th><td><code>FAULT</code>, with a name to remove it by</td></tr>
+<tr><th scope="row"><code>WIRE</code></th><td><code>CONNECT</code>, <code>DISCONNECT</code>. The version 2 documentation lists <code>WIRE</code> without describing it, so check its use</td></tr>
+<tr><th scope="row"><code>ACK</code>, <code>ERROR</code></th><td><code>&quot;ok&quot;: true</code>, or <code>&quot;ok&quot;: false</code> with a code</td></tr>
+<tr><th scope="row"><code>DIAG</code></th><td><code>stop</code> in the run reply, for behavior that is not modeled</td></tr>
+<tr><th scope="row"><code>PWM_CONFIG</code></th><td>None. QEMU refused it too</td></tr>
+</tbody>
+</table></div>
+<p><code>OBSERVE</code> changes its meaning. In version 2 it is an event that the simulator sends. Here it is a question about the present state.</p>
+<h2 id="lockstep">Lockstep</h2>
+<p>Version 2 advances by <code>quantum_ns</code> on each <code>CONTINUE</code>. Here each request gives its own end, so the quantum may change from step to step.</p>
+<pre><code>{&quot;v&quot;:1,&quot;id&quot;:&quot;7&quot;,&quot;op&quot;:&quot;RUN_UNTIL&quot;,&quot;params&quot;:{&quot;for&quot;:&quot;1000000&quot;}}
+</code></pre>
+<p>This advances 1000 ns. The reply arrives when that time is reached, and it includes all events at exactly that time. Time then stands still until the next run, so inputs set between two runs take effect at that boundary. A <code>DRIVE</code> for an earlier time is an error, as the old harness loop also avoided.</p>
+<p>Always check <code>stop.reason</code>. Anything but <code>time_reached</code> means that the run ended early.</p>
+<p>Several controllers can be devices of one simulation. They then share one clock, and signals between them need no quantum. With separate simulations, use the old loop: run all to the boundary, observe, drive, repeat.</p>
+<h2 id="edges">Edges</h2>
+<pre><code>{&quot;v&quot;:1,&quot;id&quot;:&quot;1&quot;,&quot;op&quot;:&quot;CAPTURE&quot;,&quot;params&quot;:{&quot;endpoints&quot;:[&quot;dut.PA4&quot;,&quot;dut.PB0&quot;]}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;2&quot;,&quot;op&quot;:&quot;RUN_UNTIL&quot;,&quot;params&quot;:{&quot;for&quot;:&quot;100000000&quot;}}
+{&quot;v&quot;:1,&quot;id&quot;:&quot;3&quot;,&quot;op&quot;:&quot;EDGE_BATCH&quot;,&quot;params&quot;:{&quot;cursor&quot;:&quot;0&quot;}}
+</code></pre>
+<p>Each edge has its own time, endpoint and state, so there is nothing to expand. Send <code>next</code> as the next <code>cursor</code>. A growing <code>lost</code> replaces the check for gaps in the sequence numbers.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">Version 2 capture</th><th scope="col">e200-sim edge</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>simulation_time_ns</code></th><td><code>time</code>, in picoseconds</td></tr>
+<tr><th scope="row"><code>pin</code>, <code>id</code></th><td><code>endpoint</code></td></tr>
+<tr><th scope="row"><code>value</code> 0, 1</th><td><code>state</code>: <code>low</code>, <code>high</code>, <code>high_z</code>, <code>unknown</code></td></tr>
+<tr><th scope="row"><code>uv</code></th><td><code>microvolts</code>, as a string</td></tr>
+<tr><th scope="row"><code>contention</code></th><td><code>contention</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="waveforms">Waveforms</h2>
+<p>The old client chose between timed <code>DRIVE</code>s and a compact <code>WAVE</code>, because the bridge queued at most 4096 deferred drives. Here <code>WAVE</code> is a list of points, each with a time and a drive. One request takes 65536 points on any number of endpoints by default, and the simulation's <code>queued_events</code> limit applies as well. There are no built-in shapes. Compute sine, ramp or PWM points in the client. The version 2 documentation does not describe the fields of its <code>WAVE</code>, so this mapping covers the purpose and not each field.</p>
+<p>Points of one endpoint must increase in time and must not lie in the past. If one point is wrong, none is scheduled.</p>
+<h2 id="can">CAN</h2>
+<p>QEMU connected CAN to a host interface, whose timing came from the host. Here CAN networks are part of the simulation. <code>CAN_SEND</code> and <code>CAN_RECEIVE</code> use virtual time. The <a href="protocol.html#host-can-bridge">host CAN bridge</a> replaces the <code>vcan</code> connection where other tools need it.</p>
+<p>The old <code>can-encoder</code>, which drove CAN waveforms on the pads, has no counterpart in the protocol.</p>
+<h2 id="python">Python</h2>
+<p><code>qemu_sil.ServeClient</code> sent <code>drive</code>, <code>get</code>, <code>capture</code>, <code>release</code>, <code>time</code> and <code>run</code> to a separate <code>serve</code> process. <code>e200_sil.Client</code> connects to the simulator itself.</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col"><code>serve</code> operation</th><th scope="col"><code>e200_sil.Client</code></th></tr>
+</thead>
+<tbody>
+<tr><th scope="row"><code>drive</code>, <code>release</code></th><td><code>drive()</code>, <code>release()</code></td></tr>
+<tr><th scope="row"><code>get</code></th><td><code>observe()</code></td></tr>
+<tr><th scope="row"><code>capture</code></th><td><code>capture()</code>, then <code>edges()</code></td></tr>
+<tr><th scope="row"><code>time</code></th><td><code>ready()[&quot;time&quot;]</code></td></tr>
+<tr><th scope="row"><code>run</code></th><td><code>run_for()</code>, <code>run_until()</code></td></tr>
+</tbody>
+</table></div>
+</main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
+</body>
+</html>
