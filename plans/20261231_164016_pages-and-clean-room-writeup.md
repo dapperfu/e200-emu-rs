@@ -24,9 +24,9 @@ Second prompt: the docs/ folder should all be converted to html. Logically index
 - [x] Write `docs/speed.html`
 - [x] Put `docs/qemu-benchmark.html` on the shared stylesheet
 - [x] Write `docs/documentation.html`, the grouped index, and link it in the header
-- [ ] Convert the 20 Markdown pages, each with the files that cite it
-- [ ] Let the audit and the scenario test read HTML
-- [ ] Add the reasons and the speed to the README
+- [x] Convert the 20 Markdown pages, each with the files that cite it
+- [x] Let the audit and the scenario test read HTML
+- [x] Add the reasons and the speed to the README
 - [ ] Check links and layout, also at the width of a phone
 
 ## Questions

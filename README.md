@@ -9,11 +9,32 @@ A simulator for NXP e200 microcontrollers, written in Rust. It runs the ELF file
 
 It runs on the command line, from Python, with a debugger and in the browser. It does not use QEMU.
 
+**[Website](https://dapperfu.github.io/e200-emu-rs/)**: [why a rewrite](https://dapperfu.github.io/e200-emu-rs/why.html), [emulate a program](https://dapperfu.github.io/e200-emu-rs/emulate.html), [test firmware](https://dapperfu.github.io/e200-emu-rs/sil.html), [speed](https://dapperfu.github.io/e200-emu-rs/speed.html), [documentation](https://dapperfu.github.io/e200-emu-rs/documentation.html). Or [try it in the browser](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/).
+
 ## How it works
 
 The simulator executes the instructions of the ELF file. Register accesses reach models of the peripherals, their signals go through the pads that the firmware configured, and nets connect the pads to the LEDs, buttons, potentiometer and connectors of the board. Everything shares one virtual time, so the same run gives the same result again.
 
-The test harness is built in. It presses buttons, sets voltages, sends CAN frames, injects faults and checks the answers on that same virtual time, and the firmware needs no special build. Describe a test in a YAML file, a [scenario](docs/scenarios.md), or control the run from a program over the [SIL protocol](docs/protocol.md).
+The test harness is built in. It presses buttons, sets voltages, sends CAN frames, injects faults and checks the answers on that same virtual time, and the firmware needs no special build. Describe a test in a YAML file, a [scenario](https://dapperfu.github.io/e200-emu-rs/scenarios.html), or control the run from a program over the [SIL protocol](https://dapperfu.github.io/e200-emu-rs/protocol.html).
+
+## Why not QEMU
+
+Before e200-rs, this firmware ran on a fork of QEMU with a test bridge added to it. That worked, but testing embedded firmware is mostly about pins, time and faults, and in QEMU those had to be added from outside. So the simulator was written again from the reference manuals.
+
+- **Hooks in the design.** Driving a pin, cutting a wire, breaking a memory cell and flipping a bit in a core are operations of the simulator. They share one interface and one clock with the firmware, so a run can be repeated exactly. With the bridge, pins, reset and CAN each had a channel of their own, and CAN took its timing from the host.
+- **The browser.** The engine does no input or output of its own, so the same code compiles to WebAssembly. It runs in a web page without a server, and the firmware stays on your computer. CI checks that the native and the WebAssembly build give equal records.
+- **Speed where tests spend it.** Tests stop often to look at a pin, and firmware mostly waits. e200-rs is faster at both.
+
+| Measured with Hello_World_FreeRTOS | e200-rs | QEMU fork | Faster |
+|---|---|---|---|
+| Step one instruction and read an LED | 52,000 steps/s | 24,000 steps/s | e200-rs, 2.2 times |
+| The same over the GDB protocol | 81,000 steps/s | 25,000 steps/s | e200-rs, 3.2 times |
+| Run 10 simulated seconds | 0.18 s | 0.92 to 1.83 s | e200-rs, 5 to 10 times |
+| Execute busy code, nothing skipped | 24 million/s | 680 million/s | **QEMU, 28 times** |
+
+e200-rs wins the third row because it skips idle loops, which changes no result. It interprets each instruction, while QEMU translates the program to machine code. For firmware that computes all the time, or for another processor, QEMU is the better tool.
+
+"Clean room" is a rule of the project: the source of QEMU is not opened. QEMU only runs beside e200-rs as a closed program, to compare single instructions. This is an engineering rule and not a legal statement. [Why a rewrite](https://dapperfu.github.io/e200-emu-rs/why.html) has the full reasons and the costs, and [Speed](https://dapperfu.github.io/e200-emu-rs/speed.html) the measurements.
 
 ## The two projects
 
@@ -22,11 +43,11 @@ The test harness is built in. It presses buttons, sets voltages, sends CAN frame
 | **e200-rs** (this one) | Simulator of chip and board, with the test harness |
 | [DEVKIT-MPC5744P-SIL](https://github.com/dapperfu/DEVKIT-MPC5744P-SIL) | A window on top of e200-rs: the DEVKIT-MPC5744P with its LEDs, buttons, potentiometer and CAN bus. Also as [a web page](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/) |
 
-e200-rs works without the window. [docs/ecosystem.md](docs/ecosystem.md) shows how the two fit together and which one to use for what.
+e200-rs works without the window. [The two projects](https://dapperfu.github.io/e200-emu-rs/ecosystem.html) shows how the two fit together and which one to use for what.
 
 ## What a result means
 
-- **Nothing has been compared with hardware.** The models follow the manuals in [docs/references.md](docs/references.md).
+- **Nothing has been compared with hardware.** The models follow the manuals in [Reference documents](https://dapperfu.github.io/e200-emu-rs/references.html).
 - **Timing is not qualified.** Times are repeatable, but they are not the times of the chip. Do not use them to prove a deadline.
 - It can show errors in logic: wrong pins, wrong register values, missing frames, a fault that is not handled, an unexpected reset.
 - It cannot show electrical problems, real execution times or the behavior of parts that have no model.
@@ -47,7 +68,7 @@ Then open a new terminal and run `e200-sim --version`. The commands below use `t
 
 ## Build
 
-You need Rust 1.98.1, the version in the [CI workflow](.github/workflows/ci.yml). Other versions are [untested](docs/tested-environments.md). In the root of the clone:
+You need Rust 1.98.1, the version in the [CI workflow](.github/workflows/ci.yml). Other versions are [untested](https://dapperfu.github.io/e200-emu-rs/tested-environments.html). In the root of the clone:
 
 ```sh
 cargo build --release --locked -p e200-cli
@@ -58,9 +79,9 @@ target/release/e200-sim --version
 e200-sim 0.1.0
 ```
 
-`Cargo.lock` fixes the version of every dependency, and `--locked` keeps it. The first build downloads them. [docs/dependencies.md](docs/dependencies.md) lists them with their licenses.
+`Cargo.lock` fixes the version of every dependency, and `--locked` keeps it. The first build downloads them. [Reviewed dependencies](https://dapperfu.github.io/e200-emu-rs/dependencies.html) lists them with their licenses.
 
-The browser page also needs the target `wasm32-unknown-unknown` and two tools, see [docs/browser-lab.md](docs/browser-lab.md#build-and-open).
+The browser page also needs the target `wasm32-unknown-unknown` and two tools, see [Browser laboratory](https://dapperfu.github.io/e200-emu-rs/browser-lab.html#build-and-open).
 
 ## First run
 
@@ -81,26 +102,26 @@ blink5_leds: pass
 
 `run` executes a program. `test` runs a scenario, which says what to do with the board and what must happen. The exit status is 0 for a pass, 1 for a failed check, 2 for a wrong input, 3 for a run that stopped early, for example at something without a model, and 4 when a check could not be decided.
 
-Then test your own ELF: [docs/examples.md](docs/examples.md#2-test-your-own-program) shows it from the first line of the scenario.
+Then test your own ELF: [Examples](https://dapperfu.github.io/e200-emu-rs/examples.html#2-test-your-own-program) shows it from the first line of the scenario.
 
 ## Where to go next
 
 | Task | Document |
 |---|---|
-| How this and DEVKIT-MPC5744P-SIL fit together | [ecosystem.md](docs/ecosystem.md) |
-| Worked examples | [examples.md](docs/examples.md) |
-| All commands and options | [cli.md](docs/cli.md) |
-| Write scenarios | [scenarios.md](docs/scenarios.md) |
-| Debug | [debugging.md](docs/debugging.md) |
-| Control a run from a program | [protocol.md](docs/protocol.md), [Python client](clients/python/README.md) |
-| Use the browser page | [browser-lab.md](docs/browser-lab.md) |
-| Firmware that was run, and how to build it | [acceptance.md](docs/acceptance.md) |
-| Add a core, board or device | [extending.md](docs/extending.md), [definitions.md](docs/definitions.md) |
-| Update to a new version | [migration.md](docs/migration.md) |
-| Access times: what is stated, what is modeled | [timing.md](docs/timing.md) |
-| Speed, and how it was measured | [performance.md](docs/performance.md) |
-| What is not done or not tested | [open-requirements.md](docs/open-requirements.md), [tested-environments.md](docs/tested-environments.md) |
-| Work on the simulator | [interfaces.md](docs/interfaces.md), [verification.md](docs/verification.md) |
+| How this and DEVKIT-MPC5744P-SIL fit together | [The two projects](https://dapperfu.github.io/e200-emu-rs/ecosystem.html) |
+| Worked examples | [Examples](https://dapperfu.github.io/e200-emu-rs/examples.html) |
+| All commands and options | [Command line](https://dapperfu.github.io/e200-emu-rs/cli.html) |
+| Write scenarios | [Scenarios](https://dapperfu.github.io/e200-emu-rs/scenarios.html) |
+| Debug | [Debugging firmware](https://dapperfu.github.io/e200-emu-rs/debugging.html) |
+| Control a run from a program | [SIL protocol](https://dapperfu.github.io/e200-emu-rs/protocol.html), [Python client](clients/python/README.md) |
+| Use the browser page | [Browser laboratory](https://dapperfu.github.io/e200-emu-rs/browser-lab.html) |
+| Firmware that was run, and how to build it | [Acceptance of real firmware](https://dapperfu.github.io/e200-emu-rs/acceptance.html) |
+| Add a core, board or device | [Adding a core, a board or a device](https://dapperfu.github.io/e200-emu-rs/extending.html), [Device, package and board definitions](https://dapperfu.github.io/e200-emu-rs/definitions.html) |
+| Update to a new version | [Versions and migration](https://dapperfu.github.io/e200-emu-rs/migration.html) |
+| Access times: what is stated, what is modeled | [Access times](https://dapperfu.github.io/e200-emu-rs/timing.html) |
+| Speed, and how it was measured | [Performance](https://dapperfu.github.io/e200-emu-rs/performance.html) |
+| What is not done or not tested | [Open requirements](https://dapperfu.github.io/e200-emu-rs/open-requirements.html), [Tested environments](https://dapperfu.github.io/e200-emu-rs/tested-environments.html) |
+| Work on the simulator | [Internal interfaces](https://dapperfu.github.io/e200-emu-rs/interfaces.html), [Verification tools](https://dapperfu.github.io/e200-emu-rs/verification.html) |
 
 ## Tests
 
@@ -108,7 +129,7 @@ Then test your own ELF: [docs/examples.md](docs/examples.md#2-test-your-own-prog
 cargo test --workspace --locked
 ```
 
-Tests that need firmware report "not run" or "ignored" when it is missing. `E200_FIRMWARE` can name a folder with the firmware submodules. [docs/verification.md](docs/verification.md) describes the other checks.
+Tests that need firmware report "not run" or "ignored" when it is missing. `E200_FIRMWARE` can name a folder with the firmware submodules. [Verification tools](https://dapperfu.github.io/e200-emu-rs/verification.html) describes the other checks.
 
 ## License
 
