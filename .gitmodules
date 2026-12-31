@@ -2,3 +2,6 @@
 	path = .rules
 	url = https://github.com/dapperfu/agentic-rules.git
 	branch = vibe
+[submodule "e200_references"]
+	path = e200_references
+	url = https://github.com/dapperfu/e200_references.git

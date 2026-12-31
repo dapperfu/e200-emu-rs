@@ -1,0 +1,1134 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>e200-RS | Pin-centric e200 simulation architecture</title><link rel="stylesheet" href="style.css"><script src="script.js" defer></script></head><body><header class="topbar"><a href="#top" class="brand"><span class="brand-icon">e200</span><span>e200-sim<small>Architecture proposal</small></span></a><nav class="toplinks" aria-label="Primary navigation"><a href="#1-high-level-architecture">Architecture</a><a href="#5-first-class-pad-harness">Pad harness</a><a href="#9-sil-test-scenario-language">SIL</a><a href="#13-verification-and-validation">Verification</a><a href="#15-implementation-roadmap">Roadmap</a></nav><button id="menu" aria-controls="sidebar" aria-expanded="false">Contents</button></header><div class="layout" id="top"><aside id="sidebar"><div class="nav-label">CONTENTS <span>19 SECTIONS</span></div><nav aria-label="Section navigation"><a href="#1-high-level-architecture">1. High-level architecture</a><a href="#2-design-requirements">2. Design requirements</a><a href="#3-rust-workspace-structure">3. Rust workspace structure</a><a href="#4-implementing-the-e200-isa">4. Implementing the e200 ISA</a><a href="#5-first-class-pad-harness">5. First-class pad harness</a><a href="#6-deterministic-simulation-engine">6. Deterministic simulation engine</a><a href="#7-virtual-microcontroller-composition">7. Virtual microcontroller composition</a><a href="#8-board-and-system-simulation">8. Board and system simulation</a><a href="#9-sil-test-scenario-language">9. SIL test scenario language</a><a href="#10-external-sil-protocol">10. External SIL protocol</a><a href="#11-webassembly-frontend">11. WebAssembly frontend</a><a href="#12-command-line-interface">12. Command-line interface</a><a href="#13-verification-and-validation">13. Verification and validation</a><a href="#14-what-to-eliminate-from-qemu">14. What to eliminate from QEMU</a><a href="#15-implementation-roadmap">15. Implementation roadmap</a><a href="#16-initial-acceptance-milestones">16. Initial acceptance milestones</a><a href="#17-possible-project-names">17. Possible project names</a><a href="#18-reference-documents">18. Reference documents</a><a href="#19-the-larger-opportunity">19. The larger opportunity</a></nav></aside><main><div class="eyebrow">ENGINEERING DESIGN PROPOSAL <span> / </span> RUST · POWER ARCHITECTURE · SIL</div><section class="intro"><h1>e200-RS: A native Rust, pin-centric e200 emulator</h1>
+<p>I would approach this as a <strong>clean-sheet, deterministic microcontroller simulation engine</strong>, rather than a general-purpose machine emulator like QEMU.</p>
+<p>The e200 instruction set is only one component of the system. The actual product is a virtual microcontroller with externally accessible pins that can serve as a drop-in replacement for physical hardware in a Software-in-the-Loop (SIL) test environment.</p>
+<p>The architecture should have four equally important components:</p>
+<ul>
+<li><strong>ISA emulator:</strong> Pure Rust implementations of every supported e200 instruction.</li>
+<li><strong>MCU simulator:</strong> Memory maps, interrupt controllers, timers, clock trees and peripherals.</li>
+<li><strong>Virtual electrical interface:</strong> Pads, pin multiplexing, input/output buffers and external electrical nets.</li>
+<li><strong>Deterministic simulation engine:</strong> Virtual time, event scheduling, stimulus injection, capture and replay.</li>
+</ul>
+<p>Neither the instruction emulator nor the simulation engine should have dependencies on the host operating system. Native Linux, Windows, macOS and WebAssembly should all execute the same simulation engine.</p>
+</section><section class="chapter"><h2 id="1-high-level-architecture">1. High-level architecture</h2>
+<figure class="diagram"><img alt="High-level architecture" src="assets/architecture.svg"/><figcaption>High-level architecture</figcaption></figure>
+<p>The fundamental distinction from QEMU is that the pad harness is <strong>part of the simulated machine's hardware architecture</strong>, not an external API bolted onto the GPIO subsystem.</p>
+<p>A firmware write to a GPIO register, a FlexPWM compare event, or a change in pin multiplexing all propagate through the same pad model.</p>
+</section><section class="chapter"><h2 id="2-design-requirements">2. Design requirements</h2>
+<p>I would establish these as architectural requirements before writing the first instruction implementation.</p>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ARCH-001</td>
+<td>All e200 instruction semantics shall be implemented in safe Rust.</td>
+</tr>
+<tr>
+<td>ARCH-002</td>
+<td>The simulation kernel shall compile to native and WebAssembly targets.</td>
+</tr>
+<tr>
+<td>ARCH-003</td>
+<td>Simulation shall be independent of host wall-clock time.</td>
+</tr>
+<tr>
+<td>ARCH-004</td>
+<td>Identical initial conditions and stimuli shall produce identical results.</td>
+</tr>
+<tr>
+<td>ARCH-005</td>
+<td>Every supported MCU package pad shall be individually addressable by the SIL harness.</td>
+</tr>
+<tr>
+<td>ARCH-006</td>
+<td>External stimuli shall propagate through the simulated pad, multiplexing and peripheral architecture.</td>
+</tr>
+<tr>
+<td>ARCH-007</td>
+<td>SIL tests shall not modify guest registers or memory directly.</td>
+</tr>
+<tr>
+<td>ARCH-008</td>
+<td>Every instruction implementation shall be traceable to an architectural requirement and reference manual.</td>
+</tr>
+<tr>
+<td>ARCH-009</td>
+<td>Unsupported hardware behavior shall be explicitly reported.</td>
+</tr>
+<tr>
+<td>ARCH-010</td>
+<td>Simulation state shall support serialization, restoration and deterministic replay.</td>
+</tr>
+<tr>
+<td>ARCH-011</td>
+<td>Multiple virtual MCUs shall be capable of sharing a simulation environment.</td>
+</tr>
+<tr>
+<td>ARCH-012</td>
+<td>Firmware shall not require SIL-specific modifications.</td>
+</tr>
+</tbody>
+</table>
+<p>That last requirement is especially important. The same production ELF flashed onto a DEVKIT should be executable inside the emulator.</p>
+</section><section class="chapter"><h2 id="3-rust-workspace-structure">3. Rust workspace structure</h2>
+<p>I would use a Cargo workspace with relatively strict dependency boundaries.</p>
+<pre><code class="language-text">e200-rs/
+├── Cargo.toml
+├── crates/
+│   ├── e200-isa/
+│   │   ├── src/
+│   │   │   ├── decode/
+│   │   │   ├── instructions/
+│   │   │   │   ├── booke/
+│   │   │   │   ├── vle16/
+│   │   │   │   ├── vle32/
+│   │   │   │   ├── spe/
+│   │   │   │   ├── spe2/
+│   │   │   │   ├── efpu/
+│   │   │   │   └── lsp/
+│   │   │   └── profiles/
+│   │   └── tests/
+│   ├── e200-core/
+│   ├── e200-memory/
+│   ├── e200-debug/
+│   ├── sim-kernel/
+│   ├── sim-clock/
+│   ├── sim-pads/
+│   ├── sim-nets/
+│   ├── sim-peripherals/
+│   ├── sim-mcu/
+│   ├── sim-board/
+│   ├── sim-trace/
+│   ├── sim-scenario/
+│   ├── sim-protocol/
+│   ├── sim-native/
+│   ├── sim-wasm/
+│   └── e200-cli/
+├── definitions/
+│   ├── isa/
+│   ├── cores/
+│   ├── devices/
+│   ├── packages/
+│   └── boards/
+├── requirements/
+├── references/
+├── tests/
+│   ├── isa/
+│   ├── peripherals/
+│   ├── differential/
+│   ├── integration/
+│   └── hardware/
+├── firmware/
+├── scenarios/
+└── web/
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>e200-isa</code></td>
+<td>Instruction decoding and execution semantics</td>
+</tr>
+<tr>
+<td><code>e200-core</code></td>
+<td>CPU state, exceptions, SPRs, privilege and execution</td>
+</tr>
+<tr>
+<td><code>e200-memory</code></td>
+<td>Address translation, protection and memory transactions</td>
+</tr>
+<tr>
+<td><code>sim-kernel</code></td>
+<td>Deterministic discrete-event simulation</td>
+</tr>
+<tr>
+<td><code>sim-clock</code></td>
+<td>Clock domains, prescalers and clock gating</td>
+</tr>
+<tr>
+<td><code>sim-pads</code></td>
+<td>Silicon I/O pad behavior</td>
+</tr>
+<tr>
+<td><code>sim-nets</code></td>
+<td>External wiring and electrical signal resolution</td>
+</tr>
+<tr>
+<td><code>sim-peripherals</code></td>
+<td>Reusable peripheral IP models</td>
+</tr>
+<tr>
+<td><code>sim-mcu</code></td>
+<td>Device-specific MCU composition</td>
+</tr>
+<tr>
+<td><code>sim-board</code></td>
+<td>DEVKITs, connectors, LEDs, buttons and external components</td>
+</tr>
+<tr>
+<td><code>sim-trace</code></td>
+<td>VCD capture, instruction traces and event recording</td>
+</tr>
+<tr>
+<td><code>sim-scenario</code></td>
+<td>Test execution and assertions</td>
+</tr>
+<tr>
+<td><code>sim-protocol</code></td>
+<td>External SIL communications contract</td>
+</tr>
+<tr>
+<td><code>sim-native</code></td>
+<td>SocketCAN, Unix sockets, TCP and native adapters</td>
+</tr>
+<tr>
+<td><code>sim-wasm</code></td>
+<td>Browser and WebAssembly bindings</td>
+</tr>
+</tbody>
+</table>
+<p>The instruction emulator should have no knowledge of the MCU being simulated. Likewise, FlexPWM should have no knowledge of which e200 core is executing the firmware.</p>
+</section><section class="chapter"><h2 id="4-implementing-the-e200-isa">4. Implementing the e200 ISA</h2>
+<h3 id="4-1-one-implementation-per-architectural-instruction">4.1 One implementation per architectural instruction</h3>
+<p>I would avoid duplicating instruction semantics between cores. Instead, implement each architectural instruction once and define which core profiles support it.</p>
+<pre><code class="language-text">instructions/
+├── integer/
+│   ├── add.rs
+│   ├── addc.rs
+│   ├── adde.rs
+│   ├── subf.rs
+│   └── mullw.rs
+├── branch/
+├── load_store/
+├── condition/
+├── system/
+├── synchronization/
+├── cache/
+├── vle16/
+├── vle32/
+├── spe/
+├── spe2/
+├── efpu/
+└── lsp/
+</code></pre>
+<p>Different instruction encodings can share execution primitives where their architectural semantics are identical.</p>
+<p>For example:</p>
+<figure class="diagram"><img alt="Shared instruction execution primitives" src="assets/arithmetic.svg"/><figcaption>Shared instruction execution primitives</figcaption></figure>
+<p>Each instruction handler remains responsible for its particular register decoding, flags and side effects.</p>
+<h3 id="4-2-instruction-definitions">4.2 Instruction definitions</h3>
+<p>Maintain machine-readable instruction definitions from which the decoder, documentation and coverage reports are generated.</p>
+<pre><code class="language-toml"># Illustrative instruction metadata
+
+[instruction.se_add]
+encoding = "vle16"
+width_bits = 16
+category = "integer"
+handler = "execute_se_add"
+privileged = false
+requires = ["vle"]
+requirement = "ISA-VLE16-SE-ADD"
+reference = "VLEPEM"
+</code></pre>
+<p>The complete entries would additionally contain encoding masks, operand fields, reserved bits, register constraints and applicable core profiles.</p>
+<p>Your existing LLVM PowerPC e200 EABI work could supply a starting inventory of instructions, encodings and core feature relationships. However, the emulator should independently validate those definitions against the architecture manuals rather than treating LLVM as the specification.</p>
+<h3 id="4-3-safe-rust-instruction-implementation">4.3 Safe Rust instruction implementation</h3>
+<p>An illustrative implementation of the core arithmetic operation behind <code>se_add</code>:</p>
+<pre><code class="language-rust">#![forbid(unsafe_code)]
+
+pub fn execute_se_add(
+    cpu: &amp;mut CpuState,
+    rx: Gpr,
+    ry: Gpr,
+) -&gt; Result&lt;(), Exception&gt; {
+    let a = cpu.read_gpr32(rx);
+    let b = cpu.read_gpr32(ry);
+
+    cpu.write_gpr32(rx, a.wrapping_add(b));
+
+    Ok(())
+}
+</code></pre>
+<p>Instruction fetching, PC advancement, interrupt handling and virtual-time accounting belong to the execution engine, not each individual arithmetic function.</p>
+<p>Explicit wrapping arithmetic, checked memory accesses and controlled bit operations are essential. Guest integer overflow should never accidentally become a Rust panic.</p>
+<h3 id="4-4-core-profiles">4.4 Core profiles</h3>
+<p>Do not model all e200 variants as interchangeable PowerPC processors. Even variants within the z4 family differ in available extensions, GPR widths, memory protection and other capabilities.</p>
+<p>NXP's AN4802 specifically documents these differences, including the predominantly VLE-only MPC57xx implementations. <a href="https://www.nxp.com/docs/en/application-note/AN4802.pdf">AN4802</a></p>
+<table>
+<thead>
+<tr>
+<th>Core family</th>
+<th>Target implementation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>e200z0 / z0h</td>
+<td>Compact VLE instruction subset</td>
+</tr>
+<tr>
+<td>e200z1</td>
+<td>Applicable Book E and VLE support</td>
+</tr>
+<tr>
+<td>e200z2</td>
+<td>Core-specific VLE and system facilities</td>
+</tr>
+<tr>
+<td>e200z3</td>
+<td>Applicable Book E, VLE and SPE facilities</td>
+</tr>
+<tr>
+<td>e200z4</td>
+<td>Revision-specific VLE, SPE, LSP and EFPU facilities</td>
+</tr>
+<tr>
+<td>e200z6</td>
+<td>Applicable Book E, VLE and SPE facilities</td>
+</tr>
+<tr>
+<td>e200z7</td>
+<td>Revision-specific VLE, Book E and DSP extensions</td>
+</tr>
+</tbody>
+</table>
+<p>I would define explicit core profiles down to the actual instantiated variant.</p>
+<pre><code class="language-rust">pub struct CoreProfile {
+    pub name: &amp;'static str,
+    pub gpr_width: GprWidth,
+    pub booke: bool,
+    pub vle: bool,
+    pub spe: bool,
+    pub spe2: bool,
+    pub lsp: bool,
+    pub efpu: bool,
+    pub memory_protection: ProtectionModel,
+    pub exception_model: ExceptionModel,
+}
+</code></pre>
+<p>For your existing hardware, the initial targets should be:</p>
+<table>
+<thead>
+<tr>
+<th>MCU</th>
+<th>Core</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MPC5744P Rev 2</td>
+<td>e200z4251n3</td>
+</tr>
+<tr>
+<td>MPC5744P checker</td>
+<td>e200z424</td>
+</tr>
+<tr>
+<td>MPC5748G</td>
+<td>2 × e200z4204n3</td>
+</tr>
+<tr>
+<td>MPC5748G</td>
+<td>1 × e200z210n3</td>
+</tr>
+</tbody>
+</table>
+<p>These specific instantiations are documented in AN4802. The MPC5744P checker is not an independently programmable application core. <a href="https://www.nxp.com/docs/en/application-note/AN4802.pdf">AN4802</a></p>
+<h3 id="4-5-instruction-execution-pipeline">4.5 Instruction execution pipeline</h3>
+<figure class="diagram"><img alt="Instruction execution pipeline" src="assets/pipeline.svg"/><figcaption>Instruction execution pipeline</figcaption></figure>
+<p>VLE decoding must account for both 16-bit and 32-bit instruction formats. On cores supporting both VLE and traditional Book E encoding, the applicable memory attributes also determine the instruction encoding mode.</p>
+</section><section class="chapter"><h2 id="5-first-class-pad-harness">5. First-class pad harness</h2>
+<p>This is where I would make the largest architectural departure from QEMU.</p>
+<p>A GPIO channel, a silicon pad, a package pin and a DEVKIT connector pin are four distinct objects. They should never be treated as synonyms.</p>
+<figure class="diagram"><img alt="Signal path from GPIO/peripherals through the physical pad to the external net" src="assets/pad.svg"/><figcaption>Signal path from GPIO/peripherals through the physical pad to the external net</figcaption></figure>
+<p>Consider an MCU pad that can be configured for GPIO, FlexPWM or another peripheral.</p>
+<p>The test harness does not care which functionality firmware selects. It observes the resulting electrical signal at the pad.</p>
+<p>If firmware configures the wrong pin multiplexer, the test fails, just as it would on actual hardware.</p>
+<h3 id="5-1-electrical-pad-state">5.1 Electrical pad state</h3>
+<pre><code class="language-rust">pub enum Logic {
+    Low,
+    High,
+    HighImpedance,
+    Unknown,
+}
+
+pub enum DriveStrength {
+    Weak,
+    Strong,
+}
+
+pub enum DriverMode {
+    PushPull,
+    OpenDrain,
+    HighImpedance,
+}
+
+pub struct PadState {
+    pub input_enabled: bool,
+    pub output_enabled: bool,
+    pub output_mux: SignalId,
+    pub driver_mode: DriverMode,
+    pub pull: PullConfiguration,
+    pub resolved_level: Logic,
+    pub voltage_uv: Option&lt;i32&gt;,
+}
+</code></pre>
+<p>The pad model should eventually support:</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>SIL purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Digital input/output</td>
+<td>GPIO testing</td>
+</tr>
+<tr>
+<td>High impedance</td>
+<td>Tri-state verification</td>
+</tr>
+<tr>
+<td>Pull-up and pull-down</td>
+<td>Unconnected inputs</td>
+</tr>
+<tr>
+<td>Open drain</td>
+<td>Shared signal and bus testing</td>
+</tr>
+<tr>
+<td>Multiple drivers</td>
+<td>Contention detection</td>
+</tr>
+<tr>
+<td>Analog voltage</td>
+<td>ADC stimulus</td>
+</tr>
+<tr>
+<td>Input filtering</td>
+<td>Glitch rejection</td>
+</tr>
+<tr>
+<td>Hysteresis</td>
+<td>Input threshold behavior</td>
+</tr>
+<tr>
+<td>Output propagation delay</td>
+<td>Timing-sensitive tests</td>
+</tr>
+<tr>
+<td>Disconnection</td>
+<td>Broken-wire fault injection</td>
+</tr>
+<tr>
+<td>Short circuit</td>
+<td>Electrical fault scenarios</td>
+</tr>
+<tr>
+<td>Stuck-high / stuck-low</td>
+<td>Diagnostic verification</td>
+</tr>
+</tbody>
+</table>
+<p>Initially, this should be a discrete electrical model, not a SPICE replacement.</p>
+<h3 id="5-2-external-net-resolution">5.2 External net resolution</h3>
+<p>Rather than directly assigning a value to a pad, each external component contributes a drive state to a net.</p>
+<figure class="interactive" id="resolution-demo"><h4>Interactive pad resolution model</h4><div class="control-grid"><fieldset><legend>MCU output driver</legend><label><input checked="" name="mcu" type="radio" value="High"/> High</label><label><input name="mcu" type="radio" value="Low"/> Low</label><label><input name="mcu" type="radio" value="High-Z"/> High impedance</label></fieldset><fieldset><legend>External test driver</legend><label><input name="external" type="radio" value="High"/> High</label><label><input name="external" type="radio" value="Low"/> Low</label><label><input checked="" name="external" type="radio" value="High-Z"/> High impedance</label></fieldset></div><label class="select-label">Net pull resistor <select id="pull"><option>None</option><option selected="">Pull-up</option><option>Pull-down</option></select></label><svg aria-label="Interactive resolved pad net" role="img" viewbox="0 0 600 250" xmlns="http://www.w3.org/2000/svg"><g fill="#17263b" font-family="system-ui" text-anchor="middle"><rect fill="#f1f5f9" height="76" rx="7" stroke="#64748b" width="235" x="20" y="15"></rect><rect fill="#f1f5f9" height="76" rx="7" stroke="#64748b" width="235" x="345" y="15"></rect><text font-size="15" x="137" y="43">MCU pad</text><text font-size="15" x="462" y="43">Test harness</text><text font-size="21" font-weight="700" id="mcu-val" x="137" y="70">High</text><text font-size="21" font-weight="700" id="external-val" x="462" y="70">High-Z</text><path d="M137 91 V130 H300" fill="none" id="mcu-wire" stroke-width="3"></path><path d="M462 91 V130 H300" fill="none" id="external-wire" stroke-width="3"></path><path d="M300 130 V170" fill="none" id="net-wire" stroke-width="4"></path><circle cx="300" cy="130" id="net-dot" r="6"></circle><rect fill="#f1f5f9" height="66" rx="7" stroke="#64748b" width="250" x="175" y="170"></rect><text font-size="15" x="300" y="193">Resolved net state</text><text font-size="22" font-weight="700" id="net-val" x="300" y="220">High</text></g></svg><figcaption aria-live="polite" id="net-message">The active driver determines the net state.</figcaption></figure>
+<p>This is a simplified four-state digital resolution model. It illustrates how the harness can detect electrical conditions that a conventional GPIO injection interface would miss.</p>
+</section><section class="chapter"><h2 id="6-deterministic-simulation-engine">6. Deterministic simulation engine</h2>
+<p>The entire simulation should operate as a discrete-event system.</p>
+<pre><code class="language-rust">pub struct SimTime(pub u128); // Picoseconds
+
+pub struct ScheduledEvent {
+    pub time: SimTime,
+    pub phase: EventPhase,
+    pub sequence: u64,
+    pub event: Event,
+}
+
+pub enum Event {
+    CoreStep(CoreId),
+    ClockEdge(ClockId),
+    TimerCompare(TimerId),
+    PadDrive(PadId, DriveState),
+    NetResolve(NetId),
+    InputSample(PadId),
+    InterruptAssert(IrqId),
+    AdcComplete(AdcId),
+    ExternalStimulus(StimulusId),
+}
+</code></pre>
+<p>The scheduler orders events using virtual time, a deterministic event phase and an explicit sequence number. Clock domains should retain fractional timing using rational accumulators rather than repeatedly rounding their periods.</p>
+<h3 id="simulation-time-versus-wall-time">Simulation time versus wall time</h3>
+<p>The emulator should not use <code>std::thread::sleep()</code> to implement a 1 ms FreeRTOS tick.</p>
+<p>The timer should expire when 1 ms of <strong>simulated time</strong> has elapsed, regardless of whether the host takes 100 microseconds or 100 milliseconds to perform the simulation.</p>
+<figure class="interactive" id="clock-demo"><h4>Virtual clock example</h4><label class="slider-label" for="freq">MCU clock frequency <output id="freq-value">200 MHz</output></label><input id="freq" max="300" min="20" step="20" type="range" value="200"/><div class="range-labels"><span>20 MHz</span><span>160</span><span>300 MHz</span></div><label class="slider-label" for="interval">Simulated interval <output id="interval-value">1.00 µs</output></label><input id="interval" max="10000" min="100" step="100" type="range" value="1000"/><div class="control-grid clock-results"><div>Clock period<strong id="period">5.000 ns</strong></div><div>Elapsed clock cycles<strong id="cycles">200</strong></div></div></figure>
+<h3 id="timing-fidelity-levels">Timing fidelity levels</h3>
+<p>I would expose three execution modes rather than making cycle accuracy a prerequisite for the entire project.</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Timing model</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Functional</td>
+<td>Deterministic nominal instruction timing</td>
+<td>Application logic and regression testing</td>
+</tr>
+<tr>
+<td>Instruction-timed</td>
+<td>Instruction-specific execution latency and modeled bus timing</td>
+<td>Interrupts, PWM, communication and scheduling</td>
+</tr>
+<tr>
+<td>Cycle-accurate</td>
+<td>Pipeline, cache, contention and microarchitectural behavior</td>
+<td>Detailed hardware timing analysis</td>
+</tr>
+</tbody>
+</table>
+<p>The initial release should target <strong>instruction-timed SIL</strong>.</p>
+<p>Cycle accuracy, particularly for dual-issue cores, is a substantially more difficult undertaking and should not block useful functional SIL capabilities. Timing-sensitive tests should declare their required fidelity level.</p>
+</section><section class="chapter"><h2 id="7-virtual-microcontroller-composition">7. Virtual microcontroller composition</h2>
+<p>A microcontroller should be a declarative composition of reusable IP blocks.</p>
+<pre><code class="language-toml">[device]
+name = "MPC5744P"
+revision = "2.0"
+
+[[cores]]
+id = 0
+profile = "e200z4251n3"
+
+[[peripherals]]
+name = "SIUL2"
+model = "nxp.siul2"
+
+[[peripherals]]
+name = "FlexCAN0"
+model = "nxp.flexcan"
+
+[[peripherals]]
+name = "FlexPWM0"
+model = "nxp.flexpwm"
+
+[[peripherals]]
+name = "INTC"
+model = "nxp.intc"
+</code></pre>
+<p>The actual definitions would include register addresses, reset values, interrupt connections, DMA requests, clock domains and pad routing.</p>
+<h3 id="reusable-peripheral-models">Reusable peripheral models</h3>
+<table>
+<thead>
+<tr>
+<th>Peripheral</th>
+<th>Priority</th>
+<th>External interfaces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIUL / SIUL2</td>
+<td>P0</td>
+<td>Digital and analog pads</td>
+</tr>
+<tr>
+<td>INTC</td>
+<td>P0</td>
+<td>Internal interrupts</td>
+</tr>
+<tr>
+<td>MC_ME / MC_CGM</td>
+<td>P0</td>
+<td>Reset and clock domains</td>
+</tr>
+<tr>
+<td>PIT</td>
+<td>P0</td>
+<td>Internal timer events</td>
+</tr>
+<tr>
+<td>Flash / SRAM</td>
+<td>P0</td>
+<td>Memory bus</td>
+</tr>
+<tr>
+<td>FlexCAN</td>
+<td>P1</td>
+<td>CAN TX/RX</td>
+</tr>
+<tr>
+<td>FlexPWM</td>
+<td>P1</td>
+<td>PWM and fault inputs</td>
+</tr>
+<tr>
+<td>ADC</td>
+<td>P1</td>
+<td>Analog inputs</td>
+</tr>
+<tr>
+<td>eTimer</td>
+<td>P1</td>
+<td>Capture, compare and counter pins</td>
+</tr>
+<tr>
+<td>LINFlexD</td>
+<td>P1</td>
+<td>UART / LIN TX/RX</td>
+</tr>
+<tr>
+<td>SWT</td>
+<td>P1</td>
+<td>Watchdog reset</td>
+</tr>
+<tr>
+<td>STM</td>
+<td>P1</td>
+<td>System timer</td>
+</tr>
+<tr>
+<td>DSPI</td>
+<td>P2</td>
+<td>Clock, data and chip select</td>
+</tr>
+<tr>
+<td>I²C</td>
+<td>P2</td>
+<td>Open-drain clock/data</td>
+</tr>
+<tr>
+<td>eDMA</td>
+<td>P2</td>
+<td>Internal bus transactions</td>
+</tr>
+<tr>
+<td>Ethernet</td>
+<td>P3</td>
+<td>PHY or modeled MAC interface</td>
+</tr>
+<tr>
+<td>FCCU</td>
+<td>P3</td>
+<td>Fault reporting and safety reactions</td>
+</tr>
+</tbody>
+</table>
+<p>Priorities here are implementation priorities, not safety classifications.</p>
+<p>A peripheral model should implement the actual documented register behavior, including read-only fields, write-one-to-clear bits, interrupt flags, shadow registers and synchronization behavior.</p>
+<p>Simply storing values written to an MMIO address is insufficient.</p>
+</section><section class="chapter"><h2 id="8-board-and-system-simulation">8. Board and system simulation</h2>
+<p>The same MCU can be instantiated on different boards. The board definition maps the silicon pads through the package to connectors and external components.</p>
+<p>For example:</p>
+<pre><code class="language-text">MPC5744P
+    └── Package
+         └── DEVKIT-MPC5744P
+              ├── J1
+              ├── J2
+              ├── J3
+              ├── J4
+              ├── RGB LED
+              ├── User switches
+              ├── Potentiometer
+              └── CAN transceivers
+</code></pre>
+<h3 id="multiple-virtual-ecus">Multiple virtual ECUs</h3>
+<figure class="diagram"><img alt="Multiple virtual ECUs sharing a simulated CAN network and clock" src="assets/multi_ecu.svg"/><figcaption>Multiple virtual ECUs sharing a simulated CAN network and clock</figcaption></figure>
+<p>This creates an opportunity beyond single-ECU emulation. An entire distributed embedded control system could run inside one process, including the plant, multiple firmware applications and their communication networks.</p>
+<p>CAN could have two supported fidelity levels: a frame-level bus model for fast application testing and a bit-level transceiver model for arbitration, error injection and physical signal timing tests.</p>
+</section><section class="chapter"><h2 id="9-sil-test-scenario-language">9. SIL test scenario language</h2>
+<p>I would make scenario execution a native feature rather than requiring an external Python process for every test.</p>
+<pre><code class="language-yaml">name: pwm_fault_shutdown
+device: MPC5744P
+board: DEVKIT-MPC5744P
+firmware: controller.elf
+
+duration: 100ms
+timing: instruction-timed
+strict: true
+
+nets:
+  pwm:
+    connect: [dut.PWM_OUT, analyzer.CH0]
+
+  fault:
+    connect: [dut.FAULT_IN, stimulus.CH0]
+
+stimuli:
+  - at: 0ms
+    drive: fault
+    value: high
+
+  - at: 50ms
+    drive: fault
+    value: low
+
+assertions:
+  - signal: pwm
+    between: [10ms, 49ms]
+    frequency_hz: 1000
+    tolerance_percent: 1
+
+  - signal: pwm
+    between: [10ms, 49ms]
+    duty_percent: 40
+    tolerance_percent: 1
+
+  - after: 50ms
+    within: 100us
+    signal: pwm
+    equals: low
+
+  - signal: pwm
+    between: [50.1ms, 100ms]
+    equals: low
+</code></pre>
+<p>The pad aliases in this example are hypothetical and would be resolved through the actual device and board definitions.</p>
+<h3 id="expected-test-capture">Expected test capture</h3>
+<figure class="diagram"><img alt="Expected PWM fault shutdown capture" src="assets/capture.svg"/><figcaption>Conceptual, not-to-scale timing capture of a PWM shutdown test.</figcaption></figure>
+<p>The test would exercise the actual path:</p>
+<pre><code class="language-text">External fault stimulus
+    → Silicon pad
+    → Input multiplexer
+    → FlexPWM fault circuitry
+    → PWM output override
+    → Output multiplexer
+    → Silicon output pad
+    → Virtual logic analyzer
+    → Test assertion
+</code></pre>
+<p>This can verify a hardware-driven safety reaction even when the CPU itself has not executed an interrupt handler.</p>
+</section><section class="chapter"><h2 id="10-external-sil-protocol">10. External SIL protocol</h2>
+<p>I would retain the useful aspects of your existing <code>qemu-eabivle-sil</code> protocol, including lockstep execution, edge batching and waveform injection.</p>
+<p>The difference is that these become direct operations on the simulation kernel rather than requests that must be reconciled with QEMU's internal execution machinery.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DESCRIBE</code></td>
+<td>Enumerate cores, devices, pads and capabilities</td>
+</tr>
+<tr>
+<td><code>READY</code></td>
+<td>Confirm initialization</td>
+</tr>
+<tr>
+<td><code>RESET</code></td>
+<td>Reset the simulated device</td>
+</tr>
+<tr>
+<td><code>CONNECT</code></td>
+<td>Connect endpoints to a net</td>
+</tr>
+<tr>
+<td><code>DRIVE</code></td>
+<td>Apply an external stimulus</td>
+</tr>
+<tr>
+<td><code>RELEASE</code></td>
+<td>Release an external driver</td>
+</tr>
+<tr>
+<td><code>STEP</code></td>
+<td>Advance one instruction on a selected core</td>
+</tr>
+<tr>
+<td><code>RUN_UNTIL</code></td>
+<td>Advance to a specified simulation time</td>
+</tr>
+<tr>
+<td><code>OBSERVE</code></td>
+<td>Read electrical signal state</td>
+</tr>
+<tr>
+<td><code>EDGE_BATCH</code></td>
+<td>Return timestamped signal transitions</td>
+</tr>
+<tr>
+<td><code>WAVE</code></td>
+<td>Schedule a waveform</td>
+</tr>
+<tr>
+<td><code>FAULT</code></td>
+<td>Inject an electrical or hardware fault</td>
+</tr>
+<tr>
+<td><code>SNAPSHOT</code></td>
+<td>Serialize simulation state</td>
+</tr>
+<tr>
+<td><code>RESTORE</code></td>
+<td>Restore simulation state</td>
+</tr>
+<tr>
+<td><code>COVERAGE</code></td>
+<td>Retrieve execution coverage</td>
+</tr>
+<tr>
+<td><code>TRACE</code></td>
+<td>Retrieve recorded events</td>
+</tr>
+</tbody>
+</table>
+<p>Example request:</p>
+<pre><code class="language-json">{
+  "op": "RUN_UNTIL",
+  "time_ps": 1000000000
+}
+</code></pre>
+<p>Example response:</p>
+<pre><code class="language-json">{
+  "status": "ok",
+  "time_ps": 1000000000,
+  "instructions_retired": 124502,
+  "edges": [
+    {
+      "pad": "dut.PWM_OUT",
+      "time_ps": 500000000,
+      "value": 1
+    },
+    {
+      "pad": "dut.PWM_OUT",
+      "time_ps": 900000000,
+      "value": 0
+    }
+  ]
+}
+</code></pre>
+<p>The same protocol should work over Unix sockets, TCP, WebSockets or in-process Rust and WASM function calls.</p>
+</section><section class="chapter"><h2 id="11-webassembly-frontend">11. WebAssembly frontend</h2>
+<p>The WASM frontend could be a complete embedded systems laboratory that runs locally inside the browser without a simulation server.</p>
+<figure class="studio"><div class="studio-title"><strong>▣ e200 Studio</strong><span>UI concept</span></div><div class="studio-toolbar"><span>▶ Run</span><span>Ⅱ Pause</span><span>▸ Step</span><span>↺ Reset</span><b>MPC5744P</b></div><div class="studio-grid"><div class="panel"><h4>Core registers</h4><dl><dt>PC</dt><dd>01000420</dd><dt>LR</dt><dd>010003AC</dd><dt>MSR</dt><dd>00008000</dd><dt>R0</dt><dd>00000000</dd><dt>R1</dt><dd>40007FC0</dd><dt>R3</dt><dd>00000001</dd></dl></div><div class="panel"><h4>Disassembly</h4><div class="asm">se_li r3, 1<br/>e_lis r4, 0x4000<br/><mark>se_stw r3, 0(r4)</mark><br/>se_addi r3, 1<br/>se_b .Lloop</div></div><div class="panel"><h4>Virtual MCU</h4><img alt="Virtual e200z4 microcontroller" src="assets/studio-chip.svg"/></div><div class="panel"><h4>Virtual bench</h4><div class="led-row">RGB LED <span><i class="red"></i><i class="green"></i><i></i></span></div><p>Potentiometer: 2.50 V</p><div class="pot"><i></i></div><dl><dt>SW1</dt><dd>Released</dd><dt>SW2</dt><dd>Released</dd><dt>CAN0</dt><dd class="active">Active</dd></dl></div></div><div class="panel"><h4>Logic analyzer</h4><img alt="Logic analyzer showing GPIO0, GPIO1, PWM0 and CAN TX waveforms" src="assets/studio-trace.svg"/></div><figcaption>Conceptual browser laboratory interface (not an implemented emulator).</figcaption></figure>
+<p>Potential features would include ELF upload, DWARF source debugging, register inspection, disassembly, virtual wiring, a logic analyzer, CAN monitoring, ADC controls, memory inspection and scenario editing.</p>
+<p>The simulation should run inside a Web Worker so that firmware execution does not block the browser UI.</p>
+<p>Native platform interfaces such as SocketCAN would remain outside the WASM-compatible simulation crates.</p>
+</section><section class="chapter"><h2 id="12-command-line-interface">12. Command-line interface</h2>
+<p>The standalone application could replace many of the current QEMU invocations.</p>
+<p><strong>Execute firmware:</strong></p>
+<pre><code class="language-bash">e200-sim run \
+    --device MPC5744P \
+    --revision 2 \
+    --board DEVKIT-MPC5744P \
+    --elf firmware.elf \
+    --strict
+</code></pre>
+<p><strong>Execute an isolated core for compiler validation:</strong></p>
+<pre><code class="language-bash">e200-sim core \
+    --cpu e200z4251n3 \
+    --elf instruction_test.elf \
+    --max-instructions 100000
+</code></pre>
+<p><strong>Run an automated SIL test:</strong></p>
+<pre><code class="language-bash">e200-sim test \
+    --scenario tests/pwm_fault.yaml \
+    --capture results/trace.vcd \
+    --junit results/report.xml
+</code></pre>
+<p><strong>Attach a GDB-compatible debugger:</strong></p>
+<pre><code class="language-bash">e200-sim run \
+    --device MPC5744P \
+    --revision 2 \
+    --elf firmware.elf \
+    --gdb :3333 \
+    --halt-on-reset
+</code></pre>
+<p><strong>Bridge simulated CAN to Linux SocketCAN:</strong></p>
+<pre><code class="language-bash">e200-sim run \
+    --device MPC5744P \
+    --revision 2 \
+    --elf firmware.elf \
+    --can FlexCAN0:vcan0
+</code></pre>
+<p>A GDB remote serial protocol server would also provide a path toward integrating your Periscope LLDB-based debugging environment.</p>
+</section><section class="chapter"><h2 id="13-verification-and-validation">13. Verification and validation</h2>
+<p>This project presents a particularly good opportunity to use your three-role V-model development methodology.</p>
+<figure class="diagram"><img alt="V-model development and verification" src="assets/vmodel.svg"/><figcaption>V-model development and verification</figcaption></figure>
+<h3 id="instruction-level-verification">Instruction-level verification</h3>
+<p>Every instruction should have an independent set of tests for applicable behavior:</p>
+<table>
+<thead>
+<tr>
+<th>Test category</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nominal operation</td>
+<td>Correct arithmetic result</td>
+</tr>
+<tr>
+<td>Boundary values</td>
+<td>Zero, minimum and maximum integers</td>
+</tr>
+<tr>
+<td>Overflow</td>
+<td>Carry and overflow flags</td>
+</tr>
+<tr>
+<td>Register effects</td>
+<td>Unmodified registers remain unchanged</td>
+</tr>
+<tr>
+<td>Invalid encoding</td>
+<td>Correct illegal-instruction exception</td>
+</tr>
+<tr>
+<td>Privilege</td>
+<td>Supervisor-only instruction access</td>
+</tr>
+<tr>
+<td>Core availability</td>
+<td>Unsupported extension traps</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>Alignment and protection violations</td>
+</tr>
+<tr>
+<td>Floating point</td>
+<td>NaN, infinity, rounding and status flags</td>
+</tr>
+<tr>
+<td>Timing</td>
+<td>Modeled instruction latency</td>
+</tr>
+</tbody>
+</table>
+<p>I would use four independent sources of verification:</p>
+<ol>
+<li>Specification-derived Rust unit tests.</li>
+<li>Property-based testing and decoder fuzzing.</li>
+<li>Differential tests against QEMU where its implementation is applicable.</li>
+<li>Hardware-generated results from the DEVKIT-MPC5744P and DEVKIT-MPC5748G.</li>
+</ol>
+<p>QEMU is useful as a comparison implementation, but neither QEMU nor LLVM should be treated as the ultimate correctness oracle.</p>
+<h3 id="hardware-correlation">Hardware correlation</h3>
+<figure class="diagram"><img alt="Hardware correlation using identical firmware and physical/virtual logic analyzers" src="assets/correlation.svg"/><figcaption>Hardware correlation using identical firmware and physical/virtual logic analyzers</figcaption></figure>
+<p>A particularly useful outcome would be a unified test suite that can execute against either the emulator or physical hardware through interchangeable harness backends.</p>
+<p>That would allow the emulator itself to undergo continuous hardware correlation as its fidelity improves.</p>
+<p>Rust memory safety helps eliminate certain classes of implementation defects. It does not establish instruction correctness, hardware fidelity or ISO 26262 tool qualification by itself.</p>
+</section><section class="chapter"><h2 id="14-what-to-eliminate-from-qemu">14. What to eliminate from QEMU</h2>
+<table>
+<thead>
+<tr>
+<th>QEMU-related infrastructure</th>
+<th>Replacement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TCG dynamic translation</td>
+<td>Safe Rust interpreter</td>
+</tr>
+<tr>
+<td>General-purpose machine architecture</td>
+<td>MCU composition</td>
+</tr>
+<tr>
+<td>Multiple unrelated CPU architectures</td>
+<td>e200 exclusively</td>
+</tr>
+<tr>
+<td>QOM object hierarchy</td>
+<td>Rust structs, enums and traits</td>
+</tr>
+<tr>
+<td>Host-dependent device event loops</td>
+<td>Deterministic event scheduler</td>
+</tr>
+<tr>
+<td>QMP dependency</td>
+<td>Native SIL protocol</td>
+</tr>
+<tr>
+<td>Generic GPIO connections</td>
+<td>Electrical pads and nets</td>
+</tr>
+<tr>
+<td><code>icount</code> synchronization</td>
+<td>Shared simulation clock</td>
+</tr>
+<tr>
+<td>Broad desktop and server device support</td>
+<td>MCU peripheral models</td>
+</tr>
+<tr>
+<td>Host machine acceleration</td>
+<td>Native Rust and optional decoded-block caching</td>
+</tr>
+<tr>
+<td>External pad harness patching</td>
+<td>Built-in simulation interface</td>
+</tr>
+</tbody>
+</table>
+<p>I would not begin with a JIT compiler. A direct interpreter with cached decoded instructions is considerably easier to verify and portable to WASM.</p>
+<p>If performance eventually becomes limiting, implement decoded basic-block execution with invalidation for executable-memory modifications and exit points for scheduled events.</p>
+</section><section class="chapter"><h2 id="15-implementation-roadmap">15. Implementation roadmap</h2>
+<figure class="roadmap"><ol><li><span class="phase-num">00</span><div><small>Phase 0</small><strong>Specifications</strong><p>ISA inventory, core profiles, requirements, reference manuals</p></div></li><li><span class="phase-num">01</span><div><small>Phase 1</small><strong>Instruction engine</strong><p>VLE decoder, CPU state, integer arithmetic, branches, loads/stores</p></div></li><li><span class="phase-num">02</span><div><small>Phase 2</small><strong>Simulation foundation</strong><p>Virtual time, event queue, pads, nets and waveform capture</p></div></li><li><span class="phase-num">03</span><div><small>Phase 3</small><strong>MPC5744P boot</strong><p>Memory map, reset, startup code, clock configuration and interrupts</p></div></li><li><span class="phase-num">04</span><div><small>Phase 4</small><strong>First pin-level SIL</strong><p>SIUL2, GPIO, virtual LEDs, switches and wiring assertions</p></div></li><li><span class="phase-num">05</span><div><small>Phase 5</small><strong>FreeRTOS</strong><p>Exception handling, system timers, context switching and scheduling</p></div></li><li><span class="phase-num">06</span><div><small>Phase 6</small><strong>Control peripherals</strong><p>FlexPWM, ADC, eTimer, FlexCAN and XCP</p></div></li><li><span class="phase-num">07</span><div><small>Phase 7</small><strong>WASM laboratory</strong><p>Browser execution, virtual bench, debugger and logic analyzer</p></div></li><li><span class="phase-num">08</span><div><small>Phase 8</small><strong>Multicore</strong><p>MPC5748G, shared memory, inter-core synchronization</p></div></li><li><span class="phase-num">09</span><div><small>Phase 9</small><strong>ISA expansion</strong><p>Remaining e200 profiles, SPE, SPE2, LSP and EFPU coverage</p></div></li></ol><figcaption>Implementation phases 0–9</figcaption></figure>
+<p>I would require a minimal WASM build and native/WASM deterministic equivalence test from Phase 1, even though the full browser laboratory comes later.</p>
+</section><section class="chapter"><h2 id="16-initial-acceptance-milestones">16. Initial acceptance milestones</h2>
+<p>Your existing MPC5744P firmware examples provide natural integration targets.</p>
+<table>
+<thead>
+<tr>
+<th>Firmware application</th>
+<th>What successful execution demonstrates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bare-metal Blink</td>
+<td>Instruction execution and GPIO</td>
+</tr>
+<tr>
+<td>Blink5</td>
+<td>Independent output pads</td>
+</tr>
+<tr>
+<td>Hello World FreeRTOS</td>
+<td>Startup, exceptions and task scheduling</td>
+</tr>
+<tr>
+<td>HeartBeatCAN</td>
+<td>Timer and FlexCAN operation</td>
+</tr>
+<tr>
+<td>Turn Signal</td>
+<td>External inputs, state machines and GPIO</td>
+</tr>
+<tr>
+<td>LED Blink XCP</td>
+<td>XCP measurement and calibration</td>
+</tr>
+<tr>
+<td>FreeRTOS XCP</td>
+<td>RTOS and communication integration</td>
+</tr>
+<tr>
+<td>Fault Manager</td>
+<td>Fault injection and diagnostic behavior</td>
+</tr>
+<tr>
+<td>Simulink-generated controller</td>
+<td>Production control algorithm execution</td>
+</tr>
+<tr>
+<td>FlexPWM / ADC loopback</td>
+<td>Pin-level closed-loop simulation</td>
+</tr>
+</tbody>
+</table>
+<p>The first release does not need every e200 opcode implemented before becoming useful. It needs sufficient, verified coverage to execute its declared target firmware, while rejecting unsupported instructions rather than silently approximating them.</p>
+</section><section class="chapter"><h2 id="17-possible-project-names">17. Possible project names</h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Emphasis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>e200-rs</strong></td>
+<td>Clear, searchable CPU emulator</td>
+</tr>
+<tr>
+<td><strong>e200-sim</strong></td>
+<td>Complete microcontroller simulation</td>
+</tr>
+<tr>
+<td><strong>PadSIL</strong></td>
+<td>Pin-centric SIL testing</td>
+</tr>
+<tr>
+<td><strong>PinForge</strong></td>
+<td>Virtual hardware and test environment</td>
+</tr>
+<tr>
+<td><strong>SiliconSIL</strong></td>
+<td>MCU-level simulation</td>
+</tr>
+<tr>
+<td><strong>VirtualSilicon</strong></td>
+<td>Broader embedded simulation platform</td>
+</tr>
+</tbody>
+</table>
+<p>I would name the overall repository <code>e200-sim</code>, with <code>e200-isa</code> and <code>e200-core</code> published as independently reusable Rust crates.</p>
+</section><section class="chapter"><h2 id="18-reference-documents">18. Reference documents</h2>
+<p>These would form the initial architectural specification baseline.</p>
+<table>
+<thead>
+<tr>
+<th>Reference</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.nxp.com/products/nxp-product-information/ip-block-licensing/e200-core-family-nxp-power-architecture-ip:E200-CORE-FAMILY">NXP e200 Core Family</a></td>
+<td>Family overview</td>
+</tr>
+<tr>
+<td><a href="https://www.nxp.com/docs/en/application-note/AN4802.pdf">AN4802: MPC57xx e200zx Core Differences</a></td>
+<td>Core-specific feature inventory</td>
+</tr>
+<tr>
+<td><a href="https://www.nxp.com/docs/en/white-paper/E200CORELCNWP.pdf">E200CORELCNWP</a></td>
+<td>Architecture overview</td>
+</tr>
+<tr>
+<td>Power ISA / Book E</td>
+<td>Base architectural semantics</td>
+</tr>
+<tr>
+<td>VLEPEM</td>
+<td>VLE instruction semantics</td>
+</tr>
+<tr>
+<td>SPE / SPE2 programming manuals</td>
+<td>DSP instruction semantics</td>
+</tr>
+<tr>
+<td>EFPU2 and LSP documentation</td>
+<td>Core extensions</td>
+</tr>
+<tr>
+<td>Individual e200 core reference manuals</td>
+<td>Exceptions, SPRs and core-specific behavior</td>
+</tr>
+<tr>
+<td>MPC5744P / MPC5748G reference manuals</td>
+<td>MCU and peripheral behavior</td>
+</tr>
+</tbody>
+</table>
+<p>The exact opcode inventory, timing tables, device register maps and DEVKIT connector mappings still need to be verified against the corresponding manual revisions. The code and configuration examples above are architectural sketches, not an implemented or validated emulator.</p>
+</section><section class="chapter"><h2 id="19-the-larger-opportunity">19. The larger opportunity</h2>
+<p>This could ultimately unify several of your existing projects.</p>
+<figure class="diagram"><img alt="Unified embedded development ecosystem" src="assets/ecosystem.svg"/><figcaption>Unified embedded development ecosystem</figcaption></figure>
+<p>You would have a complete open-source embedded development ecosystem spanning the compiler, RTOS, emulator, debugger, calibration tooling and automated SIL infrastructure.</p>
+<p>The most valuable architectural decision is to make <strong>the simulated MCU's electrical boundary the primary test interface</strong>, rather than its processor state.</p>
+<p>The CPU executes firmware. The peripherals interact with the environment. The harness observes the pins. The simulation kernel controls time.</p>
+<p>Each component can be independently specified, implemented, verified and eventually replaced without compromising the entire system.</p>
+</section><footer>e200-sim architecture proposal · Offline HTML edition</footer></main></div></body></html>
