@@ -15,3 +15,6 @@ workspace = true
 serde.workspace = true
 e200-isa.workspace = true
 e200-memory.workspace = true
+
+[dev-dependencies]
+postcard.workspace = true
