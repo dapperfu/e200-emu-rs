@@ -50,3 +50,335 @@ reason = "Links exist from requirements to code, tests and commits. Links to arc
 [requirement.VFY-003]
 coverage = "partial"
 reason = "The status is recorded, but no requirement has a complete review."
+
+[requirement.MCU-007]
+coverage = "partial"
+reason = "The mode and flag logic of resets, the boot header search and the start of the cores are tested. A reset takes no time in the model, and the skipped phases are not checked."
+
+[requirement.MCU-008]
+coverage = "partial"
+reason = "Only the registers named in the tests are checked. No test covers every register against the manual. Supervisor-only access is not enforced for most registers."
+
+[requirement.MCU-009]
+coverage = "partial"
+reason = "Tested for the blocks with buffered registers in the test files. Synchronizer delays that the manuals leave open are not added."
+
+[requirement.MCU-010]
+coverage = "partial"
+reason = "The peripheral tests check the request lines. The way to the core is tested for a software interrupt only."
+
+[requirement.MCU-015]
+coverage = "partial"
+reason = "Timeout, service sequences and reset are tested on the model, and one device test sees the reset. CR[MAPn] and CR[SMD] values 2 and 3 are not supported."
+
+[requirement.MCU-018]
+coverage = "partial"
+reason = "No test switches a running output off with its output enable bit."
+
+[requirement.MCU-020]
+coverage = "partial"
+reason = "The outputs are tested without a CPU. That the shutdown does not wait for the CPU is shown only by the design."
+
+[requirement.MCU-021]
+coverage = "partial"
+reason = "Conversion time and quantization are tested. The self-test, user offset and gain are not supported, and the accuracy is ideal."
+
+[requirement.MCU-022]
+coverage = "partial"
+reason = "The input voltage is given to the model. The way from the pad is not part of these tests."
+
+[requirement.MCU-024]
+coverage = "partial"
+reason = "Frame level. CAN FD on the MPC5748G is not supported, and arbitration and matching take no time."
+
+[requirement.MCU-027]
+coverage = "partial"
+reason = "Modified transfer format, continuous clock and chip select strobe are not supported."
+
+[requirement.MCU-029]
+coverage = "partial"
+reason = "Tested against a bus in the test. The master ID, descriptor memory errors and crossbar priority are not modeled."
+
+[requirement.MCU-030]
+coverage = "partial"
+reason = "Frames and descriptors are tested. The 1588 timer, half duplex and the second and third ring are not supported."
+
+[requirement.MCU-031]
+coverage = "partial"
+reason = "A few faults and reactions are tested. Several fault inputs have no source in the model."
+
+[requirement.MCU-033]
+coverage = "partial"
+reason = "Refusal is tested for single registers and one pad function. Features that the capability list calls partial run on without a stop."
+
+[requirement.MEM-002]
+coverage = "partial"
+reason = "The regions of the definitions are tested. An access of firmware to an unmapped address is not."
+
+[requirement.MEM-006]
+coverage = "partial"
+reason = "Core and system protection units are tested on their own, not with firmware that uses both."
+
+[requirement.MEM-007]
+coverage = "partial"
+reason = "Only the core alignment and the register lock are tested. The access rights of the bus bridge are not enforced."
+
+[requirement.MEM-008]
+coverage = "partial"
+reason = "One program reads and writes SIUL2. Other blocks are reached only by the firmware runs."
+
+[requirement.MEM-011]
+coverage = "partial"
+reason = "The controller and the array are tested. Programming by firmware that runs from flash is not."
+
+[requirement.MEM-012]
+coverage = "partial"
+reason = "Uninitialized SRAM gives a data error. No memory error reaches the MEMU or the FCCU, and none can be injected."
+
+[requirement.MEM-014]
+coverage = "partial"
+reason = "The message has the block, offset, direction, width, program counter and time. Only a read is tested."
+
+[requirement.MEM-015]
+coverage = "partial"
+reason = "Three cores share SRAM in the test. No test has a DMA master and a core on the same memory in one device."
+
+[requirement.MEM-016]
+coverage = "partial"
+reason = "Only added wait states of the core are tested. SRAM and registers have none, and contention between masters is not modeled."
+
+[requirement.MODE-001]
+coverage = "partial"
+reason = "Completed is defined but never entered. The other states are seen, not every guarded transition."
+
+[requirement.MODE-003]
+coverage = "partial"
+reason = "Reset is tested from Halted and Paused, not from Error."
+
+[requirement.MODE-004]
+coverage = "partial"
+reason = "Runs cut into parts keep pending events. A pause during a run is tested only on the scripted stand-in."
+
+[requirement.MODE-006]
+coverage = "partial"
+reason = "The two modes give different cycle counts for a few instructions. The latencies are not qualified."
+
+[requirement.TIME-021]
+coverage = "partial"
+reason = "Time and instruction counts are checked. The number of pending events is not."
+
+[requirement.TIME-022]
+coverage = "partial"
+reason = "Limits of time and instructions are tested on the device. The queue limit is tested in the scheduler only."
+
+[requirement.CPU-002]
+coverage = "partial"
+reason = "Accumulator and status flags are tested, not for every profile."
+
+[requirement.CPU-012]
+coverage = "partial"
+reason = "The cases come from one core manual. A profile with other rules is not covered."
+
+[requirement.CPU-027]
+coverage = "partial"
+reason = "Time passes for one waiting core. No test has another core or a DMA transfer that goes on meanwhile."
+
+[requirement.ISA-001]
+coverage = "partial"
+reason = "The VLE forms are compared with the opcode map. Book E, SPE and LSP are not compared with a full list."
+
+[requirement.ISA-003]
+coverage = "partial"
+reason = "Bits and operand fields are checked. Privilege and the list of cores for each form are not."
+
+[requirement.ISA-010]
+coverage = "partial"
+reason = "The core starts and takes a system call. The set of instructions was not compared with the manual."
+
+[requirement.ISA-011]
+coverage = "partial"
+reason = "As ISA-010."
+
+[requirement.ISA-013]
+coverage = "partial"
+reason = "As ISA-010, for e200z335 only."
+
+[requirement.ISA-014]
+coverage = "partial"
+reason = "As ISA-010."
+
+[requirement.ISA-015]
+coverage = "partial"
+reason = "As ISA-010, for the VLE variant only."
+
+[requirement.ISA-016]
+coverage = "partial"
+reason = "As ISA-010, for e200z760n3 only."
+
+[requirement.ISA-017]
+coverage = "partial"
+reason = "Two differences between models are tested, not all of them."
+
+[requirement.ISA-020]
+coverage = "partial"
+reason = "One device and one core are checked."
+
+[requirement.ISA-021]
+coverage = "partial"
+reason = "Covers the VLE map and a few hand-coded words. Most forms were compared with an assembler only."
+
+[requirement.DBG-002]
+coverage = "partial"
+reason = "Tested for a z4 and an SPE core."
+
+[requirement.DBG-004]
+coverage = "partial"
+reason = "A few unknown packets are tested."
+
+[requirement.ARCH-004]
+coverage = "partial"
+reason = "Tested for two programs on one host."
+
+[requirement.ARCH-005]
+coverage = "partial"
+reason = "Every listed name resolves. Driving each one is not tested."
+
+[requirement.ARCH-006]
+coverage = "partial"
+reason = "Tested for GPIO only on the complete device."
+
+[requirement.ARCH-012]
+coverage = "partial"
+reason = "Tested with one example. The other scenarios are run by hand."
+
+[requirement.SNAP-002]
+coverage = "partial"
+reason = "Tested with two programs that use few peripherals."
+
+[requirement.SNAP-003]
+coverage = "partial"
+reason = "Pending drives are tested. Other stimuli, such as faults and CAN frames, are not."
+
+[requirement.SNAP-004]
+coverage = "partial"
+reason = "A wrong configuration is refused. That the content names the firmware is not tested."
+
+[requirement.SNAP-008]
+coverage = "partial"
+reason = "Only CAN frames from the host are recorded. Drives, faults and configuration changes of a client are not."
+
+[requirement.SNAP-009]
+coverage = "partial"
+reason = "Only CAN frames can be replayed."
+
+[requirement.NET-005]
+coverage = "partial"
+reason = "Tested with one extended frame each way. Standard, remote and FD frames through a real interface are not."
+
+[requirement.NET-008]
+coverage = "partial"
+reason = "Refused frames and a failed send are counted. A lost interface is not tested."
+
+[requirement.API-001]
+coverage = "partial"
+reason = "Runs, drives, observation and snapshots are tested. Configuration errors are tested elsewhere."
+
+[requirement.CFG-001]
+coverage = "partial"
+reason = "Wrong choices are refused. That each valid package changes the device is not tested."
+
+[requirement.CFG-004]
+coverage = "partial"
+reason = "Timing, strict mode and settings in the report are tested. Trace selection is not."
+
+[requirement.CFG-006]
+coverage = "partial"
+reason = "The CAN mapping is tested. The listener addresses are tested without the CLI."
+
+[requirement.SEC-001]
+coverage = "partial"
+reason = "Random protocol lines and damaged snapshots are tested. Firmware and configuration files are tested in fuzzing only."
+
+[requirement.RES-001]
+coverage = "partial"
+reason = "Limits of time, instructions and edges are tested. Guest memory and queued events are not on the device."
+
+[requirement.RES-002]
+coverage = "partial"
+reason = "The device ends at its time limit with TimeReached, so the caller has to compare the times. A full event queue ends as an internal error."
+
+[requirement.SAFE-002]
+coverage = "partial"
+reason = "A debugger write makes a run non-qualifying. That a modeled fault does not is not tested."
+
+[requirement.SAFE-003]
+coverage = "partial"
+reason = "Tested for one register and one pad function on the device."
+
+[requirement.SAFE-010]
+coverage = "partial"
+reason = "Only the demonstration is marked. A list of what is qualified does not exist."
+
+[requirement.SAFE-011]
+coverage = "partial"
+reason = "No entry of the capability list claims support. Documents are not checked."
+
+[requirement.SCN-002]
+coverage = "partial"
+reason = "Tested with single scenarios. Fidelity instruction-timed is not run here."
+
+[requirement.SW-005]
+coverage = "partial"
+reason = "One tracked ELF is tested. ELFs built with LLVM run in scenarios by hand."
+
+[requirement.SW-006]
+coverage = "partial"
+reason = "Blink5 is tested. Other FreeRTOS programs run in scenarios by hand."
+
+[requirement.QUAL-008]
+coverage = "partial"
+reason = "Device, address, time and program counter are in the message. The source line is not."
+
+[requirement.QUAL-018]
+coverage = "partial"
+reason = "A breakpoint, the trace and a clock capture are tested. Real firmware is not compared with and without tracing."
+
+[requirement.FW-005]
+coverage = "partial"
+reason = "Tested on a device and on a bare core. Isolated instruction tests have no guide."
+
+[requirement.SIL-001]
+coverage = "partial"
+reason = "The version and the operations are tested on the scripted stand-in."
+
+[requirement.WEB-004]
+coverage = "partial"
+reason = "The session calls are tested, not the page."
+
+[requirement.WEB-006]
+coverage = "partial"
+reason = "As WEB-004."
+
+[requirement.WEB-008]
+coverage = "partial"
+reason = "As WEB-004."
+
+[requirement.WEB-010]
+coverage = "partial"
+reason = "As WEB-004. LEDs are not tested."
+
+[requirement.WEB-011]
+coverage = "partial"
+reason = "As WEB-004."
+
+[requirement.WEB-012]
+coverage = "partial"
+reason = "As WEB-004."
+
+[requirement.WEB-014]
+coverage = "partial"
+reason = "As WEB-004. The export of scenario outcomes is not tested."
+
+[requirement.USER-004]
+coverage = "partial"
+reason = "The session refuses a write without confirmation. The dialog of the page is not tested."
