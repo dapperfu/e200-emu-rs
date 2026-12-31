@@ -232,6 +232,9 @@ impl Pit {
 impl Block for Pit {
     block_store!("PIT");
 
+    fn steady(&self, h: Hit) -> bool {
+        !matches!(h.reg.name, "CVAL" | "LTMR64H")
+    }
     fn get(&mut self, h: Hit, ctx: &mut Ctx) -> Result<u32, Fault> {
         let first = usize::from(self.cfg.rti);
         Ok(match h.reg.name {
