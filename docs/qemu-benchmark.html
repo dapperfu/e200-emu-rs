@@ -4,27 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>e200-sim against qemu-system-e200</title>
-<style>
-:root{color-scheme:light dark;--bg:#fbfaf7;--fg:#1d1d1b;--muted:#5d5b56;--rule:#d9d5cc;--code:#f1efe9;--accent:#2f5d8a}
-@media (prefers-color-scheme:dark){:root{--bg:#161614;--fg:#e8e6e0;--muted:#a09d95;--rule:#3a3833;--code:#22211e;--accent:#8fb6dc}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 18px 64px}
-h1{font-size:1.9rem;line-height:1.2}h2{margin-top:2.4em;font-size:1.3rem}
-p,li{max-width:75ch}a{color:var(--accent)}
-nav ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.2em 1.2em;font-size:.93rem}
-.scroll{overflow-x:auto;margin:1em 0}
-table{border-collapse:collapse;width:100%;font-size:.93rem}
-th,td{padding:7px 14px 7px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
-thead th{color:var(--muted);font-weight:600;border-bottom-width:2px}
-tbody th{font-weight:500}
-.n{text-align:right;font-variant-numeric:tabular-nums}
-code,pre{font:.9em/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:4px}
-code{padding:.08em .3em;overflow-wrap:anywhere}pre{padding:12px 14px;overflow-x:auto}pre code{padding:0;overflow-wrap:normal;font-size:1em}
-</style>
+<meta name="description" content="Benchmark of e200-sim and qemu-system-e200 with Hello_World_FreeRTOS, with method and ranges.">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header>
+<a class="name" href="index.html">e200-rs</a>
+<nav aria-label="Site">
+<a href="why.html">Why a rewrite</a>
+<a href="emulate.html">Emulate</a>
+<a href="sil.html">Test firmware</a>
+<a href="speed.html">Speed</a>
+<a href="documentation.html" aria-current="page">Documentation</a>
+<a href="https://github.com/dapperfu/e200-emu-rs">GitHub</a>
+</nav>
+</header>
 <main>
+<p class="crumb"><a href="documentation.html">Documentation</a> / Judge a result</p>
 <h1>e200-sim against qemu-system-e200</h1>
 <p>Measured on 2026-12-31 with Hello_World_FreeRTOS on the DEVKIT-MPC5744P. These are results of one laptop on battery, not a promise. Reference: Req: RES-003, HW-003.</p>
 <nav aria-label="Contents"><ul><li><a href="#result">Result</a></li><li><a href="#full-speed">Full speed</a></li><li><a href="#stepping-with-one-led-reading-per-step">Stepping with one LED reading per step</a></li><li><a href="#from-reset-to-the-first-light">From reset to the first light</a></li><li><a href="#stepping-with-the-gdb-protocol">Stepping with the GDB protocol</a></li><li><a href="#how-much-the-processor-cores-matter">How much the processor cores matter</a></li><li><a href="#method">Method</a></li><li><a href="#repeat-it">Repeat it</a></li></ul></nav>
@@ -149,5 +145,8 @@ taskset -c 1 target/qemu_bench light 5
 taskset -c 1 target/qemu_bench gdb 5</code></pre>
 <p>The output is CSV. <code>E200_SIM</code>, <code>QEMU</code> and <code>ELF</code> name other files. The four commands take about four minutes.</p>
 </main>
+<footer>
+<p>e200-rs is a simulator for NXP e200 microcontrollers. Its models follow the manuals and were never compared with hardware. <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/LICENSE">License</a></p>
+</footer>
 </body>
 </html>
