@@ -17,8 +17,8 @@
 # - FAULT_IO (0x150): bits 2, 3 and 4 are the red, green and blue LED, then the potentiometer.
 # - Half of the travel of RV1 reads 2047 or 2048. 45 % is used instead, which is 1842 or 1843 (0x732).
 #   The four lowest bits are not compared.
-# - The start-up text of 72 characters needs 38 ms. The ADC calibration before it takes about 30 ms, which
-#   is known only from our own model (see ecm1.yaml). The checks need it to end before 100 ms.
+# - The start-up text of 72 characters needs 38 ms. The ADC calibration before it takes about 30 ms
+#   (see ecm1.yaml). The checks need it to end before 100 ms.
 # - The text on the UART pin PD9 comes from the printf calls of src/main.c, 19200 baud 8N1.
 schema: 1
 name: fault_manager
