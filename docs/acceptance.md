@@ -47,6 +47,11 @@ python3 tools/firmware/uart_text.py fault.vcd PD9 19200 'sw1=0 sw2=0 .* state=li
 | ECM2 | `ecm2` | 26 of 26 | Square wave on LED and DAQ, calibration |
 | pwm-fault (our own) | `pwm-fault-shutdown` | 5 of 5 | 1 kHz, 40 %, off within 100 us |
 | pwm-fault (our own) | `pwm-fault-during-pulse` | 3 of 3 | A pulse is cut within 1 us, and the output stays off |
+| hello (MPC5748G) | `mpc5748g-hello` | 7 of 7 | One LED for each core, clock output, two watchdog resets |
+| hello_pll (MPC5748G) | `mpc5748g-hello-pll` | 5 of 5 | The same LEDs, 160 MHz from the PLL, no reset |
+| sema4 (MPC5748G) | `mpc5748g-sema4` | 8 of 8 | Two cores that share a gate, no reset |
+
+`hello` is reset every 20 ms. It neither services nor disables SWT_0, which runs after reset with that time-out (MPC5748G RM Rev. 7.1, 52.1.1). The programs were built from DEVKIT-MPC5748G-Examples 31437b2e.
 
 Without the fault stimulus, `pwm-fault-shutdown` fails its two shutdown checks, as it should.
 
