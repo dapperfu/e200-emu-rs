@@ -1,5 +1,7 @@
 //! What the parser and the checks refuse, and what stimuli expand to.
-use sim_mcu::control::{CanFrame, FaultSpec};
+use sim_mcu::control::{
+    CanFrame, CoreFault, CoreFaultMode, CoreSide, CoreTarget, FaultSpec, LockstepMode,
+};
 use sim_nets::{Drive, Level, Strength};
 use sim_scenario::*;
 
@@ -566,4 +568,70 @@ fn a_pull_outside_the_model_is_refused() {
         "components: {s: {switch: {signal: dut.PA1, closes_to: low, ohms: 4700}}}\n",
         "belongs to a `pull`",
     );
+}
+
+/// Verifies SCN-023, SAFE-012.
+#[test]
+fn core_faults_are_checked_against_the_device() {
+    let text = |core: &str, target: &str, mask: &str, more: &str| {
+        let f = format!("{{device: dut, core: {core}, target: {target}, mask: {mask}{more}}}");
+        format!("stimuli: [{{id: f, at: 1ms, fault: {{core: {f}}}}}]\n")
+    };
+    let p = plan(&text(
+        "main",
+        "write_data",
+        "0x8000000000000000",
+        ", mode: stuck_low",
+    ));
+    let Action::Fault { name, fault } = &p.actions[0].action else {
+        panic!("{:?}", p.actions);
+    };
+    let want = CoreFault {
+        side: CoreSide::Main,
+        target: CoreTarget::WriteData,
+        mask: 1 << 63,
+        mode: CoreFaultMode::StuckLow,
+        after: None,
+    };
+    let device = "dut".into();
+    let want = FaultSpec::Core {
+        device,
+        fault: want,
+    };
+    assert_eq!((name.as_str(), fault), ("f", &Some(want)));
+    refused(&text("checker", "r3", "1", ""), "needs `lockstep: on`");
+    refused(&text("main", "r32", "1", ""), "no fault target 'r32'");
+    refused(
+        &text("main", "pc", "1", ""),
+        "the mask must have bits of pc",
+    );
+    let ends = text("main", "r3", "1", "").replace("}}}]", "}, until: 2ms}}]");
+    refused(&ends, "takes no `until`");
+    let check = |c: &str| {
+        let a = format!("assertions: [{{id: a, core_fault: {{{c}}}}}]\n");
+        text("main", "r3", "1", "") + &a
+    };
+    plan(&check("fault: f, outcome: detected, within: 1ms"));
+    refused(
+        &check("fault: g, outcome: detected"),
+        "no core fault has the id `g`",
+    );
+    refused(
+        &check("fault: f, outcome: hidden, within: 1ms"),
+        "needs `outcome: detected`",
+    );
+}
+
+/// Verifies MCU-034, CFG-007.
+#[test]
+fn lockstep_settings_are_recorded() {
+    let p = plan("    lockstep: on\n");
+    let l = p.config.devices[0].lockstep;
+    assert_eq!((l.mode, l.delay), (LockstepMode::On, 2));
+    let p = plan("    lockstep: on\n    lockstep_delay: 0\n");
+    assert_eq!(p.config.devices[0].lockstep.delay, 0);
+    let record = p.settings.iter().find(|s| s.path == "devices.dut.lockstep");
+    assert_eq!(record.unwrap().value, "on");
+    refused("    lockstep_delay: 5\n", "needs `lockstep: on`");
+    refused("    lockstep: on\n    lockstep_delay: 1001\n", "0 to 1000");
 }

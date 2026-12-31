@@ -13,11 +13,17 @@
 //!
 //! Reference: Req: TIME-004, TIME-005, TIME-010, TIME-011, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
 use crate::boot::{self, BootInfo};
-use crate::control::{BootMode, Fidelity, Image};
+use crate::control::{
+    BootMode, CoreFault, CoreFaultRecord, CoreSide, Fidelity, Image, Lockstep, LockstepMode,
+    LockstepState, Register,
+};
 use crate::count::Count;
 use crate::definition::Device;
 use crate::factory::{self, Surroundings};
 use crate::layout::slot;
+use crate::lockstep::{Checker, Pulse};
+use crate::pair::Pair;
+use crate::registers;
 use crate::repeat::{Found, Search};
 use crate::system::{CoreOp, Outgoing, State, System};
 use crate::unit::{Block, FlashStore, Unit};
@@ -64,9 +70,9 @@ impl Lane {
         &mut self,
         n: usize,
         search: &Search,
-        last: u64,
-        instructions: u64,
+        (last, instructions): (u64, u64),
         sys: &mut System,
+        pair: &mut Pair,
         observer: &mut dyn Observer,
     ) -> u64 {
         let Some(round) = search.round(sys.seen(), self.core.cpu.pc) else {
@@ -74,7 +80,19 @@ impl Lane {
         };
         let length = round.path.len() as u64;
         let times = last.saturating_sub(self.tick) / round.ticks;
+        let (instructions, spare) = match n {
+            0 => {
+                let (free, spare) = pair.slack(&self.core);
+                (instructions.min(free), spare)
+            }
+            _ => (instructions, 0),
+        };
         let times = times.min(instructions.saturating_sub(1) / length);
+        // The checker needs steps to be behind again. One round more, because one is cut short.
+        let times = match spare {
+            0 => times,
+            _ => times.saturating_sub(spare.div_ceil(round.ticks) + 1),
+        };
         let count = search.count(sys.seen());
         let times = count.map_or(times, |c| times.min(c.rounds(&self.core, sys)));
         // `False` leaves the rounds to be executed.
@@ -83,6 +101,9 @@ impl Lane {
             sys.repeat_polls(&round.polls, times);
             observer.repeat(n as u8, &round.path, times);
             self.tick += times * round.ticks;
+            if n == 0 {
+                pair.skipped(&self.core);
+            }
             return times * length;
         }
         0
@@ -123,6 +144,8 @@ impl Observer for Silent {}
 pub struct Mcu {
     pub sys: System,
     lanes: Vec<Lane>,
+    /// The checker of core 0, and faults of both.
+    pair: Pair,
     /// The loop of each core. Not part of the state, because it changes no result.
     searches: Vec<Search>,
     /// The last run of a core had no effect outside it.
@@ -179,7 +202,7 @@ fn has_machine_check(core: &Core) -> bool {
     syndrome & mcsr::OUTPUT != 0
 }
 
-struct FromIntc<'a>(&'a mut System, usize);
+pub struct FromIntc<'a>(pub &'a mut System, pub usize);
 impl InterruptAck for FromIntc<'_> {
     fn acknowledge(&mut self, kind: Interrupt) -> Option<u32> {
         (kind == Interrupt::External)
@@ -215,6 +238,19 @@ impl Mcu {
                 tick: 0,
             });
         }
+        let Lockstep { mode, delay } = options.env.lockstep;
+        let has_checker = device.silicon.core.iter().any(|c| c.lockstep_of == Some(0));
+        if mode != LockstepMode::Off && !has_checker {
+            return Err(format!("the {} has no lockstep checker", device.name()));
+        }
+        if delay > Lockstep::LONGEST {
+            return Err(format!(
+                "a lockstep delay of {delay} cycles. It can be 0 to {}",
+                Lockstep::LONGEST
+            ));
+        }
+        let first = lanes.first().filter(|_| mode == LockstepMode::On);
+        let checker = first.map(|l| Checker::new(&l.core, delay));
         let mut sys = System::new(device, &options.env, options.queue_limit, None, 0);
         sys.allow = options.allow_unmodeled.clone();
         sys.timed = timing != TimingMode::Functional;
@@ -222,6 +258,7 @@ impl Mcu {
             sys,
             searches: lanes.iter().map(|_| Search::default()).collect(),
             lanes,
+            pair: Pair::new(checker, mode == LockstepMode::Disabled),
             quiet: false,
             options,
             mode: BootMode::BootHeader,
@@ -242,6 +279,47 @@ impl Mcu {
     }
     pub fn core_mut(&mut self, n: usize) -> Option<&mut Core> {
         self.lanes.get_mut(n).map(|l| &mut l.core)
+    }
+
+    /// Purpose: Write a register as a debugger does, in both cores of a lockstep pair.
+    /// Reference: Req: DBG-005, MCU-034, plans/20261231_155226_lockstep-and-fault-injection.md
+    pub fn write_register(&mut self, n: usize, register: Register, value: u64) -> bool {
+        let lane = self.lanes.get_mut(n);
+        let done = lane.is_some_and(|l| registers::write(&mut l.core, register, value));
+        if done && n == 0 {
+            self.pair.write(register, value);
+        }
+        done
+    }
+
+    /// Purpose: Inject a fault into core 0 or its checker.
+    /// Reference: Req: SAFE-012, plans/20261231_155226_lockstep-and-fault-injection.md
+    pub fn inject(&mut self, name: &str, fault: CoreFault, now: SimTime) -> Result<(), String> {
+        let main = self.lanes.first().ok_or("there is no core 0")?;
+        self.pair.inject(name, fault, &main.core, now)?;
+        self.sys.interfere();
+        Ok(())
+    }
+    /// Whether [`Self::inject`] takes the fault.
+    pub fn can_inject(&self, fault: &CoreFault) -> Result<(), String> {
+        let main = self.lanes.first().ok_or("there is no core 0")?;
+        self.pair.accepts(fault, &main.core)
+    }
+    pub fn clear_fault(&mut self, name: &str) {
+        self.pair.faults.clear(name);
+    }
+    pub fn core_faults(&self, device: &str, now: SimTime) -> Vec<CoreFaultRecord> {
+        let main = self.lanes.first();
+        main.map_or(vec![], |l| self.pair.records(device, &l.core, now))
+    }
+    /// `None` when the checker is not simulated.
+    pub fn lockstep(&self, device: &str) -> Option<LockstepState> {
+        let lockstep = self.options.env.lockstep;
+        (lockstep.mode != LockstepMode::Off).then(|| LockstepState {
+            device: device.into(),
+            lockstep,
+            mismatch: self.pair.mismatch.clone(),
+        })
     }
 
     /// Purpose: Put a program into flash and RAM and start the device from power-on.
@@ -282,6 +360,7 @@ impl Mcu {
         let info = Self::plan(&fresh, mode, image.entry)?;
         let store = fresh.flash().cloned().unwrap_or_default();
         (self.mode, self.entry) = (mode, image.entry);
+        self.pair.forget();
         self.power_on(now, store, info);
         let ram = |a: u32| {
             let m = self.sys.device.memory_at(a);
@@ -378,9 +457,12 @@ impl Mcu {
 
     fn restart(&mut self, now: SimTime, kind: ResetKind, info: BootInfo) {
         let start = self.start_address(&info);
+        if let Some(lane) = self.lanes.first() {
+            self.pair.stop(&mut self.sys, &lane.core, now);
+        }
         self.sys.st.core_on.fill(false);
         if let Some(s) = slot(&self.sys.device, "SSCM") {
-            let block = factory::sscm(&self.sys.device, start, info.vle);
+            let block = factory::sscm(&self.sys.device, &self.options.env, start, info.vle);
             self.sys.units[s] = Unit::Plain(Block::other(block));
         }
         let crystals = self.options.env.crystals.clone();
@@ -398,23 +480,40 @@ impl Mcu {
             self.sys.boot_code(&info.starts);
         }
         self.boot = Some(info);
+        if let Some(lane) = self.lanes.first() {
+            self.pair.start(&mut self.sys, &lane.core);
+        }
         self.sync(now);
     }
 
-    fn core_ops(&mut self) {
+    fn core_ops(&mut self, now: SimTime) {
         for op in std::mem::take(&mut self.sys.core_ops) {
             self.sys.interfere();
             match op {
-                CoreOp::Nmi(c) => self.lanes[usize::from(c)].core.nmi(),
+                CoreOp::Nmi(c) => {
+                    self.lanes[usize::from(c)].core.nmi();
+                    if c == 0 {
+                        self.pair.pulse(Pulse::Nmi);
+                    }
+                }
                 CoreOp::MachineCheck(c) => {
                     self.lanes[usize::from(c)].core.machine_check();
+                    if c == 0 {
+                        self.pair.pulse(Pulse::MachineCheck);
+                    }
                     self.sys.suspect();
                 }
                 CoreOp::Reset(c) => {
                     let address = self.sys.core_address(c);
                     let core = &mut self.lanes[usize::from(c)].core;
+                    if c == 0 {
+                        self.pair.stop(&mut self.sys, core, now);
+                    }
                     core.set_reset_vector(address);
                     core.reset(e200_core::ResetKind::External);
+                    if c == 0 {
+                        self.pair.start(&mut self.sys, core);
+                    }
                 }
             }
         }
@@ -445,11 +544,11 @@ impl Mcu {
     /// Reference: Req: TIME-011, TIME-014, MCU-013, plans/20261230_215228_e200-sim-parallel-build.md
     fn sync(&mut self, now: SimTime) {
         self.sys.touched = false;
-        self.core_ops();
+        self.core_ops(now);
         // The FCCU may answer a machine check with an interrupt or another machine check.
         while self.machine_checks(now) {
             self.sys.touched = false;
-            self.core_ops();
+            self.core_ops(now);
         }
         for (n, lane) in self.lanes.iter_mut().enumerate() {
             lane.core.set_external(self.sys.st.external[n]);
@@ -458,6 +557,9 @@ impl Mcu {
             if lane.clock.map(|c| c.rate()) != rate {
                 let from = lane.end().unwrap_or(now).max(now);
                 lane.clock = rate.map(|r| TickClock::new(from, r));
+                if n == 0 {
+                    self.pair.rebase(lane.tick);
+                }
                 lane.tick = 0;
                 // The ticks of a round that began before do not count from here.
                 self.sys.interfere();
@@ -484,6 +586,18 @@ impl Mcu {
     }
     pub fn run_event(&mut self, now: SimTime) {
         self.sys.run_event(now);
+        self.settle(now);
+    }
+    /// When the checker takes its next step. It comes after the events and before the instructions
+    /// of its instant. [`Self::run_core`] does those that fall into the run.
+    pub fn next_check(&self) -> Option<SimTime> {
+        let due = self.pair.due()?;
+        self.lanes.first()?.clock?.edge(due).ok()
+    }
+    pub fn run_check(&mut self, now: SimTime) {
+        if let Some(clock) = self.lanes.first().and_then(|l| l.clock) {
+            self.pair.check(&mut self.sys, &clock);
+        }
         self.settle(now);
     }
     /// Must follow every change from outside, such as a pad level.
@@ -516,6 +630,9 @@ impl Mcu {
         }
         if tick > lane.tick {
             lane.core.idle(tick - lane.tick);
+            if core == 0 {
+                self.pair.pulse(Pulse::Idle(tick - lane.tick));
+            }
             lane.tick = tick;
         }
     }
@@ -523,6 +640,7 @@ impl Mcu {
     /// Whether every running core is in a known loop, and none has an interrupt to take.
     pub fn looping(&self) -> bool {
         self.skip_idle
+            && self.pair.is_calm()
             && self.lanes.iter().zip(&self.searches).all(|(l, s)| {
                 let known = || s.round(self.sys.seen(), l.core.cpu.pc).is_some();
                 let still = l.core.state() != RunState::Running || known();
@@ -559,7 +677,8 @@ impl Mcu {
                 && lane.core.state() == RunState::Running
             {
                 let last = clock.ticks_at(limit);
-                lane.leap(n, search, last, u64::MAX, &mut self.sys, observer);
+                let (sys, pair) = (&mut self.sys, &mut self.pair);
+                lane.leap(n, search, (last, u64::MAX), sys, pair, observer);
             }
         }
     }
@@ -604,9 +723,17 @@ impl Mcu {
             search.stop_trial();
         }
         if self.skip_idle && !lane.core.interrupt_pending() {
-            retired += lane.leap(n, search, last, instructions, &mut self.sys, observer);
+            let (sys, pair) = (&mut self.sys, &mut self.pair);
+            retired += lane.leap(n, search, (last, instructions), sys, pair, observer);
         }
+        let mut differ = false;
         while lane.tick <= last && retired < instructions {
+            while n == 0 && !differ && self.pair.due().is_some_and(|d| d <= lane.tick) {
+                differ = self.pair.check(&mut self.sys, &clock);
+            }
+            if differ {
+                break;
+            }
             let found = match self.skip_idle {
                 true => search.step(n, &lane.core, self.sys.outside(n, lane.tick)),
                 false => Found::Nothing,
@@ -628,18 +755,39 @@ impl Mcu {
             };
             if known {
                 let left = instructions - retired;
-                retired += lane.leap(n, search, last, left, &mut self.sys, observer);
+                let (sys, pair) = (&mut self.sys, &mut self.pair);
+                retired += lane.leap(n, search, (last, left), sys, pair, observer);
                 // The search sees the instruction again, now as a part of the loop.
                 continue;
             }
             self.sys.set_tick(clock, lane.tick);
+            if n == 0 && !self.pair.faults.idle() {
+                let (now, retired) = (self.sys.now(), lane.core.retired());
+                let faults = &mut self.pair.faults;
+                if faults.begin(CoreSide::Main, &mut lane.core, retired, now) {
+                    self.sys.interfere();
+                }
+            }
+            let observed = n == 0 && !self.pair.is_plain();
             let r: StepResult = if lane.core.interrupt_pending() {
                 self.sys.interfere();
-                lane.core
-                    .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
+                if observed {
+                    let levels = (self.sys.st.external[n], self.sys.st.critical[n]);
+                    let (core, sys) = (&mut lane.core, &mut self.sys);
+                    (self.pair).step(core, sys, lane.tick, levels, Some(&mut NoBus))
+                } else {
+                    lane.core
+                        .step_with(&mut NoBus, &mut FromIntc(&mut self.sys, n))
+                }
             } else {
                 let pc = lane.core.cpu.pc;
-                let r = lane.core.step_free(&mut self.sys, &mut Autovector);
+                let r = if observed {
+                    let levels = (self.sys.st.external[n], self.sys.st.critical[n]);
+                    let (core, sys) = (&mut lane.core, &mut self.sys);
+                    self.pair.step(core, sys, lane.tick, levels, None)
+                } else {
+                    lane.core.step_free(&mut self.sys, &mut Autovector)
+                };
                 if r.retired {
                     observer.instruction(n as u8, pc, &clock, lane.tick);
                 } else {
@@ -679,6 +827,12 @@ impl Mcu {
                 break;
             }
         }
+        // The steps of the checker up to the end of the run, unless something comes first.
+        if lane.tick > last && !self.sys.touched {
+            while n == 0 && !differ && self.pair.due().is_some_and(|d| d <= last) {
+                differ = self.pair.check(&mut self.sys, &clock);
+            }
+        }
         self.quiet = !self.sys.touched && self.sys.outbox.is_empty();
         let time = self.sys.now();
         if let Some(what) = &self.sys.problem {
@@ -696,6 +850,7 @@ impl Mcu {
                 .map(|u| u.model().map(|m| m.save()))
                 .collect(),
             lanes: self.lanes.clone(),
+            pair: self.pair.clone(),
             mode: self.mode,
             entry: self.entry,
             start: self
@@ -716,7 +871,7 @@ impl Mcu {
         });
         if let (Some(info), Some(s)) = (&boot, slot(&self.sys.device, "SSCM")) {
             let start = self.start_address(info);
-            let block = factory::sscm(&self.sys.device, start, info.vle);
+            let block = factory::sscm(&self.sys.device, &self.options.env, start, info.vle);
             self.sys.units[s] = Unit::Plain(Block::other(block));
         }
         if saved.units.len() != self.sys.units.len() || saved.lanes.len() != self.lanes.len() {
@@ -735,6 +890,7 @@ impl Mcu {
         self.sys.st = saved.st;
         self.sys.renew();
         self.lanes = saved.lanes;
+        self.pair = saved.pair;
         (self.mode, self.entry, self.boot) = (saved.mode, saved.entry, boot);
         Ok(())
     }
@@ -747,6 +903,7 @@ pub struct Saved {
     flash: FlashStore,
     units: Vec<Option<Vec<u8>>>,
     lanes: Vec<Lane>,
+    pair: Pair,
     mode: BootMode,
     entry: u32,
     start: Option<Start>,

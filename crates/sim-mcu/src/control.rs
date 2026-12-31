@@ -148,6 +148,46 @@ pub struct DeviceConfig {
     /// the device definition: `adc_reference`, and on the MPC5748G `adc_supply`.
     #[serde(default)]
     pub environment: Vec<(String, i64)>,
+    #[serde(default)]
+    pub lockstep: Lockstep,
+}
+
+/// What the checker core of a device does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LockstepMode {
+    /// It is not simulated, and the capability list says so.
+    #[default]
+    Off,
+    /// It follows core 0, and the outputs of both are compared.
+    On,
+    /// The chip has it turned off by the DCF record soc_conf[CCE], and reports that.
+    Disabled,
+}
+
+/// Purpose: Choose whether and how far behind core 0 the checker core runs.
+/// Rationale: Off by default, because every instruction then runs once and not twice.
+/// Assumptions: The delay of the core checker is that of the DMA checker of the same chip and of the
+/// core checkers of the MPC5777M and MPC5746R.
+/// Reference: MPC5744PRM Addendum Rev. 2, 2.9; MPC5777MRM Rev. 4.3, 6.4.2; MPC5746RRM Rev. 6, 75.4.2
+/// Reference: Req: MCU-034, plans/20261231_155226_lockstep-and-fault-injection.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lockstep {
+    pub mode: LockstepMode,
+    /// Core clock cycles, up to [`Lockstep::LONGEST`].
+    pub delay: u32,
+}
+
+impl Lockstep {
+    pub const LONGEST: u32 = 1000;
+}
+
+impl Default for Lockstep {
+    fn default() -> Self {
+        Lockstep {
+            mode: LockstepMode::Off,
+            delay: 2,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -323,6 +363,219 @@ pub enum FaultSpec {
         /// 1, which the ECC corrects, or 2, which it detects.
         wrong_bits: u8,
     },
+    /// Wrong bits inside core 0 or its checker.
+    Core {
+        device: String,
+        fault: CoreFault,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CoreSide {
+    /// Core 0.
+    Main,
+    Checker,
+}
+
+/// The place of a core fault. The bus signals are those of loads and stores, not of fetches. Data
+/// is right-aligned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CoreTarget {
+    Register(Register),
+    Address,
+    WriteData,
+    ReadData,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CoreFaultMode {
+    /// Inverts the bits once: at once in a register, or in the next access that has them.
+    Flip,
+    /// Holds the bits until the fault is cleared, also over a reset.
+    StuckHigh,
+    StuckLow,
+}
+
+/// Purpose: Describe a hardware fault inside one of the two cores.
+/// Constraints: This is no debugger write. It is allowed in a strict run, and reports list it.
+/// Reference: Req: SAFE-002, SAFE-012, plans/20261231_155226_lockstep-and-fault-injection.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoreFault {
+    pub side: CoreSide,
+    pub target: CoreTarget,
+    pub mask: u64,
+    pub mode: CoreFaultMode,
+    /// Wait for so many more instructions of core 0. Both cores then meet the fault at the same
+    /// instruction. Without it, the fault starts at its time.
+    pub after: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CoreFaultOutcome {
+    /// The fault has not begun.
+    Waiting,
+    /// No comparison took place.
+    NotCompared,
+    /// Both cores have the same state.
+    NoEffect,
+    /// The states differ, and no output has shown it.
+    Hidden,
+    Detected {
+        time: SimTime,
+        /// Instructions of core 0 since the fault began.
+        instructions: u64,
+        /// The first output that differed.
+        cause: String,
+    },
+}
+
+/// Purpose: Record a fault of a core that a test injected, so that a run says so.
+/// Reference: Req: SAFE-012, plans/20261231_155226_lockstep-and-fault-injection.md
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoreFaultRecord {
+    pub name: String,
+    pub device: String,
+    pub fault: CoreFault,
+    /// When it was injected.
+    pub time: SimTime,
+    /// When it first changed something.
+    pub began: Option<SimTime>,
+    pub outcome: CoreFaultOutcome,
+}
+
+/// The state of the comparison in a device that has a checker.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockstepState {
+    pub device: String,
+    pub lockstep: Lockstep,
+    /// The first difference since the last reset. The comparison has stopped then.
+    pub mismatch: Option<Mismatch>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mismatch {
+    pub time: SimTime,
+    /// The input of the FCCU that reports it.
+    pub fault: u16,
+    pub cause: String,
+}
+
+impl fmt::Display for LockstepState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (device, delay) = (&self.device, self.lockstep.delay);
+        match (self.lockstep.mode, &self.mismatch) {
+            (LockstepMode::Off, _) => write!(f, "{device}: the checker core is not simulated"),
+            (LockstepMode::Disabled, _) => write!(f, "{device}: the checker core is disabled"),
+            (_, None) => write!(f, "{device}: in lockstep, {delay} cycles behind"),
+            (_, Some(m)) => write!(
+                f,
+                "{device}: out of lockstep since {} ps, NCF[{}], {}",
+                m.time.0, m.fault, m.cause
+            ),
+        }
+    }
+}
+
+impl CoreTarget {
+    /// The bits that a fault can change.
+    pub fn bits(self) -> u64 {
+        match self {
+            CoreTarget::Register(Register::Pc) => 0xFFFF_FFFE,
+            // The bus gives the address of a doubleword and the bytes in it.
+            CoreTarget::Address => 0xFFFF_FFF8,
+            CoreTarget::Register(Register::Acc) | CoreTarget::WriteData | CoreTarget::ReadData => {
+                u64::MAX
+            }
+            CoreTarget::Register(_) => 0xFFFF_FFFF,
+        }
+    }
+}
+
+impl fmt::Display for CoreTarget {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            CoreTarget::Register(Register::Gpr(n)) => return write!(f, "r{n}"),
+            CoreTarget::Register(Register::Spr(n)) => return write!(f, "spr{n}"),
+            CoreTarget::Register(Register::Pc) => "pc",
+            CoreTarget::Register(Register::Lr) => "lr",
+            CoreTarget::Register(Register::Ctr) => "ctr",
+            CoreTarget::Register(Register::Cr) => "cr",
+            CoreTarget::Register(Register::Xer) => "xer",
+            CoreTarget::Register(Register::Msr) => "msr",
+            CoreTarget::Register(Register::Acc) => "acc",
+            CoreTarget::Register(Register::Spefscr) => "spefscr",
+            CoreTarget::Address => "address",
+            CoreTarget::WriteData => "write_data",
+            CoreTarget::ReadData => "read_data",
+        })
+    }
+}
+
+impl std::str::FromStr for CoreTarget {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        use Register::*;
+        Ok(CoreTarget::Register(match s {
+            "address" => return Ok(CoreTarget::Address),
+            "write_data" => return Ok(CoreTarget::WriteData),
+            "read_data" => return Ok(CoreTarget::ReadData),
+            "pc" => Pc,
+            "lr" => Lr,
+            "ctr" => Ctr,
+            "cr" => Cr,
+            "xer" => Xer,
+            "msr" => Msr,
+            "acc" => Acc,
+            "spefscr" => Spefscr,
+            _ => {
+                let number = |prefix| s.strip_prefix(prefix)?.parse().ok();
+                let gpr = number("r").filter(|n| *n < 32).map(|n: u16| Gpr(n as u8));
+                gpr.or_else(|| number("spr").map(Spr)).ok_or_else(|| {
+                    format!(
+                        "no fault target '{s}'. There are r0 to r31, pc, lr, ctr, cr, xer, msr, \
+                         acc, spefscr, sprN, address, write_data and read_data"
+                    )
+                })?
+            }
+        }))
+    }
+}
+
+impl fmt::Display for CoreFaultRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let CoreFault {
+            side, target, mask, ..
+        } = self.fault;
+        let mode = match self.fault.mode {
+            CoreFaultMode::Flip => "flipped",
+            CoreFaultMode::StuckHigh => "stuck high",
+            CoreFaultMode::StuckLow => "stuck low",
+        };
+        let side = match side {
+            CoreSide::Main => "core 0",
+            CoreSide::Checker => "the checker",
+        };
+        let (name, device, time) = (&self.name, &self.device, self.time.0);
+        write!(
+            f,
+            "injected core fault {name}: {device}, {target} of {side}, bits 0x{mask:X} {mode}, from {time} ps on: "
+        )?;
+        match &self.outcome {
+            CoreFaultOutcome::Waiting => f.write_str("not begun"),
+            CoreFaultOutcome::NotCompared => f.write_str("not compared"),
+            CoreFaultOutcome::NoEffect => f.write_str("no effect"),
+            CoreFaultOutcome::Hidden => f.write_str("hidden"),
+            CoreFaultOutcome::Detected {
+                time,
+                instructions,
+                cause,
+            } => write!(
+                f,
+                "detected at {} ps after {instructions} instructions, {cause}",
+                time.0
+            ),
+        }
+    }
 }
 
 /// Purpose: Record a fault of memory cells that a test injected, so that a run says so.
@@ -509,6 +762,14 @@ pub trait SimControl {
     /// Injected faults of memory cells that took place since the program was loaded.
     fn cell_faults(&self) -> &[CellFault] {
         &[]
+    }
+    /// Injected faults of cores since the program was loaded, with what became of them.
+    fn core_faults(&self) -> Vec<CoreFaultRecord> {
+        vec![]
+    }
+    /// One entry for each device whose checker is not off.
+    fn lockstep(&self) -> Vec<LockstepState> {
+        vec![]
     }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()>;

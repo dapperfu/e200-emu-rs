@@ -154,6 +154,75 @@ impl From<&sim_mcu::control::CellFault> for FaultyCell {
     }
 }
 
+/// A fault that a stimulus put into a core, with what became of it (SAFE-012).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CoreFaultResult {
+    pub id: String,
+    pub device: String,
+    /// `main` or `checker`.
+    pub core: &'static str,
+    pub target: String,
+    pub mask: String,
+    pub mode: &'static str,
+    pub time_ps: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub began_ps: Option<String>,
+    pub outcome: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detected: Option<Detection>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Detection {
+    pub time_ps: String,
+    /// Instructions of core 0 since the fault began.
+    pub instructions: String,
+    pub cause: String,
+}
+
+/// Reference: Req: SAFE-012, SCN-023, plans/20261231_155226_lockstep-and-fault-injection.md
+impl From<&sim_mcu::control::CoreFaultRecord> for CoreFaultResult {
+    fn from(f: &sim_mcu::control::CoreFaultRecord) -> Self {
+        use sim_mcu::control::{CoreFaultMode::*, CoreFaultOutcome::*, CoreSide::*};
+        CoreFaultResult {
+            id: f.name.clone(),
+            device: f.device.clone(),
+            core: match f.fault.side {
+                Main => "main",
+                Checker => "checker",
+            },
+            target: f.fault.target.to_string(),
+            mask: format!("0x{:X}", f.fault.mask),
+            mode: match f.fault.mode {
+                Flip => "flip",
+                StuckHigh => "stuck_high",
+                StuckLow => "stuck_low",
+            },
+            time_ps: f.time.0.to_string(),
+            began_ps: f.began.map(|t| t.0.to_string()),
+            outcome: match f.outcome {
+                Waiting => "waiting",
+                NotCompared => "not_compared",
+                NoEffect => "no_effect",
+                Hidden => "hidden",
+                Detected { .. } => "detected",
+            },
+            detected: match &f.outcome {
+                Detected {
+                    time,
+                    instructions,
+                    cause,
+                } => Some(Detection {
+                    time_ps: time.0.to_string(),
+                    instructions: instructions.to_string(),
+                    cause: cause.clone(),
+                }),
+                _ => None,
+            },
+        }
+    }
+}
+
 /// The result of one scenario.
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
@@ -170,6 +239,9 @@ pub struct Report {
     /// Absent in a run without such a fault.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub memory_cell_faults: Vec<FaultyCell>,
+    /// Absent in a run without such a fault.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub core_faults: Vec<CoreFaultResult>,
     /// Absent when the scenario was refused.
     pub evidence: Option<Evidence>,
     /// The recorded signals, for [`Report::to_vcd`] and the exports of `sim-trace`.
@@ -203,6 +275,7 @@ impl Report {
             },
             resets: vec![],
             memory_cell_faults: vec![],
+            core_faults: vec![],
             assertions: assertions.map(not_run).collect(),
             contention: vec![],
             lost_edges: "0".into(),

@@ -30,6 +30,7 @@ pub fn configuration() -> SimConfig {
             watchdog: true,
             crystals: vec![],
             environment: vec![],
+            lockstep: Default::default(),
             name: "dut".into(),
             device: "MPC5744P".into(),
             revision: String::new(),

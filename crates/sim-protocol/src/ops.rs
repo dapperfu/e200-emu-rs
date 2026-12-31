@@ -203,6 +203,12 @@ params! {
         /// Memory cells that a test made faulty since the program was loaded.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         memory_cell_faults: Vec<CellFault>,
+        /// Faults that a test put into a core since the program was loaded.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        core_faults: Vec<CoreFault>,
+        /// One entry for each device whose checker core is not off.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lockstep: Vec<Lockstep>,
     }
     RunResult {
         time: Dec,

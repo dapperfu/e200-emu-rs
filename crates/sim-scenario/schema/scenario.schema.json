@@ -323,6 +323,20 @@
         "boot": {
           "$ref": "#/$defs/Boot",
           "description": "Default boot-header."
+        },
+        "lockstep": {
+          "enum": [
+            "off",
+            "on",
+            "disabled"
+          ],
+          "description": "What the checker core of the MPC5744P does. off (default) does not simulate it, on compares it with core 0, disabled is a chip whose DCF record turns it off."
+        },
+        "lockstep_delay": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Core clock cycles between core 0 and its checker. Default 2. Needs lockstep: on."
         }
       },
       "required": [
@@ -840,7 +854,7 @@
     },
     "Fault": {
       "type": "object",
-      "description": "One electrical fault, or a faulty memory cell.",
+      "description": "One electrical fault, a faulty memory cell, or a fault inside a core.",
       "additionalProperties": false,
       "properties": {
         "until": {
@@ -870,6 +884,9 @@
         },
         "memory_cell": {
           "$ref": "#/$defs/MemoryCell"
+        },
+        "core": {
+          "$ref": "#/$defs/CoreFault"
         }
       },
       "required": [],
@@ -897,6 +914,11 @@
         {
           "required": [
             "memory_cell"
+          ]
+        },
+        {
+          "required": [
+            "core"
           ]
         }
       ]
@@ -927,6 +949,52 @@
         "device",
         "address",
         "wrong_bits"
+      ]
+    },
+    "CoreFault": {
+      "type": "object",
+      "description": "Wrong bits inside core 0 or its checker. No debugger write.",
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "core": {
+          "enum": [
+            "main",
+            "checker"
+          ],
+          "description": "The checker needs lockstep: on."
+        },
+        "target": {
+          "type": "string",
+          "description": "r0 to r31, pc, lr, ctr, cr, xer, msr, acc, spefscr, sprN, or address, write_data or read_data of the next access that has the bits."
+        },
+        "mask": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615,
+          "description": "The wrong bits."
+        },
+        "mode": {
+          "enum": [
+            "flip",
+            "stuck_high",
+            "stuck_low"
+          ],
+          "description": "Default flip."
+        },
+        "after_instructions": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Wait for so many more instructions of core 0."
+        }
+      },
+      "required": [
+        "device",
+        "core",
+        "target",
+        "mask"
       ]
     },
     "Assertion": {
@@ -984,6 +1052,9 @@
         },
         "resets": {
           "$ref": "#/$defs/Resets"
+        },
+        "core_fault": {
+          "$ref": "#/$defs/CoreFaultCheck"
         }
       },
       "required": [
@@ -1058,6 +1129,11 @@
         {
           "required": [
             "resets"
+          ]
+        },
+        {
+          "required": [
+            "core_fault"
           ]
         }
       ]
@@ -1153,6 +1229,32 @@
       "required": [
         "device",
         "count"
+      ]
+    },
+    "CoreFaultCheck": {
+      "type": "object",
+      "description": "What must have become of a core fault at the end of the run.",
+      "additionalProperties": false,
+      "properties": {
+        "fault": {
+          "type": "string",
+          "description": "The id of its stimulus."
+        },
+        "outcome": {
+          "enum": [
+            "detected",
+            "no_effect",
+            "hidden"
+          ]
+        },
+        "within": {
+          "$ref": "#/$defs/Time",
+          "description": "Longest time from the first wrong bit to its detection."
+        }
+      },
+      "required": [
+        "fault",
+        "outcome"
       ]
     },
     "EdgeOf": {

@@ -64,8 +64,21 @@ pub struct Device {
     /// Voltages around the device other than those of the board, by name.
     #[serde(default)]
     pub environment: BTreeMap<String, Volts>,
+    /// What the checker core does. Default `off`.
+    pub lockstep: Option<Lockstep>,
+    /// Core clock cycles between core 0 and its checker. Default 2.
+    pub lockstep_delay: Option<u32>,
     pub firmware: Firmware,
     pub boot: Option<Boot>,
+}
+
+/// Reference: Req: MCU-034, plans/20261231_155226_lockstep-and-fault-injection.md
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Lockstep {
+    Off,
+    On,
+    Disabled,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -248,6 +261,7 @@ tagged! {
         "stuck_high" => StuckHigh(String),
         "stuck_low" => StuckLow(String),
         "memory_cell" => MemoryCell(MemoryCell),
+        "core" => Core(CoreFault),
     }
 }
 
@@ -268,6 +282,7 @@ tagged! {
         "can_frames" => CanFrames(CanFrames),
         "uart_text" => UartText(UartText),
         "resets" => Resets(Resets),
+        "core_fault" => CoreFault(CoreFaultCheck),
     }
 }
 
@@ -371,6 +386,58 @@ pub struct MemoryCell {
     pub address: u32,
     /// 1, which the ECC corrects, or 2, which it detects.
     pub wrong_bits: u8,
+}
+
+/// Wrong bits inside core 0 or its checker. It is no debugger write.
+///
+/// Reference: Req: SCN-023, SAFE-012, plans/20261231_155226_lockstep-and-fault-injection.md
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoreFault {
+    pub device: String,
+    pub core: Side,
+    /// A register such as `r3`, or `address`, `write_data` or `read_data` of the next access.
+    pub target: String,
+    pub mask: u64,
+    #[serde(default)]
+    pub mode: FaultMode,
+    /// Wait for so many more instructions of core 0.
+    pub after_instructions: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Main,
+    Checker,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FaultMode {
+    #[default]
+    Flip,
+    StuckHigh,
+    StuckLow,
+}
+
+/// What must have become of a core fault at the end of the run.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoreFaultCheck {
+    /// The `id` of its stimulus.
+    pub fault: String,
+    pub outcome: FaultOutcome,
+    /// Longest time from the first wrong bit to its detection.
+    pub within: Option<Time>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FaultOutcome {
+    Detected,
+    NoEffect,
+    Hidden,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

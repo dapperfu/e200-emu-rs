@@ -15,7 +15,7 @@
 //! 16.1.1, 73.6.12 and 75.1
 use super::System;
 use crate::definition::MemoryKind;
-use crate::layout::{Slot, is_p, slot};
+use crate::layout::{Dest, Slot, is_p, slot};
 use crate::unit::Block;
 use e200_memory::{Access, BusErrorKind, Ecc, MasterId, Memory, Width};
 use sim_peripherals::Ctx;
@@ -235,6 +235,21 @@ impl System {
             self.settle();
         }
         true
+    }
+    /// Purpose: Set a fault input of the FCCU that no peripheral drives.
+    /// Reference: MPC5744PRM Addendum Rev. 2, Table 2-22
+    /// Reference: Req: MCU-035, plans/20261231_155226_lockstep-and-fault-injection.md
+    pub fn fault(&mut self, number: u16, level: bool) {
+        self.interfere();
+        if let Some(fccu) = self.fccu {
+            self.deliver(Dest::Sink(fccu, number), level);
+            self.settle();
+        }
+    }
+    /// Whether the address is in the data memory of a core.
+    pub fn is_local(&self, addr: u32) -> bool {
+        let memory = self.device.memory_at(addr);
+        memory.is_some_and(|m| m.kind == MemoryKind::LocalData)
     }
     pub fn has_machine_check(&self, core: usize) -> bool {
         self.st.checks[core]

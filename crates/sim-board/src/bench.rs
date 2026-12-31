@@ -50,6 +50,7 @@ enum Stimulus {
     /// A frame from outside, with its source name, for the network of a controller.
     Can(Member, can::CanFrame, String),
     Cells(CellFault),
+    Core(String, usize, CoreFault),
 }
 
 /// What an endpoint name stands for.
@@ -747,8 +748,17 @@ impl Bench {
         let nets = self.world.fabric.nets_mut();
         let r = match stimulus {
             Stimulus::Cells(fault) => return self.upset(fault),
+            Stimulus::Core(name, i, fault) => {
+                if let Err(e) = self.units[i].mcu.inject(&name, fault, now) {
+                    self.internal(e);
+                }
+                return;
+            }
             Stimulus::Drive(end, drive) => nets.set_drive(now, end, drive),
             Stimulus::Fault(name, fault) => {
+                for u in &mut self.units {
+                    u.mcu.clear_fault(&name);
+                }
                 if let Some(id) = self.world.faults.remove(&name) {
                     match nets.remove_fault(now, id) {
                         Ok(u) => self.propagate(u),
@@ -858,6 +868,13 @@ impl Bench {
         (own.into_iter().chain(units).chain(can).chain(clocks)).min()
     }
 
+    /// The next step of a lockstep checker, with its device.
+    fn next_check(&self) -> Option<(SimTime, usize)> {
+        let units = self.units.iter().enumerate();
+        let checks = units.filter_map(|(i, u)| Some((u.mcu.next_check()?, i)));
+        checks.min()
+    }
+
     fn run_event(&mut self, now: SimTime, turn: Turn) {
         match turn {
             Turn::Own => match self.world.events.pop_due(now) {
@@ -961,12 +978,23 @@ impl Bench {
             let core = self.next_core();
             let event_time = event.map_or(SimTime::MAX, |e| e.0);
             let core_time = core.as_ref().map_or(SimTime::MAX, |c| c.start);
-            if event_time <= core_time {
+            let check = self.next_check();
+            let check_time = check.map_or(SimTime::MAX, |c| c.0);
+            if event_time <= core_time.min(check_time) {
                 let Some((t, turn)) = event.filter(|e| e.0 <= end) else {
                     break;
                 };
                 self.world.now = self.world.now.max(t);
                 self.run_event(t, turn);
+                continue;
+            }
+            if let Some((t, i)) = check.filter(|c| c.0 <= core_time) {
+                if t > end {
+                    break;
+                }
+                self.world.now = self.world.now.max(t);
+                self.units[i].mcu.run_check(t);
+                self.drain(t);
                 continue;
             }
             let Some(next) = core.filter(|c| c.start < end) else {
@@ -976,7 +1004,11 @@ impl Bench {
                 let limit = self.config.limits.instructions.unwrap_or(0);
                 return StopReason::limit("instructions", limit);
             }
-            let limit = end.min(event_time).min(next.before);
+            // A device does the checks of its own cores while it runs.
+            let other = |(i, u): (usize, &Unit)| u.mcu.next_check().filter(|_| i != next.device);
+            let others = self.units.iter().enumerate().filter_map(other).min();
+            let before = next.before.min(others.unwrap_or(SimTime::MAX));
+            let limit = end.min(event_time).min(before);
             let mine = goal.is_some_and(|g| (g.0, g.1) == (next.device, next.core));
             let mut count = if mine { left.min(budget) } else { budget };
             if self.select.instructions {
@@ -1412,6 +1444,14 @@ impl SimControl for Bench {
     fn cell_faults(&self) -> &[CellFault] {
         &self.world.cells
     }
+    fn core_faults(&self) -> Vec<CoreFaultRecord> {
+        let of = |u: &Unit| u.mcu.core_faults(&u.name, self.world.now);
+        self.units.iter().flat_map(of).collect()
+    }
+    fn lockstep(&self) -> Vec<LockstepState> {
+        let units = self.units.iter();
+        units.filter_map(|u| u.mcu.lockstep(&u.name)).collect()
+    }
 
     fn load(&mut self, device: &str, image: &Image, boot: BootMode) -> Control<()> {
         let i = self.device(device)?;
@@ -1588,6 +1628,11 @@ impl SimControl for Bench {
                 address,
                 wrong_bits,
             }) => return self.fault_cells(&device, address, wrong_bits, at),
+            Some(FaultSpec::Core { device, fault }) => {
+                let i = self.device(&device)?;
+                self.units[i].mcu.can_inject(&fault).map_err(invalid)?;
+                return self.at(at, Stimulus::Core(name.into(), i, fault));
+            }
             Some(FaultSpec::Disconnect { endpoint }) => match self.target(&endpoint)? {
                 Target::Pin { pin, .. } => Some(Fault::Disconnect(pin)),
                 Target::Net(_) => return Err(invalid("only a pin can be disconnected")),
@@ -1764,27 +1809,14 @@ impl SimControl for Bench {
     fn write_register(&mut self, core: &CoreRef, reg: Register, value: u64) -> Control<()> {
         self.core(core)?;
         self.debugger_write("register writes")?;
-        let c = self.cpu_mut(core)?;
-        let word = value as u32;
-        let cpu = &mut c.cpu;
-        match reg {
-            Register::Gpr(r) if r < 32 => cpu.set_gpr64(r.into(), value),
-            Register::Gpr(r) => return Err(invalid(format!("no register r{r}"))),
-            Register::Pc => cpu.pc = word & !1,
-            Register::Lr => cpu.lr = word,
-            Register::Ctr => cpu.ctr = word,
-            Register::Cr => cpu.cr = word,
-            Register::Xer => cpu.xer = word,
-            Register::Msr => cpu.msr = word,
-            Register::Acc => cpu.acc = value,
-            Register::Spefscr => cpu.spefscr = word,
-            Register::Spr(s) => {
-                if !c.debug_write_spr(s, word) {
-                    return Err(ControlError::Unsupported {
-                        message: format!("writing SPR {s}"),
-                    });
-                }
-            }
+        let (i, n) = self.core(core)?;
+        if !self.units[i].mcu.write_register(n, reg, value) {
+            return Err(match reg {
+                Register::Spr(s) => ControlError::Unsupported {
+                    message: format!("writing SPR {s}"),
+                },
+                _ => invalid(format!("no register {}", CoreTarget::Register(reg))),
+            });
         }
         self.world.dirty = true;
         Ok(())
@@ -1874,6 +1906,7 @@ mod tests {
             watchdog: false,
             crystals: vec![],
             environment: vec![],
+            lockstep: Lockstep::default(),
         };
         let config = SimConfig {
             devices: vec![device],

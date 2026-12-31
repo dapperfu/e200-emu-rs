@@ -3,7 +3,9 @@
 use crate::check::{Record, evaluate};
 use crate::format::{Check, Scenario};
 use crate::plan::{Action, Plan};
-use crate::report::{Completion, Contention, FaultyCell, Report, Resets, Verdict, result};
+use crate::report::{
+    Completion, Contention, CoreFaultResult, FaultyCell, Report, Resets, Verdict, result,
+};
 use sim_kernel::SimTime;
 use sim_mcu::control::{
     Control, ControlError, EdgeBatch, Fidelity, Image, SimConfig, SimControl, StopReason,
@@ -179,6 +181,9 @@ fn finish(
         lost_edges: lost.to_string(),
         resets: record.resets.iter().map(Resets::from).collect(),
         memory_cell_faults: record.cells.iter().map(FaultyCell::from).collect(),
+        core_faults: (record.core_faults.iter())
+            .map(CoreFaultResult::from)
+            .collect(),
         evidence: Some(evidence(plan, text, firmware, sim.qualifying())),
         trace: record.trace,
     }
@@ -391,6 +396,7 @@ impl Recorder {
             end,
             resets: sim.resets().to_vec(),
             cells: sim.cell_faults().to_vec(),
+            core_faults: sim.core_faults(),
             complete,
         }
     }

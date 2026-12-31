@@ -1,4 +1,5 @@
 //! Builds the model of a peripheral from its entry in the device definition.
+use crate::control::{Lockstep, LockstepMode};
 use crate::definition::{Device, Peripheral, Retention};
 use crate::unit::{Block, FlashStore, Unit};
 use e200_memory::{Memory, MemoryKind};
@@ -26,6 +27,7 @@ pub struct Surroundings {
     pub crystals: Vec<(String, u32)>,
     /// SWT_0 runs after a reset, as without a DCF record.
     pub watchdog: bool,
+    pub lockstep: Lockstep,
 }
 
 impl Default for Surroundings {
@@ -37,6 +39,7 @@ impl Default for Surroundings {
             adc_reference_uv: 3_300_000,
             adc_supply_uv: 3_300_000,
             crystals: vec![],
+            lockstep: Lockstep::default(),
         }
     }
 }
@@ -175,7 +178,11 @@ fn block(device: &Device, p: &Peripheral, env: &Surroundings) -> Result<Block, &
         ("xbar", true) => Block::other(RegisterBlock::xbar_mpc5744p(0)),
         ("xbar", false) => Block::other(RegisterBlock::axbs_mpc5748g(if n == 0 { 7 } else { 3 })),
         ("mc_pcu", _) => Block::other(RegisterBlock::mc_pcu()),
-        ("sscm", _) => Block::other(sscm(device, 0, false)),
+        ("sscm", _) => Block::other(sscm(device, env, 0, false)),
+        ("rccu", _) => match env.lockstep.mode {
+            LockstepMode::Off => return Err("the checker core is not simulated (lockstep is off)"),
+            mode => Block::other(RegisterBlock::rccu_mpc5744p(mode == LockstepMode::On)),
+        },
         ("flexpwm", _) => Block::other(FlexPwm::new()),
         ("etimer", _) => Block::other(ETimer::new(n == 0, p.dma.len())),
         ("adc", _) => Block::other(Adc::new(match (is_p, n) {
@@ -240,13 +247,20 @@ fn siul2(device: &Device, env: &Surroundings) -> Siul2Config {
 /// The SSCM after a boot from flash. BMODE is 011 on the MPC5744P and 101 (BAF) on the
 /// MPC5748G. PSA is the address that the search found, or the entry of the BAF.
 ///
-/// Reference: MPC5744PRM Rev. 6, 7.11.1.1, 56.3.1; MPC5748GRM Rev. 7.1, 56.5.4
-pub fn sscm(device: &Device, start: u32, vle: bool) -> RegisterBlock {
+/// UOPS shows CCE at bit 2 and WDE, which is 0 with the watchdog, at bit 0. Bit 0 is the most
+/// significant one.
+/// Assumptions: The reserved bits of UOPS read as 0. The manual gives two values for them.
+///
+/// Reference: MPC5744PRM Rev. 6, 7.11.1.1, 7.11.1.2, 56.3.1; MPC5748GRM Rev. 7.1, 56.5.4
+/// Reference: Req: MCU-035, plans/20261231_155226_lockstep-and-fault-injection.md
+pub fn sscm(device: &Device, env: &Surroundings, start: u32, vle: bool) -> RegisterBlock {
     if is_p(device) {
+        let checker = env.lockstep.mode != LockstepMode::Disabled;
         RegisterBlock::sscm_mpc5744p(SscmStatus {
             status: 3 << 5 | u16::from(vle) << 4,
             memconfig: 0x2C5 << 6 | 2 << 1,
             start_address: start,
+            user_options: u32::from(checker) << 29 | u32::from(!env.watchdog) << 31,
             ..SscmStatus::default()
         })
     } else {
@@ -315,13 +329,13 @@ pub fn records(device: &Device) -> &'static [(&'static str, &'static str)] {
 /// returning a guess.
 ///
 /// Reference: Req: SAFE-003, MCU-032, plans/20261230_215228_e200-sim-parallel-build.md
-pub fn traps(device: &Device, p: &Peripheral) -> Vec<(u32, &'static str)> {
+pub fn traps(device: &Device, p: &Peripheral, env: &Surroundings) -> Vec<(u32, &'static str)> {
     let dcf = "the value comes from configuration records that are not modeled";
     match (p.model.as_str(), is_p(device)) {
         ("xbar", true) => (0..8)
             .map(|n| (0x10 + 0x100 * n, "the manual gives no reset value for CRS"))
             .collect(),
-        ("sscm", true) => vec![(0x20, dcf)],
+        ("sscm", true) if env.lockstep.mode == LockstepMode::Off => vec![(0x20, dcf)],
         ("sscm", false) => vec![(0, dcf), (0x20, dcf), (0x30, dcf), (0x34, dcf)],
         ("siul2", false) => vec![(4, "no manual lists the package and mask fields of MIDR1")],
         _ => vec![],
@@ -400,7 +414,9 @@ mod tests {
             let mut stores = vec![];
             for p in &device.silicon.peripheral {
                 let name = format!("{} {}", device.name(), p.name);
-                let unit = build(&device, p, &Surroundings::default());
+                let mut env = Surroundings::default();
+                env.lockstep.mode = LockstepMode::On;
+                let unit = build(&device, p, &env);
                 let missing = matches!(unit, Unit::Missing(_));
                 assert_eq!(p.model == "unmodeled", missing, "{name}: {}", p.model);
                 let list = unit.model().map(|m| m.capabilities()).unwrap_or_default();
@@ -411,7 +427,7 @@ mod tests {
             stores.sort_unstable();
             stores.dedup();
             let own: &[&str] = if is_p(&device) {
-                &["eim", "pmc"]
+                &["eim", "pmc", "rccu"]
             } else {
                 &["pcm", "pmcdig"]
             };

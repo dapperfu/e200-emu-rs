@@ -303,6 +303,23 @@ wire! {
         pub crystals: Vec<Crystal>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub environment: Vec<Environment>,
+        /// What the checker core of the MPC5744P does.
+        #[serde(default, skip_serializing_if = "LockstepMode::is_off")]
+        pub lockstep: LockstepMode,
+        /// Core clock cycles between core 0 and its checker, up to 1000. Default 2.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub lockstep_delay: Option<u32>,
+    }
+
+    #[derive(Copy, Default)]
+    pub enum LockstepMode {
+        /// It is not simulated.
+        #[default]
+        Off,
+        /// It follows core 0, and their outputs are compared.
+        On,
+        /// The chip has it turned off, and reports NCF[45].
+        Disabled,
     }
 
     /// First and last address, both included.
@@ -350,6 +367,21 @@ wire! {
     }
 }
 
+impl LockstepMode {
+    fn is_off(&self) -> bool {
+        *self == LockstepMode::Off
+    }
+}
+impl From<c::LockstepMode> for LockstepMode {
+    fn from(m: c::LockstepMode) -> Self {
+        match m {
+            c::LockstepMode::Off => LockstepMode::Off,
+            c::LockstepMode::On => LockstepMode::On,
+            c::LockstepMode::Disabled => LockstepMode::Disabled,
+        }
+    }
+}
+
 impl From<&c::Limits> for SimLimits {
     fn from(l: &c::Limits) -> Self {
         SimLimits {
@@ -387,6 +419,14 @@ impl From<Config> for c::SimConfig {
                     environment: (d.environment.into_iter())
                         .map(|x| (x.name, x.microvolts.0))
                         .collect(),
+                    lockstep: c::Lockstep {
+                        mode: match d.lockstep {
+                            LockstepMode::Off => c::LockstepMode::Off,
+                            LockstepMode::On => c::LockstepMode::On,
+                            LockstepMode::Disabled => c::LockstepMode::Disabled,
+                        },
+                        delay: (d.lockstep_delay).unwrap_or(c::Lockstep::default().delay),
+                    },
                 })
                 .collect(),
             fidelity: match w.fidelity {
@@ -433,6 +473,9 @@ impl From<&c::SimConfig> for Config {
                             microvolts: SDec(*uv),
                         })
                         .collect(),
+                    lockstep: d.lockstep.mode.into(),
+                    lockstep_delay: (d.lockstep.mode == c::LockstepMode::On)
+                        .then_some(d.lockstep.delay),
                 })
                 .collect(),
             fidelity: match s.fidelity {
@@ -487,6 +530,68 @@ wire! {
 
     /// A memory cell that a test made faulty.
     pub struct CellFault { pub time: Dec, pub device: String, pub address: u32, pub wrong_bits: u8 }
+
+    #[derive(Copy)]
+    pub enum CoreSide { Main, Checker }
+
+    #[derive(Copy, Default)]
+    pub enum CoreFaultMode {
+        #[default]
+        Flip,
+        StuckHigh,
+        StuckLow,
+    }
+
+    /// What became of a fault that a test put into a core.
+    #[serde(tag = "kind")]
+    pub enum CoreOutcome {
+        /// The fault has not begun.
+        Waiting {},
+        /// No comparison took place.
+        NotCompared {},
+        /// Both cores have the same state.
+        NoEffect {},
+        /// The states differ, and no output has shown it.
+        Hidden {},
+        Detected {
+            time: Dec,
+            /// Instructions of core 0 since the fault began.
+            instructions: Dec,
+            /// The first output that differed.
+            cause: String,
+        },
+    }
+
+    /// A fault that a test put into core 0 or its checker.
+    pub struct CoreFault {
+        pub name: String,
+        pub time: Dec,
+        pub device: String,
+        pub core: CoreSide,
+        pub target: String,
+        pub mask: Dec,
+        pub mode: CoreFaultMode,
+        /// When it first changed something.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub began: Option<Dec>,
+        pub outcome: CoreOutcome,
+    }
+
+    /// The first difference between the cores since the last reset.
+    pub struct Mismatch {
+        pub time: Dec,
+        /// Number of the FCCU input that reports it.
+        pub fault: u32,
+        pub cause: String,
+    }
+
+    pub struct Lockstep {
+        pub device: String,
+        pub mode: LockstepMode,
+        pub delay: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub mismatch: Option<Mismatch>,
+    }
 }
 
 fn yes() -> bool {
@@ -513,6 +618,60 @@ impl From<&c::CellFault> for CellFault {
             device: f.device.clone(),
             address: f.address,
             wrong_bits: f.wrong_bits,
+        }
+    }
+}
+
+/// Reference: Req: SAFE-012, SIL-029, plans/20261231_155226_lockstep-and-fault-injection.md
+impl From<&c::CoreFaultRecord> for CoreFault {
+    fn from(f: &c::CoreFaultRecord) -> Self {
+        CoreFault {
+            name: f.name.clone(),
+            time: f.time.into(),
+            device: f.device.clone(),
+            core: match f.fault.side {
+                c::CoreSide::Main => CoreSide::Main,
+                c::CoreSide::Checker => CoreSide::Checker,
+            },
+            target: f.fault.target.to_string(),
+            mask: Dec(f.fault.mask),
+            mode: match f.fault.mode {
+                c::CoreFaultMode::Flip => CoreFaultMode::Flip,
+                c::CoreFaultMode::StuckHigh => CoreFaultMode::StuckHigh,
+                c::CoreFaultMode::StuckLow => CoreFaultMode::StuckLow,
+            },
+            began: f.began.map(Into::into),
+            outcome: match &f.outcome {
+                c::CoreFaultOutcome::Waiting => CoreOutcome::Waiting {},
+                c::CoreFaultOutcome::NotCompared => CoreOutcome::NotCompared {},
+                c::CoreFaultOutcome::NoEffect => CoreOutcome::NoEffect {},
+                c::CoreFaultOutcome::Hidden => CoreOutcome::Hidden {},
+                c::CoreFaultOutcome::Detected {
+                    time,
+                    instructions,
+                    cause,
+                } => CoreOutcome::Detected {
+                    time: (*time).into(),
+                    instructions: Dec(*instructions),
+                    cause: cause.clone(),
+                },
+            },
+        }
+    }
+}
+
+/// Reference: Req: SIL-029, plans/20261231_155226_lockstep-and-fault-injection.md
+impl From<&c::LockstepState> for Lockstep {
+    fn from(l: &c::LockstepState) -> Self {
+        Lockstep {
+            device: l.device.clone(),
+            mode: l.lockstep.mode.into(),
+            delay: l.lockstep.delay,
+            mismatch: l.mismatch.as_ref().map(|m| Mismatch {
+                time: m.time.into(),
+                fault: m.fault.into(),
+                cause: m.cause.clone(),
+            }),
         }
     }
 }
@@ -577,6 +736,21 @@ wire! {
         /// A faulty memory cell: one or two wrong bits in the doubleword of SRAM or flash at
         /// `address`. This is no write. `clear` does not end it, a write by the guest does.
         MemoryCell { device: String, address: u32, wrong_bits: u8 },
+        /// Wrong bits inside core 0 (`main`) or its checker. This is no debugger write. `clear`
+        /// ends a fault that sticks.
+        Core {
+            device: String,
+            core: CoreSide,
+            /// `r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr`, `sprN`, or
+            /// `address`, `write_data` or `read_data` of the next access that has the bits.
+            target: String,
+            mask: Dec,
+            #[serde(default)]
+            mode: CoreFaultMode,
+            /// Wait for so many more instructions of core 0.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            after_instructions: Option<Dec>,
+        },
     }
 
     /// A CAN frame. The data of a remote frame is that many zero bytes, for its length code.
@@ -602,9 +776,33 @@ wire! {
 }
 
 impl Fault {
-    pub(crate) fn spec(self) -> Option<c::FaultSpec> {
-        Some(match self {
-            Fault::Clear {} => return None,
+    pub(crate) fn spec(self) -> Result<Option<c::FaultSpec>, Failure> {
+        Ok(Some(match self {
+            Fault::Clear {} => return Ok(None),
+            Fault::Core {
+                device,
+                core,
+                target,
+                mask,
+                mode,
+                after_instructions,
+            } => c::FaultSpec::Core {
+                device,
+                fault: c::CoreFault {
+                    side: match core {
+                        CoreSide::Main => c::CoreSide::Main,
+                        CoreSide::Checker => c::CoreSide::Checker,
+                    },
+                    target: target.parse().map_err(Failure::params)?,
+                    mask: mask.0,
+                    mode: match mode {
+                        CoreFaultMode::Flip => c::CoreFaultMode::Flip,
+                        CoreFaultMode::StuckHigh => c::CoreFaultMode::StuckHigh,
+                        CoreFaultMode::StuckLow => c::CoreFaultMode::StuckLow,
+                    },
+                    after: after_instructions.map(|n| n.0),
+                },
+            },
             Fault::Disconnect { endpoint } => c::FaultSpec::Disconnect { endpoint },
             Fault::Short { a, b } => c::FaultSpec::Short { a, b },
             Fault::StuckHigh { endpoint } => c::FaultSpec::StuckHigh { endpoint },
@@ -618,7 +816,7 @@ impl Fault {
                 address,
                 wrong_bits,
             },
-        })
+        }))
     }
 }
 

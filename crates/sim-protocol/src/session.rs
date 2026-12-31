@@ -390,6 +390,8 @@ impl Session {
                 instructions: counts(sim, &mut self.cores)?,
                 resets: sim.resets().iter().map(Into::into).collect(),
                 memory_cell_faults: sim.cell_faults().iter().map(Into::into).collect(),
+                core_faults: sim.core_faults().iter().map(Into::into).collect(),
+                lockstep: sim.lockstep().iter().map(Into::into).collect(),
             }),
             R::Load(p) => load(sim, p, o),
             R::Reset(p) => {
@@ -415,7 +417,7 @@ impl Session {
                 named("name", &p.name)?;
                 let at = p.at.map(Dec::time);
                 not_past(sim, at)?;
-                let fault = p.fault.spec();
+                let fault = p.fault.spec()?;
                 match &fault {
                     Some(c::FaultSpec::Short { a, b }) => {
                         sim.observe(a)?;
@@ -428,8 +430,8 @@ impl Session {
                     ) => {
                         sim.observe(endpoint)?;
                     }
-                    // The simulator checks the address before it takes the fault.
-                    Some(c::FaultSpec::MemoryCell { .. }) | None => {}
+                    // The simulator checks the place before it takes the fault.
+                    Some(c::FaultSpec::MemoryCell { .. } | c::FaultSpec::Core { .. }) | None => {}
                 }
                 sim.fault(&p.name, fault, at)?;
                 done(sim)

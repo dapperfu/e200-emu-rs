@@ -3,10 +3,12 @@
 //! A peripheral answers a call with effects. The system carries them out one after the other,
 //! and the effects of a receiver come before the rest of the sender's. When a public function
 //! returns, all effects of that instant are done. What leaves the device waits in the outbox.
+use crate::control::LockstepMode;
 use crate::definition::{Device, MemoryKind};
 use crate::factory::{self, Surroundings};
 use crate::flash_port::{self, Buffers};
 use crate::layout::{Dest, Layout, Node, Slot, me_core, port_signal, slot};
+use crate::lockstep;
 use crate::repeat::{Outside, Seen};
 use crate::unit::{Block, FlashStore, Unit};
 use crate::words::Words;
@@ -216,6 +218,7 @@ pub struct System {
     injecting: bool,
     /// What the cores read from flash.
     words: Words,
+    lockstep: LockstepMode,
 }
 
 impl System {
@@ -232,7 +235,7 @@ impl System {
         let find = |model: &str| p.iter().position(|x| x.model == model);
         let traps = (p.iter().enumerate())
             .flat_map(|(s, x)| {
-                let all = factory::traps(&device, x).into_iter();
+                let all = factory::traps(&device, x, env).into_iter();
                 all.map(move |(offset, why)| (s, offset, why))
             })
             .collect();
@@ -340,6 +343,7 @@ impl System {
             checkers: ["XBIC_0", "XBIC_1"].map(|name| slot(&device, name)),
             injecting: false,
             words: Words::new(),
+            lockstep: env.lockstep.mode,
             device,
         };
         let layout = s.layout.clone();
@@ -1441,6 +1445,11 @@ impl System {
         if self.layout.inputs.values().any(|to| error_input(&to)) {
             live.insert(fccu::ERROR_INPUT_FAULT);
         }
+        live.extend(match self.lockstep {
+            LockstepMode::Off => &[][..],
+            LockstepMode::On => &[lockstep::INTERFACE, lockstep::DATA_MEMORY],
+            LockstepMode::Disabled => &[lockstep::DISABLED],
+        });
         let mut faults: Vec<(u16, &String)> = silicon
             .fault
             .iter()

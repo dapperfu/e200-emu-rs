@@ -24,6 +24,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 watchdog: true,
                 crystals: vec![],
                 environment: vec![],
+                lockstep: Default::default(),
             }],
             fidelity: Fidelity::InstructionTimed,
             strict: true,

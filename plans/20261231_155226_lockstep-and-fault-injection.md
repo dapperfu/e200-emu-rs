@@ -111,13 +111,13 @@ Each edit is its own commit. Requirements come before code.
 
 - [x] Save this plan
 - [x] Add the requirements above to `reqs/e200-sim-SRS.md`, and settle TBD-08
-- [ ] Record and replay with a delay in cycles, in `lockstep.rs`, with unit tests for each kind of mismatch
-- [ ] Connect it to the run loop in `mcu.rs`: sleep, clock changes, resets, breakpoints and debugger writes
-- [ ] Store checker and queue in snapshots. Raise the snapshot version from 12 to 13 and update `reqs/snapshot-layout.txt`
-- [ ] Skip idle loops with lockstep on
-- [ ] Route mismatches to NCF11, or NCF12 for the data memory at 0x50800000, and the disabled checker to NCF45. Model RCCU_STAT and SSCM_UOPS[CCE]. Correct `missing` in `mpc5744p.toml` and the output of `capabilities`
-- [ ] Add the settings to CLI, scenarios and protocol, with `docs/protocol.schema.json`
-- [ ] Add core faults to the control interface, with their outcomes
+- [x] Record and replay with a delay in cycles, in `lockstep.rs`, with unit tests for each kind of mismatch
+- [x] Connect it to the run loop in `mcu.rs`: sleep, clock changes, resets, breakpoints and debugger writes
+- [x] Store checker and queue in snapshots. Raise the snapshot version from 12 to 13 and update `reqs/snapshot-layout.txt`
+- [x] Skip idle loops with lockstep on
+- [x] Route mismatches to NCF11, or NCF12 for the data memory at 0x50800000, and the disabled checker to NCF45. Model RCCU_STAT and SSCM_UOPS[CCE]. Correct `missing` in `mpc5744p.toml` and the output of `capabilities`
+- [x] Add the settings to CLI, scenarios and protocol, with `docs/protocol.schema.json`
+- [x] Add core faults to the control interface, with their outcomes
 - [ ] Add them to scenarios, SIL, the Python client and the GDB monitor
 - [ ] Add the scenario `lockstep-fault-reaction.yaml`: a flipped bit leads to NCF11 and to the reaction that the firmware set up. First check whether Fault_Manager enables NCF11. If not, write a small program for it in `tools/firmware`
 - [ ] Measure, and update `docs/performance.md`, `scenarios.md`, `debugging.md`, `protocol.md`, `cli.md` and `timing.md`

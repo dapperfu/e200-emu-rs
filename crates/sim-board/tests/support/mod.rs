@@ -28,6 +28,7 @@ pub fn device(name: &str, board: &str) -> DeviceConfig {
         watchdog: true,
         crystals: vec![],
         environment: vec![],
+        lockstep: Default::default(),
     }
 }
 

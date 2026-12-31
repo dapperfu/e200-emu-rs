@@ -69,6 +69,7 @@ fn until(end: u64, signals: &[(&str, &str)]) -> Record {
         end: SimTime(end * US + 1),
         resets: vec![],
         cells: vec![],
+        core_faults: vec![],
         complete: true,
     }
 }
@@ -819,4 +820,67 @@ fn uart_errors_and_doubt() {
     expect(&cut, &r, Pass, "1 of 1 expected lines among 1");
     let whole = text_check(100_000, "8N1", end, "a, b");
     assert_eq!(outcome(&whole, &r).verdict, Fail);
+}
+
+/// Verifies SCN-023, SAFE-009. Only a fault that the comparison could see can pass or fail.
+#[test]
+fn core_faults() {
+    use sim_mcu::control::{
+        CoreFault as Injected, CoreFaultMode, CoreFaultOutcome as O, CoreFaultRecord, CoreSide,
+        CoreTarget,
+    };
+    let found = O::Detected {
+        time: SimTime(30 * US),
+        instructions: 7,
+        cause: "a difference".into(),
+    };
+    use Verdict::{Fail, Inconclusive, Pass};
+    for (outcome, wanted, within, complete, verdict) in [
+        (found.clone(), FaultOutcome::Detected, None, false, Pass),
+        (found.clone(), FaultOutcome::Detected, Some(20), true, Pass),
+        (found.clone(), FaultOutcome::Detected, Some(19), true, Fail),
+        (found, FaultOutcome::Hidden, None, true, Fail),
+        (O::NoEffect, FaultOutcome::NoEffect, None, true, Pass),
+        (O::NoEffect, FaultOutcome::Detected, None, true, Fail),
+        (O::Hidden, FaultOutcome::Hidden, None, true, Pass),
+        (O::Hidden, FaultOutcome::Hidden, None, false, Inconclusive),
+        (O::Hidden, FaultOutcome::Detected, None, true, Fail),
+        (O::Waiting, FaultOutcome::NoEffect, None, true, Inconclusive),
+        (
+            O::NotCompared,
+            FaultOutcome::Hidden,
+            None,
+            true,
+            Inconclusive,
+        ),
+    ] {
+        let mut r = record(&[]);
+        r.complete = complete;
+        let text = format!("{outcome:?} {wanted:?} {within:?} {complete}");
+        r.core_faults = vec![CoreFaultRecord {
+            name: "f".into(),
+            device: "dut".into(),
+            fault: Injected {
+                side: CoreSide::Main,
+                target: CoreTarget::Address,
+                mask: 8,
+                mode: CoreFaultMode::Flip,
+                after: None,
+            },
+            time: SimTime(5 * US),
+            began: Some(SimTime(10 * US)),
+            outcome,
+        }];
+        let check = CoreFaultCheck {
+            fault: "f".into(),
+            outcome: wanted,
+            within: within.map(|n| Time(n * US)),
+        };
+        assert_eq!(core_fault(&r, &check).0, verdict, "{text}");
+        let other = CoreFaultCheck {
+            fault: "g".into(),
+            ..check
+        };
+        assert_eq!(core_fault(&r, &other).0, Inconclusive);
+    }
 }

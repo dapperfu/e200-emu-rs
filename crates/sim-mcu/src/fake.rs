@@ -100,6 +100,7 @@ impl FakeSim {
                 watchdog: true,
                 crystals: vec![],
                 environment: vec![],
+                lockstep: Default::default(),
             }],
             fidelity: Fidelity::Functional,
             strict,

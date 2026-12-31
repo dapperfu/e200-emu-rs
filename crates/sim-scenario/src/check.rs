@@ -10,7 +10,9 @@ use crate::report::{EvidenceItem, Verdict};
 use crate::uart::{Pattern, receive};
 use crate::units::{Bounds, Frequency, Percent, SCALE, Time, Tolerance};
 use sim_kernel::SimTime;
-use sim_mcu::control::{CanFrame, CellFault, LedState, ResetCount};
+use sim_mcu::control::{
+    CanFrame, CellFault, CoreFaultOutcome, CoreFaultRecord, LedState, ResetCount,
+};
 use sim_nets::Logic;
 use sim_trace::{EdgeKind, Level, Run, Span, State, Trace, Wave, hex};
 use std::collections::BTreeMap;
@@ -23,6 +25,7 @@ pub struct Record {
     pub end: SimTime,
     pub resets: Vec<ResetCount>,
     pub cells: Vec<CellFault>,
+    pub core_faults: Vec<CoreFaultRecord>,
     /// The run reached its duration.
     pub complete: bool,
 }
@@ -80,6 +83,50 @@ fn resets(record: &Record, c: &Resets) -> Found {
         fail(text)
     } else {
         pass(text)
+    }
+}
+
+/// Purpose: Compare what became of a core fault with what was expected.
+/// Constraints: A fault that never began or was never compared proves nothing.
+/// Reference: Req: SCN-023, SAFE-009, plans/20261231_155226_lockstep-and-fault-injection.md
+fn core_fault(record: &Record, c: &CoreFaultCheck) -> Found {
+    let Some(f) = record.core_faults.iter().rfind(|f| f.name == c.fault) else {
+        return unsure("the fault was not injected");
+    };
+    let detected = c.outcome == FaultOutcome::Detected;
+    match (&f.outcome, f.began) {
+        (
+            CoreFaultOutcome::Detected {
+                time: at,
+                cause,
+                instructions,
+            },
+            Some(began),
+        ) => {
+            let late = time(at.0.saturating_sub(began.0));
+            let text = format!("detected after {late}, {instructions} instructions: {cause}");
+            match detected && c.within.is_none_or(|w| late <= w) {
+                true => pass(text),
+                false => fail(text),
+            }
+        }
+        (CoreFaultOutcome::NoEffect, _) if record.complete => {
+            let text = "both cores have the same state";
+            match c.outcome == FaultOutcome::NoEffect {
+                true => pass(text),
+                false => fail(text),
+            }
+        }
+        (CoreFaultOutcome::Hidden, _) if record.complete => {
+            let text = "the states differ, and no output has shown it";
+            match c.outcome == FaultOutcome::Hidden {
+                true => pass(text),
+                false => fail(text),
+            }
+        }
+        (CoreFaultOutcome::Waiting, _) => unsure("the fault did not begin"),
+        (CoreFaultOutcome::NotCompared, _) => unsure("the cores were not compared"),
+        _ => unsure("the run ended early"),
     }
 }
 
@@ -269,6 +316,16 @@ pub fn evaluate(check: &Check, record: &Record) -> Outcome {
             let of = of.unwrap_or_default();
             let text = format!("{} resets of {}{of}", c.count, c.device);
             (text, resets(record, c))
+        }
+        Check::CoreFault(c) => {
+            let outcome = match c.outcome {
+                FaultOutcome::Detected => "is detected",
+                FaultOutcome::NoEffect => "has no effect",
+                FaultOutcome::Hidden => "stays hidden",
+            };
+            let within = c.within.map_or(String::new(), |t| format!(" within {t}"));
+            let text = format!("core fault {} {outcome}{within}", c.fault);
+            (text, core_fault(record, c))
         }
         Check::NoEdge(c) => {
             let kind = c.edge.unwrap_or(EdgeKind::Any);

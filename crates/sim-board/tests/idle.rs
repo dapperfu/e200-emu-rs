@@ -72,6 +72,17 @@ fn with(config: SimConfig, image: &Image) -> Bench {
 }
 
 fn compare(name: &str, config: &SimConfig, image: &Image, pins: &[&str], end: SimTime) -> Bench {
+    compare_with(name, config, image, pins, end, &|_| ())
+}
+
+fn compare_with(
+    name: &str,
+    config: &SimConfig,
+    image: &Image,
+    pins: &[&str],
+    end: SimTime,
+    prepare: &dyn Fn(&mut Bench),
+) -> Bench {
     let start = |skip| {
         let mut b = with(config.clone(), image);
         b.skip_idle(skip);
@@ -85,6 +96,7 @@ fn compare(name: &str, config: &SimConfig, image: &Image, pins: &[&str], end: Si
         if name.starts_with("pwm") {
             pwm_inputs(&mut b);
         }
+        prepare(&mut b);
         b
     };
     let mut plain = start(false);
@@ -164,6 +176,58 @@ fn memory(branch: u32) -> [u32; 14] {
 
 #[test]
 fn small_loops() {
+    loops(&devkit(), ms(3), &|_| ());
+}
+
+/// Verifies TIME-024. The checker and its queue are in the snapshots too.
+#[test]
+fn small_loops_in_lockstep() {
+    std::thread::scope(|s| {
+        for delay in [0, 1, 2, 100] {
+            s.spawn(move || {
+                let mut config = devkit();
+                let mode = LockstepMode::On;
+                config.devices[0].lockstep = Lockstep { mode, delay };
+                loops(&config, ms(2), &|_| ());
+            });
+        }
+    });
+}
+
+/// Verifies TIME-024, SAFE-012. A fault that stays hidden keeps the loops from being skipped, one
+/// without a trace does not, and one that waits begins at the same instruction.
+#[test]
+fn small_loops_with_faults() {
+    let all = [
+        (CoreSide::Checker, "r29", CoreFaultMode::Flip, None),
+        (CoreSide::Main, "r29", CoreFaultMode::Flip, Some(20_000)),
+        (CoreSide::Main, "read_data", CoreFaultMode::Flip, None),
+        (CoreSide::Checker, "r30", CoreFaultMode::StuckHigh, None),
+    ];
+    std::thread::scope(|s| {
+        for (side, target, mode, after) in all {
+            s.spawn(move || {
+                let mut config = devkit();
+                config.devices[0].lockstep.mode = LockstepMode::On;
+                loops(&config, ms(1), &|b| {
+                    let fault = CoreFault {
+                        side,
+                        target: target.parse().unwrap(),
+                        mask: 1 << 5,
+                        mode,
+                        after,
+                    };
+                    let device = "dut".into();
+                    let spec = FaultSpec::Core { device, fault };
+                    b.fault("f", Some(spec), Some(SimTime(ms(1).0 / 3)))
+                        .unwrap();
+                });
+            });
+        }
+    });
+}
+
+fn loops(config: &SimConfig, end: SimTime, prepare: &dyn Fn(&mut Bench)) {
     // Built to break the search. While bit 8 of the timer is 0, the loop leaves all registers as
     // they were, but each round reads another time.
     let timer = [
@@ -245,15 +309,19 @@ fn small_loops() {
         }],
         sha256: [7; 32],
     };
-    let b = compare("waiting", &devkit(), &waiting, &["PC11"], ms(3));
+    let b = compare_with("waiting", config, &waiting, &["PC11"], end, prepare);
     let core = b.describe().cores[0].0.clone();
     let count = b.read_memory(&core, 0x4000_0040, 4).unwrap();
-    assert!(u32::from_be_bytes(count.try_into().unwrap()) > 1000);
+    let faulty = !b.core_faults().is_empty();
+    assert!(faulty || u32::from_be_bytes(count.try_into().unwrap()) > 1000);
     for (name, words) in programs {
         for fidelity in [Fidelity::Functional, Fidelity::InstructionTimed] {
-            let mut config = devkit();
+            let mut config = config.clone();
             config.fidelity = fidelity;
-            let b = compare(name, &config, &small(words), &["PC11"], ms(3));
+            let b = compare_with(name, &config, &small(words), &["PC11"], end, prepare);
+            if faulty {
+                continue;
+            }
             let core = b.describe().cores[0].0.clone();
             let pc = b.read_register(&core, Register::Pc).unwrap();
             assert!(
@@ -263,6 +331,7 @@ fn small_loops() {
             let counted = b.read_register(&core, Register::Gpr(30)).unwrap();
             assert_eq!(counted > 0, ["timer", "poll"].contains(&name), "{name}");
             assert_eq!(b.edges(0, 100).edges.len() > 5, name == "pin", "{name}");
+            assert!(b.lockstep().iter().all(|l| l.mismatch.is_none()), "{name}");
         }
     }
 }
@@ -319,8 +388,14 @@ fn two_cores_share_a_flash_port() {
 /// Without skipping, an hour of an idle loop would take an hour or more.
 #[test]
 fn an_idle_hour_is_short() {
+    for mode in [LockstepMode::Off, LockstepMode::On] {
+        an_idle_hour(mode);
+    }
+}
+fn an_idle_hour(mode: LockstepMode) {
     let mut config = devkit();
     config.fidelity = Fidelity::Functional;
+    config.devices[0].lockstep.mode = mode;
     let mut b = with(config, &small(&memory(0xE806)));
     b.run_until(ms(3_600_000)).unwrap();
     let core = b.describe().cores[0].0.clone();
@@ -625,6 +700,60 @@ fn built_programs() {
         if let Some(path) = built(&format!("elf/{name}.elf")) {
             on_the_devkit(&path);
         }
+    }
+}
+
+/// Purpose: No program makes the cores differ, and skipping changes nothing, not even with a hidden
+/// fault.
+/// Constraints: Several threads and a shorter time, because each instruction runs twice.
+/// Verifies MCU-034, TIME-024.
+#[test]
+fn programs_in_lockstep() {
+    let names = ["Hello_World_FreeRTOS", "HeartBeatCAN", "pwm-adc-loop"];
+    let others = names.iter().filter_map(|n| built(&format!("elf/{n}.elf")));
+    let all: Vec<PathBuf> = elf_files().into_iter().chain(others).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                while let Some(path) = {
+                    let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    all.get(n)
+                } {
+                    in_lockstep(path);
+                }
+            });
+        }
+    });
+}
+fn in_lockstep(path: &Path) {
+    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+    let image = program(path);
+    for (fidelity, faulty) in [
+        (Fidelity::Functional, false),
+        (Fidelity::InstructionTimed, false),
+        (Fidelity::Functional, true),
+    ] {
+        let mut config = devkit();
+        config.fidelity = fidelity;
+        config.devices[0].lockstep.mode = LockstepMode::On;
+        let fault = FaultSpec::Core {
+            device: "dut".into(),
+            fault: CoreFault {
+                side: CoreSide::Checker,
+                target: "r2".parse().unwrap(),
+                mask: 1,
+                mode: CoreFaultMode::Flip,
+                after: None,
+            },
+        };
+        let b = compare_with(&name, &config, &image, &["LED_RED"], ms(15), &|b| {
+            if faulty {
+                b.fault("f", Some(fault.clone()), Some(ms(5))).unwrap();
+            }
+        });
+        let state = &b.lockstep()[0];
+        assert!(faulty || state.mismatch.is_none(), "{name}: {state:?}");
     }
 }
 

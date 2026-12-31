@@ -400,6 +400,161 @@
       ],
       "type": "object"
     },
+    "CoreFault": {
+      "additionalProperties": false,
+      "description": "A fault that a test put into core 0 or its checker.",
+      "properties": {
+        "began": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When it first changed something."
+        },
+        "core": {
+          "$ref": "#/$defs/CoreSide"
+        },
+        "device": {
+          "type": "string"
+        },
+        "mask": {
+          "$ref": "#/$defs/Dec"
+        },
+        "mode": {
+          "$ref": "#/$defs/CoreFaultMode"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/CoreOutcome"
+        },
+        "target": {
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/Dec"
+        }
+      },
+      "required": [
+        "name",
+        "time",
+        "device",
+        "core",
+        "target",
+        "mask",
+        "mode",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "CoreFaultMode": {
+      "enum": [
+        "flip",
+        "stuck_high",
+        "stuck_low"
+      ],
+      "type": "string"
+    },
+    "CoreOutcome": {
+      "description": "What became of a fault that a test put into a core.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The fault has not begun.",
+          "properties": {
+            "kind": {
+              "const": "waiting",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "No comparison took place.",
+          "properties": {
+            "kind": {
+              "const": "not_compared",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Both cores have the same state.",
+          "properties": {
+            "kind": {
+              "const": "no_effect",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The states differ, and no output has shown it.",
+          "properties": {
+            "kind": {
+              "const": "hidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cause": {
+              "description": "The first output that differed.",
+              "type": "string"
+            },
+            "instructions": {
+              "$ref": "#/$defs/Dec",
+              "description": "Instructions of core 0 since the fault began."
+            },
+            "kind": {
+              "const": "detected",
+              "type": "string"
+            },
+            "time": {
+              "$ref": "#/$defs/Dec"
+            }
+          },
+          "required": [
+            "kind",
+            "time",
+            "instructions",
+            "cause"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoreSide": {
+      "enum": [
+        "main",
+        "checker"
+      ],
+      "type": "string"
+    },
     "CoverageQuery": {
       "additionalProperties": false,
       "properties": {
@@ -547,6 +702,19 @@
             "$ref": "#/$defs/Jumper"
           },
           "type": "array"
+        },
+        "lockstep": {
+          "$ref": "#/$defs/LockstepMode",
+          "description": "What the checker core of the MPC5744P does."
+        },
+        "lockstep_delay": {
+          "description": "Core clock cycles between core 0 and its checker, up to 1000. Default 2.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "name": {
           "description": "Instance name, the prefix of its endpoints.",
@@ -1176,6 +1344,52 @@
             "wrong_bits"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Wrong bits inside core 0 (`main`) or its checker. This is no debugger write. `clear`\nends a fault that sticks.",
+          "properties": {
+            "after_instructions": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Dec"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Wait for so many more instructions of core 0."
+            },
+            "core": {
+              "$ref": "#/$defs/CoreSide"
+            },
+            "device": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "core",
+              "type": "string"
+            },
+            "mask": {
+              "$ref": "#/$defs/Dec"
+            },
+            "mode": {
+              "$ref": "#/$defs/CoreFaultMode",
+              "default": "flip"
+            },
+            "target": {
+              "description": "`r0` to `r31`, `pc`, `lr`, `ctr`, `cr`, `xer`, `msr`, `acc`, `spefscr`, `sprN`, or\n`address`, `write_data` or `read_data` of the next access that has the bits.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "device",
+            "core",
+            "target",
+            "mask"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1441,6 +1655,81 @@
       ],
       "type": "object"
     },
+    "Lockstep": {
+      "additionalProperties": false,
+      "properties": {
+        "delay": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "device": {
+          "type": "string"
+        },
+        "mismatch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Mismatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "$ref": "#/$defs/LockstepMode"
+        }
+      },
+      "required": [
+        "device",
+        "mode",
+        "delay"
+      ],
+      "type": "object"
+    },
+    "LockstepMode": {
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "It is not simulated.",
+          "type": "string"
+        },
+        {
+          "const": "on",
+          "description": "It follows core 0, and their outputs are compared.",
+          "type": "string"
+        },
+        {
+          "const": "disabled",
+          "description": "The chip has it turned off, and reports NCF[45].",
+          "type": "string"
+        }
+      ]
+    },
+    "Mismatch": {
+      "additionalProperties": false,
+      "description": "The first difference between the cores since the last reset.",
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "fault": {
+          "description": "Number of the FCCU input that reports it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "$ref": "#/$defs/Dec"
+        }
+      },
+      "required": [
+        "time",
+        "fault",
+        "cause"
+      ],
+      "type": "object"
+    },
     "ObserveResult": {
       "additionalProperties": false,
       "properties": {
@@ -1550,9 +1839,23 @@
     "ReadyResult": {
       "additionalProperties": false,
       "properties": {
+        "core_faults": {
+          "description": "Faults that a test put into a core since the program was loaded.",
+          "items": {
+            "$ref": "#/$defs/CoreFault"
+          },
+          "type": "array"
+        },
         "instructions": {
           "items": {
             "$ref": "#/$defs/CoreCount"
+          },
+          "type": "array"
+        },
+        "lockstep": {
+          "description": "One entry for each device whose checker core is not off.",
+          "items": {
+            "$ref": "#/$defs/Lockstep"
           },
           "type": "array"
         },

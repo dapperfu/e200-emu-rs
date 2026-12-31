@@ -170,6 +170,7 @@ pub fn core(args: &Args) -> Result<Outcome> {
         watchdog: true,
         crystals: vec![],
         environment: vec![],
+        lockstep: Default::default(),
     };
     let settings = select::settings(args, device, &mut defaults)?;
     let mut extra = vec![];

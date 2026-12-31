@@ -505,6 +505,7 @@ fn delivered(
     let mut env = Surroundings {
         bga: package.is_some_and(|p| p.file.name.contains("BGA")),
         watchdog: c.watchdog,
+        lockstep: c.lockstep,
         ..Surroundings::default()
     };
     let mut set = BTreeSet::new();
@@ -555,6 +556,7 @@ mod tests {
             watchdog: true,
             crystals: vec![],
             environment: vec![],
+            lockstep: Default::default(),
         };
         let board = board(name).unwrap();
         let voltages = |c: &DeviceConfig| {

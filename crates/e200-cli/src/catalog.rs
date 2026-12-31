@@ -260,7 +260,7 @@ fn device_rows(d: &Device) -> Result<Vec<Row>> {
         let known = CoreProfile::by_name(&c.profile).is_some_and(|p| Model::of(p).is_some());
         let note = c
             .lockstep_of
-            .map(|n| format!("lockstep checker of core {n}, not run separately"));
+            .map(|n| format!("lockstep checker of core {n}, --lockstep on simulates it"));
         row(
             format!("core {} {}", c.id, c.profile),
             known,
@@ -278,6 +278,7 @@ fn device_rows(d: &Device) -> Result<Vec<Row>> {
             watchdog: true,
             crystals: vec![],
             environment: vec![],
+            lockstep: Default::default(),
         }],
         fidelity: Fidelity::Functional,
         strict: true,

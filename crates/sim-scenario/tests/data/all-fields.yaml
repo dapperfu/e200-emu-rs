@@ -11,6 +11,8 @@ devices:
     jumpers: {J174: [3-5, 4-6]}
     watchdog: false
     crystals: {XOSC: 20MHz}
+    lockstep: "on"
+    lockstep_delay: 3
     firmware:
       path: dut.elf
       sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
@@ -56,6 +58,7 @@ stimuli:
   - {at: 32ms, fault: {stuck_high: dut.PA8}}
   - {at: 33ms, fault: {stuck_low: dut.PA9}}
   - {at: 34ms, fault: {memory_cell: {device: dut, address: 0x40000004, wrong_bits: 1}}}
+  - {id: core, at: 35ms, fault: {core: {device: dut, core: checker, target: r3, mask: 0x10, mode: stuck_high, after_instructions: 5}, until: 40ms}}
 capture: [link, dut.LED_RED]
 assertions:
   - {id: A1, requirements: [SYS-1, SYS-2], level_at: {signal: dut.PB9, at: 5ms, equals: 1.2V, tolerance: 1%}}
@@ -74,3 +77,4 @@ assertions:
   - {id: A14, can_frames: {network: dut.CAN0, id: 0x120, extended: false, fd: false, brs: false, esi: false, data: "0102", mask: "ff00", between: [5ms, 50ms], count: 4, period: 10ms, tolerance: 5%}}
   - {id: A15, uart_text: {signal: link, between: [5ms, 50ms], baud: 19200, format: 8N1, lines: ["ok [12]?"]}}
   - {id: A16, resets: {device: dut, cause: SWT_0, count: 0}}
+  - {id: core-fault, core_fault: {fault: core, outcome: detected, within: 1ms}}

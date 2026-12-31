@@ -4,7 +4,7 @@ name = "MPC5744P"
 revision = "2"
 missing = [
   "Data sheet: the references do not hold it. No electrical limits, pull currents or flash timing are given.",
-  "FCCU faults 10 to 13, 40 to 43, 45 and 60 to 69 come from caches, checkers, test logic and debug logic, which have no peripheral entry. They have no route. Fault 44 comes from the core and is connected without one.",
+  "FCCU faults 10 to 13, 40 to 43, 45 and 60 to 69 come from caches, checkers, test logic and debug logic, which have no peripheral entry. They have no route. Fault 44 comes from the core, and faults 11, 12 and 45 from its lockstep checker. They are connected without one.",
   "External pin routes to the CTU, FlexPWM, eTimer and SGEN are input multiplexers in the pad file.",
   "The clocks of the PCM, XBIC and EIM blocks are not stated.",
 ]
@@ -916,10 +916,11 @@ reset = "module"
 
 [[peripheral]]
 name = "RCCU_STAT"
-model = "unmodeled"
+model = "rccu"
 base = 0xFFC0C004
 size = 0x4
 reset = "module"
+no_clock = { bus = "Section 11.3 of the manual names no clock for this register. Its value is constant." }
 
 [[peripheral]]
 name = "CTU_1"

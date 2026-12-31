@@ -773,3 +773,30 @@ fn configure_builds_a_simulation() {
     let mut fixed = Client::new();
     fixed.fails("CONFIGURE", config("MPC5744P"), "unavailable");
 }
+
+/// Verifies SIL-029, SAFE-012. The fake device has no checker, so its answers are fixed.
+#[test]
+fn core_faults_are_checked_by_the_protocol() {
+    let mut c = Client::new();
+    let fault = |target: &str, more: serde_json::Value| {
+        let mut f =
+            json!({"kind": "core", "device": "dut", "core": "main", "target": target, "mask": "1"});
+        f.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        json!({"name": "f", "fault": f})
+    };
+    c.fails("FAULT", fault("r32", json!({})), "invalid_params");
+    c.fails(
+        "FAULT",
+        fault("r3", json!({"core": "third"})),
+        "invalid_params",
+    );
+    c.fails(
+        "FAULT",
+        fault("r3", json!({"mode": "up"})),
+        "invalid_params",
+    );
+    let r = c.ok("READY", json!({}));
+    assert!(r.get("core_faults").is_none() && r.get("lockstep").is_none());
+}

@@ -7,7 +7,9 @@ use serde::Deserialize;
 use serde_saphyr::Spanned;
 use sim_board::definition as boards;
 use sim_kernel::SimTime;
-use sim_mcu::control::{BootMode, CanFrame, DeviceConfig, FaultSpec, Fidelity, Limits, SimConfig};
+use sim_mcu::control::{
+    self as c, BootMode, CanFrame, DeviceConfig, FaultSpec, Fidelity, Limits, SimConfig,
+};
 use sim_mcu::definition::{mpc5744p, mpc5748g};
 use sim_nets::{Drive, Level, PULL_OHMS, Strength};
 use sim_trace::Setting;
@@ -351,6 +353,7 @@ impl<'a> Planner<'a> {
             self.set(&format!("{path}.jumpers.{jumper}"), pins.join(" "));
         }
         let watchdog = self.choose(&format!("{path}.watchdog"), d.watchdog, true);
+        let lockstep = self.lockstep(&path, d);
         let found = d.board.as_deref().map(sim_board::board);
         // The record names the revision, whatever form the scenario used.
         let full = match &found {
@@ -387,9 +390,43 @@ impl<'a> Planner<'a> {
             watchdog,
             crystals: vec![],
             environment: vec![],
+            lockstep,
         };
         self.surroundings(&path, d, &mut config);
         config
+    }
+
+    /// Purpose: Read the settings of the checker core.
+    /// Reference: Req: MCU-034, plans/20261231_155226_lockstep-and-fault-injection.md
+    fn lockstep(&mut self, path: &str, d: &Device) -> c::Lockstep {
+        let default = c::Lockstep::default();
+        let mode = match d.lockstep {
+            Some(Lockstep::On) => c::LockstepMode::On,
+            Some(Lockstep::Disabled) => c::LockstepMode::Disabled,
+            Some(Lockstep::Off) | None => c::LockstepMode::Off,
+        };
+        if d.lockstep.is_none() && d.lockstep_delay.is_none() {
+            return default;
+        }
+        self.set(
+            &format!("{path}.lockstep"),
+            format!("{mode:?}").to_lowercase(),
+        );
+        let delay = self.choose(
+            &format!("{path}.lockstep_delay"),
+            d.lockstep_delay,
+            default.delay,
+        );
+        if d.lockstep_delay.is_some() && mode != c::LockstepMode::On {
+            self.fail("`lockstep_delay` needs `lockstep: on`");
+        }
+        if delay > c::Lockstep::LONGEST {
+            self.fail(format!(
+                "`lockstep_delay` can be 0 to {}",
+                c::Lockstep::LONGEST
+            ));
+        }
+        c::Lockstep { mode, delay }
     }
 
     /// Checks the crystals and voltages against the device definition. An unknown device is
@@ -917,7 +954,20 @@ impl<'a> Planner<'a> {
                     wrong_bits: c.wrong_bits,
                 }
             }
+            FaultKind::Core(f) => match self.core_fault(f) {
+                Some(fault) => FaultSpec::Core {
+                    device: f.device.clone(),
+                    fault,
+                },
+                None => return,
+            },
         });
+        if let FaultKind::Core(c) = &f.kind
+            && c.mode == FaultMode::Flip
+            && f.until.is_some()
+        {
+            self.fail("a flip happens once, so the fault takes no `until`");
+        }
         self.act(
             s.at.0,
             Action::Fault {
@@ -935,6 +985,48 @@ impl<'a> Planner<'a> {
             }
             self.act(until.0, Action::Fault { name, fault: None });
         }
+    }
+
+    /// Purpose: Check a fault of a core as far as the scenario alone can tell.
+    /// Reference: Req: SCN-023, SAFE-012, plans/20261231_155226_lockstep-and-fault-injection.md
+    fn core_fault(&mut self, f: &CoreFault) -> Option<c::CoreFault> {
+        let Some(d) = self.scenario.devices.get(&f.device) else {
+            self.fail(format!("there is no device `{}`", f.device));
+            return None;
+        };
+        if f.core == Side::Checker && d.lockstep != Some(Lockstep::On) {
+            self.fail(format!(
+                "the checker of `{}` needs `lockstep: on`",
+                f.device
+            ));
+        }
+        let target: c::CoreTarget = match f.target.parse() {
+            Ok(t) => t,
+            Err(e) => {
+                self.fail(e);
+                return None;
+            }
+        };
+        if f.mask == 0 || f.mask & !target.bits() != 0 {
+            let bits = target.bits();
+            self.fail(format!(
+                "the mask must have bits of {target}, which are 0x{bits:X}"
+            ));
+        }
+        Some(c::CoreFault {
+            side: match f.core {
+                Side::Main => c::CoreSide::Main,
+                Side::Checker => c::CoreSide::Checker,
+            },
+            target,
+            mask: f.mask,
+            mode: match f.mode {
+                FaultMode::Flip => c::CoreFaultMode::Flip,
+                FaultMode::StuckHigh => c::CoreFaultMode::StuckHigh,
+                FaultMode::StuckLow => c::CoreFaultMode::StuckLow,
+            },
+            after: f.after_instructions,
+        })
     }
 
     /// Checks the place of a faulty cell against the device definition.
@@ -1010,6 +1102,19 @@ impl<'a> Planner<'a> {
                 self.count(c.count);
                 if !self.scenario.devices.contains_key(&c.device) {
                     self.fail(format!("no device `{}`", c.device));
+                }
+            }
+            Check::CoreFault(c) => {
+                let is_it = |s: &&Spanned<Stimulus>| {
+                    let core = matches!(&s.value.kind, StimulusKind::Fault(f)
+                        if matches!(f.kind, FaultKind::Core(_)));
+                    core && s.value.id.as_ref() == Some(&c.fault)
+                };
+                if self.scenario.stimuli.iter().find(is_it).is_none() {
+                    self.fail(format!("no core fault has the id `{}`", c.fault));
+                }
+                if c.within.is_some() && c.outcome != FaultOutcome::Detected {
+                    self.fail("`within` needs `outcome: detected`");
                 }
             }
             Check::EdgeOrder(c) => {

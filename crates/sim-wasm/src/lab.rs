@@ -255,6 +255,7 @@ impl Lab {
                 environment: (setup.environment.into_iter())
                     .map(|(name, uv)| (name, uv.into()))
                     .collect(),
+                lockstep: Lockstep::default(),
             }],
             fidelity: setup.fidelity,
             strict: setup.strict,

@@ -6,7 +6,7 @@ use e200_isa::CoreProfile;
 use sim_board::definition::{
     Board, PACKAGES, devkit_mpc5744p, devkit_mpc5748g_rev_b, devkit_mpc5748g_rev_d, package,
 };
-use sim_mcu::control::{DeviceConfig, Fidelity, Limits, SimConfig};
+use sim_mcu::control::{DeviceConfig, Fidelity, Limits, Lockstep, LockstepMode, SimConfig};
 use sim_mcu::definition::{DefinitionError, Device, mpc5744p, mpc5748g};
 
 /// Instance name of the only device, and the prefix of its endpoints.
@@ -44,6 +44,17 @@ pub const TARGET: &[Opt] = &[
         "environment",
         "NAME=VOLTS",
         "Voltage around the device in place of the one on the board, as in adc_reference=5V.",
+    ),
+    opt(
+        "lockstep",
+        "off|on|disabled",
+        "Checker core of the MPC5744P: off (default) does not simulate it, on compares it with \
+         core 0, disabled is a chip whose DCF record turns it off.",
+    ),
+    opt(
+        "lockstep-delay",
+        "CYCLES",
+        "Core clock cycles between core 0 and its checker. Default 2.",
     ),
 ];
 
@@ -210,6 +221,7 @@ pub fn target(args: &Args) -> Result<Selection> {
         Some("off") => false,
         Some(other) => return Err(wrong("watchdog", other, "on or off")),
     };
+    let lockstep = lockstep(args)?;
     let mut jumpers: Vec<(String, Vec<String>)> = vec![];
     for text in args.all("jumper") {
         let bad = |why: &str| wrong("jumper", text, why);
@@ -265,11 +277,33 @@ pub fn target(args: &Args) -> Result<Selection> {
                 watchdog,
                 crystals,
                 environment,
+                lockstep,
             },
             &mut defaults,
         )?,
         defaults,
     })
+}
+
+/// Purpose: Read the settings of the checker core. Whether the device has one is checked when the
+/// simulation is built.
+/// Reference: Req: MCU-034, plans/20261231_155226_lockstep-and-fault-injection.md
+fn lockstep(args: &Args) -> Result<Lockstep> {
+    let mode = match args.get("lockstep") {
+        None | Some("off") => LockstepMode::Off,
+        Some("on") => LockstepMode::On,
+        Some("disabled") => LockstepMode::Disabled,
+        Some(other) => return Err(wrong("lockstep", other, "off, on or disabled")),
+    };
+    let what = format!("0 to {} cycles", Lockstep::LONGEST);
+    let delay = args.read("lockstep-delay", &what, |t| {
+        t.parse().ok().filter(|n| *n <= Lockstep::LONGEST)
+    })?;
+    if delay.is_some() && mode != LockstepMode::On {
+        return Err(config("--lockstep-delay needs --lockstep on"));
+    }
+    let delay = delay.unwrap_or(Lockstep::default().delay);
+    Ok(Lockstep { mode, delay })
 }
 
 /// Reference: Req: CLI-002, CFG-004, CFG-005, MODE-009, MODE-012, RES-001, plans/20261230_215228_e200-sim-parallel-build.md

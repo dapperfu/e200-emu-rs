@@ -3,13 +3,17 @@
 
 mod boot;
 pub mod control;
+mod core_faults;
 mod count;
 pub mod definition;
 mod factory;
 pub mod fake;
 mod flash_port;
 mod layout;
+mod lockstep;
 mod mcu;
+mod pair;
+mod registers;
 mod repeat;
 mod system;
 mod unit;
