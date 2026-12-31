@@ -1,0 +1,10 @@
+time_ps,seq,channel,logic,microvolts,contention
+0,,dut.PA4,z,,0
+0,,dut.PE[12],x,1650000,0
+0,,net:bus,missing,,0
+1000,0,dut.PA4,0,,0
+2000,1,dut.PA4,1,,0
+2000,2,net:bus,0,,0
+2500,3,dut.PE[12],x,-250,0
+3000,4,net:bus,x,,1
+4000,5,dut.PA4,missing,,0

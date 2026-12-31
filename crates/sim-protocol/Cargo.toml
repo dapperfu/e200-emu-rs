@@ -13,9 +13,11 @@ workspace = true
 
 [dependencies]
 serde.workspace = true
+serde_json = { version = "1", features = ["raw_value"] }
+base64 = "0.22"
 sim-kernel.workspace = true
 sim-nets.workspace = true
-sim-trace.workspace = true
 sim-mcu.workspace = true
-sim-board.workspace = true
-sim-scenario.workspace = true
+
+[dev-dependencies]
+schemars = "1"

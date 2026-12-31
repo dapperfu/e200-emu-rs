@@ -1,0 +1,194 @@
+# Scenarios
+
+A scenario describes a software-in-the-loop test in one YAML file: the devices and their firmware, the wiring, what the test equipment does and when, and what must be observed. The crate `sim-scenario` reads and runs it. No script is needed.
+
+Examples are in [`scenarios/`](../scenarios). Editors can check a file against [`scenario.schema.json`](../crates/sim-scenario/schema/scenario.schema.json).
+
+```yaml
+schema: 1
+name: pwm_fault_shutdown
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    board: DEVKIT-MPC5744P
+    firmware: {path: controller.elf}
+duration: 100ms
+timing: instruction-timed
+nets:
+  pwm: {connect: [dut.J1-1]}
+  fault: {connect: [dut.J6-17]}
+stimuli:
+  - {at: 0ms, drive: {signal: fault, value: high}}
+  - {id: trip, at: 50ms, drive: {signal: fault, value: low}}
+assertions:
+  - id: pwm-frequency
+    frequency: {signal: pwm, between: [10ms, 49ms], equals: 1kHz, tolerance: 1%}
+  - id: shutdown
+    response: {after: {stimulus: trip}, within: 100us, signal: pwm, becomes: low, stays_until: 100ms}
+```
+
+## Values
+
+| Kind | Units | Resolution |
+|---|---|---|
+| Time | `s`, `ms`, `us` or `µs`, `ns`, `ps` | 1 ps |
+| Voltage | `V`, `mV`, `uV` or `µV` | 1 µV |
+| Frequency | `MHz`, `kHz`, `Hz`, `mHz` | 1 mHz |
+| Percentage | `%` | 0.0001 % |
+
+A value without a unit is refused, and so is one that is finer than the resolution. Values are held as integers, so `50.1ms` is exact. Unknown fields, duplicate keys and other versions of `schema` are refused. An error gives the line and column, and the path of the entry.
+
+A signal is the name of a net in this file, or `<device>.<pin>`. A pin is a pad (`dut.PA4`), a package pin (`dut.MCU-73`), a connector pin (`dut.J1-5`) or a board part (`dut.LED_RED`). With a `board`, names are checked before the run, and a connector pin that a jumper disconnects is refused.
+
+## Top level
+
+| Field | Meaning | Default |
+|---|---|---|
+| `schema` | Version of this format: 1 | required |
+| `name`, `description` | | name required |
+| `devices` | One entry for each device | required |
+| `duration` | Virtual time to run | required |
+| `timing` | `functional`, `instruction-timed` or `cycle-accurate` | `functional` |
+| `strict` | Refuse everything that is not modeled | `true` |
+| `limits` | `instructions`, `queued_events`, `captured_edges`, `guest_memory` (bytes) | those of the simulator |
+| `allow_unmodeled` | Registers that may read as zero: `first`, `last` (included), `reason`. Not in strict mode | none |
+| `nets` | `<name>: {connect: [<device>.<pin>, ...]}` | none |
+| `components` | Parts outside the boards | none |
+| `stimuli` | Actions of the test equipment | none |
+| `capture` | Signals to record besides those of the assertions | none |
+| `assertions` | What must hold | none |
+
+A device has `device`, `revision`, `firmware: {path, sha256}`, and optionally `package`, `board`, `jumpers: {J19: [2-3]}` and `boot` (`boot-header`, the default, or `entry`). A board is named `DEVKIT-MPC5744P` or, with its revision, `DEVKIT-MPC5748G-rev-D`. A name with several revisions needs the longer form. If `sha256` is given and the file differs, the run is an error.
+
+### Components
+
+| Component | Fields | Effect |
+|---|---|---|
+| `switch` | `signal`, `closes_to`, `pull` | Drives `closes_to` strongly while pressed. `pull` is a weak level all the time |
+| `potentiometer` | `signal`, `low`, `high` | Drives a voltage between `low` and `high` after its first `turn` |
+| `pull` | `signal`, `to` | Weak level from time 0 |
+| `source` | `signal`, `voltage` | Voltage from time 0 |
+
+Switches and potentiometers of a board need no entry: use `dut.SW1` or `dut.RV1`. The voltages of a board potentiometer are those of the board as delivered. If the scenario changes a jumper that affects them, `turn` is refused, and a `drive` with a voltage does the job.
+
+## Stimuli
+
+Each entry has `at`, optionally `id`, and one action.
+
+| Action | Fields |
+|---|---|
+| `drive` | `signal`, `value`: `low`, `high`, `unknown`, `release` or a voltage. `strength`: `strong` (default) or `weak`. `source` |
+| `release` | `signal`, `source` |
+| `periodic` | `signal`, `period`, `high`, `count`, `source`. Each period starts high. It stays low after the last one |
+| `waveform` | `signal`, `points: [{after, value}]`, `repeat: {period, count}`, `source` |
+| `press`, `open` | `part`. `press` takes `for`, after which the switch opens |
+| `turn` | `part`, `to`: a percentage of the travel |
+| `can` | `network`, `id`, `extended`, `fd`, `remote`, `data` (hexadecimal), `repeat: {period, count}` |
+| `fault` | One of `disconnect`, `stuck_high`, `stuck_low` (a signal) or `short` (two signals), and `until` |
+
+Every `source` is a separate driver, and all drivers of a net are resolved together. Actions without a `source` share the driver `stimulus`, so a later one replaces an earlier one. Without `count`, a repetition goes on to the end of the run. Actions at the same time happen in the order of the file. A stimulus after the end of the run is refused. All stimuli together may expand to at most 1 048 576 actions.
+
+## Time and intervals
+
+- A run covers 0 to `duration`, both included.
+- The state at a time is the state after every event at that time. This matches `run_until`.
+- An interval `[a, b]` is closed at the start and open at the end. An edge at `a` belongs to it and an edge at `b` does not. So two adjacent intervals never count an edge twice.
+- `{from: a, to: b, include_end: true}` closes the end too.
+- Deadlines are included: a response exactly `within` the time passes.
+- Tolerances are included: a value exactly at the limit passes.
+
+## Assertions
+
+Each entry has `id`, optionally `requirements` (a list of identifiers), and one check.
+
+| Check | Passes when |
+|---|---|
+| `level_at` | The signal has the level or voltage `equals` at `at` |
+| `level_throughout` | It has it during all of `between`. A pulse of zero length counts too |
+| `edge_count` | The number of `edge` edges (`rising`, `falling`, `any`) is `count`: a number, or `{min, max}` |
+| `no_edge` | There is no `edge` edge (default `any`) |
+| `edge_order` | The edges of the listed kinds are exactly those in `order`, one after the other. Two edges at one time have no order and fail |
+| `pulse_width` | Every whole pulse of `level` lasts `equals` |
+| `period` | Every time from one rising edge to the next is `equals` |
+| `frequency` | The mean over all whole cycles is `equals` |
+| `duty` | The high share of all whole cycles is `equals` |
+| `response` | See below |
+| `never_together` | No two of `signals` have `level` at the same time |
+| `can_frames` | The frames with this `id`, `data` and length match `count` (default at least 1) and `period` |
+
+`equals` for a level is `low`, `high`, `high-z` or a voltage. Unknown cannot be expected.
+
+`tolerance` is a percentage of the expected value or an absolute value with a unit. It is always required, except for a digital level. For `duty` it is in percentage points: `40%` with `1%` allows 39 % to 41 %. Tolerances belong to the test. They say nothing about the timing of the MCU.
+
+A signal that stops must not pass because of its earlier cycles:
+
+- `period` and `can_frames` with a period also fail when the start or the end of the interval has no edge or frame for longer than the longest allowed period.
+- `frequency` fails when there is no rising edge for more than two of the longest allowed periods.
+- `duty` is Inconclusive when there is no rising edge for more than about twice the longest cycle seen.
+- `pulse_width` fails when a pulse that the interval cuts off is already too long.
+
+`frequency` and `duty` are averages. Use `period` or `pulse_width` when each cycle matters.
+
+### Responses
+
+`after` names the start: `{stimulus: <id>}`, `{time: 50ms}` or `{edge: {signal, edge, between}}`. With an edge, every such edge needs a response, and at least one must occur.
+
+- `becomes: low` passes when the signal is low at some time up to `within`. A signal that is low already passes at once.
+- `edge: falling` wants an edge instead. The edge that starts the check does not count as its own response.
+- `not_before` sets the earliest allowed response.
+- `stays_until` wants the level from the deadline up to that time. Use it for a shutdown, because a PWM signal is low in every cycle anyway.
+
+### CAN
+
+`data` gives all bytes of the frame, so its length is compared too. `mask` has the same length, and only bits that are 1 are compared. The time of a frame is the one the simulator reports for its completion.
+
+## Verdicts
+
+| Verdict | Meaning |
+|---|---|
+| Pass | The observations show that the assertion holds |
+| Fail | The observations show that it does not |
+| Inconclusive | The observations do not decide it |
+| Error | The test did not work |
+
+The verdict of a scenario is the worst one in it, in the order Pass, Inconclusive, Fail, Error. Only Pass is a success.
+
+A violation that was seen is a Fail, even when another part of the interval is not known. Without a violation, these make an assertion Inconclusive:
+
+| Condition | Effect |
+|---|---|
+| Level Unknown, or drivers in contention | The level is not known there. This includes an unknown level at the start |
+| High-Z | A definite state for `level_at`, `level_throughout` and `becomes`: it fails `low` and `high`. Every measurement of edges is Inconclusive, because a floating input may read either level |
+| Edges lost by the simulator | Every channel is unknown from the last edge that was read to its next edge |
+| The run stopped early | Nothing is known from the stop time on, that time included |
+| No whole pulse, period or cycle, or no starting edge | There is nothing to measure |
+| Digital check of a voltage, or the other way round | No level or voltage is known. The simulator does not convert one to the other |
+
+These concern the run as a whole:
+
+| Condition | Verdict of the run |
+|---|---|
+| The file is wrong, a firmware is missing or has another hash, or a name is unknown | Error |
+| `timing` asks for more than is available | Error, before anything runs |
+| Behavior that is not modeled, or a fault in the simulator | Error |
+| A limit, a breakpoint or a pause ended the run | Inconclusive |
+| A debugger changed guest state | Inconclusive |
+| No assertion | Inconclusive |
+
+## Results
+
+| Output | Content |
+|---|---|
+| JSON (`Report::to_json`) | Verdicts, `expected` and `observed` as text, the edges or frames that decided, contention, and the evidence record. Times are decimal strings in picoseconds |
+| JUnit XML (`to_junit`) | One suite for each scenario, with a test case `run` for the run itself. Fail is a `failure`. Inconclusive and Error are an `error`, never `skipped` |
+| VCD (`Report::to_vcd`) | All captured signals with 0, 1, x and z. `<name>_contention` is 1 while drivers fight. `<name>_volts` is a real and keeps its last value while no voltage is known |
+| CSV and JSON Lines (`sim_trace::to_csv`, `to_json_lines`) | Every change with its sequence number. `missing` marks a gap |
+
+An assertion keeps at most 32 items of evidence: the first and the last 16. `evidence_omitted` counts the rest.
+
+The evidence record has the firmware hashes, the devices with their revisions, the simulator version, the fidelity, the hash of the scenario file and every effective setting. A setting with `default: true` was not in the file. There is no host time in any output, so equal runs give equal files.
+
+## Using the crate
+
+`run(name, text, files, factory)` returns a `Report` in every case. `files` is a `Resolver` that supplies the bytes of a firmware file. `factory` is a `Factory` that names the available fidelity, turns the bytes into an image and builds the simulation. The crate itself reads no files, so it also works in a browser.

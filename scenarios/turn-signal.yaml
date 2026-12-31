@@ -1,0 +1,76 @@
+# Turn_Signal: two buttons, the RGB LED as lamps, the potentiometer for the flash rate.
+#
+# STATUS: checked by the parser only. It has not run on a device model yet.
+#
+# Expected values come from examples/applications/Turn_Signal_MPC5744P/src/main.c and io.c:
+# - Green is on while no signal is on. SW1 is left (red), SW2 is right (blue). All LEDs are on
+#   when their pin is low.
+# - io_task samples the buttons every 1 ms and accepts a change after 10 equal samples. app_task
+#   acts on it within its period of 10 ms. A lamp so reacts 9 to 22 ms after the button.
+# - A press shorter than 300 ms gives three flashes, and a longer one flashes until the button is
+#   pressed again. Both buttons together give the hazard lights.
+# - A flash lasts 1000 ms with the potentiometer at 0 and 500 ms at 4095. It is counted in steps of
+#   10 ms and is lit for the first half. A reading of 4094 gives 501 ms, which takes 510 ms.
+# - The third flash of a lane change ends the signal one step early: 2990 ms after its start.
+# - TURN_IO (0x140) and TURN_STATUS (0x141) go out every 100 ms.
+# Task switching is allowed 2 ms.
+schema: 1
+name: turn_signal_lamps
+description: A lane change to the left, a signal to the right that is cancelled, and hazard lights.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Turn_Signal_MPC5744P/Turn_Signal_MPC5744P.elf
+      sha256: 2c90a03f8d59eb3de2c056bd6aec0923b1424c23801a2173d8c0bfb5f8ba25fe
+
+duration: 12s
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 0%}}
+  - {id: tap left, at: 500ms, press: {part: dut.SW1, for: 100ms}}
+  - {id: hold right, at: 5000ms, press: {part: dut.SW2, for: 400ms}}
+  - {id: cancel right, at: 7700ms, press: {part: dut.SW2, for: 100ms}}
+  - {at: 9000ms, turn: {part: dut.RV1, to: 100%}}
+  - {id: hazard on, at: 9500ms, press: {part: dut.SW1, for: 400ms}}
+  - {at: 9500ms, press: {part: dut.SW2, for: 400ms}}
+  # One button alone does nothing while the hazard lights are on.
+  - {at: 10500ms, press: {part: dut.SW1, for: 100ms}}
+
+assertions:
+  - {id: ready-green, requirements: [ACC-005], level_throughout: {signal: dut.LED_GREEN, between: [200ms, 500ms], equals: low}}
+  - {id: ready-red-off, requirements: [ACC-005], level_throughout: {signal: dut.LED_RED, between: [200ms, 500ms], equals: high}}
+  - {id: ready-blue-off, requirements: [ACC-005], level_throughout: {signal: dut.LED_BLUE, between: [200ms, 5000ms], equals: high}}
+
+  - {id: left-reacts, requirements: [ACC-005], response: {after: {stimulus: tap left}, not_before: 9ms, within: 25ms, signal: dut.LED_RED, edge: falling}}
+  - {id: left-three-flashes, requirements: [ACC-005], edge_count: {signal: dut.LED_RED, between: [450ms, 5000ms], edge: falling, count: 3}}
+  - {id: left-flash-length, requirements: [ACC-005], pulse_width: {signal: dut.LED_RED, between: [450ms, 5000ms], level: low, equals: 500ms, tolerance: 2ms}}
+  - {id: left-ends, requirements: [ACC-005], pulse_width: {signal: dut.LED_GREEN, between: [450ms, 5000ms], level: high, equals: 2990ms, tolerance: 2ms}}
+
+  - {id: right-reacts, requirements: [ACC-005], response: {after: {stimulus: hold right}, not_before: 9ms, within: 25ms, signal: dut.LED_BLUE, edge: falling}}
+  - {id: right-flashes, requirements: [ACC-005], edge_count: {signal: dut.LED_BLUE, between: [4900ms, 9400ms], edge: falling, count: 3}}
+  - {id: right-flash-length, requirements: [ACC-005], pulse_width: {signal: dut.LED_BLUE, between: [4900ms, 9400ms], level: low, equals: 500ms, tolerance: 2ms}}
+  - {id: right-not-left, requirements: [ACC-005], no_edge: {signal: dut.LED_RED, between: [5000ms, 9400ms]}}
+  - {id: right-cancelled, requirements: [ACC-005], response: {after: {stimulus: cancel right}, not_before: 9ms, within: 25ms, signal: dut.LED_GREEN, becomes: low, stays_until: 9400ms}}
+
+  - {id: hazard-reacts, requirements: [ACC-005], response: {after: {stimulus: hazard on}, not_before: 9ms, within: 25ms, signal: dut.LED_RED, edge: falling}}
+  - {id: hazard-period, requirements: [ACC-005], period: {signal: dut.LED_RED, between: [9600ms, 11900ms], equals: 500ms, tolerance: 12ms}}
+  - id: hazard-both-lamps
+    requirements: [ACC-005]
+    response:
+      after: {edge: {signal: dut.LED_RED, edge: falling, between: [9400ms, 11900ms]}}
+      within: 1ms
+      signal: dut.LED_BLUE
+      edge: falling
+  - {id: hazard-green-off, requirements: [ACC-005], level_throughout: {signal: dut.LED_GREEN, between: [9600ms, 11900ms], equals: high}}
+
+  # Byte 0 bit 3 is the green LED. The four lowest bits of the reading are not compared.
+  - {id: can-idle, can_frames: {network: can0, id: 0x140, data: 08 00 00, mask: ff ff f0, between: [200ms, 500ms], count: {min: 2, max: 4}}}
+  # Mode 3, no lane change, a period of 500 or 501 ms. The flash count is not compared.
+  - {id: can-hazard, can_frames: {network: can0, id: 0x141, data: 03 00 01 f4 00, mask: ff ff ff f0 00, between: [9700ms, 11900ms], count: {min: 21, max: 23}, period: 100ms, tolerance: 2ms}}
