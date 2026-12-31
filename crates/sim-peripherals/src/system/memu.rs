@@ -23,8 +23,7 @@ pub struct MemoryError {
     /// Error source number, the bit number in the overflow registers.
     pub source: u8,
     pub addr: u32,
-    /// Position of the corrected bit. `None` for an uncorrectable error.
-    pub corrected: Option<u8>,
+    pub corrected: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,16 +147,19 @@ impl Memu {
         }
     }
 
-    /// Reports an ECC event. A known address is dropped, and a full table sets the overflow
-    /// flag and the bit of the source.
+    /// Purpose: Take an ECC event of a memory into the reporting tables.
+    /// Constraints: A known address is dropped, and a full table sets the overflow flag and the
+    /// bit of the source.
+    /// Reference: MPC5744PRM Rev. 6, 7.12.2 and 68.6.5; MPC5748GRM Rev. 7.1, chapter 75
+    /// Reference: Req: MEM-012, plans/20261230_215228_e200-sim-parallel-build.md
     pub fn report(&mut self, e: MemoryError, ctx: &mut Ctx) {
         if e.kind == Flash && !self.cfg.flash {
             return;
         }
         let [cs, ca, us, ua, overflow] = names(e.kind).map(|n| self.map.slot(n));
         let (status, address, n, flag, full) = match e.corrected {
-            Some(_) => (cs, ca, self.cfg.correctable[e.kind as usize], CE, CEO),
-            None => (us, ua, 1, UCE, UCO),
+            true => (cs, ca, self.cfg.correctable[e.kind as usize], CE, CEO),
+            false => (us, ua, 1, UCE, UCO),
         };
         let n = n as usize;
         let valid = |m: &Self, i: usize| m.val(status + i) & VLD != 0;
@@ -165,7 +167,9 @@ impl Memu {
             return;
         }
         let flag = if let Some(i) = (0..n).find(|i| !valid(self, *i)) {
-            self.put(status + i, VLD | u32::from(e.corrected.unwrap_or(0)));
+            // BAD_BIT names a bit only for the memory self-test. An entry for an uncorrectable
+            // error has no such field.
+            self.put(status + i, VLD | if e.corrected { 0xFF } else { 0 });
             self.put(address + i, e.addr);
             flag
         } else {
@@ -240,6 +244,11 @@ impl Peripheral for Memu {
                 "Reports are processed one at a time, so EBO is set only by DEBUG",
             ),
             cap("MBIST reports", Unsupported, "RM 68.4"),
+            cap(
+                "ECC errors of peripheral memories",
+                Unsupported,
+                "No peripheral model has memory cells that can fail. Only software sets these flags",
+            ),
         ]
     }
 }
