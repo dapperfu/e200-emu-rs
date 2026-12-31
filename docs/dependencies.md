@@ -8,3 +8,15 @@ Portable crates may use only the crates below. A new entry needs a reason and a 
 | `postcard` | Compact snapshot encoding | To be recorded |
 | `toml` | Definition files | To be recorded |
 | `proptest` | Property tests, development only | To be recorded |
+| `serde_json` 1.0 | JSON Lines of `sim-protocol` | Yes, 13 places: string views and raw values. Also in its helpers `itoa`, `memchr` and `zmij` |
+| `base64` 0.22 | Firmware and snapshot bytes in JSON (`sim-protocol`) | No, `forbid(unsafe_code)` |
+| `schemars` 1.2 | Generates the protocol schema, tests only | No. Its helpers `dyn-clone` and `ref-cast` have a few places |
+
+`sim-native` is not portable. It may also use the crates below.
+
+| Crate | Used for | Contains `unsafe` |
+|---|---|---|
+| `tungstenite` 0.30 | WebSocket handshake and frames, without TLS and without an async runtime. It saves writing SHA-1 and a frame parser | Yes, 5 places. More in `bytes`, `http`, `httparse`, `rand`, `sha1`, `data-encoding` and `log` |
+| `socketcan` 4.0 | Raw CAN sockets, Linux only. Default features, which add netlink and log parsing, are off | Yes, 66 places around system calls. More in `nix`, `socket2`, `smallvec`, `embedded-can` and `libc` |
+
+`rustix` was considered for SocketCAN. Version 1.1 has no safe CAN socket address, so binding would need `unsafe` in this project.
