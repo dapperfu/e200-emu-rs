@@ -528,3 +528,91 @@ fn coverage_and_trace() {
     );
     assert_eq!((t.next, t.lost), (3, 0));
 }
+
+/// Puts the internal RC oscillator, divided by 10, on PB6, and counts in r30.
+const CLOCK: [u32; 10] = [
+    0x707F_E7FC, // e_lis r3,0xFFFC          SIUL2
+    0x70FF_E7FB, // e_lis r7,0xFFFB          MC_CGM
+    0x7080_E000, // e_lis r4,0
+    0x5487_08C0, // e_stw r4,0x8C0(r7)       AC6_SC: IRCOSC
+    0x7090_E009, // e_lis r4,0x8009
+    0x5487_08C8, // e_stw r4,0x8C8(r7)       AC6_DC0: enabled, DIV = 9
+    0x7080_E200, // e_lis r4,0x0200          OBE
+    0x7080_C001, // e_or2i r4,1              SSS = 1
+    0x5483_0298, // e_stw r4,0x298(r3)       MSCR22 = PB6
+    0x200E_E8FF, // loop: se_addi r30,1; se_b loop
+];
+
+/// 16 MHz / 10 at the pin, only while something looks at it, and without any effect on the rest.
+///
+/// Reference: Req: MCU-013, TIME-019, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn a_clock_output_reaches_its_pin() {
+    let mut config = devkit();
+    config.strict = true;
+    let program = image(0, vec![code(0, &CLOCK)]);
+    let pin = "dut.PB6".to_owned();
+    let end = SimTime(us(20).0 + 777);
+
+    let mut seen = start(config.clone(), &program);
+    seen.capture(std::slice::from_ref(&pin)).unwrap();
+    run(&mut seen, end);
+    let edges = seen.edges(0, usize::MAX).edges;
+    let tail: Vec<_> = edges.iter().rev().take(40).collect();
+    assert_eq!(tail.len(), 40);
+    for e in tail.windows(2) {
+        assert_eq!(e[0].time.0 - e[1].time.0, 312_500);
+        assert_ne!(e[0].logic, e[1].logic);
+    }
+
+    let mut quiet = start(config.clone(), &program);
+    run(&mut quiet, end);
+    assert_eq!(quiet.observe(&pin), seen.observe(&pin));
+    assert_eq!(quiet.retired(&core()), seen.retired(&core()));
+    assert_eq!(
+        quiet.read_register(&core(), Register::Gpr(30)),
+        seen.read_register(&core(), Register::Gpr(30))
+    );
+    assert!(quiet.qualifying());
+
+    let mut sliced = start(config, &program);
+    for t in (0..end.0).step_by(1_234_567) {
+        run(&mut sliced, SimTime(t));
+    }
+    run(&mut sliced, end);
+    assert!(sliced.snapshot().unwrap() == quiet.snapshot().unwrap());
+}
+
+/// Reference: Req: SAFE-001, PAD-006, plans/20261230_215228_e200-sim-parallel-build.md
+#[test]
+fn an_output_function_without_a_model_is_noticed() {
+    let words = [
+        0x707F_E7FC, // e_lis r3,0xFFFC
+        0x7080_E200, // e_lis r4,0x0200          OBE
+        0x7080_C003, // e_or2i r4,3              SSS = 3
+        0x5483_02D0, // e_stw r4,0x2D0(r3)       MSCR36 = PC4
+        0x200E_E8FF, // loop: se_addi r30,1; se_b loop
+    ];
+    let program = image(0, vec![code(0, &words)]);
+    let mut b = start(devkit(), &program);
+    run(&mut b, us(10));
+    assert!(!b.qualifying());
+    let noted = b.trace(0, usize::MAX).events;
+    assert!(noted.iter().any(|e| e.text.contains("SSCM.DEBUG4 (SSS 3)")));
+
+    let mut config = devkit();
+    config.strict = true;
+    let mut b = start(config, &program);
+    let Ok(StopReason::Unsupported { message }) = b.run_until(us(10)) else {
+        panic!("a strict run goes on");
+    };
+    for part in ["dut.PC4", "SSCM.DEBUG4", "SSS 3", "PC 0x010000"] {
+        assert!(message.contains(part), "{message}");
+    }
+    let listed = b.describe().capabilities;
+    assert!(
+        listed
+            .iter()
+            .any(|c| c.0.contains("output SSCM.DEBUG4 at PC4 SSS 3"))
+    );
+}
