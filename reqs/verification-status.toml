@@ -129,11 +129,11 @@ reason = "One program reads and writes SIUL2. Other blocks are reached only by t
 
 [requirement.MEM-011]
 coverage = "partial"
-reason = "The controller and the array are tested. Programming by firmware that runs from flash is not."
+reason = "The controller and the array are tested. Firmware that runs from flash erases and programs another block in two scenarios, but its ELF is not tracked, so no automatic test runs them."
 
 [requirement.MEM-012]
 coverage = "partial"
-reason = "Injected errors of one and two bits in SRAM and flash reach the core, the MEMU and the FCCU, and uninitialized SRAM gives a data error. Errors of the peripheral RAMs, the caches and the memory self-test are not modeled. A double error in core data memory is refused."
+reason = "Injected errors of one and two bits in SRAM and flash reach the core, the MEMU and the FCCU, and uninitialized SRAM gives a data error. Errors of the peripheral RAMs, the caches and the memory self-test are not modeled. A double error in core data memory is refused. Flash that is programmed twice gets the error that the published code gives."
 
 [requirement.MEM-014]
 coverage = "partial"
