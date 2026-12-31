@@ -1,0 +1,57 @@
+# Turn_Signal: what turn-signal.yaml leaves unchecked. The messages during a lane change, the time
+# of the reaction, and an XCP master that presses a button without touching the pin.
+#
+# Expected values come from examples/applications/Turn_Signal_MPC5744P/src/main.c and io.c:
+# - io_task() samples every 1 ms and accepts the tenth equal sample, so 9 to 10 ms after the press.
+#   app_task() runs every 10 ms and so acts 0 to 10 ms later: 9 to 20 ms. 1 ms is for the tasks.
+# - With the potentiometer at 0 a flash lasts cal_period_slow_ms = 1000 ms (0x3e8).
+# - TURN_STATUS: byte 0 has the mode (1 left, 2 right) and the lane change in bit 2. Then come the
+#   flashes that are left, the period and the flashes done. The button is accepted as released before
+#   330 ms, and the first flash ends 1000 ms after it began, which is after 1200 ms.
+# - sim_enable = 1 makes io_task() read sim_buttons (bit 1 is SW2) instead of the pins. Both bytes are
+#   neighbours. The signal to the right replaces the lane change. A command needs below 1 ms.
+# - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
+#   MAX_DTO 0008, versions 01 01. SET_MTA and DOWNLOAD answer ff, SHORT_UPLOAD ff and the data.
+# - The addresses are those of the symbol table of the ELF.
+# The text on the UART pin PD9 is checked by tools/firmware/uart_text.py from the VCD file.
+schema: 1
+name: turn_signal_bus
+description: A lane change on CAN, and a signal to the right that XCP switches on.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: firmware/DEVKIT-MPC5744P-Examples/examples/applications/Turn_Signal_MPC5744P/Turn_Signal_MPC5744P.elf
+      sha256: 2c90a03f8d59eb3de2c056bd6aec0923b1424c23801a2173d8c0bfb5f8ba25fe
+
+duration: 1700ms
+timing: functional
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 0%}}
+  - {at: 150ms, can: {network: dut.CAN0, id: 0x7E0, data: ff 00}}
+  - {at: 155ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 02 00 00 40 00 84 0c}}
+  - {id: tap left, at: 200ms, press: {part: dut.SW1, for: 100ms}}
+  - {at: 1350ms, can: {network: dut.CAN0, id: 0x7E0, data: f6 00 00 00 40 00 84 10}}
+  - {id: sim right, at: 1400ms, can: {network: dut.CAN0, id: 0x7E0, data: f0 02 01 02}}
+  - {at: 1500ms, can: {network: dut.CAN0, id: 0x7E0, data: f4 01 00 00 40 00 84 07}}
+
+capture: [dut.PD9]
+
+assertions:
+  - {id: left-reacts, requirements: [ACC-005], response: {after: {stimulus: tap left}, not_before: 9ms, within: 21ms, signal: dut.LED_RED, edge: falling}}
+  - {id: status-lane-change, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x141, data: 05 03 03 e8 00, between: [330ms, 1200ms], count: {min: 8, max: 9}}}
+  - {id: status-one-flash-done, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x141, data: 05 02 03 e8 01, between: [1230ms, 1400ms], count: {min: 1, max: 2}}}
+  - {id: xcp-connect, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 05 01 08 00 08 01 01, between: [150ms, 155ms], count: 1}}
+  - {id: xcp-read-period, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 03 e8, between: [155ms, 160ms], count: 1}}
+  - {id: xcp-point-sim, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [1350ms, 1355ms], count: 1}}
+  - {id: xcp-set-sim, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff, between: [1400ms, 1405ms], count: 1}}
+  - {id: sim-right-reacts, requirements: [ACC-005], response: {after: {stimulus: sim right}, not_before: 9ms, within: 22ms, signal: dut.LED_BLUE, edge: falling}}
+  - {id: sim-right-not-left, requirements: [ACC-005], level_throughout: {signal: dut.LED_RED, between: [1422ms, 1700ms], equals: high}}
+  - {id: xcp-read-mode, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x7E1, data: ff 02, between: [1500ms, 1505ms], count: 1}}
+  - {id: status-right, requirements: [ACC-005], can_frames: {network: dut.CAN0, id: 0x141, data: 02 00 03 e8 01, between: [1425ms, 1700ms], count: {min: 2, max: 3}}}

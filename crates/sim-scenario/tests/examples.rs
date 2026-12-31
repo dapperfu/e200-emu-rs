@@ -51,7 +51,7 @@ fn every_example_is_valid_and_names_the_tracked_firmware() {
             }
         }
     }
-    assert_eq!(count, 4);
+    assert!(count >= 4, "only {count} scenario files were found");
 }
 
 #[test]

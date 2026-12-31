@@ -1,0 +1,71 @@
+# HeartBeatCAN: four counters on CAN and a breathing LED, on a tickless FreeRTOS timed by STM_0.
+#
+# The ELF is not tracked. tools/firmware/build.sh builds it from the unmodified source.
+#
+# Expected values:
+# - include/heartbeat_config.h and src/heartbeat_logic.c: 0x100 counts up from 0 every 1000 ms, 0x101
+#   down from 255 every 500 ms, 0x102 up from 0 every 100 ms and 0x103 down from 65535 every 50 ms.
+#   The first two have one byte, the others two in little-endian order. All four are due at tick 0.
+# - Frame k of a message has the value start +- k and is due k periods after the start of the
+#   scheduler. That comes 30 to 50 ms after reset, because main() waits for the ADC calibration:
+#   12 steps * 512 samples * (22 + 56) cycles of 16 MHz are 30 ms (MPC5744P RM Rev. 6, 36.4.41 for
+#   the register. The number of steps is the one that crates/sim-peripherals/src/motor/adc.rs explains).
+# - Tolerance of a period: frames that are due together leave by priority. At 500 kbit/s a standard
+#   frame of one byte has at most 65 bits with stuffing and one of two bytes 75, so 0x103 can wait for
+#   130 + 130 + 150 = 410 us. 500 us leave 90 us for the task.
+# - drivers/etimer_pwm.c: the green LED is on for `duty` of 8000 counts of 160 MHz, a carrier of 20 kHz.
+#   COMP1 switches it on and COMP2 off, so the rising edge of the pin moves when the task changes
+#   duty. The largest step of the table is 98 counts, 612.5 ns.
+# - src/led_envelope.c: at potentiometer 0 one breath lasts 1 s, and duty follows (1 - cos) / 2 from its
+#   start. The mean over the 20 ms windows below, 40 ms after those of the breath, computed from the table there, is 14.7, 50.0, 85.3
+#   and 50.0 %. The LED is low while it is on, so the high share is 100 % minus that. The phase moves
+#   at most 3.14 % in the 10 ms by which the start is not known, and the 2 ms steps of the task 0.6 %: 4 % in all.
+# - src/main.c leds_off(): red and blue are off. fatal() would switch red on.
+schema: 1
+name: heartbeat_can
+description: Four CAN counters keep their values and periods, and the LED breathes.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: target/firmware/elf/HeartBeatCAN.elf
+
+duration: 1130ms
+timing: instruction-timed
+strict: true
+
+stimuli:
+  - {at: 0ms, turn: {part: dut.RV1, to: 0%}}
+
+assertions:
+  - {id: u8-inc-0ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x100, data: 00, between: [30ms, 50ms], count: 1}}
+  - {id: u8-inc-1000ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x100, data: 01, between: [1030ms, 1050ms], count: 1}}
+  - {id: u8-dec-0ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x101, data: ff, between: [30ms, 50ms], count: 1}}
+  - {id: u8-dec-500ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x101, data: fe, between: [530ms, 550ms], count: 1}}
+  - {id: u8-dec-1000ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x101, data: fd, between: [1030ms, 1050ms], count: 1}}
+  - {id: u16-inc-0ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, data: 00 00, between: [30ms, 50ms], count: 1}}
+  - {id: u16-inc-100ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, data: 01 00, between: [130ms, 150ms], count: 1}}
+  - {id: u16-inc-500ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, data: 05 00, between: [530ms, 550ms], count: 1}}
+  - {id: u16-inc-1000ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, data: 0a 00, between: [1030ms, 1050ms], count: 1}}
+  - {id: u16-dec-0ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, data: ff ff, between: [30ms, 50ms], count: 1}}
+  - {id: u16-dec-50ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, data: fe ff, between: [80ms, 100ms], count: 1}}
+  - {id: u16-dec-500ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, data: f5 ff, between: [530ms, 550ms], count: 1}}
+  - {id: u16-dec-1000ms, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, data: eb ff, between: [1030ms, 1050ms], count: 1}}
+  - {id: u8-inc-count, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x100, between: [0ms, 1120ms], count: 2}}
+  - {id: u8-dec-count, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x101, between: [0ms, 1120ms], count: 3}}
+  - {id: u16-inc-count, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, between: [0ms, 1120ms], count: 11}}
+  - {id: u16-dec-count, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, between: [0ms, 1120ms], count: 22}}
+  - {id: u16-inc-period, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x102, between: [50ms, 1130ms], period: 100ms, tolerance: 500us}}
+  - {id: u16-dec-period, requirements: [ACC-004], can_frames: {network: dut.CAN0, id: 0x103, between: [50ms, 1130ms], period: 50ms, tolerance: 500us}}
+
+  - {id: carrier, requirements: [ACC-004], period: {signal: dut.LED_GREEN, between: [280ms, 300ms], equals: 50us, tolerance: 613ns}}
+  - {id: breath-eighth, requirements: [ACC-004], duty: {signal: dut.LED_GREEN, between: [155ms, 175ms], equals: 85.3%, tolerance: 4%}}
+  - {id: breath-quarter, requirements: [ACC-004], duty: {signal: dut.LED_GREEN, between: [280ms, 300ms], equals: 50%, tolerance: 4%}}
+  - {id: breath-three-eighths, requirements: [ACC-004], duty: {signal: dut.LED_GREEN, between: [405ms, 425ms], equals: 14.7%, tolerance: 4%}}
+  - {id: breath-falling, requirements: [ACC-004], duty: {signal: dut.LED_GREEN, between: [780ms, 800ms], equals: 50%, tolerance: 4%}}
+  - {id: red-off, requirements: [ACC-004], level_throughout: {signal: dut.LED_RED, between: [50ms, 1130ms], equals: high}}
+  - {id: blue-off, requirements: [ACC-004], level_throughout: {signal: dut.LED_BLUE, between: [50ms, 1130ms], equals: high}}

@@ -1,0 +1,20 @@
+# A correct scenario whose firmware never exists, for the test of the error message.
+schema: 1
+name: missing_firmware
+description: Names a program that does not exist.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware:
+      path: no/such/program.elf
+
+duration: 1ms
+timing: functional
+strict: true
+
+assertions:
+  - {id: red-off, edge_count: {signal: dut.LED_RED, edge: falling, between: [0ms, 1ms], count: 0}}

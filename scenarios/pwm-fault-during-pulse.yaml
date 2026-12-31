@@ -1,0 +1,38 @@
+# The same program as in pwm-fault-shutdown.yaml, but the fault comes in the middle of a pulse and
+# goes away again.
+#
+# Expected values:
+# - The pulse is cut. The path from the fault input to the PWM pin is combinational (MPC5744P RM
+#   Rev. 6, 40.3.33 and 40.4.2.11.1), so 1 us is ample. Without a fault the pulse would last 400 us.
+# - After the fault input is healthy again, A0 stays off, because the program never clears FFLAG0
+#   (40.4.2.11.3, manual fault clearing).
+# The trip time was chosen from an observed pulse. "pulse-is-on" checks that choice.
+schema: 1
+name: pwm_fault_during_pulse
+description: A fault cuts a PWM pulse, and the output stays off after the fault is gone.
+
+devices:
+  dut:
+    device: MPC5744P
+    revision: "2"
+    package: MPC5744P-LQFP144
+    board: DEVKIT-MPC5744P
+    firmware: {path: target/firmware/elf/pwm-fault.elf}
+
+duration: 100ms
+timing: instruction-timed
+strict: true
+
+nets:
+  pwm: {connect: [dut.J1-1]}
+  fault: {connect: [dut.J6-17]}
+
+stimuli:
+  - {at: 0ms, drive: {signal: fault, value: high}}
+  - {id: trip, at: 50250us, drive: {signal: fault, value: low}}
+  - {id: healthy, at: 70ms, drive: {signal: fault, value: high}}
+
+assertions:
+  - {id: pulse-is-on, requirements: [SCN-015], level_at: {signal: pwm, at: 50249us, equals: high}}
+  - {id: pulse-is-cut, requirements: [SCN-015], response: {after: {stimulus: trip}, within: 1us, signal: pwm, becomes: low}}
+  - {id: stays-off, requirements: [SCN-015], level_throughout: {signal: pwm, between: [50251us, 100ms], equals: low}}
