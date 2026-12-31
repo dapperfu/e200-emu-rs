@@ -15,6 +15,7 @@ fn run(lab: &mut Lab, until: u64) {
     while !lab.run_slice(&until.to_string(), "250000000").unwrap() {}
 }
 
+/// Verifies API-005, WEB-004.
 #[test]
 fn wide_integers_stay_exact() {
     assert_eq!(wide("18446744073709551615"), Ok(u64::MAX));
@@ -50,6 +51,7 @@ fn a_run_does_not_depend_on_its_slices() {
     assert_eq!(whole.status(), parts.status());
 }
 
+/// Verifies WEB-004.
 #[test]
 fn pause_is_reported_as_the_reason() {
     let mut lab = demo();
@@ -60,6 +62,7 @@ fn pause_is_reported_as_the_reason() {
     assert_eq!(lab.status()["time"], "1000000");
 }
 
+/// Verifies SAFE-010.
 #[test]
 fn the_demo_is_never_evidence() {
     let lab = demo();
@@ -87,6 +90,7 @@ fn unsupported_behavior_stops_with_its_message() {
     ));
 }
 
+/// Verifies WEB-004, WEB-006.
 #[test]
 fn listing_shows_symbols_source_and_breakpoints() {
     let mut lab = demo();
@@ -133,6 +137,7 @@ fn a_listing_ends_at_the_top_of_memory() {
     );
 }
 
+/// Verifies USER-004.
 #[test]
 fn debugger_writes_need_confirmation() {
     let mut lab = demo();
@@ -152,6 +157,7 @@ fn debugger_writes_need_confirmation() {
     assert_eq!(strict.status()["changed"], false);
 }
 
+/// Verifies WEB-008, WEB-011.
 #[test]
 fn states_keep_high_z_unknown_and_contention_apart() {
     let mut lab = demo();
@@ -184,6 +190,7 @@ fn states_keep_high_z_unknown_and_contention_apart() {
     assert_eq!(head.times.len() + tail.times.len(), e.times.len());
 }
 
+/// Verifies WEB-014.
 #[test]
 fn vcd_has_every_kind_of_value() {
     let mut lab = demo();
@@ -204,6 +211,7 @@ fn vcd_has_every_kind_of_value() {
     assert!(!vcd.contains("PA3_volts"), "no voltage was seen on it");
 }
 
+/// Verifies WEB-014.
 #[test]
 fn a_snapshot_continues_the_same_run() {
     let mut lab = demo();
@@ -222,6 +230,7 @@ fn a_snapshot_continues_the_same_run() {
     ));
 }
 
+/// Verifies WEB-012.
 #[test]
 fn can_frames_are_checked_and_listed_once() {
     let mut lab = demo();
@@ -254,6 +263,7 @@ fn can_frames_are_checked_and_listed_once() {
     assert!(lab.can_frames("can9", "0").is_err());
 }
 
+/// Verifies WEB-010.
 #[test]
 fn stimulus_reaches_the_endpoint() {
     let mut lab = demo();
@@ -274,6 +284,7 @@ fn stimulus_reaches_the_endpoint() {
     assert!(lab.connect("n", &["dut.SW1".into()]).is_err());
 }
 
+/// Verifies WEB-008.
 #[test]
 fn boards_and_packages_load() {
     let c = catalog();
