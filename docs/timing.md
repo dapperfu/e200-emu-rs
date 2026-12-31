@@ -71,6 +71,8 @@ Each port of the flash controller has eight buffers of 256 bits, in four sets of
 
 **After a reset nothing is buffered**, because PFLIM is 0, although BFEN is 1. A program that never writes PFCR1 pays for each 64 bits of code. This follows the words "no prefetching or buffering is performed". The description of BFEN alone could be read as if hits were possible.
 
+This reading decides more than any other. None of the example programs that were checked for it writes PFCR1 or turns a cache on, so their code comes from the array all the time. With the other reading, where BFEN alone lets a miss fill a buffer, they run faster: `RGB_LED_Blink` switches its LEDs on 10.1 ms after a reset with the first reading. A measurement of that time on a board would settle the question. Until then the times of such programs are uncertain: the first LED change of `RGB_LED_Blink` comes 1.8 times and that of `ECM1` 3.1 times as late as with the other reading.
+
 The manuals leave these points open. The simulator takes the simplest reading:
 
 - A prefetched line is there at the next read. In fact its access begins one clock after the request and takes as long as any other. When the core reaches the line earlier, the simulator is too fast.
