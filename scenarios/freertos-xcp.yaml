@@ -11,11 +11,12 @@
 #   "counter=0" the ADC task runs first between 86 and 106 ms.
 # - Priority: the counter task is above the ADC task and polls the UART for "counter=N" and the line
 #   end, 11 characters or 5.8 ms. So a frame 0x101 can be 6 ms late once per second.
-# - Start of the scheduler: main() first waits for the ADC calibration. The manual gives its time only
-#   as about 12 ms at 40 MHz (MPC5744P RM Rev. 6, 36.5.10.1), so about 30 ms at the 16 MHz used here. It
-#   does not give the number of steps, and crates/sim-peripherals/src/motor/adc.rs is fitted to the same
-#   sentence. The windows allow a start from 30 to 50 ms after reset.
-# - Based on our own model, so no independent check of absolute time: the counter-*, adc-green,
+# - Start of the scheduler: main() first waits for the ADC calibration. It runs the same test conversions
+#   as the self-test (MPC5744P RM Rev. 6, 36.5.10), whose capacitive test has 12 steps (36.5.10.2). With 512
+#   samples of 22 + 56 clocks each, that is 12 ms at 40 MHz, the time that 36.5.10.1 gives, and 30 ms at the
+#   16 MHz used here. The windows allow a start from 30 to 50 ms after reset. The manual does not say
+#   outright that the calibration has these 12 steps, and it calls the 12 ms approximate.
+# - Checks that depend on this start: the counter-*, adc-green,
 #   adc-cyan, adc-blue-masked and xcp-read-counter-1 checks, and the LED checks that begin at 110 ms.
 #   The commands from 150 ms on need the start before them.
 # - xcp/xcp_core.c: CONNECT answers ff, resources 05 (calibration and DAQ), 01 (big-endian), MAX_CTO 08,
