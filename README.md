@@ -9,6 +9,21 @@ A simulator for NXP e200 microcontrollers, written in Rust. It runs the ELF file
 
 It runs on the command line, from Python, with a debugger and in the browser. It does not use QEMU.
 
+## How it works
+
+The simulator executes the instructions of the ELF file. Register accesses reach models of the peripherals, their signals go through the pads that the firmware configured, and nets connect the pads to the LEDs, buttons, potentiometer and connectors of the board. Everything shares one virtual time, so the same run gives the same result again.
+
+The test harness is built in. It presses buttons, sets voltages, sends CAN frames, injects faults and checks the answers on that same virtual time, and the firmware needs no special build. Describe a test in a YAML file, a [scenario](docs/scenarios.md), or control the run from a program over the [SIL protocol](docs/protocol.md).
+
+## The two projects
+
+| Project | Role |
+|---|---|
+| **e200-rs** (this one) | Simulator of chip and board, with the test harness |
+| [DEVKIT-MPC5744P-SIL](https://github.com/dapperfu/DEVKIT-MPC5744P-SIL) | A window on top of e200-rs: the DEVKIT-MPC5744P with its LEDs, buttons, potentiometer and CAN bus. Also as [a web page](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/sil/) |
+
+e200-rs works without the window. [docs/ecosystem.md](docs/ecosystem.md) shows how the two fit together and which one to use for what.
+
 ## What a result means
 
 - **Nothing has been compared with hardware.** The models follow the manuals in [docs/references.md](docs/references.md).
@@ -61,6 +76,7 @@ Then test your own ELF: [docs/examples.md](docs/examples.md#2-test-your-own-prog
 
 | Task | Document |
 |---|---|
+| How this and DEVKIT-MPC5744P-SIL fit together | [ecosystem.md](docs/ecosystem.md) |
 | Worked examples | [examples.md](docs/examples.md) |
 | All commands and options | [cli.md](docs/cli.md) |
 | Write scenarios | [scenarios.md](docs/scenarios.md) |
