@@ -120,7 +120,7 @@ Each edit is its own commit. Requirements come before code.
 - [x] Add core faults to the control interface, with their outcomes
 - [x] Add them to scenarios, SIL, the Python client and the GDB monitor
 - [x] Add the scenario `lockstep-fault-reaction.yaml`: a flipped bit leads to NCF11 and to the reaction that the firmware set up. First check whether Fault_Manager enables NCF11. If not, write a small program for it in `tools/firmware`
-- [ ] Measure, and update `docs/performance.md`, `scenarios.md`, `debugging.md`, `protocol.md`, `cli.md` and `timing.md`
+- [x] Measure, and update `docs/performance.md`, `scenarios.md`, `debugging.md`, `protocol.md`, `cli.md` and `timing.md`
 
 ## Done when
 
