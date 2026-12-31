@@ -48,6 +48,7 @@ fn one_khz(b: &mut Bench<FlexPwm>) {
     b.w16(MCTRL, 0x0100);
 }
 
+/// Verifies MCU-008.
 #[test]
 fn reset_values() {
     let mut b = Bench::clocked(FlexPwm::new(), 10_000_000);
@@ -79,6 +80,7 @@ fn reset_values() {
     }
 }
 
+/// Verifies MCU-008, MCU-033.
 #[test]
 fn access_rules() {
     let mut b = bench();
@@ -101,6 +103,7 @@ fn access_rules() {
     assert_eq!(b.r16(0x14A), 0);
 }
 
+/// Verifies MCU-017.
 #[test]
 fn one_khz_forty_percent_edges() {
     let mut b = bench();
@@ -124,6 +127,7 @@ fn one_khz_forty_percent_edges() {
     assert_eq!(b.r16(0), 5007);
 }
 
+/// Verifies MCU-019, MCU-020.
 #[test]
 fn fault_shuts_down_without_cpu_and_recovers() {
     let mut b = bench();
@@ -156,6 +160,7 @@ fn fault_shuts_down_without_cpu_and_recovers() {
     assert_eq!(b.edges(ports::pwm_a(0)).last(), Some(&(5_000 * US, HI)));
 }
 
+/// Verifies MCU-019, MCU-020.
 #[test]
 fn fault_filter_rejects_short_pulse_but_output_drops() {
     let mut b = bench();
@@ -173,6 +178,7 @@ fn fault_filter_rejects_short_pulse_but_output_drops() {
     assert_eq!(b.edges(ports::pwm_a(0)).last(), Some(&(2_000 * US, HI)));
 }
 
+/// Verifies MCU-019.
 #[test]
 fn automatic_and_safe_mode_clearing() {
     // Automatic: the flag stays set, outputs return at the next cycle.
@@ -202,6 +208,7 @@ fn automatic_and_safe_mode_clearing() {
     assert_eq!(e[e.len() - 2..], [(1_100 * US, LO), (3_000 * US, HI)]);
 }
 
+/// Verifies MCU-017, MCU-019.
 #[test]
 fn dismap_fault_state_and_polarity() {
     let mut b = bench();
@@ -220,6 +227,7 @@ fn dismap_fault_state_and_polarity() {
     assert_eq!(b.edges(ports::pwm_b(0)).last(), Some(&(700 * US, None)));
 }
 
+/// Verifies MCU-019.
 #[test]
 fn unknown_fault_pin_is_a_fault() {
     let mut b = bench();
@@ -229,6 +237,7 @@ fn unknown_fault_pin_is_a_fault() {
     assert_eq!(b.edges(ports::pwm_a(0)).last(), Some(&(10 * US, LO)));
 }
 
+/// Verifies MCU-019.
 #[test]
 fn fault_test_bit_and_debug_freeze() {
     let mut b = bench();
@@ -244,6 +253,7 @@ fn fault_test_bit_and_debug_freeze() {
     assert_eq!(b.edges(ports::pwm_a(0)).last(), Some(&(20 * US, LO)));
 }
 
+/// Verifies MCU-018.
 #[test]
 fn complementary_pair_with_dead_time() {
     let mut b = bench();
@@ -278,6 +288,7 @@ fn complementary_pair_with_dead_time() {
     );
 }
 
+/// Verifies MCU-018.
 #[test]
 fn pulse_shorter_than_dead_time_disappears() {
     let mut b = bench();
@@ -295,6 +306,7 @@ fn pulse_shorter_than_dead_time_disappears() {
     );
 }
 
+/// Verifies MCU-017, MCU-018.
 #[test]
 fn prescaler_scales_counts_not_dead_time() {
     let mut b = bench();
@@ -312,6 +324,7 @@ fn prescaler_scales_counts_not_dead_time() {
     );
 }
 
+/// Verifies MCU-009, MCU-017.
 #[test]
 fn buffered_update_waits_for_ldok_and_cycle() {
     let mut b = bench();
@@ -337,6 +350,7 @@ fn buffered_update_waits_for_ldok_and_cycle() {
     );
 }
 
+/// Verifies MCU-009, MCU-017.
 #[test]
 fn cldok_wins_and_ldmod_loads_at_once() {
     let mut b = bench();
@@ -352,6 +366,7 @@ fn cldok_wins_and_ldmod_loads_at_once() {
     assert_eq!(b.edges(ports::pwm_a(0)).last(), Some(&(100 * US, LO)));
 }
 
+/// Verifies MCU-009, MCU-017.
 #[test]
 fn load_frequency_and_half_cycle_reload() {
     let mut b = bench();
@@ -372,6 +387,7 @@ fn load_frequency_and_half_cycle_reload() {
     assert_eq!(b.irqs(irqs::reload(0)).last(), Some(&(1_140 * TICK, true)));
 }
 
+/// Verifies MCU-018.
 #[test]
 fn master_sync_reload_and_clock_drive_other_submodules() {
     let mut b = bench();
@@ -398,6 +414,7 @@ fn master_sync_reload_and_clock_drive_other_submodules() {
     assert_eq!(b.edges(ports::pwm_a(1)).last(), Some(&(680 * TICK, LO)));
 }
 
+/// Verifies MCU-009, MCU-019.
 #[test]
 fn force_out_applies_buffered_selection() {
     let mut b = bench();
@@ -418,6 +435,7 @@ fn force_out_applies_buffered_selection() {
     assert_eq!(b.edges(ports::pwm_b(0)).last(), Some(&(700 * US, LO)));
 }
 
+/// Verifies MCU-018.
 #[test]
 fn force_initializes_counter_and_flip_flops() {
     let mut b = bench();
@@ -430,6 +448,7 @@ fn force_initializes_counter_and_flip_flops() {
     assert_eq!(e[e.len() - 2..], [(700 * US, HI), (1_100 * US, LO)]);
 }
 
+/// Verifies MCU-018.
 #[test]
 fn external_force_sync_and_clock() {
     let mut b = bench();
@@ -489,6 +508,7 @@ fn output_triggers_last_one_count() {
     );
 }
 
+/// Verifies MCU-017.
 #[test]
 fn compare_flags_and_interrupt() {
     let mut b = bench();
@@ -538,6 +558,7 @@ fn capture_both_edges_and_edge_counter() {
     assert_eq!(b.r16(0x32), 2 << 8 | 5);
 }
 
+/// Verifies MCU-009.
 #[test]
 fn value_dma_sets_ldok() {
     let mut b = bench();
