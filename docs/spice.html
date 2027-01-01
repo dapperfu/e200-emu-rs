@@ -22,7 +22,8 @@
 <main>
 <p class="crumb"><a href="documentation.html">Documentation</a> / Test firmware</p>
 <h1>SPICE circuit</h1>
-<p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>.</p>
+<p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>, a port of ngspice to Rust.</p>
+<nav aria-label="On this page"><ul><li><a href="#run">Run it</a></li><li><a href="#how">How it works</a></li><li><a href="#led-circuit">LED circuit</a></li><li><a href="#pot-circuit">Potentiometer circuit</a></li><li><a href="#edge">LED edge</a></li><li><a href="#values">Values</a></li><li><a href="#limits">Limits</a></li></ul></nav>
 <p><strong>The results are estimates.</strong> The wiring comes from the schematic and most values from data sheets, but nothing was measured on a board.</p>
 <h2 id="run">Run it</h2>
 <p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> of every release after v0.1.1. In a clone, replace it with <code>cargo run --release --manifest-path crates/sim-spice/Cargo.toml --</code>.</p>
@@ -34,7 +35,81 @@ LED_BLUE     0.000 mA   0.000 mA
 RV1 at 25 %: 0.8250 V of 3.3 V at PE12</code></pre>
 <p>This firmware dims the green LED with the potentiometer. <code>--csv FILE</code> writes every change with its time. <code>--netlist FILE</code> writes the circuit as it is at the end, and <code>ngspice -b FILE</code> runs it. <code>--adc-5v</code> sets jumper J19 to 5 V.</p>
 <p>The circuit is optional. <code>crates/sim-spice</code> is a workspace of its own, so everything else builds and runs without it and without <code>spice-rs</code>. Test it with <code>cargo test --manifest-path crates/sim-spice/Cargo.toml</code>.</p>
-<h2 id="circuit">Circuit</h2>
+<h2 id="how">How it works</h2>
+<p>Two simulators run together. <code>e200-sim</code> runs the firmware, and <code>spice-rs</code> solves the circuit around the chip. <code>e200-spice</code> exchanges values between them, one round after the other:</p>
+<figure class="path">
+<ol>
+<li><b>Plan</b><span>Stop at the next voltage of the potentiometer, in 1 ms, or at the end, whichever is first.</span></li>
+<li><b>Run</b><span>Run the firmware up to that stop and record each edge of the LED pads.</span></li>
+<li><b>Translate</b><span>Turn each pad into a voltage behind a resistance. Low is 0 V behind 68 ohm.</span></li>
+<li><b>Solve</b><span>Write both values into the netlist and let <code>spice-rs</code> find the currents.</span></li>
+<li><b>Add up</b><span>Count each current from the time of its edge, for the average.</span></li>
+</ol>
+<figcaption>One round. A pad state that was solved before is not solved again, so a dimmed LED costs almost nothing.</figcaption>
+</figure>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Value</th><th scope="col">When</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Firmware</th><td>Circuit</td><td>Level of PC11, PC12 and PC13</td><td>At the exact time of each edge</td></tr>
+<tr><th scope="row">Firmware</th><td>Circuit</td><td>Drive strength and pull of these pads</td><td>Every millisecond</td></tr>
+<tr><th scope="row">Circuit</th><td>Firmware</td><td>Voltage at PE12, which the ADC samples</td><td>At every step of the solved curve</td></tr>
+<tr><th scope="row">Circuit</th><td>You</td><td>Current of each LED, now and on average</td><td>At the end, or every change with <code>--csv</code></td></tr>
+</tbody>
+</table></div>
+<p>When the knob turns, <code>spice-rs</code> solves the whole curve of the wiper voltage at once. <code>e200-spice</code> then sets each point at the ADC pin when its time comes, and the firmware reads it with its normal ADC code.</p>
+<p>The two do not run in lockstep. This works because the LEDs do not act back on the firmware, and because the wiper does not depend on it.</p>
+<h2 id="led-circuit">The circuit of the LEDs</h2>
+<figure class="draw">
+<div class="scroll"><img src="spice/led-circuit.svg" alt="Circuit of the RGB LED: from 3.3 V through each LED and 270 ohm to a pad, whose driver is a voltage behind a resistance"></div>
+<figcaption>D7 on the DEVKIT-MPC5744P. The voltages are those at 20 mA. The resistances in brown are estimates: 68 ohm at half drive strength, 27 ohm at full.</figcaption>
+</figure>
+<p>The anodes are at 3.3 V, so a low pad lights its LED. For red, 1.55 V remain for 338 ohm outside of the LED, which gives 4.57 mA. Green and blue need more voltage and get 1.98 mA.</p>
+<h2 id="pot-circuit">The circuit of the potentiometer</h2>
+<figure class="draw">
+<div class="scroll"><img src="spice/pot-circuit.svg" alt="Circuit of the potentiometer: two resistors from the ADC reference to ground, 0.1 microfarad at the wiper, and the sampling input of the ADC"></div>
+<figcaption>RV1 and the input of the ADC while it samples. RSW1 is 300 ohm with a reference of 5 V.</figcaption>
+</figure>
+<p>The knob divides 5 kohm into two resistors. C57 makes the voltage follow with a time constant of <code>p (1 - p) * 5 kohm * 0.1 uF</code>, 125 us in the middle. C57 is 11,000 times larger than all capacitances in the ADC, so a sample moves the voltage by less than half a count.</p>
+<h2 id="edge">An LED edge in nanoseconds</h2>
+<p><code>e200-spice</code> jumps from one settled current to the next. A <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/definitions/spice/led-edge-mpc5744p-rev-e1.cir">second netlist</a> shows what happens in between. It adds the ramp of the pad and the capacitance of the LED. The dashed line is where the pad starts to change.</p>
+<div class="plots">
+<figure class="plot">
+<div class="scroll"><img src="spice/red-on.svg" alt="Simulated voltages and currents while the red LED turns on. The values are in the table below"></div>
+<figcaption><strong>Red turns on.</strong> The falling pad first charges the LED. Light starts when the LED has its forward voltage.</figcaption>
+</figure>
+<figure class="plot">
+<div class="scroll"><img src="spice/red-off.svg" alt="Simulated voltages and currents while the red LED turns off. The values are in the table below"></div>
+<figcaption><strong>Red turns off.</strong> The light ends before the pad is at 3.3 V. Then the LED gives back its charge, and the current in the wire is negative.</figcaption>
+</figure>
+<figure class="plot">
+<div class="scroll"><img src="spice/green-on.svg" alt="Simulated voltages and currents while the green LED turns on. The values are in the table below"></div>
+<figcaption><strong>Green turns on.</strong> It has more capacitance and needs more voltage, so its light is 80 ns later than that of red.</figcaption>
+</figure>
+</div>
+<p>Time after the pad starts to change, until the light has made this part of its change:</p>
+<div class="scroll"><table>
+<thead>
+<tr><th scope="col">LED</th><th scope="col">Change</th><th scope="col" class="n">10 %</th><th scope="col" class="n">50 %</th><th scope="col" class="n">90 %</th><th scope="col" class="n">99 %</th><th scope="col" class="n">Peak in the wire</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Red</th><td>on</td><td class="n">34 ns</td><td class="n">39 ns</td><td class="n">48 ns</td><td class="n">51 ns</td><td class="n">4.57 mA</td></tr>
+<tr><th scope="row">Red</th><td>off</td><td class="n">3 ns</td><td class="n">14 ns</td><td class="n">26 ns</td><td class="n">32 ns</td><td class="n">-1.45 mA</td></tr>
+<tr><th scope="row">Green</th><td>on</td><td class="n">108 ns</td><td class="n">119 ns</td><td class="n">130 ns</td><td class="n">142 ns</td><td class="n">5.52 mA</td></tr>
+<tr><th scope="row">Green</th><td>off</td><td class="n">4 ns</td><td class="n">12 ns</td><td class="n">24 ns</td><td class="n">33 ns</td><td class="n">-5.28 mA</td></tr>
+</tbody>
+</table></div>
+<p>A green pulse is about 0.1 us shorter than its pad pulse. At the 10 ms period with which the firmware above dims its LED, that is 0.001 % of the period. So <code>e200-spice</code> leaves the edge out.</p>
+<div class="note">
+<p>These times depend on estimates more than the settled currents do:</p>
+<ul>
+<li><strong>The ramp.</strong> 40 ns from 10 % to 90 % is the maximum for the reset value of the drive setting. There is no minimum, so a real edge can be faster.</li>
+<li><strong>The capacitance.</strong> The data sheet of the LED has none. 17 pF for red and 110 pF for green come from a similar three-color LED, the <a href="https://www.omo-ic.com/pdf/433587/hsmf-c118-broadcom/P1-P3.html">HSMF-C118</a>.</li>
+<li><strong>The light.</strong> It is taken as equal to the current through the junction. A real LED follows some nanoseconds later.</li>
+</ul>
+</div>
+<h2 id="values">Values and their sources</h2>
 <p>The netlist is <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/definitions/spice/devkit-mpc5744p-rev-e1.cir"><code>definitions/spice/devkit-mpc5744p-rev-e1.cir</code></a>. Its comments name the source of every value.</p>
 <div class="scroll"><table>
 <thead>
@@ -49,18 +124,12 @@ RV1 at 25 %: 0.8250 V of 3.3 V at PE12</code></pre>
 <tr><th scope="row">Pull in a pad</th><td>73 kohm, for 45 uA</td><td><strong>Estimate</strong>, the middle of 10 to 80 uA in Table 20</td></tr>
 </tbody>
 </table></div>
-<p>At half drive strength a lit red LED takes 4.6 mA, and a lit green or blue one 2.0 mA.</p>
-<h2 id="coupling">Coupling</h2>
-<ul>
-<li>The level, the pull and the drive strength of each LED pad go into the circuit. The voltage at PE12 goes back, so the ADC converts what the circuit gives.</li>
-<li>A turned knob jumps to its new position, and the capacitor makes the voltage follow. At 25 % the time constant is 94 us.</li>
-<li>LED currents are settled values. The edge of a pad, 50 ns at most, is not followed.</li>
-<li>The pull and the drive strength are read every millisecond. Levels have their exact times.</li>
-<li>A pad in contention, or one that something outside of the MCU drives, gives <code>unknown</code>.</li>
-<li>The digital nets do not change. <code>e200-sim</code> and scenarios do not use the circuit.</li>
-</ul>
 <h2 id="limits">Limits</h2>
 <ul>
+<li>LED currents are settled values. <a href="#edge">The edge</a> is not followed.</li>
+<li>The pull and the drive strength are read every millisecond and count for all of it. Levels have their exact times.</li>
+<li>A pad in contention, or one that something outside of the MCU drives, gives <code>unknown</code>.</li>
+<li>The digital nets do not change. <code>e200-sim</code> and scenarios do not use the circuit.</li>
 <li>Only the DEVKIT-MPC5744P has a netlist. The supply is ideal and the temperature is 27 C.</li>
 <li>The LEDs vary from part to part. The data sheet allows up to 4.0 V at 20 mA for green and blue, and such a part is darker on 3.3 V.</li>
 <li>The buttons, the CAN and LIN transceivers and the other pins are not in the circuit.</li>
