@@ -18,6 +18,8 @@ const END: &str = "<!-- e200-verify audit: end -->";
 const NATIVE: &str = "<code>sim-native</code> is not portable";
 /// The start of a table row, up to the name of its crate.
 const ROW: &str = "<tr><th scope=\"row\"><code>";
+/// The crate outside the main workspace that is released too.
+pub const SPICE: &str = "crates/sim-spice";
 /// Workspace crates that use the operating system. All others must stay portable.
 pub const NATIVE_CRATES: &[&str] = &["e200-cli", "e200-verify", "sim-native", "sim-spice"];
 
@@ -45,19 +47,19 @@ pub struct Resolve {
     pub nodes: Vec<Node>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Node {
     pub id: String,
     pub deps: Vec<Dep>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Dep {
     pub pkg: String,
     pub dep_kinds: Vec<DepKind>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct DepKind {
     /// `None` for a normal dependency, else `dev` or `build`.
     pub kind: Option<String>,
@@ -65,6 +67,32 @@ pub struct DepKind {
 
 pub fn metadata(root: &Path) -> Result<Metadata> {
     metadata_for(root, &[])
+}
+
+/// Purpose: Join the main workspace with the optional crate `sim-spice`, which is its own.
+/// Constraints: It needs access to the source of spice-rs.
+/// Reference: Req: BOARD-018, IMPL-003, plans/20261231_190216_optional-spice.md
+pub fn metadata_with_spice(root: &Path, options: &[&str]) -> Result<Metadata> {
+    let mut meta = metadata_for(root, options)?;
+    let other = metadata_for(&root.join(SPICE), options)?;
+    for p in other.packages {
+        if !meta.packages.iter().any(|q| q.id == p.id) {
+            meta.packages.push(p);
+        }
+    }
+    for n in other.resolve.nodes {
+        // The same crate can have other features there, and so more dependencies.
+        match meta.resolve.nodes.iter_mut().find(|m| m.id == n.id) {
+            Some(m) => {
+                let new = n.deps.into_iter().filter(|d| !m.deps.contains(d));
+                let new: Vec<Dep> = new.collect();
+                m.deps.extend(new);
+            }
+            None => meta.resolve.nodes.push(n),
+        }
+    }
+    meta.workspace_members.extend(other.workspace_members);
+    Ok(meta)
 }
 
 /// Metadata with more options, such as `--filter-platform`.

@@ -21,14 +21,17 @@ fi
 SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
 export SOURCE_DATE_EPOCH
 
-cargo build --release --locked -p e200-cli -p sim-spice >&2
+target=${CARGO_TARGET_DIR:-target}
+cargo build --release --locked -p e200-cli >&2
+# It is its own workspace, so that nothing else needs its solver.
+cargo build --release --locked --manifest-path crates/sim-spice/Cargo.toml --target-dir "$target" >&2
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 root=$tmp/root
 doc=$root/usr/share/doc/e200-sim
 for program in e200-sim e200-spice; do
-    install -Dm755 "${CARGO_TARGET_DIR:-target}/release/$program" "$root/usr/bin/$program"
+    install -Dm755 "$target/release/$program" "$root/usr/bin/$program"
     strip "$root/usr/bin/$program"
 done
 install -Dm644 LICENSE "$doc/copyright"

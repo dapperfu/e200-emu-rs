@@ -203,7 +203,7 @@ fn differential(root: &Path, args: &[String]) -> Result<ProgramRun> {
 }
 
 fn audit(root: &Path, write: bool) -> Result<()> {
-    let meta = audit::metadata(root)?;
+    let meta = audit::metadata_with_spice(root, &[])?;
     let rows = audit::inventory(&meta)?;
     let path = root.join(audit::DOCUMENT);
     let mut document = std::fs::read_to_string(&path)?;
@@ -317,7 +317,7 @@ fn write_notices(root: &Path, args: &[String]) -> Result<()> {
     let dir = args.first().filter(|a| !a.starts_with("--"));
     let dir = Path::new(dir.ok_or("notices needs a folder")?);
     let target = option(args, "--target").map_or_else(notices::host, |t| Ok(t.to_owned()))?;
-    let meta = audit::metadata_for(root, &["--filter-platform", &target])?;
+    let meta = audit::metadata_with_spice(root, &["--filter-platform", &target])?;
     let text = notices::notices(root, &meta)?;
     std::fs::create_dir_all(dir)?;
     save(&dir.join(notices::NOTICES), &text)?;

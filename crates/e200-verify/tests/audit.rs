@@ -1,4 +1,4 @@
-//! Verifies IMPL-002, IMPL-003: the dependency list, its `unsafe` counts and the lint of our crates.
+//! Verifies IMPL-002, IMPL-003, BOARD-018: the dependency list, its `unsafe` counts and the lint of our crates.
 
 use e200_verify::{audit, repo};
 use std::collections::BTreeSet;
@@ -63,4 +63,12 @@ fn this_repository_uses_only_reviewed_dependencies() {
     let document = std::fs::read_to_string(root.join(audit::DOCUMENT)).expect("document");
     let wrong = audit::problems(&root, &meta, &document).expect("check");
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn the_main_workspace_does_not_know_the_spice_solver() {
+    let meta = audit::metadata(&repo::root()).expect("cargo metadata");
+    for name in ["sim-spice", "spice-rs", "sparse-rs"] {
+        assert!(meta.packages.iter().all(|p| p.name != name), "{name}");
+    }
 }
