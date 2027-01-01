@@ -112,6 +112,15 @@ th code, td code { overflow-wrap: normal; }
 .bars .gap { margin-top: 14px; }
 .bars + .source { margin-top: -12px; }
 
+/* Circuits and waveforms. Small screens scroll them, so that their text stays readable. */
+.draw, .plot { margin: 24px 0; }
+.draw .scroll, .plot .scroll { margin-bottom: 8px; }
+.draw img, .plot img { display: block; width: 100%; height: auto; min-width: 560px; }
+.draw img { max-width: 900px; }
+.plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 0 32px; }
+.plots .plot { margin: 12px 0 20px; }
+.plot img { min-width: 440px; }
+
 /* Two arrangements side by side */
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 24px; margin: 24px 0; }
 .pair > div { padding: 20px 22px; background: var(--tint); border-radius: 8px; }
