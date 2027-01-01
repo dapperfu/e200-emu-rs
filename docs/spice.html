@@ -25,7 +25,7 @@
 <p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>.</p>
 <p><strong>The results are estimates.</strong> The wiring comes from the schematic and most values from data sheets, but nothing was measured on a board.</p>
 <h2 id="run">Run it</h2>
-<p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> from v0.1.1 on. In a clone, replace it with <code>cargo run --release --manifest-path crates/sim-spice/Cargo.toml --</code>.</p>
+<p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> of every release after v0.1.1. In a clone, replace it with <code>cargo run --release --manifest-path crates/sim-spice/Cargo.toml --</code>.</p>
 <pre><code>e200-spice firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --time 1s --turn 200ms=25</code></pre>
 <pre><code>LED          now        average
 LED_RED      0.000 mA   0.000 mA
