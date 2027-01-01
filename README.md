@@ -76,7 +76,7 @@ target/release/e200-sim --version
 ```
 
 ```text
-e200-sim 0.1.1
+e200-sim 0.1.2
 ```
 
 `Cargo.lock` fixes the version of every dependency, and `--locked` keeps it. The first build downloads them. [Reviewed dependencies](https://dapperfu.github.io/e200-emu-rs/dependencies.html) lists them with their licenses.

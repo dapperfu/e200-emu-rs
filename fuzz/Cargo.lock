@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "e200-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-isa",
  "e200-memory",
@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "e200-debug"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "addr2line",
  "e200-core",
@@ -163,7 +163,7 @@ dependencies = [
 
 [[package]]
 name = "e200-isa"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-memory",
  "serde",
@@ -172,14 +172,14 @@ dependencies = [
 
 [[package]]
 name = "e200-memory"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "e200-verify"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-core",
  "e200-debug",
@@ -509,7 +509,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sim-board"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-core",
  "e200-isa",
@@ -526,7 +526,7 @@ dependencies = [
 
 [[package]]
 name = "sim-clock"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "sim-kernel",
@@ -534,14 +534,14 @@ dependencies = [
 
 [[package]]
 name = "sim-kernel"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "sim-mcu"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-core",
  "e200-isa",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "sim-nets"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "sim-kernel",
@@ -566,7 +566,7 @@ dependencies = [
 
 [[package]]
 name = "sim-pads"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "sim-kernel",
@@ -575,7 +575,7 @@ dependencies = [
 
 [[package]]
 name = "sim-peripherals"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "e200-memory",
  "postcard",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "sim-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "serde",
@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "sim-scenario"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde-saphyr",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "sim-trace"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
