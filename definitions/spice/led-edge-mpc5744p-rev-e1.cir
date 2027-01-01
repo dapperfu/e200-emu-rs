@@ -1,6 +1,6 @@
 DEVKIT-MPC5744P Rev E1: red and green LED of D7 while their pads change
 * The pads go low at 20 ns and high again at 320 ns. It runs in ngspice too.
-* e200-spice does not use this file. It takes an LED as settled, which it is 0.15 us after an edge.
+* e200-spice does not use this file. It takes an LED as settled, which its light is 0.15 us after an edge.
 *
 * The resistors, the diodes and the supply are those of devkit-mpc5744p-rev-e1.cir, which names
 * their sources. Only what an edge needs is added here.

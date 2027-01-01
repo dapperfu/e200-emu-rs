@@ -53,11 +53,13 @@ fn an_edge_ends_at_the_settled_current() {
         for values in [&edge.wire, &edge.junction] {
             assert!(at(&edge.times, values, 15e-9).abs() < 1e-6);
             assert!((at(&edge.times, values, 300e-9) - on).abs() < 1e-5);
-            assert!(at(&edge.times, values, 590e-9).abs() < 1e-5);
         }
-        // `e200-spice` takes the current as settled, and 0.15 us after each edge it is.
-        assert!((at(&edge.times, &edge.wire, 170e-9) - on).abs() < 0.02 * on);
-        assert!(at(&edge.times, &edge.wire, 470e-9).abs() < 0.02 * on);
+        // `e200-spice` takes an LED as settled. Its light is, 0.15 us after each edge.
+        let light = |time| at(&edge.times, &edge.junction, time);
+        assert!((light(170e-9) - on).abs() < 0.02 * on);
+        assert!(light(470e-9).abs() < 1e-3 * on);
+        // The capacitance of a dark LED still gives its charge to the wire for a while.
+        assert!(at(&edge.times, &edge.wire, 590e-9).abs() < 0.02 * on);
     }
 }
 
