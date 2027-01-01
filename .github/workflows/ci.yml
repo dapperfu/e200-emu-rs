@@ -38,6 +38,12 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests, with a record of every outcome
         run: cargo run --locked --release -p e200-verify -- record --workspace --locked
+      - name: Optional SPICE circuit
+        if: ${{ !cancelled() }}
+        run: |
+          cargo fmt --manifest-path crates/sim-spice/Cargo.toml --check
+          cargo clippy --manifest-path crates/sim-spice/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path crates/sim-spice/Cargo.toml --locked
       - name: Requirement links
         if: ${{ !cancelled() }}
         run: cargo run --locked --release -p e200-verify -- trace
