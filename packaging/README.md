@@ -2,7 +2,7 @@
 
 `.github/workflows/release.yml` builds one deb and one Windows installer, installs both on clean systems and runs `scenarios/blink5.yaml` and `e200-spice` with them.
 
-To make a release, set the version in `Cargo.toml`, merge to `main` and push the matching tag:
+To make a release, set the version in `Cargo.toml`, run `cargo update --workspace` in the root, `fuzz`, `tools/wasm-guest` and `crates/sim-spice`, merge to `main` and push the matching tag:
 
 ```sh
 git tag v0.1.0
