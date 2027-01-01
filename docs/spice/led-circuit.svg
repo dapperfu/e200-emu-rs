@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 590" role="img" font-family="Segoe UI, system-ui, Helvetica Neue, Arial, sans-serif" font-size="14" fill="#16263a">
+<title>Circuit of the RGB LED</title>
+<desc>From 3.3 V through each LED and a resistor of 270 ohm to a pad of the MPC5744P, whose driver is a voltage behind a resistance.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20" y="16" width="720" height="300" rx="8" fill="#eef4fb"/><text x="34" y="38" font-weight="600">Board</text>
+<rect x="20" y="336" width="720" height="238" rx="8" fill="#fdf1e7"/><text x="34" y="358" font-weight="600">MPC5744P</text>
+<path d="M140 62H640" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="654" y="67" text-anchor="start" fill="#16263a" font-weight="600">3.3 V</text>
+<text x="34" y="67" text-anchor="start" fill="#16263a">3V3_SR2</text>
+<circle cx="140" cy="62" r="4"/>
+<path d="M140 62V112" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M127 112h26l-13 24z" fill="#c62828" stroke="#16263a" stroke-width="2" stroke-linejoin="round"/>
+<path d="M127 136h26" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M159 118l12 -8m-6 0h6v6M159 129l12 -8m-6 0h6v6" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M140 136V186" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="131" y="186" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M140 236V420" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="116" y="122" text-anchor="end" fill="#16263a" font-weight="600">Red</text>
+<text x="116" y="140" text-anchor="end" fill="#16263a">2.0 V</text>
+<text x="116" y="207" text-anchor="end" fill="#16263a" font-weight="600">R68</text>
+<text x="116" y="225" text-anchor="end" fill="#16263a">270 Ω</text>
+<circle cx="140" cy="326" r="4"/>
+<text x="154" y="331" text-anchor="start" fill="#16263a" font-weight="600">PC11</text>
+<rect x="131" y="420" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M140 470V496" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="116" y="441" text-anchor="end" fill="#a34a0c">68 Ω</text>
+<text x="116" y="459" text-anchor="end" fill="#a34a0c">or 27 Ω</text>
+<circle cx="140" cy="514" r="18" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M140 532V544" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M128 544h24M133 550h14M138 556h4" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="140" y="519" text-anchor="middle" fill="#16263a">V</text>
+<text x="116" y="510" text-anchor="end" fill="#16263a">0 V: on</text>
+<text x="116" y="528" text-anchor="end" fill="#16263a">3.3 V: off</text>
+<circle cx="390" cy="62" r="4"/>
+<path d="M390 62V112" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M377 112h26l-13 24z" fill="#2e8b57" stroke="#16263a" stroke-width="2" stroke-linejoin="round"/>
+<path d="M377 136h26" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M409 118l12 -8m-6 0h6v6M409 129l12 -8m-6 0h6v6" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M390 136V186" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="381" y="186" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M390 236V420" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="366" y="122" text-anchor="end" fill="#16263a" font-weight="600">Green</text>
+<text x="366" y="140" text-anchor="end" fill="#16263a">3.2 V</text>
+<text x="366" y="207" text-anchor="end" fill="#16263a" font-weight="600">R69</text>
+<text x="366" y="225" text-anchor="end" fill="#16263a">270 Ω</text>
+<circle cx="390" cy="326" r="4"/>
+<text x="404" y="331" text-anchor="start" fill="#16263a" font-weight="600">PC12</text>
+<rect x="381" y="420" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M390 470V496" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="366" y="441" text-anchor="end" fill="#a34a0c">68 Ω</text>
+<text x="366" y="459" text-anchor="end" fill="#a34a0c">or 27 Ω</text>
+<circle cx="390" cy="514" r="18" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M390 532V544" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M378 544h24M383 550h14M388 556h4" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="390" y="519" text-anchor="middle" fill="#16263a">V</text>
+<text x="366" y="510" text-anchor="end" fill="#16263a">0 V: on</text>
+<text x="366" y="528" text-anchor="end" fill="#16263a">3.3 V: off</text>
+<circle cx="640" cy="62" r="4"/>
+<path d="M640 62V112" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M627 112h26l-13 24z" fill="#1f63b0" stroke="#16263a" stroke-width="2" stroke-linejoin="round"/>
+<path d="M627 136h26" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M659 118l12 -8m-6 0h6v6M659 129l12 -8m-6 0h6v6" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M640 136V186" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="631" y="186" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M640 236V420" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="616" y="122" text-anchor="end" fill="#16263a" font-weight="600">Blue</text>
+<text x="616" y="140" text-anchor="end" fill="#16263a">3.2 V</text>
+<text x="616" y="207" text-anchor="end" fill="#16263a" font-weight="600">R70</text>
+<text x="616" y="225" text-anchor="end" fill="#16263a">270 Ω</text>
+<circle cx="640" cy="326" r="4"/>
+<text x="654" y="331" text-anchor="start" fill="#16263a" font-weight="600">PC13</text>
+<rect x="631" y="420" width="18" height="50" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M640 470V496" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="616" y="441" text-anchor="end" fill="#a34a0c">68 Ω</text>
+<text x="616" y="459" text-anchor="end" fill="#a34a0c">or 27 Ω</text>
+<circle cx="640" cy="514" r="18" fill="#ffffff" stroke="#16263a" stroke-width="2"/>
+<path d="M640 532V544" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M628 544h24M633 550h14M638 556h4" fill="none" stroke="#16263a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="640" y="519" text-anchor="middle" fill="#16263a">V</text>
+<text x="616" y="510" text-anchor="end" fill="#16263a">0 V: on</text>
+<text x="616" y="528" text-anchor="end" fill="#16263a">3.3 V: off</text>
+</svg>
