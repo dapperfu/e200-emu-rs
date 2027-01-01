@@ -81,11 +81,37 @@ impl Netlist {
             l => l,
         });
         let text = lines.collect::<Vec<_>>().join("\n") + "\n";
-        let (names, result) = run_netlist_tran_waveform(&text)?;
-        let wanted = format!("v({})", node.to_lowercase());
-        let i = names.iter().position(|n| *n == wanted);
-        let i = i.ok_or_else(|| format!("the netlist has no node {node}"))?;
-        let values = result.values.iter().map(|v| v[i]);
-        Ok(result.times.iter().copied().zip(values).collect())
+        let waves = Waves::solve(&text)?;
+        let volts = waves.values(&format!("v({})", node.to_lowercase()))?;
+        Ok(waves.times.iter().copied().zip(volts).collect())
+    }
+}
+
+/// Every voltage and source current of a netlist that has its own .TRAN line.
+///
+/// Reference: Req: BOARD-016, plans/20261231_200943_spice-writeup.md
+#[derive(Clone, Debug)]
+pub struct Waves {
+    /// Seconds.
+    pub times: Vec<f64>,
+    names: Vec<String>,
+    values: Vec<Vec<f64>>,
+}
+
+impl Waves {
+    pub fn solve(netlist: &str) -> Result<Self, String> {
+        let (names, result) = run_netlist_tran_waveform(netlist)?;
+        Ok(Waves {
+            times: result.times,
+            names,
+            values: result.values,
+        })
+    }
+
+    /// The values of `v(node)` or `source#branch`, in lower case, one for each time.
+    pub fn values(&self, name: &str) -> Result<Vec<f64>, String> {
+        let i = self.names.iter().position(|n| n == name);
+        let i = i.ok_or_else(|| format!("the netlist has no {name}"))?;
+        Ok(self.values.iter().map(|v| v[i]).collect())
     }
 }

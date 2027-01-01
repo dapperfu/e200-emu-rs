@@ -98,7 +98,8 @@ impl Circuit {
     }
 
     /// Purpose: Set the pads and return the current of each LED in ampere.
-    /// Rationale: The circuit is taken as settled. An edge of a pad lasts 50 ns at most.
+    /// Rationale: The circuit is taken as settled. An edge of a pad lasts 50 ns at most, and
+    /// the LED follows within 0.15 us by the estimate of [`crate::Edge`].
     pub fn currents(&mut self, pads: &[(String, PadState)]) -> Result<Vec<f64>, String> {
         for (pad, state) in pads {
             let (volts, ohms) = state.source();

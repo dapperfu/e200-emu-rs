@@ -1,0 +1,40 @@
+DEVKIT-MPC5744P Rev E1: red and green LED of D7 while their pads change
+* The pads go low at 20 ns and high again at 320 ns. It runs in ngspice too.
+* e200-spice does not use this file. It takes an LED as settled, which it is 0.15 us after an edge.
+*
+* The resistors, the diodes and the supply are those of devkit-mpc5744p-rev-e1.cir, which names
+* their sources. Only what an edge needs is added here.
+*
+* Sources:
+*   [DS]  MPC5744P Data Sheet Rev. 6.1, 11/2017
+*   [TRI] Broadcom HSMF-C118 data sheet, a three-color chip LED of the same materials
+
+* The wiring of the board netlist [SCH].
+V3V3 V3V3 0 DC 3.3
+V_LED_RED V3V3 A_RED DC 0
+D_LED_RED A_RED K_RED LED_RED
+R68 K_RED PC11 270
+V_LED_GREEN V3V3 A_GREEN DC 0
+D_LED_GREEN A_GREEN K_GREEN LED_GREEN
+R69 K_GREEN PC12 270
+
+* Estimate: CJO. The data sheet of D7 has no capacitance. 17 pF for red and 110 pF for green at 0 V
+* are typical for [TRI]. VJ is about the band gap of the materials, 2 V and 3 V. With the default of
+* 1 V, which fits silicon, the capacitance near the turn-on voltage would be far too high. The
+* recombination time of the LED is left out, so TT is 0.
+.MODEL LED_RED D(IS=2.28E-17 N=2 RS=11 CJO=17P VJ=2)
+.MODEL LED_GREEN D(IS=4.3E-25 N=2 RS=25 CJO=110P VJ=3)
+
+* Estimate: a straight ramp of 50 ns behind 68 ohm. With SRC = 0, its reset value, an edge takes at
+* most 40 ns from 10 % to 90 % with 50 pF [DS, Table 39]. There is no minimum.
+VPC11 DRV_PC11 0 PULSE(3.3 0 20N 50N 50N 250N 2U)
+RPC11 DRV_PC11 PC11 68
+VPC12 DRV_PC12 0 PULSE(3.3 0 20N 50N 50N 250N 2U)
+RPC12 DRV_PC12 PC12 68
+
+* Estimate: 7 pF for the pad, the maximum for an input [DS, FlexRay RxD], and 3 pF for the trace.
+CPC11 PC11 0 10P
+CPC12 PC12 0 10P
+
+.TRAN 0.2N 600N
+.END

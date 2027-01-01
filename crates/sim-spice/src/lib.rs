@@ -8,9 +8,11 @@
 #![forbid(unsafe_code)]
 
 mod circuit;
+mod edge;
 mod netlist;
 mod plant;
 
 pub use circuit::{Circuit, PadState};
-pub use netlist::{Netlist, Waveform};
+pub use edge::{Edge, NETLIST as EDGE_NETLIST};
+pub use netlist::{Netlist, Waveform, Waves};
 pub use plant::{LedCurrent, Plant, Sample};
