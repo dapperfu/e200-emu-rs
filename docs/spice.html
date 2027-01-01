@@ -25,7 +25,7 @@
 <p>The LEDs and the potentiometer of the DEVKIT-MPC5744P as a SPICE circuit that runs together with the firmware. The program <code>e200-spice</code> prints the current of each LED and the voltage at the ADC pin. The solver is <a href="https://github.com/dapperfu/spice-rs">spice-rs</a>.</p>
 <p><strong>The results are estimates.</strong> The wiring comes from the schematic and most values from data sheets, but nothing was measured on a board.</p>
 <h2 id="run">Run it</h2>
-<p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> from v0.1.1 on. In a clone, replace it with <code>cargo run --release -p sim-spice --</code>.</p>
+<p><code>e200-spice</code> is in the <a href="https://github.com/dapperfu/e200-emu-rs/releases">packages</a> from v0.1.1 on. In a clone, replace it with <code>cargo run --release --manifest-path crates/sim-spice/Cargo.toml --</code>.</p>
 <pre><code>e200-spice firmware/DEVKIT-MPC5744P-Examples/examples/applications/Buttons_Pot_CAN_MPC5744P/Buttons_Pot_CAN_MPC5744P.elf --time 1s --turn 200ms=25</code></pre>
 <pre><code>LED          now        average
 LED_RED      0.000 mA   0.000 mA
@@ -33,6 +33,7 @@ LED_GREEN    0.000 mA   0.542 mA
 LED_BLUE     0.000 mA   0.000 mA
 RV1 at 25 %: 0.8250 V of 3.3 V at PE12</code></pre>
 <p>This firmware dims the green LED with the potentiometer. <code>--csv FILE</code> writes every change with its time. <code>--netlist FILE</code> writes the circuit as it is at the end, and <code>ngspice -b FILE</code> runs it. <code>--adc-5v</code> sets jumper J19 to 5 V.</p>
+<p>The circuit is optional. <code>crates/sim-spice</code> is a workspace of its own, so everything else builds and runs without it and without <code>spice-rs</code>. Test it with <code>cargo test --manifest-path crates/sim-spice/Cargo.toml</code>.</p>
 <h2 id="circuit">Circuit</h2>
 <p>The netlist is <a href="https://github.com/dapperfu/e200-emu-rs/blob/main/definitions/spice/devkit-mpc5744p-rev-e1.cir"><code>definitions/spice/devkit-mpc5744p-rev-e1.cir</code></a>. Its comments name the source of every value.</p>
 <div class="scroll"><table>
