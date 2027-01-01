@@ -1,7 +1,7 @@
 //! `e200-spice`: runs firmware on the DEVKIT-MPC5744P with the SPICE circuit of its LEDs and its
 //! potentiometer. `docs/spice.html` describes it.
 //!
-//! Purpose: Keep the solver, which has LGPL parts, out of `e200-sim` and its packages.
+//! Purpose: Keep the circuit and its solver out of `e200-sim`, which works without them.
 //! Reference: Req: BOARD-016, plans/20261231_181420_spice-board-circuit.md
 #![forbid(unsafe_code)]
 
